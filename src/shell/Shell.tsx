@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { MissionBoard } from '../board/MissionBoard';
+import { radarCount } from '../lib/opportunities';
 import { useMilestones, useMyOpportunities, useSaveOverride, useSetTrackStatus, useToggleMilestone } from '../lib/queries';
 import { supabase } from '../lib/supabase';
 import { OpportunityView } from '../opportunity/OpportunityView';
@@ -59,6 +60,8 @@ function Screen({ hash }: { hash: string }) {
 
 export function Shell() {
   const hash = useHash();
+  const opps = useMyOpportunities({ showIneligible: true });
+  const waiting = opps.data ? radarCount(opps.data, new Date()) : 0;
   const keys = useMemo(
     () => Object.fromEntries(NAV.map((n) => [n.key, () => { window.location.hash = n.hash; }])),
     [],
@@ -71,7 +74,10 @@ export function Shell() {
         <a className="shell__mark" href="#/">T-minus</a>
         <nav aria-label="Main">
           {NAV.map((n) => (
-            <a key={n.hash} href={n.hash} aria-current={hash === n.hash ? 'page' : undefined}>{n.label}</a>
+            <a key={n.hash} href={n.hash} aria-current={hash === n.hash ? 'page' : undefined}>
+              {n.label}
+              {n.hash === '#/radar' && waiting > 0 && <span className="nav__count" aria-label={`${waiting} new`}>{waiting}</span>}
+            </a>
           ))}
         </nav>
         <button type="button" className="shell__out" onClick={() => supabase.auth.signOut()}>Sign out</button>

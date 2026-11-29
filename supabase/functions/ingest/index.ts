@@ -17,7 +17,7 @@ Deno.serve(async (req) => {
   const db = serviceClient();
   // The RPC merges one item at a time, so two spellings of one url in a batch never collide,
   // and a field missing from a later source keeps the stored value.
-  const { data, error } = await db.rpc('upsert_opportunities', { items: parsed.data.items.map(toRow) });
+  const { data, error } = await db.rpc('upsert_opportunities', { items: parsed.data.items.map(toRow), fill_only: false });
   if (error) return json(fail(`upsert failed: ${error.message}`), 500);
   const saved = data as Upserted[];
 

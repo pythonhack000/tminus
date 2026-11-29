@@ -14,7 +14,7 @@ Deno.serve(async (req) => {
   const { verdict: _v, reason: _r, ...opp } = parsed.data.opportunity;
   const url = normalizeUrl(opp.url);
 
-  const { data: upsertedOpp, error: oppError } = await db.rpc('upsert_opportunities', { items: [{ ...opp, url }] });
+  const { data: upsertedOpp, error: oppError } = await db.rpc('upsert_opportunities', { items: [{ ...opp, url }], fill_only: false });
   if (oppError) return json(fail(`opportunity upsert failed: ${oppError.message}`), 500);
   const saved = (upsertedOpp as { id: string }[])[0];
 

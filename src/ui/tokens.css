@@ -142,6 +142,7 @@ kbd { font-family: var(--font-num); font-size: 0.7rem; opacity: 0.6; }
 .shell__bar nav { display: flex; gap: 1.25rem; }
 .shell__bar nav a { text-decoration: none; color: var(--dim); padding-block: 0.4rem; }
 .shell__bar nav a[aria-current='page'] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
+.nav__count { margin-left: 0.4rem; font-family: var(--font-num); font-size: var(--t-sm); color: var(--ink); }
 .shell__out { background: none; border: 0; color: var(--dim); font: inherit; cursor: pointer; }
 
 /* ---------- Timeline ---------- */
@@ -183,6 +184,7 @@ kbd { font-family: var(--font-num); font-size: 0.7rem; opacity: 0.6; }
 
 @media (max-width: 640px) {
   .shell__bar { gap: 1rem; }
-  .shell__out { display: none; }
+  .nav__count { margin-left: 0.4rem; font-family: var(--font-num); font-size: var(--t-sm); color: var(--ink); }
+.shell__out { display: none; }
   .tl__month { grid-template-columns: 1fr; gap: 0.5rem; }
 }

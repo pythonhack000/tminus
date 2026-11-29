@@ -52,3 +52,15 @@ describe('effectiveDeadline', () => {
     expect(effectiveDeadline({}, '2026-12-01T00:00:00Z')).toBe('2026-12-01T00:00:00Z');
   });
 });
+
+describe('notifyBody', () => {
+  it('accepts a short plain message', async () => {
+    const { notifyBody } = await import('./opportunity');
+    expect(notifyBody.safeParse({ text: 'Scan done: 4 internships, 2 schools.' }).success).toBe(true);
+  });
+  it('rejects empty and oversized messages', async () => {
+    const { notifyBody } = await import('./opportunity');
+    expect(notifyBody.safeParse({ text: '  ' }).success).toBe(false);
+    expect(notifyBody.safeParse({ text: 'x'.repeat(3001) }).success).toBe(false);
+  });
+});

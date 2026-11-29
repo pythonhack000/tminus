@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFilter, isClosed, sortByDeadline } from './opportunities';
+import { applyFilter, isClosed, radarCount, sortByDeadline } from './opportunities';
 import type { MyOpportunity } from './types';
 
 const now = new Date('2026-11-29T12:00:00Z');
@@ -44,5 +44,19 @@ describe('isClosed', () => {
   it('sorts a closed-status item with the closed ones', () => {
     const items = [opp('shut', { status: 'closed' }), opp('roll')];
     expect(sortByDeadline(items, now).map((o) => o.id)).toEqual(['roll', 'shut']);
+  });
+});
+
+describe('radarCount', () => {
+  it('counts untriaged, eligible, open finds only', () => {
+    const items = [
+      opp('new'),
+      opp('maybe', { verdict: 'maybe' }),
+      opp('no', { verdict: 'no' }),
+      opp('taken', { track_status: 'want', track_id: 't' }),
+      opp('skipped', { track_status: 'skip', track_id: 's' }),
+      opp('old', { apply_deadline: '2026-11-01T00:00:00Z' }),
+    ];
+    expect(radarCount(items, now)).toBe(2);
   });
 });

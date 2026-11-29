@@ -1,6 +1,7 @@
 import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { effectiveDeadline, fail, ok } from '../_shared/opportunity.ts';
 import { digest, dueReminders, type RemindItem } from '../_shared/reminders.ts';
+import { sendTelegram } from '../_shared/telegram.ts';
 
 const ACTIVE = ['want', 'drafting', 'ready', 'submitted', 'in_progress'];
 
@@ -10,15 +11,6 @@ type TrackRow = {
   opportunity: { id: string; title: string; apply_deadline: string | null };
   milestones: { id: string; title: string; due_at: string | null; done_at: string | null }[];
 };
-
-async function sendTelegram(text: string): Promise<void> {
-  const res = await fetch(`https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}/sendMessage`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ chat_id: env('TELEGRAM_CHAT_ID'), text, disable_web_page_preview: true }),
-  });
-  if (!res.ok) throw new Error(`telegram ${res.status}: ${await res.text()}`);
-}
 
 Deno.serve(async (req) => {
   const denied = checkKey(req, 'x-cron-key', 'CRON_KEY');

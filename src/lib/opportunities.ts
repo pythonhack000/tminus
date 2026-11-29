@@ -24,3 +24,8 @@ export function applyFilter(items: MyOpportunity[], filter: OppFilter): MyOpport
     (o) => (filter.showIneligible || o.verdict !== 'no') && (!filter.kinds?.length || filter.kinds.includes(o.kind)),
   );
 }
+
+/** How many finds wait on Radar: untriaged, not ineligible, not closed. */
+export function radarCount(items: MyOpportunity[], now: Date): number {
+  return items.filter((o) => o.track_status === 'new' && o.verdict !== 'no' && !isClosed(o, now)).length;
+}

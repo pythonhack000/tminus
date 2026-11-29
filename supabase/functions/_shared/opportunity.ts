@@ -76,3 +76,6 @@ export function safeEqual(a: string, b: string): boolean {
 export function effectiveDeadline(fields: Record<string, unknown>, catalogue: string | null): string | null {
   return 'apply_deadline' in fields ? ((fields.apply_deadline as string | null) ?? null) : catalogue;
 }
+
+/** A routine's end-of-run summary, relayed to the owner's Telegram. */
+export const notifyBody = z.object({ text: z.string().trim().min(1).max(3000) });
