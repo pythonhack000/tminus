@@ -1,0 +1,52 @@
+import { render, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import type { Milestone, MyOpportunity } from '../lib/types';
+import { MissionBoard } from './MissionBoard';
+
+const now = new Date('2026-11-29T12:00:00Z');
+const opp = (id: string, extra: Partial<MyOpportunity> = {}): MyOpportunity => ({
+  id, kind: 'hackathon', title: `Launch ${id}`, org: null, url: `https://x.dev/${id}`, summary: null, location_country: null, mode: null,
+  apply_deadline: '2026-12-20T00:00:00Z', starts_at: null, ends_at: null, funding: null, cost_estimate_usd: null, prize_usd: null,
+  requirements: {}, status: 'open', discovered_at: '2026-11-01T00:00:00Z', verdict: 'yes', reason: 'ok', track_id: `t-${id}`, track_status: 'in_progress',
+  ...extra,
+});
+const ms = (track: string, n: number, done: number): Milestone[] =>
+  Array.from({ length: n }, (_, i) => ({ id: `${track}-${i}`, track_id: track, title: `Step ${i}`, due_at: null, done_at: i < done ? now.toISOString() : null, sort: i }));
+
+const renderBoard = (items: MyOpportunity[], milestones: Milestone[] = []) =>
+  render(<MissionBoard items={items} milestones={milestones} now={now} onToggleMilestone={() => {}} />);
+
+describe('MissionBoard', () => {
+  it('shows only tracks in active statuses', () => {
+    renderBoard([opp('a'), opp('b', { track_status: 'skip' }), opp('c', { track_status: 'new', track_id: null }), opp('d', { track_status: 'want' })]);
+    expect(screen.getByText('Launch a')).toBeInTheDocument();
+    expect(screen.getByText('Launch d')).toBeInTheDocument();
+    expect(screen.queryByText('Launch b')).not.toBeInTheDocument();
+    expect(screen.queryByText('Launch c')).not.toBeInTheDocument();
+  });
+
+  it('marks a launch under 72 hours as urgent', () => {
+    renderBoard([opp('hot', { apply_deadline: '2026-12-01T00:00:00Z' }), opp('cool')]);
+    expect(screen.getByText('Launch hot').closest('[data-urgent]')).toHaveAttribute('data-urgent', 'true');
+    expect(screen.getByText('Launch cool').closest('[data-urgent]')).toHaveAttribute('data-urgent', 'false');
+  });
+
+  it('puts closed launches in the collapsed past group', () => {
+    renderBoard([opp('old', { apply_deadline: '2026-11-01T00:00:00Z' })]);
+    const past = screen.getByText('Past').closest('details')!;
+    expect(past).not.toHaveAttribute('open');
+    expect(within(past).getByText('Launch old')).toBeInTheDocument();
+    expect(within(past).getByText('CLOSED')).toBeInTheDocument();
+  });
+
+  it('shows milestone progress', () => {
+    renderBoard([opp('a')], ms('t-a', 5, 2));
+    expect(screen.getByText('2/5')).toBeInTheDocument();
+  });
+
+  it('invites to Radar when the pad is empty', () => {
+    renderBoard([]);
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Nothing on the pad. Open Radar.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Radar.' })).toHaveAttribute('href', '#/radar');
+  });
+});
