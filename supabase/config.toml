@@ -421,3 +421,10 @@ verify_jwt = false
 
 [functions.remind]
 verify_jwt = false
+
+[remotes.production]
+project_id = "zrfysbconahvqxlonauo"
+
+[remotes.production.auth]
+site_url = "https://pythonhack000.github.io/tminus/"
+additional_redirect_urls = ["https://pythonhack000.github.io/tminus/"]

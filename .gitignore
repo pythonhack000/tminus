@@ -10,3 +10,4 @@ supabase/.db-password
 supabase/.ingest-key
 supabase/.cron-key
 tsconfig.tsbuildinfo
+supabase/.owner-id
