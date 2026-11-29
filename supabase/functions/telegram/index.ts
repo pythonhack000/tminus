@@ -73,10 +73,16 @@ Deno.serve(async (req) => {
   if (new URL(req.url).searchParams.get('setup') === '1') {
     return safeEqualHeader(req, 'x-cron-key', 'CRON_KEY') ? setup() : json(fail('unauthorized'), 401);
   }
+  // Server-side trigger (cron key): run a bot command for the owner, e.g. to push the Radar after a scan.
+  const run = new URL(req.url).searchParams.get('run');
+  const internal = run === 'radar' || run === 'status';
+  if (internal && !safeEqualHeader(req, 'x-cron-key', 'CRON_KEY')) return json(fail('unauthorized'), 401);
   // Telegram signs every webhook call with the secret given at setup.
-  if (!safeEqualHeader(req, 'x-telegram-bot-api-secret-token', 'TELEGRAM_WEBHOOK_SECRET')) return json(fail('unauthorized'), 401);
+  if (!internal && !safeEqualHeader(req, 'x-telegram-bot-api-secret-token', 'TELEGRAM_WEBHOOK_SECRET')) return json(fail('unauthorized'), 401);
 
-  const action = parseUpdate(await req.json().catch(() => ({})), Number(env('TELEGRAM_CHAT_ID')));
+  const action = internal
+    ? ({ kind: 'command', name: run } as const)
+    : parseUpdate(await req.json().catch(() => ({})), Number(env('TELEGRAM_CHAT_ID')));
   if (action.kind === 'ignore') return json(ok({ ignored: true }));
 
   const db = serviceClient();
