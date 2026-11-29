@@ -5,13 +5,14 @@ export const RADAR_PAGE = 5;
 const LEFT_PREVIEW = 3;
 const ID = /^[0-9a-zA-Z-]{1,40}$/;
 const COMMANDS = ['start', 'help', 'radar', 'status'] as const;
-const OPS = ['in', 'skip', 'steps', 'tick'] as const;
+const OPS = ['pg', 'op', 'in', 'skip', 'steps', 'tick'] as const;
+const PAGE = /^\d{1,3}$/;
 
 export type Button = { text: string; callback_data?: string; url?: string };
 export type Keyboard = Button[][];
 export type Action =
   | { kind: 'command'; name: (typeof COMMANDS)[number] }
-  | { kind: 'callback'; op: (typeof OPS)[number]; id: string; callbackId: string; messageId: number }
+  | { kind: 'callback'; op: (typeof OPS)[number]; id: string; page: number; callbackId: string; messageId: number }
   | { kind: 'ignore' };
 
 type Update = {
@@ -29,9 +30,13 @@ export function parseUpdate(update: Update, ownerChatId: number): Action {
   }
   const cb = update.callback_query;
   if (cb?.message && cb.message.chat.id === ownerChatId) {
-    const [op, id] = (cb.data ?? '').split(':');
-    if ((OPS as readonly string[]).includes(op) && id && ID.test(id)) {
-      return { kind: 'callback', op: op as (typeof OPS)[number], id, callbackId: cb.id, messageId: cb.message.message_id };
+    const [op, id, page = '0'] = (cb.data ?? '').split(':');
+    const valid = (OPS as readonly string[]).includes(op) && Boolean(id) && (op === 'pg' ? PAGE.test(id) : ID.test(id)) && PAGE.test(page);
+    if (valid) {
+      return {
+        kind: 'callback', op: op as (typeof OPS)[number], id, page: Number(op === 'pg' ? id : page),
+        callbackId: cb.id, messageId: cb.message.message_id,
+      };
     }
   }
   return { kind: 'ignore' };
@@ -75,46 +80,64 @@ export function rankRadar(items: RadarItem[], now: Date): Ranked[] {
     .sort((a, b) => TIER_ORDER[a.tier.tier] - TIER_ORDER[b.tier.tier] || due(a) - due(b));
 }
 
-/** The whole Radar in one message: one line per find, grouped by tier. */
-export function tierListMessage(ranked: Ranked[], now: Date): string {
-  const groups = (['S', 'A', 'B', 'C'] as Tier[])
-    .map((tier) => {
-      const rows = ranked
-        .filter((r) => r.tier.tier === tier)
-        .map(({ item: o }) => {
-          const facts = [o.prize_usd ? `$${k(o.prize_usd)}` : null, o.participants ? `${k(o.participants)} участников` : null, left(o.apply_deadline, now)];
-          return `${o.title}: ${facts.filter(Boolean).join(', ')}`;
-        });
-      return rows.length ? `${tier}\n${rows.join('\n')}` : null;
-    })
-    .filter(Boolean);
-  return [`Тир-лист Radar, ${finds(ranked.length)}`, ...groups].join('\n\n');
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function facts(o: RadarItem, now: Date): string {
+  return [o.prize_usd ? `$${k(o.prize_usd)}` : null, o.participants ? `${k(o.participants)} участников` : null, left(o.apply_deadline, now)]
+    .filter(Boolean)
+    .join(', ');
 }
 
-export function radarCards(ranked: Ranked[], now: Date): { text: string; keyboard: Keyboard }[] {
-  return ranked.slice(0, RADAR_PAGE).map(({ item: o, tier }) => {
-    const about = [o.summary, o.themes?.length ? `Темы: ${o.themes.join(', ')}` : null].filter(Boolean).join(' ');
-    const funding = o.funding ? FUNDING_RU[o.funding] : null;
-    const why = tier.reasons.map((r) => reasonLabel(r, 'ru')).join(', ');
-    return {
-      text: [
-        `${tier.tier}  ${o.title}`,
-        KIND_RU[o.kind] ?? 'Возможность',
-        about ? `О чём: ${about}` : null,
-        o.prize_usd ? `Приз: $${k(o.prize_usd)}` : null,
-        funding ? `Оплата: ${funding}` : null,
-        o.participants ? `Участников: ${k(o.participants)}` : null,
-        o.apply_deadline ? `Дедлайн: ${formatDushanbe(o.apply_deadline)}, осталось ${left(o.apply_deadline, now)}` : 'Дедлайн: без даты',
-        `Требования: ${requirementLines(o.requirements, 'ru').join('; ')}`,
-        `Допуск: ${o.verdict ?? 'maybe'}, ${o.reason ?? 'не проверено'}`,
-        `Почему ${tier.tier}: ${why || 'мало данных'}`,
-      ].filter(Boolean).join('\n'),
-      keyboard: [
-        [{ text: 'Участвую', callback_data: `in:${o.id}` }, { text: 'Скип', callback_data: `skip:${o.id}` }],
-        [{ text: 'Открыть', url: o.url }],
+/** One page of Radar: numbered finds, buttons to open each, and paging. Edited in place when he pages. */
+export function radarPage(ranked: Ranked[], page: number, now: Date): { text: string; keyboard: Keyboard } {
+  if (!ranked.length) return { text: 'Radar пуст. Новое появится после утреннего скана.', keyboard: [] };
+  const pages = Math.ceil(ranked.length / RADAR_PAGE);
+  const p = Math.min(Math.max(page, 0), pages - 1);
+  const slice = ranked.slice(p * RADAR_PAGE, (p + 1) * RADAR_PAGE);
+  const rows = slice.flatMap(({ item: o, tier }, i) => [
+    `<b>${p * RADAR_PAGE + i + 1}.</b> [${tier.tier}] <b>${esc(o.title)}</b>`,
+    `      ${facts(o, now)}`,
+  ]);
+  return {
+    text: [`<b>Radar</b>, ${finds(ranked.length)}, стр. ${p + 1}/${pages}`, '', ...rows, '', 'Нажми номер, чтобы открыть.'].join('\n'),
+    keyboard: [
+      slice.map(({ item }, i) => ({ text: String(p * RADAR_PAGE + i + 1), callback_data: `op:${item.id}:${p}` })),
+      [
+        p > 0 ? { text: '‹', callback_data: `pg:${p - 1}` } : { text: '·', callback_data: `pg:${p}` },
+        { text: `${p + 1}/${pages}`, callback_data: `pg:${p}` },
+        p < pages - 1 ? { text: '›', callback_data: `pg:${p + 1}` } : { text: '·', callback_data: `pg:${p}` },
       ],
-    };
-  });
+    ],
+  };
+}
+
+/** The full card for one find; back returns to the page it was opened from. */
+export function radarDetail({ item: o, tier }: Ranked, page: number, now: Date): { text: string; keyboard: Keyboard } {
+  const funding = o.funding ? FUNDING_RU[o.funding] : null;
+  const why = tier.reasons.map((r) => reasonLabel(r, 'ru')).join(', ');
+  const lines = [
+    `<b>[${tier.tier}] ${esc(o.title)}</b>`,
+    KIND_RU[o.kind] ?? 'Возможность',
+    ...(o.summary ? ['', esc(o.summary)] : []),
+    '',
+    o.themes?.length ? `<b>Темы:</b> ${esc(o.themes.join(', '))}` : null,
+    o.prize_usd ? `<b>Приз:</b> $${k(o.prize_usd)}` : null,
+    funding ? `<b>Оплата:</b> ${funding}` : null,
+    o.participants ? `<b>Участников:</b> ${k(o.participants)}` : null,
+    o.apply_deadline ? `<b>Дедлайн:</b> ${formatDushanbe(o.apply_deadline)}, осталось ${left(o.apply_deadline, now)}` : '<b>Дедлайн:</b> без даты',
+    `<b>Требования:</b> ${esc(requirementLines(o.requirements, 'ru').join('; '))}`,
+    `<b>Допуск:</b> ${esc(`${o.verdict ?? 'maybe'}, ${o.reason ?? 'не проверено'}`)}`,
+    '',
+    `<i>Почему ${tier.tier}: ${esc(why || 'мало данных')}</i>`,
+  ].filter((l) => l !== null);
+  return {
+    text: lines.join('\n'),
+    keyboard: [
+      [{ text: 'Участвую', callback_data: `in:${o.id}:${page}` }, { text: 'Скип', callback_data: `skip:${o.id}:${page}` }],
+      [{ text: 'Открыть страницу', url: o.url }],
+      [{ text: '‹ К списку', callback_data: `pg:${page}` }],
+    ],
+  };
 }
 
 export type BotTrack = {

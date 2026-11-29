@@ -1,27 +1,10 @@
-import { parseUpdate, radarCards, rankRadar, statusMessage, stepsMessage, tierListMessage, type BotTrack, type Keyboard } from '../_shared/bot.ts';
+import { parseUpdate, radarDetail, radarPage, rankRadar, statusMessage, stepsMessage, type BotTrack, type Keyboard } from '../_shared/bot.ts';
 import { env, json, safeEqualHeader, serviceClient } from '../_shared/http.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 
 const API = () => `https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}`;
-const HELP = 'T-minus\n/radar — тир-лист всех находок и 5 лучших с кнопками\n/status — что сделано и что осталось по каждому проекту';
+const HELP = 'T-minus\n/radar — все находки по тирам, листай и открывай\n/status — что сделано и что осталось по каждому проекту';
 const RADAR_FETCH = 200;
-const TELEGRAM_LIMIT = 4000;
-
-/** Split long text on line breaks so each part fits one Telegram message. */
-function chunks(text: string, limit = TELEGRAM_LIMIT): string[] {
-  const parts: string[] = [];
-  let current = '';
-  for (const line of text.split('\n')) {
-    if (current && current.length + line.length + 1 > limit) {
-      parts.push(current);
-      current = '';
-    }
-    current = current ? `${current}\n${line}` : line;
-  }
-  if (current) parts.push(current);
-  return parts;
-}
-
 async function tg(method: string, body: Record<string, unknown>): Promise<void> {
   const res = await fetch(`${API()}/${method}`, {
     method: 'POST',
@@ -31,13 +14,24 @@ async function tg(method: string, body: Record<string, unknown>): Promise<void> 
   if (!res.ok) console.error(`telegram ${method} ${res.status}: ${await res.text()}`);
 }
 
-const send = (text: string, keyboard: Keyboard = []) =>
-  tg('sendMessage', {
-    chat_id: Number(env('TELEGRAM_CHAT_ID')),
-    text,
-    disable_web_page_preview: true,
-    ...(keyboard.length ? { reply_markup: { inline_keyboard: keyboard } } : {}),
-  });
+type Msg = { text: string; keyboard: Keyboard; html?: boolean };
+
+const payload = ({ text, keyboard, html }: Msg) => ({
+  chat_id: Number(env('TELEGRAM_CHAT_ID')),
+  text,
+  disable_web_page_preview: true,
+  ...(html ? { parse_mode: 'HTML' } : {}),
+  reply_markup: { inline_keyboard: keyboard },
+});
+const send = (msg: Msg) => tg('sendMessage', payload(msg));
+/** Radar pages and cards replace the same message instead of adding new ones. */
+const edit = (messageId: number, msg: Msg) => tg('editMessageText', { ...payload(msg), message_id: messageId });
+
+async function loadRadar(db: ReturnType<typeof serviceClient>, owner: string, now: Date) {
+  const { data, error } = await db.rpc('bot_radar', { p_user: owner, p_limit: RADAR_FETCH });
+  if (error) throw error;
+  return rankRadar(data ?? [], now);
+}
 
 function toBotTrack(row: Record<string, unknown>): BotTrack {
   return {
@@ -92,28 +86,29 @@ Deno.serve(async (req) => {
   try {
     if (action.kind === 'command') {
       if (action.name === 'radar') {
-        const { data, error } = await db.rpc('bot_radar', { p_user: owner, p_limit: RADAR_FETCH });
-        if (error) throw error;
-        const ranked = rankRadar(data ?? [], now);
-        if (!ranked.length) {
-          await send('Radar пуст. Новое появится после утреннего скана.');
-        } else {
-          for (const part of chunks(tierListMessage(ranked, now))) await send(part);
-          for (const card of radarCards(ranked, now)) await send(card.text, card.keyboard);
-        }
+        await send({ ...radarPage(await loadRadar(db, owner, now), 0, now), html: true });
       } else if (action.name === 'status') {
         const { data, error } = await db.rpc('bot_tracks', { p_user: owner });
         if (error) throw error;
-        const msg = statusMessage((data ?? []).map(toBotTrack), now);
-        await send(msg.text, msg.keyboard);
+        await send(statusMessage((data ?? []).map(toBotTrack), now));
       } else {
-        await send(HELP);
+        await send({ text: HELP, keyboard: [] });
       }
       return json(ok({ handled: action.name }));
     }
 
     let answer = '';
-    if (action.op === 'in' || action.op === 'skip') {
+    if (action.op === 'pg') {
+      await edit(action.messageId, { ...radarPage(await loadRadar(db, owner, now), action.page, now), html: true });
+    } else if (action.op === 'op') {
+      const ranked = await loadRadar(db, owner, now);
+      const found = ranked.find((r) => r.item.id === action.id);
+      if (found) await edit(action.messageId, { ...radarDetail(found, action.page, now), html: true });
+      else {
+        answer = 'Этой находки уже нет в Radar.';
+        await edit(action.messageId, { ...radarPage(ranked, action.page, now), html: true });
+      }
+    } else if (action.op === 'in' || action.op === 'skip') {
       const status = action.op === 'in' ? 'in_progress' : 'skip';
       const { error } = await db.from('tracks').upsert(
         { user_id: owner, opportunity_id: action.id, status, updated_at: now.toISOString() },
@@ -121,14 +116,13 @@ Deno.serve(async (req) => {
       );
       if (error) throw error;
       answer = action.op === 'in' ? 'На табло. Шаги появятся после проверки проекта.' : 'Скипнуто.';
-      await tg('editMessageReplyMarkup', { chat_id: Number(env('TELEGRAM_CHAT_ID')), message_id: action.messageId, reply_markup: { inline_keyboard: [] } });
+      await edit(action.messageId, { ...radarPage(await loadRadar(db, owner, now), action.page, now), html: true });
     } else if (action.op === 'steps') {
       const { data, error } = await db.rpc('bot_tracks', { p_user: owner });
       if (error) throw error;
       const row = (data ?? []).find((r: { id: string }) => r.id === action.id);
       if (row) {
-        const msg = stepsMessage(toBotTrack(row));
-        await send(msg.text, msg.keyboard);
+        await send(stepsMessage(toBotTrack(row)));
       } else {
         answer = 'Этот трек уже не активен.';
       }
