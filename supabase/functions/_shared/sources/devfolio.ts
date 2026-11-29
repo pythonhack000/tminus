@@ -8,6 +8,8 @@ type DevfolioHit = {
     name: string;
     slug: string;
     tagline?: string | null;
+    participants_count?: number | null;
+    themes?: { name?: string }[] | null;
     is_online?: boolean;
     private?: boolean;
     country?: string | null;
@@ -35,6 +37,8 @@ export function parseDevfolio(body: { hits?: { hits?: DevfolioHit[] } }, now: Da
       starts_at: h.starts_at ?? null,
       ends_at: h.ends_at ?? null,
       prize_usd: null,
+      participants: typeof h.participants_count === 'number' ? h.participants_count : null,
+      themes: (h.themes ?? []).map((t) => t.name ?? '').filter(Boolean),
       source: 'devfolio',
     }];
   });

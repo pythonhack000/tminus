@@ -5,8 +5,8 @@ import { makeOpp, NOW } from '../test/fixtures';
 import { Radar } from './Radar';
 
 const items = [
-  makeOpp('a', { apply_deadline: '2026-12-02T00:00:00Z' }),
-  makeOpp('b', { apply_deadline: '2026-12-10T00:00:00Z' }),
+  makeOpp('a', { apply_deadline: '2026-12-10T00:00:00Z' }),
+  makeOpp('b', { apply_deadline: '2026-12-20T00:00:00Z' }),
   makeOpp('no', { verdict: 'no', reason: 'citizenship not eligible, open to: US' }),
   makeOpp('taken', { track_status: 'want', track_id: 't1' }),
   makeOpp('shut', { status: 'closed', apply_deadline: null }),
@@ -81,5 +81,29 @@ describe('Radar', () => {
   it('says when the radar is clear', () => {
     render(<Radar items={[]} now={NOW} onSetStatus={() => {}} />);
     expect(screen.getByText('Radar is clear. New finds land here after each scan.')).toBeInTheDocument();
+  });
+});
+
+describe('Radar tier list', () => {
+  it('puts the best tier first and shows why, with entrants, themes and requirements', () => {
+    render(
+      <Radar
+        items={[
+          makeOpp('plain', { apply_deadline: '2026-12-02T00:00:00Z' }),
+          makeOpp('gold', {
+            apply_deadline: '2026-12-20T00:00:00Z', prize_usd: 60000, participants: 1000, verdict: 'yes',
+            themes: ['Machine Learning/AI'], requirements: { citizenships_excluded: ['IR'] },
+          }),
+        ]}
+        now={NOW}
+        onSetStatus={() => {}}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Launch gold' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Tier S')).toBeInTheDocument();
+    expect(screen.getByText('$60k prize, $60 per entrant, eligibility confirmed, your stack: Machine Learning/AI')).toBeInTheDocument();
+    expect(screen.getByText('1k')).toBeInTheDocument();
+    expect(screen.getByText('Machine Learning/AI')).toBeInTheDocument();
+    expect(screen.getByText('Not open to: IR')).toBeInTheDocument();
   });
 });

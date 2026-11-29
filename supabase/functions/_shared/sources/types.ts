@@ -11,6 +11,8 @@ export type ScannedItem = {
   starts_at: string | null;
   ends_at: string | null;
   prize_usd: number | null;
+  participants: number | null;
+  themes: string[];
   source: string;
 };
 

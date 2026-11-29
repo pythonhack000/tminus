@@ -4,7 +4,7 @@ import type { ScannedItem } from './sources/types';
 
 const item = (url: string, extra: Partial<ScannedItem> = {}): ScannedItem => ({
   kind: 'hackathon', title: 'Hack', url, org: null, summary: null, location_country: null, mode: 'online',
-  apply_deadline: '2026-12-20T00:00:00Z', starts_at: null, ends_at: null, prize_usd: null, source: 'devpost', ...extra,
+  apply_deadline: '2026-12-20T00:00:00Z', starts_at: null, ends_at: null, prize_usd: null, participants: null, themes: [], source: 'devpost', ...extra,
 });
 
 describe('prepareItems', () => {

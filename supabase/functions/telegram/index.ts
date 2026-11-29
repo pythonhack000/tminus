@@ -1,9 +1,26 @@
-import { parseUpdate, radarCards, statusMessage, stepsMessage, type BotTrack, type Keyboard } from '../_shared/bot.ts';
+import { parseUpdate, radarCards, rankRadar, statusMessage, stepsMessage, tierListMessage, type BotTrack, type Keyboard } from '../_shared/bot.ts';
 import { env, json, safeEqualHeader, serviceClient } from '../_shared/http.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 
 const API = () => `https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}`;
-const HELP = 'T-minus\n/radar — новые находки с кнопками\n/status — что сделано и что осталось по каждому проекту';
+const HELP = 'T-minus\n/radar — тир-лист всех находок и 5 лучших с кнопками\n/status — что сделано и что осталось по каждому проекту';
+const RADAR_FETCH = 200;
+const TELEGRAM_LIMIT = 4000;
+
+/** Split long text on line breaks so each part fits one Telegram message. */
+function chunks(text: string, limit = TELEGRAM_LIMIT): string[] {
+  const parts: string[] = [];
+  let current = '';
+  for (const line of text.split('\n')) {
+    if (current && current.length + line.length + 1 > limit) {
+      parts.push(current);
+      current = '';
+    }
+    current = current ? `${current}\n${line}` : line;
+  }
+  if (current) parts.push(current);
+  return parts;
+}
 
 async function tg(method: string, body: Record<string, unknown>): Promise<void> {
   const res = await fetch(`${API()}/${method}`, {
@@ -69,11 +86,15 @@ Deno.serve(async (req) => {
   try {
     if (action.kind === 'command') {
       if (action.name === 'radar') {
-        const { data, error } = await db.rpc('bot_radar', { p_user: owner, p_limit: 5 });
+        const { data, error } = await db.rpc('bot_radar', { p_user: owner, p_limit: RADAR_FETCH });
         if (error) throw error;
-        const cards = radarCards(data ?? [], now);
-        if (!cards.length) await send('Radar пуст. Новое появится после утреннего скана.');
-        for (const card of cards) await send(card.text, card.keyboard);
+        const ranked = rankRadar(data ?? [], now);
+        if (!ranked.length) {
+          await send('Radar пуст. Новое появится после утреннего скана.');
+        } else {
+          for (const part of chunks(tierListMessage(ranked, now))) await send(part);
+          for (const card of radarCards(ranked, now)) await send(card.text, card.keyboard);
+        }
       } else if (action.name === 'status') {
         const { data, error } = await db.rpc('bot_tracks', { p_user: owner });
         if (error) throw error;

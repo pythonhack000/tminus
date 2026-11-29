@@ -49,6 +49,8 @@ describe('parseDevpost', () => {
       prize_usd: 100000,
       apply_deadline: '2026-12-04T05:00:00.000Z',
       source: 'devpost',
+      participants: 20288,
+      themes: ['Beginner Friendly', 'Machine Learning/AI', 'Open Ended'],
     });
   });
 
@@ -79,6 +81,7 @@ describe('parseDevfolio', () => {
   it('uses the exact registration deadline and the hackathon subdomain', () => {
     expect(items[0]).toMatchObject({ kind: 'hackathon', source: 'devfolio', apply_deadline: '2026-12-08T18:29:00+00:00' });
     expect(items[0].url).toMatch(/^https:\/\/[a-z0-9-]+\.devfolio\.co$/);
+    expect(typeof items[0].participants === 'number' || items[0].participants === null).toBe(true);
     for (const item of items) expect(opportunityInput.safeParse(item).success).toBe(true);
   });
 });

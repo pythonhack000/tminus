@@ -16,6 +16,7 @@ type DevpostHackathon = {
   invite_only?: boolean;
   prize_amount?: string;
   themes?: { name: string }[];
+  registrations_count?: number;
 };
 
 /** "Oct 30 - Dec 04, 2026" | "Nov 11 - 30, 2026" | "Nov 11, 2026 - Jan 11, 2027" -> ISO of the end date. */
@@ -57,19 +58,21 @@ export function parseDevpost(body: { hackathons?: DevpostHackathon[] }, now: Dat
     if (h.open_state && !['open', 'upcoming'].includes(h.open_state)) return [];
     const deadline = h.submission_period_dates ? devpostEndDate(h.submission_period_dates) : null;
     if (deadline && Date.parse(deadline) + 24 * 3600 * 1000 < now.getTime()) return [];
-    const themes = (h.themes ?? []).map((t) => t.name).join(', ');
+    const themes = (h.themes ?? []).map((t) => t.name);
     return [{
       kind: 'hackathon' as const,
       title: h.title.trim(),
       url: h.url,
       org: h.organization_name ?? null,
-      summary: `${themes ? `${themes}. ` : ''}Devpost lists the deadline date only (${h.submission_period_dates}); check the exact time on the page.`,
+      summary: `Devpost lists the deadline date only (${h.submission_period_dates}); check the exact time on the page.`,
       location_country: null,
       mode: 'online' as const,
       apply_deadline: deadline,
       starts_at: null,
       ends_at: null,
       prize_usd: parsePrize(h.prize_amount),
+      participants: typeof h.registrations_count === 'number' ? h.registrations_count : null,
+      themes,
       source: 'devpost',
     }];
   });

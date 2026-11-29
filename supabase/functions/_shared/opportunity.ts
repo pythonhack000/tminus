@@ -47,6 +47,8 @@ export const opportunityInput = z
     funding: z.enum(['fully_funded', 'partial', 'free', 'paid']).nullish(),
     cost_estimate_usd: z.number().nonnegative().nullish(),
     prize_usd: z.number().nonnegative().nullish(),
+    participants: z.number().int().nonnegative().nullish(),
+    themes: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
     requirements: requirementsInput.optional(),
     source: z.string().max(100).nullish(),
     status: z.enum(['open', 'closed', 'unknown']).optional(),

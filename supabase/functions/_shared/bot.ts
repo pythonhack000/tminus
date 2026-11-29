@@ -1,4 +1,5 @@
-import { tMinus } from './time.ts';
+import { reasonLabel, requirementLines, tierOf, type Tier } from './tier.ts';
+import { formatDushanbe, tMinus } from './time.ts';
 
 export const RADAR_PAGE = 5;
 const LEFT_PREVIEW = 3;
@@ -43,23 +44,77 @@ function left(deadline: string | null, now: Date): string {
   return t.days > 0 ? `${t.days}д ${t.hours}ч` : `${t.hours}ч ${t.minutes}м`;
 }
 
-type RadarItem = {
-  id: string; title: string; url: string; apply_deadline: string | null; prize_usd: number | null;
-  verdict: string | null; reason: string | null;
+export type RadarItem = {
+  id: string; kind: string; title: string; url: string; summary: string | null; apply_deadline: string | null;
+  prize_usd: number | null; funding: string | null; participants: number | null; themes: string[] | null;
+  requirements: Record<string, unknown> | null; verdict: string | null; reason: string | null;
 };
+export type Ranked = { item: RadarItem; tier: ReturnType<typeof tierOf> };
 
-export function radarCards(items: RadarItem[], now: Date): { text: string; keyboard: Keyboard }[] {
-  return items.slice(0, RADAR_PAGE).map((o) => ({
-    text: [
-      o.title,
-      `Осталось: ${left(o.apply_deadline, now)}${o.prize_usd ? `, приз $${Math.round(o.prize_usd).toLocaleString('en-US')}` : ''}`,
-      `Допуск: ${o.verdict ?? 'maybe'}, ${o.reason ?? 'не проверено'}`,
-    ].join('\n'),
-    keyboard: [
-      [{ text: 'Участвую', callback_data: `in:${o.id}` }, { text: 'Скип', callback_data: `skip:${o.id}` }],
-      [{ text: 'Открыть', url: o.url }],
-    ],
-  }));
+const TIER_ORDER: Record<Tier, number> = { S: 0, A: 1, B: 2, C: 3 };
+const KIND_RU: Record<string, string> = {
+  hackathon: 'Хакатон', job: 'Работа', internship: 'Стажировка', summer_school: 'Летняя школа',
+  fellowship: 'Стипендия', conference: 'Конференция', course: 'Курс', other: 'Возможность',
+};
+const FUNDING_RU: Record<string, string> = { fully_funded: 'всё оплачено', partial: 'частично оплачено', free: 'бесплатно', paid: 'платно' };
+const k = (n: number) => (n >= 1000 ? `${Math.round(n / 100) / 10}k`.replace('.0k', 'k') : String(n));
+
+function finds(n: number): string {
+  const last = n % 10;
+  const lastTwo = n % 100;
+  if (last === 1 && lastTwo !== 11) return `${n} находка`;
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return `${n} находки`;
+  return `${n} находок`;
+}
+
+/** Best tier first; inside a tier the nearest deadline first, undated last. */
+export function rankRadar(items: RadarItem[], now: Date): Ranked[] {
+  const due = (r: Ranked) => (r.item.apply_deadline ? Date.parse(r.item.apply_deadline) : Number.MAX_SAFE_INTEGER);
+  return items
+    .map((item) => ({ item, tier: tierOf(item, now) }))
+    .sort((a, b) => TIER_ORDER[a.tier.tier] - TIER_ORDER[b.tier.tier] || due(a) - due(b));
+}
+
+/** The whole Radar in one message: one line per find, grouped by tier. */
+export function tierListMessage(ranked: Ranked[], now: Date): string {
+  const groups = (['S', 'A', 'B', 'C'] as Tier[])
+    .map((tier) => {
+      const rows = ranked
+        .filter((r) => r.tier.tier === tier)
+        .map(({ item: o }) => {
+          const facts = [o.prize_usd ? `$${k(o.prize_usd)}` : null, o.participants ? `${k(o.participants)} участников` : null, left(o.apply_deadline, now)];
+          return `${o.title}: ${facts.filter(Boolean).join(', ')}`;
+        });
+      return rows.length ? `${tier}\n${rows.join('\n')}` : null;
+    })
+    .filter(Boolean);
+  return [`Тир-лист Radar, ${finds(ranked.length)}`, ...groups].join('\n\n');
+}
+
+export function radarCards(ranked: Ranked[], now: Date): { text: string; keyboard: Keyboard }[] {
+  return ranked.slice(0, RADAR_PAGE).map(({ item: o, tier }) => {
+    const about = [o.summary, o.themes?.length ? `Темы: ${o.themes.join(', ')}` : null].filter(Boolean).join(' ');
+    const funding = o.funding ? FUNDING_RU[o.funding] : null;
+    const why = tier.reasons.map((r) => reasonLabel(r, 'ru')).join(', ');
+    return {
+      text: [
+        `${tier.tier}  ${o.title}`,
+        KIND_RU[o.kind] ?? 'Возможность',
+        about ? `О чём: ${about}` : null,
+        o.prize_usd ? `Приз: $${k(o.prize_usd)}` : null,
+        funding ? `Оплата: ${funding}` : null,
+        o.participants ? `Участников: ${k(o.participants)}` : null,
+        o.apply_deadline ? `Дедлайн: ${formatDushanbe(o.apply_deadline)}, осталось ${left(o.apply_deadline, now)}` : 'Дедлайн: без даты',
+        `Требования: ${requirementLines(o.requirements, 'ru').join('; ')}`,
+        `Допуск: ${o.verdict ?? 'maybe'}, ${o.reason ?? 'не проверено'}`,
+        `Почему ${tier.tier}: ${why || 'мало данных'}`,
+      ].filter(Boolean).join('\n'),
+      keyboard: [
+        [{ text: 'Участвую', callback_data: `in:${o.id}` }, { text: 'Скип', callback_data: `skip:${o.id}` }],
+        [{ text: 'Открыть', url: o.url }],
+      ],
+    };
+  });
 }
 
 export type BotTrack = {
