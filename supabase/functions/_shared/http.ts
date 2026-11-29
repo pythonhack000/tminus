@@ -22,3 +22,8 @@ export function checkKey(req: Request, header: string, secretName: string): Resp
   const given = req.headers.get(header) ?? '';
   return safeEqual(given, env(secretName)) ? null : json(fail('unauthorized'), 401);
 }
+
+/** True when the header equals the named secret (constant-time). */
+export function safeEqualHeader(req: Request, header: string, secretName: string): boolean {
+  return safeEqual(req.headers.get(header) ?? '', env(secretName));
+}

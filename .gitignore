@@ -12,3 +12,4 @@ supabase/.cron-key
 tsconfig.tsbuildinfo
 supabase/.owner-id
 .scout
+supabase/.webhook-secret

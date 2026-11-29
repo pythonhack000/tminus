@@ -22,7 +22,7 @@ export function useMyOpportunities(filter: OppFilter = {}) {
 export function useMilestones() {
   return useQuery({
     queryKey: KEYS.milestones,
-    queryFn: () => unwrap<Milestone[]>(supabase.from('milestones').select('id, track_id, title, due_at, done_at, sort').order('sort')),
+    queryFn: () => unwrap<Milestone[]>(supabase.from('milestones').select('id, track_id, title, due_at, done_at, sort, evidence, source').order('sort')),
   });
 }
 

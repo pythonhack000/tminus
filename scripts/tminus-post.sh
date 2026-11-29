@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # POSTs a JSON file to a T-minus edge function using the key stored in supabase/.ingest-key.
-# Usage: scripts/tminus-post.sh ingest|ingest-track|notify path/to/body.json
+# Usage: scripts/tminus-post.sh ingest|ingest-track|notify|progress path/to/body.json
 # Used by the local "T-minus scout" scheduled task; the key is read here and never printed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-ENDPOINT="${1:?endpoint: ingest | ingest-track | notify}"
+ENDPOINT="${1:?endpoint: ingest | ingest-track | notify | progress}"
 BODY="${2:?path to a JSON body}"
-case "$ENDPOINT" in ingest|ingest-track|notify) ;; *) echo "unknown endpoint: $ENDPOINT" >&2; exit 2 ;; esac
+case "$ENDPOINT" in ingest|ingest-track|notify|progress) ;; *) echo "unknown endpoint: $ENDPOINT" >&2; exit 2 ;; esac
 [ -f "$BODY" ] || { echo "no such file: $BODY" >&2; exit 2; }
 python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$BODY" || { echo "invalid JSON in $BODY" >&2; exit 2; }
 

@@ -1,0 +1,128 @@
+import { parseUpdate, radarCards, statusMessage, stepsMessage, type BotTrack, type Keyboard } from '../_shared/bot.ts';
+import { env, json, safeEqualHeader, serviceClient } from '../_shared/http.ts';
+import { fail, ok } from '../_shared/opportunity.ts';
+
+const API = () => `https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}`;
+const HELP = 'T-minus\n/radar — новые находки с кнопками\n/status — что сделано и что осталось по каждому проекту';
+
+async function tg(method: string, body: Record<string, unknown>): Promise<void> {
+  const res = await fetch(`${API()}/${method}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) console.error(`telegram ${method} ${res.status}: ${await res.text()}`);
+}
+
+const send = (text: string, keyboard: Keyboard = []) =>
+  tg('sendMessage', {
+    chat_id: Number(env('TELEGRAM_CHAT_ID')),
+    text,
+    disable_web_page_preview: true,
+    ...(keyboard.length ? { reply_markup: { inline_keyboard: keyboard } } : {}),
+  });
+
+function toBotTrack(row: Record<string, unknown>): BotTrack {
+  return {
+    id: row.id as string,
+    title: row.title as string,
+    status: row.status as string,
+    apply_deadline: row.apply_deadline as string | null,
+    checked_at: row.checked_at as string | null,
+    milestones: (row.milestones as BotTrack['milestones']) ?? [],
+  };
+}
+
+/** One-time setup, called with the cron key: point the bot at this function and publish its commands. */
+async function setup(): Promise<Response> {
+  const url = `${env('SUPABASE_URL')}/functions/v1/telegram`;
+  const hook = await fetch(`${API()}/setWebhook`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ url, secret_token: env('TELEGRAM_WEBHOOK_SECRET'), allowed_updates: ['message', 'callback_query'] }),
+  }).then((r) => r.json());
+  await tg('setMyCommands', {
+    commands: [
+      { command: 'radar', description: 'Новые находки' },
+      { command: 'status', description: 'Что сделано и что осталось' },
+    ],
+  });
+  return hook.ok ? json(ok({ webhook: url })) : json(fail(`setWebhook failed: ${hook.description}`), 502);
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return json(fail('method not allowed'), 405);
+
+  if (new URL(req.url).searchParams.get('setup') === '1') {
+    return safeEqualHeader(req, 'x-cron-key', 'CRON_KEY') ? setup() : json(fail('unauthorized'), 401);
+  }
+  // Telegram signs every webhook call with the secret given at setup.
+  if (!safeEqualHeader(req, 'x-telegram-bot-api-secret-token', 'TELEGRAM_WEBHOOK_SECRET')) return json(fail('unauthorized'), 401);
+
+  const action = parseUpdate(await req.json().catch(() => ({})), Number(env('TELEGRAM_CHAT_ID')));
+  if (action.kind === 'ignore') return json(ok({ ignored: true }));
+
+  const db = serviceClient();
+  const owner = env('OWNER_USER_ID');
+  const now = new Date();
+
+  try {
+    if (action.kind === 'command') {
+      if (action.name === 'radar') {
+        const { data, error } = await db.rpc('bot_radar', { p_user: owner, p_limit: 5 });
+        if (error) throw error;
+        const cards = radarCards(data ?? [], now);
+        if (!cards.length) await send('Radar пуст. Новое появится после утреннего скана.');
+        for (const card of cards) await send(card.text, card.keyboard);
+      } else if (action.name === 'status') {
+        const { data, error } = await db.rpc('bot_tracks', { p_user: owner });
+        if (error) throw error;
+        const msg = statusMessage((data ?? []).map(toBotTrack), now);
+        await send(msg.text, msg.keyboard);
+      } else {
+        await send(HELP);
+      }
+      return json(ok({ handled: action.name }));
+    }
+
+    let answer = '';
+    if (action.op === 'in' || action.op === 'skip') {
+      const status = action.op === 'in' ? 'in_progress' : 'skip';
+      const { error } = await db.from('tracks').upsert(
+        { user_id: owner, opportunity_id: action.id, status, updated_at: now.toISOString() },
+        { onConflict: 'user_id,opportunity_id' },
+      );
+      if (error) throw error;
+      answer = action.op === 'in' ? 'На табло. Шаги появятся после проверки проекта.' : 'Скипнуто.';
+      await tg('editMessageReplyMarkup', { chat_id: Number(env('TELEGRAM_CHAT_ID')), message_id: action.messageId, reply_markup: { inline_keyboard: [] } });
+    } else if (action.op === 'steps') {
+      const { data, error } = await db.rpc('bot_tracks', { p_user: owner });
+      if (error) throw error;
+      const row = (data ?? []).find((r: { id: string }) => r.id === action.id);
+      if (row) {
+        const msg = stepsMessage(toBotTrack(row));
+        await send(msg.text, msg.keyboard);
+      } else {
+        answer = 'Этот трек уже не активен.';
+      }
+    } else if (action.op === 'tick') {
+      const { data, error } = await db
+        .from('milestones')
+        .update({ done_at: now.toISOString(), source: 'manual' })
+        .eq('id', action.id)
+        .eq('user_id', owner)
+        .select('title')
+        .single();
+      if (error) throw error;
+      answer = `Готово: ${data.title}`;
+    }
+    await tg('answerCallbackQuery', { callback_query_id: action.callbackId, text: answer || undefined });
+    return json(ok({ handled: action.op }));
+  } catch (e) {
+    const message = e instanceof Error ? e.message : JSON.stringify(e);
+    console.error('telegram: handler failed', message);
+    if (action.kind === 'callback') await tg('answerCallbackQuery', { callback_query_id: action.callbackId, text: 'Не вышло, попробуй ещё раз.' });
+    // 200 so Telegram does not retry the same update forever.
+    return json(ok({ error: message }));
+  }
+});

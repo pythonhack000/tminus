@@ -55,4 +55,23 @@ describe('OpportunityView', () => {
     render(<OpportunityView item={makeOpp('x', { track_status: 'in_progress', track_id: 't' })} milestones={[]} now={NOW} onSaveOverride={() => {}} onToggleMilestone={() => {}} />);
     expect(screen.queryByText('Can I enter')).not.toBeInTheDocument();
   });
+
+  it('shows each step with its evidence and the linked project folder', () => {
+    render(
+      <OpportunityView
+        item={makeOpp('x', { track_status: 'in_progress', track_id: 't', project_path: '/Users/bekha/Projects/kiroween-2026', checked_at: '2026-11-29T06:00:00Z' })}
+        milestones={[
+          { id: 'm1', track_id: 't', title: 'Demo video', due_at: null, done_at: '2026-11-29T06:00:00Z', sort: 0, evidence: 'media/demo.mp4, 2:41', source: 'check' },
+          { id: 'm2', track_id: 't', title: 'Blog post', due_at: null, done_at: null, sort: 1, evidence: 'no draft found', source: 'check' },
+        ]}
+        now={NOW}
+        onSaveOverride={() => {}}
+        onToggleMilestone={() => {}}
+      />,
+    );
+    expect(screen.getByText('media/demo.mp4, 2:41')).toBeInTheDocument();
+    expect(screen.getByText('no draft found')).toBeInTheDocument();
+    expect(screen.getByText(/kiroween-2026/)).toBeInTheDocument();
+    expect(screen.getByText(/checked 29 NOV 11:00/)).toBeInTheDocument();
+  });
 });

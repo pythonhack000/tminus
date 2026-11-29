@@ -63,10 +63,23 @@ export function OpportunityView({ item, milestones, now, onSaveOverride, onToggl
         {item.summary && <div><dt>About</dt><dd>{item.summary}</dd></div>}
         <div><dt>Rules</dt><dd><a href={item.url} target="_blank" rel="noopener noreferrer">{new URL(item.url).host}</a></dd></div>
       </dl>
+      {item.project_path && (
+        <p className="opp__project">
+          Project <code>{item.project_path.replace(/^\/Users\/[^/]+/, '~')}</code>
+          {item.checked_at && <span>, checked {formatDushanbe(item.checked_at)}</span>}
+        </p>
+      )}
       {milestones.length > 0 && (
         <section aria-label="Milestones" className="opp__milestones">
           <MilestoneLine milestones={milestones} onToggle={onToggleMilestone} />
-          <ul>{milestones.map((m) => <li key={m.id} data-done={Boolean(m.done_at)}>{m.title}{m.due_at && `, ${formatDushanbe(m.due_at)}`}</li>)}</ul>
+          <ol className="steps">
+            {milestones.map((m) => (
+              <li key={m.id} data-done={Boolean(m.done_at)}>
+                <span className="steps__title">{m.title}{m.due_at && `, ${formatDushanbe(m.due_at)}`}</span>
+                {m.evidence && <span className="steps__evidence">{m.evidence}</span>}
+              </li>
+            ))}
+          </ol>
         </section>
       )}
       <p className="opp__later">Application drafts arrive in the next version.</p>

@@ -168,8 +168,14 @@ kbd { font-family: var(--font-num); font-size: 0.7rem; opacity: 0.6; }
 .opp__edit label { display: grid; gap: 0.35rem; color: var(--dim); }
 .opp__edit input { background: var(--flap); border: 1px solid var(--line); border-radius: 6px; padding: 0.7rem; color: var(--ink); font: inherit; }
 .opp__editActions { display: flex; gap: 0.75rem; }
-.opp__milestones ul { padding-left: 1.2rem; color: var(--dim); }
-.opp__milestones li[data-done='true'] { text-decoration: line-through; }
+.opp__project { color: var(--dim); margin-top: 1.5rem; }
+.opp__project code { font-family: var(--font-num); font-size: var(--t-sm); color: var(--ink); }
+.steps { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 0.75rem; }
+.steps li { display: grid; gap: 0.15rem; padding-left: 1.4rem; position: relative; }
+.steps li::before { content: ''; position: absolute; left: 0; top: 0.45rem; width: 0.6rem; height: 0.6rem; border: 1px solid var(--dim); border-radius: 2px; }
+.steps li[data-done='true']::before { background: var(--ink); border-color: var(--ink); }
+.steps li[data-done='true'] .steps__title { color: var(--dim); }
+.steps__evidence { font-family: var(--font-num); font-size: var(--t-sm); color: var(--dim); }
 .opp__later { color: var(--dim); font-size: var(--t-sm); margin-top: 2rem; }
 
 /* ---------- Sign in ---------- */

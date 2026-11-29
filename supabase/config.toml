@@ -434,3 +434,9 @@ verify_jwt = false
 
 [functions.notify]
 verify_jwt = false
+
+[functions.telegram]
+verify_jwt = false
+
+[functions.progress]
+verify_jwt = false

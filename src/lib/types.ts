@@ -24,9 +24,20 @@ export type MyOpportunity = {
   reason: string | null;
   track_id: string | null;
   track_status: TrackStatus;
+  project_path?: string | null;
+  checked_at?: string | null;
 };
 
-export type Milestone = { id: string; track_id: string; title: string; due_at: string | null; done_at: string | null; sort: number };
+export type Milestone = {
+  id: string;
+  track_id: string;
+  title: string;
+  due_at: string | null;
+  done_at: string | null;
+  sort: number;
+  evidence?: string | null;
+  source?: 'manual' | 'rules' | 'check';
+};
 
 export type OppFilter = { kinds?: OppKind[]; showIneligible?: boolean };
 
