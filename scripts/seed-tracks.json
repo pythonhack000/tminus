@@ -1,0 +1,29 @@
+[
+  {
+    "opportunity": { "kind": "hackathon", "title": "Kiroween 2026", "org": "Kiro", "url": "https://kiroween.devpost.com", "mode": "online", "apply_deadline": "2026-12-05T03:00:00+05:00", "prize_usd": 30000, "source": "seed" },
+    "status": "in_progress",
+    "milestones": [
+      { "title": "Page 100: hooks, property tests, custom agent", "due_at": "2026-12-03T23:00:00+05:00" },
+      { "title": "Answering Machine MVP", "due_at": "2026-12-04T18:00:00+05:00" },
+      { "title": "Demo videos for both entries", "due_at": "2026-12-04T23:00:00+05:00" },
+      { "title": "Blog posts on dev.to", "due_at": "2026-12-05T01:00:00+05:00" },
+      { "title": "Social post #KiroweenHackathon26", "due_at": "2026-12-05T02:00:00+05:00" },
+      { "title": "Devpost submission for both", "due_at": "2026-12-05T03:00:00+05:00" }
+    ]
+  },
+  {
+    "opportunity": { "kind": "hackathon", "title": "Cloud9 x JetBrains", "org": "Cloud9, JetBrains", "url": "https://cloud9-jetbrains.devpost.com", "mode": "online", "apply_deadline": "2027-01-13T00:00:00+05:00", "source": "seed" },
+    "status": "want",
+    "milestones": [
+      { "title": "Rules audit and plan", "due_at": "2026-12-07T00:00:00+05:00" },
+      { "title": "Clutch or Choke playable", "due_at": "2026-12-25T00:00:00+05:00" },
+      { "title": "Solo aim arcade playable", "due_at": "2027-01-05T00:00:00+05:00" },
+      { "title": "Video and submission", "due_at": "2027-01-12T00:00:00+05:00" }
+    ]
+  },
+  {
+    "opportunity": { "kind": "hackathon", "title": "Codegeist 2026", "org": "Atlassian", "url": "https://codegeist2026.devpost.com", "mode": "online", "apply_deadline": "2026-12-23T01:00:00+05:00", "prize_usd": 15000, "source": "seed" },
+    "status": "submitted",
+    "milestones": []
+  }
+]

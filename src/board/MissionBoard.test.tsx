@@ -31,6 +31,13 @@ describe('MissionBoard', () => {
     expect(screen.getByText('Launch cool').closest('[data-urgent]')).toHaveAttribute('data-urgent', 'false');
   });
 
+  it('keeps submitted launches quiet even when the deadline is near', () => {
+    renderBoard([opp('sent', { track_status: 'submitted', apply_deadline: '2026-12-01T00:00:00Z' })]);
+    const row = screen.getByText('Launch sent').closest('li')!;
+    expect(row).toHaveAttribute('data-urgent', 'false');
+    expect(row).toHaveAttribute('data-waiting', 'true');
+  });
+
   it('puts closed launches in the collapsed past group', () => {
     renderBoard([opp('old', { apply_deadline: '2026-11-01T00:00:00Z' })]);
     const past = screen.getByText('Past').closest('details')!;

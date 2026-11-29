@@ -72,6 +72,11 @@ describe('Radar', () => {
     expect(screen.getByRole('timer')).toBeInTheDocument();
   });
 
+  it('marks a find under 72 hours as urgent', () => {
+    render(<Radar items={[makeOpp('hot', { apply_deadline: '2026-12-01T00:00:00Z' })]} now={NOW} onSetStatus={() => {}} />);
+    expect(screen.getByRole('article')).toHaveAttribute('data-urgent', 'true');
+  });
+
   it('says when the radar is clear', () => {
     render(<Radar items={[]} now={NOW} onSetStatus={() => {}} />);
     expect(screen.getByText('Radar is clear. New finds land here after each scan.')).toBeInTheDocument();

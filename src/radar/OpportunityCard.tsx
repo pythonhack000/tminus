@@ -1,5 +1,5 @@
 import { TMinusClock } from '../board/TMinusClock';
-import { formatDushanbe } from '../lib/countdown';
+import { formatDushanbe, tMinus } from '../lib/countdown';
 import type { MyOpportunity } from '../lib/types';
 import { moneyLine } from './money';
 
@@ -12,7 +12,7 @@ export function OpportunityCard({ item, now }: { item: MyOpportunity; now?: Date
   const money = moneyLine(item);
   const where = [item.mode === 'online' ? 'Online' : item.location_country, item.org].filter(Boolean).join(', ');
   return (
-    <article className="find" data-verdict={item.verdict ?? 'maybe'}>
+    <article className="find" data-verdict={item.verdict ?? 'maybe'} data-urgent={tMinus(item.apply_deadline, now ?? new Date()).urgent}>
       <p className="find__kind">
         {KIND[item.kind]}
         {where && <span>, {where}</span>}

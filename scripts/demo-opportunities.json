@@ -1,0 +1,7 @@
+{ "items": [
+  { "kind": "internship", "title": "Demo: backend internship, Russia only", "org": "Demo Co", "url": "https://demo.local/ru-intern", "location_country": "Russia", "mode": "onsite", "apply_deadline": "2026-12-15T23:59:00+03:00", "funding": "free", "requirements": { "citizenships_allowed": ["RU"], "students_only": true }, "source": "demo" },
+  { "kind": "summer_school", "title": "Demo: summer school in Europe", "org": "Demo University", "url": "https://demo.local/summer", "location_country": "Germany", "mode": "onsite", "apply_deadline": "2027-02-01T00:00:00Z", "funding": "fully_funded", "requirements": { "english_cert_required": true }, "summary": "Two weeks on distributed systems, travel and housing covered.", "source": "demo" },
+  { "kind": "fellowship", "title": "Demo: US citizens only fellowship", "url": "https://demo.local/us", "apply_deadline": "2026-12-30T00:00:00Z", "requirements": { "citizenships_allowed": ["US"] }, "source": "demo" },
+  { "kind": "job", "title": "Demo: remote React Native developer", "org": "Demo Startup", "url": "https://demo.local/rn-job", "mode": "online", "apply_deadline": null, "source": "demo", "verdict": "maybe", "reason": "posting does not mention location limits" },
+  { "kind": "hackathon", "title": "Demo: weekend AI hackathon", "url": "https://demo.local/ai-hack", "mode": "online", "apply_deadline": "2026-12-01T09:00:00Z", "prize_usd": 10000, "requirements": { "citizenships_excluded": ["IR"] }, "source": "demo" }
+] }

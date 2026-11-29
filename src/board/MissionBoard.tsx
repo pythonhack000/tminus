@@ -12,7 +12,7 @@ type Props = {
 };
 
 const STATUS_LABEL: Partial<Record<MyOpportunity['track_status'], string>> = {
-  want: 'Picked', drafting: 'Drafting', ready: 'Ready to send', submitted: 'Submitted', in_progress: 'In progress',
+  want: 'Picked', drafting: 'Drafting', ready: 'Ready to send', submitted: 'Submitted, waiting for results', in_progress: 'In progress',
 };
 
 function nextOpen(ms: Milestone[]) {
@@ -22,18 +22,19 @@ function nextOpen(ms: Milestone[]) {
 function Launch({ item, milestones, now, onToggleMilestone }: { item: MyOpportunity } & Omit<Props, 'items'>) {
   const t = tMinus(item.apply_deadline, now ?? new Date());
   const next = nextOpen(milestones);
+  const isWaiting = item.track_status === 'submitted';
   return (
-    <li className="launch" data-urgent={t.urgent}>
+    <li className="launch" data-urgent={t.urgent && !isWaiting} data-waiting={isWaiting}>
       <div className="launch__info">
         <a className="launch__title" href={`#/o/${item.id}`}>{item.title}</a>
         <p className="launch__meta">
           {STATUS_LABEL[item.track_status]}
-          {item.org && <> at {item.org}</>}
+          {item.org && `, ${item.org}`}
         </p>
         {next && <p className="launch__next">Next: {next}</p>}
         <MilestoneLine milestones={milestones} onToggle={onToggleMilestone} />
       </div>
-      <TMinusClock deadline={item.apply_deadline} now={now} />
+      <TMinusClock deadline={item.apply_deadline} now={now} size={isWaiting ? 'sm' : 'lg'} />
     </li>
   );
 }

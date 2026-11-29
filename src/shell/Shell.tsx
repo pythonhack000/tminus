@@ -1,0 +1,84 @@
+import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { MissionBoard } from '../board/MissionBoard';
+import { useMilestones, useMyOpportunities, useSaveOverride, useSetTrackStatus, useToggleMilestone } from '../lib/queries';
+import { supabase } from '../lib/supabase';
+import { OpportunityView } from '../opportunity/OpportunityView';
+import { Radar } from '../radar/Radar';
+import { useTriageKeys } from '../radar/useTriageKeys';
+import { Timeline } from '../timeline/Timeline';
+
+const NAV = [
+  { hash: '#/', label: 'Board', key: '1' },
+  { hash: '#/radar', label: 'Radar', key: '2' },
+  { hash: '#/timeline', label: 'Timeline', key: '3' },
+] as const;
+
+const subscribeHash = (cb: () => void) => {
+  window.addEventListener('hashchange', cb);
+  return () => window.removeEventListener('hashchange', cb);
+};
+const useHash = () => useSyncExternalStore(subscribeHash, () => window.location.hash || '#/');
+
+function State({ children }: { children: ReactNode }) {
+  return <p className="empty" role="status">{children}</p>;
+}
+
+function Screen({ hash }: { hash: string }) {
+  const opps = useMyOpportunities({ showIneligible: true });
+  const milestones = useMilestones();
+  const setStatus = useSetTrackStatus();
+  const toggle = useToggleMilestone();
+  const saveOverride = useSaveOverride();
+
+  if (opps.isPending || milestones.isPending) return <State>Loading the pad.</State>;
+  if (opps.isError || milestones.isError) {
+    return <State>Could not load data: {(opps.error ?? milestones.error)?.message}. Reload to try again.</State>;
+  }
+
+  const items = opps.data;
+  const allMilestones = milestones.data;
+  const onToggle = (id: string, done: boolean) => toggle.mutate({ id, done });
+
+  if (hash.startsWith('#/o/')) {
+    const item = items.find((o) => o.id === hash.slice(4));
+    if (!item) return <State>This opportunity is gone. <a href="#/">Back to board.</a></State>;
+    return (
+      <OpportunityView
+        key={item.id}
+        item={item}
+        milestones={allMilestones.filter((m) => m.track_id === item.track_id)}
+        onSaveOverride={(v) => saveOverride.mutate(v)}
+        onToggleMilestone={onToggle}
+      />
+    );
+  }
+  if (hash === '#/radar') return <Radar items={items} onSetStatus={(v) => setStatus.mutate(v)} />;
+  if (hash === '#/timeline') return <Timeline items={items} />;
+  return <MissionBoard items={items} milestones={allMilestones} onToggleMilestone={onToggle} />;
+}
+
+export function Shell() {
+  const hash = useHash();
+  const keys = useMemo(
+    () => Object.fromEntries(NAV.map((n) => [n.key, () => { window.location.hash = n.hash; }])),
+    [],
+  );
+  useTriageKeys(keys);
+
+  return (
+    <div className="shell">
+      <header className="shell__bar">
+        <a className="shell__mark" href="#/">T-minus</a>
+        <nav aria-label="Main">
+          {NAV.map((n) => (
+            <a key={n.hash} href={n.hash} aria-current={hash === n.hash ? 'page' : undefined}>{n.label}</a>
+          ))}
+        </nav>
+        <button type="button" className="shell__out" onClick={() => supabase.auth.signOut()}>Sign out</button>
+      </header>
+      <main>
+        <Screen hash={hash} />
+      </main>
+    </div>
+  );
+}
