@@ -99,14 +99,14 @@ Deno.serve(async (req) => {
 
     let answer = '';
     if (action.op === 'pg') {
-      await edit(action.messageId, { ...radarPage(await loadRadar(db, owner, now), action.page, now), html: true });
+      await edit(action.messageId, { ...radarPage(await loadRadar(db, owner, now), action.page, now, action.cat), html: true });
     } else if (action.op === 'op') {
       const ranked = await loadRadar(db, owner, now);
       const found = ranked.find((r) => r.item.id === action.id);
-      if (found) await edit(action.messageId, { ...radarDetail(found, action.page, now), html: true });
+      if (found) await edit(action.messageId, { ...radarDetail(found, action.page, now, action.cat), html: true });
       else {
         answer = 'Этой находки уже нет в Radar.';
-        await edit(action.messageId, { ...radarPage(ranked, action.page, now), html: true });
+        await edit(action.messageId, { ...radarPage(ranked, action.page, now, action.cat), html: true });
       }
     } else if (action.op === 'in' || action.op === 'skip') {
       const status = action.op === 'in' ? 'in_progress' : 'skip';
@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
       );
       if (error) throw error;
       answer = action.op === 'in' ? 'На табло. Шаги появятся после проверки проекта.' : 'Скипнуто.';
-      await edit(action.messageId, { ...radarPage(await loadRadar(db, owner, now), action.page, now), html: true });
+      await edit(action.messageId, { ...radarPage(await loadRadar(db, owner, now), action.page, now, action.cat), html: true });
     } else if (action.op === 'steps') {
       const { data, error } = await db.rpc('bot_tracks', { p_user: owner });
       if (error) throw error;

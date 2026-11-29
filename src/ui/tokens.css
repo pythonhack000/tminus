@@ -202,3 +202,8 @@ kbd { font-family: var(--font-num); font-size: 0.7rem; opacity: 0.6; }
 .tier[data-tier='A'] { color: var(--ink); border-color: var(--ink); }
 .find__why { margin: 0.5rem 0 0; color: var(--dim); font-size: var(--t-sm); font-family: var(--font-num); }
 .find__reqs { display: grid; gap: 0.15rem; }
+
+/* ---------- Category chips ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 1rem; }
+.chip { border: 1px solid var(--line); background: transparent; color: var(--dim); border-radius: 999px; padding: 0.35rem 0.8rem; font: inherit; font-size: var(--t-sm); cursor: pointer; min-height: 36px; }
+.chip[aria-pressed='true'] { background: var(--ink); color: var(--void); border-color: var(--ink); }

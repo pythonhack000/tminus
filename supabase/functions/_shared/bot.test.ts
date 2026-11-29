@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseUpdate, radarDetail, radarPage, rankRadar, statusMessage, stepsMessage, type BotTrack } from './bot';
+import { categoryOf, parseUpdate, radarDetail, radarPage, rankRadar, statusMessage, stepsMessage, type BotTrack } from './bot';
 
 const OWNER = 555;
 const NOW = new Date('2026-11-29T12:00:00Z');
@@ -16,11 +16,11 @@ describe('parseUpdate', () => {
   });
 
   it('reads button presses with the page they came from', () => {
-    expect(parseUpdate(cb('in:10000000-0000-0000-0000-000000000001:3'), OWNER)).toEqual({
-      kind: 'callback', op: 'in', id: '10000000-0000-0000-0000-000000000001', page: 3, callbackId: 'cb1', messageId: 7,
+    expect(parseUpdate(cb('in:10000000-0000-0000-0000-000000000001:3:job'), OWNER)).toEqual({
+      kind: 'callback', op: 'in', id: '10000000-0000-0000-0000-000000000001', page: 3, cat: 'job', callbackId: 'cb1', messageId: 7,
     });
-    expect(parseUpdate(cb('pg:2'), OWNER)).toMatchObject({ op: 'pg', id: '2', page: 2 });
-    expect(parseUpdate(cb('tick:m1'), OWNER)).toMatchObject({ op: 'tick', id: 'm1', page: 0 });
+    expect(parseUpdate(cb('pg:2:school'), OWNER)).toMatchObject({ op: 'pg', id: '2', page: 2, cat: 'school' });
+    expect(parseUpdate(cb('tick:m1'), OWNER)).toMatchObject({ op: 'tick', id: 'm1', page: 0, cat: 'all' });
   });
 
   it('ignores everyone except the owner', () => {
@@ -31,6 +31,7 @@ describe('parseUpdate', () => {
   it('ignores malformed button data', () => {
     expect(parseUpdate(cb('drop table'), OWNER)).toEqual({ kind: 'ignore' });
     expect(parseUpdate(cb('pg:-1'), OWNER)).toEqual({ kind: 'ignore' });
+    expect(parseUpdate(cb('pg:0:drop'), OWNER)).toEqual({ kind: 'ignore' });
   });
 });
 
@@ -53,11 +54,19 @@ describe('rankRadar', () => {
   });
 });
 
+describe('categoryOf', () => {
+  it('groups kinds into tabs', () => {
+    expect(['hackathon', 'job', 'internship', 'summer_school', 'course', 'fellowship', 'conference', 'other'].map(categoryOf))
+      .toEqual(['hack', 'job', 'intern', 'school', 'school', 'grant', 'grant', 'grant']);
+  });
+});
+
 describe('radarPage', () => {
   it('shows five numbered finds per page with open buttons and paging', () => {
-    const { text, keyboard } = radarPage(twelve, 0, NOW);
+    const { text, keyboard: withTabs } = radarPage(twelve, 0, NOW);
+    const keyboard = withTabs.slice(2);
     expect(text).toBe([
-      '<b>Radar</b>, 12 находок, стр. 1/3',
+      '<b>Radar: все</b>, 12 находок, стр. 1/3',
       '',
       '<b>1.</b> [B] <b>Hack h00</b>',
       '      $5k, 900 участников, 10д 12ч',
@@ -73,16 +82,17 @@ describe('radarPage', () => {
       'Нажми номер, чтобы открыть.',
     ].join('\n'));
     expect(keyboard[0].map((b) => [b.text, b.callback_data])).toEqual([
-      ['1', 'op:h00:0'], ['2', 'op:h01:0'], ['3', 'op:h02:0'], ['4', 'op:h03:0'], ['5', 'op:h04:0'],
+      ['1', 'op:h00:0:all'], ['2', 'op:h01:0:all'], ['3', 'op:h02:0:all'], ['4', 'op:h03:0:all'], ['5', 'op:h04:0:all'],
     ]);
-    expect(keyboard[1].map((b) => [b.text, b.callback_data])).toEqual([['·', 'pg:0'], ['1/3', 'pg:0'], ['›', 'pg:1']]);
+    expect(keyboard[1].map((b) => [b.text, b.callback_data])).toEqual([['·', 'pg:0:all'], ['1/3', 'pg:0:all'], ['›', 'pg:1:all']]);
   });
 
   it('numbers continue on later pages and the last page has no next', () => {
-    const { text, keyboard } = radarPage(twelve, 2, NOW);
+    const { text, keyboard: withTabs } = radarPage(twelve, 2, NOW);
+    const keyboard = withTabs.slice(2);
     expect(text).toContain('<b>11.</b> [B] <b>Hack h10</b>');
     expect(keyboard[0].map((b) => b.text)).toEqual(['11', '12']);
-    expect(keyboard[1].map((b) => [b.text, b.callback_data])).toEqual([['‹', 'pg:1'], ['3/3', 'pg:2'], ['·', 'pg:2']]);
+    expect(keyboard[1].map((b) => [b.text, b.callback_data])).toEqual([['‹', 'pg:1:all'], ['3/3', 'pg:2:all'], ['·', 'pg:2:all']]);
   });
 
   it('clamps a page past the end after items were removed', () => {
@@ -96,6 +106,32 @@ describe('radarPage', () => {
   it('says when radar is empty', () => {
     expect(radarPage([], 0, NOW)).toEqual({ text: 'Radar пуст. Новое появится после утреннего скана.', keyboard: [] });
   });
+
+  it('has category tabs with counts and filters by the chosen one', () => {
+    const mixed = rankRadar([
+      find('h1'), find('h2'),
+      find('j1', { kind: 'job' }),
+      find('s1', { kind: 'summer_school' }), find('c1', { kind: 'course' }),
+      find('i1', { kind: 'internship' }),
+      find('f1', { kind: 'fellowship' }),
+    ], NOW);
+    const all = radarPage(mixed, 0, NOW);
+    expect(all.keyboard.slice(0, 2).flat().map((b) => [b.text, b.callback_data])).toEqual([
+      ['• Все 7', 'pg:0:all'], ['Хакатоны 2', 'pg:0:hack'], ['Работа 1', 'pg:0:job'],
+      ['Стажировки 1', 'pg:0:intern'], ['Школы 2', 'pg:0:school'], ['Гранты 1', 'pg:0:grant'],
+    ]);
+    const schools = radarPage(mixed, 0, NOW, 'school');
+    expect(schools.text).toContain('<b>Radar: школы и курсы</b>, 2 находки');
+    expect(schools.text).not.toContain('Hack h1');
+    expect(schools.keyboard[1].find((b) => b.callback_data === 'pg:0:school')?.text).toBe('• Школы 2');
+    expect(schools.keyboard[2].map((b) => b.callback_data)).toEqual(['op:s1:0:school', 'op:c1:0:school']);
+  });
+
+  it('says when a category is empty and keeps the tabs', () => {
+    const page = radarPage(rankRadar([find('h1')], NOW), 0, NOW, 'job');
+    expect(page.text).toBe('<b>Radar: работа</b>\n\nВ этой вкладке пока пусто. Разведчик ищет по средам и воскресеньям.');
+    expect(page.keyboard).toHaveLength(2);
+  });
 });
 
 describe('radarDetail', () => {
@@ -104,7 +140,7 @@ describe('radarDetail', () => {
       prize_usd: 30000, participants: 1200, themes: ['Machine Learning/AI', 'Mobile'], summary: 'Build hybrid AI apps.',
       requirements: { citizenships_excluded: ['IR'] },
     })], NOW);
-    const { text, keyboard } = radarDetail(r, 2, NOW);
+    const { text, keyboard } = radarDetail(r, 2, NOW, 'hack');
     expect(text).toBe([
       '<b>[A] Hack a</b>',
       'Хакатон',
@@ -121,9 +157,9 @@ describe('radarDetail', () => {
       '<i>Почему A: приз $30k, $25 на участника, твой стек: Machine Learning/AI, Mobile</i>',
     ].join('\n'));
     expect(keyboard).toEqual([
-      [{ text: 'Участвую', callback_data: 'in:a:2' }, { text: 'Скип', callback_data: 'skip:a:2' }],
+      [{ text: 'Участвую', callback_data: 'in:a:2:hack' }, { text: 'Скип', callback_data: 'skip:a:2:hack' }],
       [{ text: 'Открыть страницу', url: 'https://h.dev/a' }],
-      [{ text: '‹ К списку', callback_data: 'pg:2' }],
+      [{ text: '‹ К списку', callback_data: 'pg:2:hack' }],
     ]);
   });
 });

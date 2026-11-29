@@ -107,3 +107,24 @@ describe('Radar tier list', () => {
     expect(screen.getByText('Not open to: IR')).toBeInTheDocument();
   });
 });
+
+describe('Radar categories', () => {
+  it('filters by category with counts on each chip', async () => {
+    const user = userEvent.setup();
+    render(
+      <Radar
+        items={[makeOpp('h1'), makeOpp('j1', { kind: 'job' }), makeOpp('s1', { kind: 'summer_school' })]}
+        now={NOW}
+        onSetStatus={() => {}}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'All 3' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Jobs 1' }));
+    expect(screen.getByRole('heading', { name: 'Launch j1' })).toBeInTheDocument();
+    expect(screen.getByText('1 of 1')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Schools 1' }));
+    expect(screen.getByRole('heading', { name: 'Launch s1' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Grants 0' }));
+    expect(screen.getByText('Nothing here yet. The scout looks for these on Wednesdays and Sundays.')).toBeInTheDocument();
+  });
+});

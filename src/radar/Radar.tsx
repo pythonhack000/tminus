@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type PointerEvent } from 'react';
+import { CATEGORIES, categoryOf, type Category } from '../lib/category';
 import { applyFilter, isClosed, sortByDeadline } from '../lib/opportunities';
 import { tierOf } from '../lib/tier';
 import type { MyOpportunity, TrackStatus } from '../lib/types';
@@ -12,14 +13,16 @@ type Props = {
 };
 
 const SWIPE_PX = 80;
+const CHIP: Record<Category, string> = { all: 'All', hack: 'Hackathons', job: 'Jobs', intern: 'Internships', school: 'Schools', grant: 'Grants' };
 
 export function Radar({ items, now, onSetStatus }: Props) {
   const [showIneligible, setShowIneligible] = useState(false);
   const [decided, setDecided] = useState<ReadonlySet<string>>(new Set());
   const [index, setIndex] = useState(0);
+  const [cat, setCat] = useState<Category>('all');
   const swipeStart = useRef<number | null>(null);
 
-  const queue = useMemo(() => {
+  const ranked = useMemo(() => {
     const at = now ?? new Date();
     const fresh = items.filter(
       (o) => o.track_status === 'new' && !decided.has(o.id) && !isClosed(o, at),
@@ -29,6 +32,8 @@ export function Radar({ items, now, onSetStatus }: Props) {
     // sortByDeadline first, then a stable sort by tier keeps the nearest deadline first inside each tier.
     return sortByDeadline(applyFilter(fresh, { showIneligible }), at).sort((a, b) => rank(a) - rank(b));
   }, [items, decided, showIneligible, now]);
+  const queue = useMemo(() => (cat === 'all' ? ranked : ranked.filter((o) => categoryOf(o.kind) === cat)), [ranked, cat]);
+  const countOf = (c: Category) => (c === 'all' ? ranked.length : ranked.filter((o) => categoryOf(o.kind) === c).length);
 
   const position = Math.max(0, Math.min(index, queue.length - 1));
   const current = queue[position];
@@ -66,6 +71,19 @@ export function Radar({ items, now, onSetStatus }: Props) {
           Show ineligible
         </label>
       </header>
+      <nav className="chips" aria-label="Categories">
+        {CATEGORIES.map((c) => (
+          <button
+            key={c}
+            type="button"
+            className="chip"
+            aria-pressed={c === cat}
+            onClick={() => { setCat(c); setIndex(0); }}
+          >
+            {CHIP[c]} {countOf(c)}
+          </button>
+        ))}
+      </nav>
 
       {current ? (
         <>
@@ -84,7 +102,9 @@ export function Radar({ items, now, onSetStatus }: Props) {
           <p className="radar__hint">J and K move through the list.</p>
         </>
       ) : (
-        <p className="empty">Radar is clear. New finds land here after each scan.</p>
+        <p className="empty">
+          {ranked.length ? 'Nothing here yet. The scout looks for these on Wednesdays and Sundays.' : 'Radar is clear. New finds land here after each scan.'}
+        </p>
       )}
     </section>
   );
