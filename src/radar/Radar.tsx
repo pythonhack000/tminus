@@ -1,0 +1,88 @@
+import { useMemo, useRef, useState, type PointerEvent } from 'react';
+import { tMinus } from '../lib/countdown';
+import { applyFilter, sortByDeadline } from '../lib/opportunities';
+import type { MyOpportunity, TrackStatus } from '../lib/types';
+import { OpportunityCard } from './OpportunityCard';
+import { useTriageKeys } from './useTriageKeys';
+
+type Props = {
+  items: MyOpportunity[];
+  now?: Date;
+  onSetStatus: (v: { opportunityId: string; status: TrackStatus }) => void;
+};
+
+const SWIPE_PX = 80;
+
+export function Radar({ items, now, onSetStatus }: Props) {
+  const [showIneligible, setShowIneligible] = useState(false);
+  const [decided, setDecided] = useState<ReadonlySet<string>>(new Set());
+  const [index, setIndex] = useState(0);
+  const swipeStart = useRef<number | null>(null);
+
+  const queue = useMemo(() => {
+    const at = now ?? new Date();
+    const fresh = items.filter(
+      (o) => o.track_status === 'new' && !decided.has(o.id) && tMinus(o.apply_deadline, at).state !== 'closed',
+    );
+    return sortByDeadline(applyFilter(fresh, { showIneligible }), at);
+  }, [items, decided, showIneligible, now]);
+
+  const position = Math.max(0, Math.min(index, queue.length - 1));
+  const current = queue[position];
+
+  const keys = useMemo(() => {
+    const decide = (status: TrackStatus) => {
+      if (!current) return;
+      onSetStatus({ opportunityId: current.id, status });
+      setDecided((prev) => new Set(prev).add(current.id));
+    };
+    return {
+      j: () => setIndex(Math.min(position + 1, queue.length - 1)),
+      k: () => setIndex(Math.max(position - 1, 0)),
+      w: () => decide('want'),
+      s: () => decide('skip'),
+      o: () => { if (current) window.open(current.url, '_blank', 'noopener'); },
+    };
+  }, [current, position, queue.length, onSetStatus]);
+  useTriageKeys(keys);
+
+  const onPointerUp = (e: PointerEvent) => {
+    if (swipeStart.current === null) return;
+    const dx = e.clientX - swipeStart.current;
+    swipeStart.current = null;
+    if (dx > SWIPE_PX) keys.w();
+    else if (dx < -SWIPE_PX) keys.s();
+  };
+
+  return (
+    <section className="radar" aria-label="Radar">
+      <header className="radar__bar">
+        <span className="radar__count">{current ? `${position + 1} of ${queue.length}` : '0 of 0'}</span>
+        <label className="radar__toggle">
+          <input type="checkbox" checked={showIneligible} onChange={(e) => setShowIneligible(e.target.checked)} />
+          Show ineligible
+        </label>
+      </header>
+
+      {current ? (
+        <>
+          <div
+            className="radar__stage"
+            onPointerDown={(e) => { if (e.pointerType === 'touch') swipeStart.current = e.clientX; }}
+            onPointerUp={onPointerUp}
+          >
+            <OpportunityCard item={current} now={now} />
+          </div>
+          <div className="radar__actions">
+            <button type="button" onClick={keys.s}>Skip <kbd>S</kbd></button>
+            <a href={current.url} target="_blank" rel="noopener noreferrer">Open source <kbd>O</kbd></a>
+            <button type="button" className="radar__want" onClick={keys.w}>I want this <kbd>W</kbd></button>
+          </div>
+          <p className="radar__hint">J and K move through the list.</p>
+        </>
+      ) : (
+        <p className="empty">Radar is clear. New finds land here after each scan.</p>
+      )}
+    </section>
+  );
+}

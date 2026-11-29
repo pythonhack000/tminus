@@ -92,3 +92,38 @@ a { color: inherit; }
   .launch { grid-template-columns: 1fr; }
   .clock--lg { font-size: 1.6rem; }
 }
+
+/* ---------- Radar ---------- */
+.radar { width: min(44rem, 100vw - 2 * var(--gap)); margin-inline: auto; padding-block: 1.5rem 4rem; }
+.radar__bar { display: flex; justify-content: space-between; align-items: center; color: var(--dim); font-size: var(--t-sm); }
+.radar__count { font-family: var(--font-num); }
+.radar__toggle { display: inline-flex; gap: 0.5rem; align-items: center; cursor: pointer; }
+.radar__toggle input { accent-color: var(--ink); }
+.radar__stage { margin-top: 1.25rem; touch-action: pan-y; }
+.find { padding: clamp(1.25rem, 4vw, 2.25rem); background: var(--flap); border-radius: 10px; }
+.find__kind { margin: 0; color: var(--dim); }
+.find__title { margin: 0.4rem 0 0; font-size: var(--t-xl); line-height: 1.1; letter-spacing: -0.02em; font-weight: 650; }
+.find__summary { margin: 1rem 0 0; max-width: 62ch; color: var(--ink); }
+.find__facts { display: grid; gap: 0.75rem; margin: 1.5rem 0; }
+.find__facts div { display: grid; grid-template-columns: 8rem 1fr; gap: 1rem; }
+.find__facts dt { color: var(--dim); }
+.find__facts dd { margin: 0; }
+.verdict { font-family: var(--font-num); font-size: var(--t-sm); padding: 0.1rem 0.45rem; border: 1px solid var(--line); border-radius: 3px; margin-right: 0.35rem; }
+.find[data-verdict='yes'] .verdict { border-color: var(--ink); }
+.find[data-verdict='no'] { opacity: 0.55; }
+.radar__actions { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.75rem; margin-top: 1rem; }
+.radar__actions > * {
+  display: inline-flex; justify-content: center; align-items: center; gap: 0.6rem;
+  padding: 0.9rem 1rem; min-height: 48px; border: 1px solid var(--line); border-radius: 8px;
+  background: transparent; color: var(--ink); font: inherit; text-decoration: none; cursor: pointer;
+}
+.radar__actions > *:hover { border-color: var(--dim); }
+.radar__want { background: var(--ink) !important; color: var(--void) !important; border-color: var(--ink) !important; font-weight: 600; }
+kbd { font-family: var(--font-num); font-size: 0.7rem; opacity: 0.6; }
+.radar__hint { color: var(--dim); font-size: var(--t-sm); text-align: center; }
+@media (max-width: 640px) {
+  .radar__actions { grid-template-columns: 1fr 1fr; }
+  .radar__actions a { grid-column: 1 / -1; order: 3; }
+  .find__facts div { grid-template-columns: 1fr; gap: 0.15rem; }
+  kbd { display: none; }
+}
