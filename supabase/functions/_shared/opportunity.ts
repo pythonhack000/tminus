@@ -47,9 +47,9 @@ export const opportunityInput = z
     funding: z.enum(['fully_funded', 'partial', 'free', 'paid']).nullish(),
     cost_estimate_usd: z.number().nonnegative().nullish(),
     prize_usd: z.number().nonnegative().nullish(),
-    requirements: requirementsInput.default({}),
+    requirements: requirementsInput.optional(),
     source: z.string().max(100).nullish(),
-    status: z.enum(['open', 'closed', 'unknown']).default('open'),
+    status: z.enum(['open', 'closed', 'unknown']).optional(),
     verdict: z.enum(['yes', 'maybe', 'no']).optional(),
     reason: z.string().trim().min(1).max(500).optional(),
   })
@@ -70,4 +70,9 @@ export function safeEqual(a: string, b: string): boolean {
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
+}
+
+/** Deadline after the owner's override: a present key wins even when it is null (cleared by hand). */
+export function effectiveDeadline(fields: Record<string, unknown>, catalogue: string | null): string | null {
+  return 'apply_deadline' in fields ? ((fields.apply_deadline as string | null) ?? null) : catalogue;
 }

@@ -1,8 +1,10 @@
 import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { fail, ingestBody, normalizeUrl, ok, type OpportunityInput } from '../_shared/opportunity.ts';
 
+type Upserted = { id: string; url: string; existed: boolean };
+
 function toRow({ verdict: _v, reason: _r, ...item }: OpportunityInput) {
-  return { ...item, url: normalizeUrl(item.url), last_checked_at: new Date().toISOString() };
+  return { ...item, url: normalizeUrl(item.url) };
 }
 
 Deno.serve(async (req) => {
@@ -13,29 +15,39 @@ Deno.serve(async (req) => {
   if (!parsed.success) return json(fail(parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')), 400);
 
   const db = serviceClient();
-  const rows = parsed.data.items.map(toRow);
-  const { data: existing, error: readError } = await db.from('opportunities').select('url').in('url', rows.map((r) => r.url));
-  if (readError) return json(fail(`read failed: ${readError.message}`), 500);
-
-  const { data: saved, error } = await db.from('opportunities').upsert(rows, { onConflict: 'url' }).select('id, url');
+  // The RPC merges one item at a time, so two spellings of one url in a batch never collide,
+  // and a field missing from a later source keeps the stored value.
+  const { data, error } = await db.rpc('upsert_opportunities', { items: parsed.data.items.map(toRow) });
   if (error) return json(fail(`upsert failed: ${error.message}`), 500);
+  const saved = data as Upserted[];
 
-  const llmVerdicts = parsed.data.items
-    .filter((i) => i.verdict && i.reason)
-    .map((i) => ({
-      user_id: env('OWNER_USER_ID'),
-      opportunity_id: saved.find((s) => s.url === normalizeUrl(i.url))!.id,
-      verdict: i.verdict,
-      reason: i.reason,
-      source: 'llm',
-      stale: false,
-      checked_at: new Date().toISOString(),
-    }));
+  const idByUrl = new Map(saved.map((s) => [s.url, s.id]));
+  const llmVerdicts = [
+    ...new Map(
+      parsed.data.items
+        .filter((i) => i.verdict && i.reason)
+        .map((i) => {
+          const opportunityId = idByUrl.get(normalizeUrl(i.url))!;
+          return [opportunityId, {
+            user_id: env('OWNER_USER_ID'),
+            opportunity_id: opportunityId,
+            verdict: i.verdict,
+            reason: i.reason,
+            source: 'llm',
+            stale: false,
+            checked_at: new Date().toISOString(),
+          }] as const;
+        }),
+    ).values(),
+  ];
   if (llmVerdicts.length) {
     const { error: verdictError } = await db.from('eligibility').upsert(llmVerdicts, { onConflict: 'user_id,opportunity_id' });
     if (verdictError) return json(fail(`verdict write failed: ${verdictError.message}`), 500);
   }
 
-  const updated = existing?.length ?? 0;
-  return json(ok({ inserted: rows.length - updated, updated }));
+  // Count each url once, by whether it existed before this batch.
+  const firstSeen = new Map<string, boolean>();
+  for (const s of saved) if (!firstSeen.has(s.url)) firstSeen.set(s.url, s.existed);
+  const updated = [...firstSeen.values()].filter(Boolean).length;
+  return json(ok({ inserted: firstSeen.size - updated, updated }));
 });

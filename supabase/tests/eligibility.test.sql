@@ -1,5 +1,5 @@
 begin;
-select plan(8);
+select plan(12);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000a', 'a@test.local');
 insert into profile (user_id, citizenships, is_student, grad_year, english_certs)
@@ -21,6 +21,16 @@ select is((select verdict from pg_temp.check_req('{"students_only":true}')), 'ye
 select is((select (verdict, reason)::text from pg_temp.check_req('{"english_cert_required":true}')), '(maybe,"needs IELTS/TOEFL")', 'english cert is maybe');
 select is((select verdict from pg_temp.check_req('{"max_year":2027}')), 'no', 'graduation cap 2027 is no');
 select is((select (verdict, reason)::text from pg_temp.check_req('{}')), '(maybe,"requirements not verified")', 'empty requirements is maybe');
+
+-- Important 3: age limits are compared once birth_year is known.
+update profile set birth_year = 2006 where user_id = '00000000-0000-0000-0000-00000000000a';
+select is((select verdict from pg_temp.check_req('{"age_max":18}')), 'no', 'too old for an under-18 program');
+select is((select verdict from pg_temp.check_req('{"age_min":18,"age_max":30}')), 'yes', 'within the age range');
+
+-- Important 4: an empty citizenship list never hides an opportunity.
+update profile set citizenships = '{}' where user_id = '00000000-0000-0000-0000-00000000000a';
+select is((select (verdict, reason)::text from pg_temp.check_req('{"citizenships_allowed":["US"]}')), '(maybe,"citizenship not set")', 'allowed list with no citizenship is maybe');
+select is((select verdict from pg_temp.check_req('{"citizenships_excluded":["IR"]}')), 'maybe', 'excluded list with no citizenship is maybe');
 
 select * from finish();
 rollback;

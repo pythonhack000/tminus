@@ -9,6 +9,7 @@ const items = [
   makeOpp('b', { apply_deadline: '2026-12-10T00:00:00Z' }),
   makeOpp('no', { verdict: 'no', reason: 'citizenship not eligible, open to: US' }),
   makeOpp('taken', { track_status: 'want', track_id: 't1' }),
+  makeOpp('shut', { status: 'closed', apply_deadline: null }),
 ];
 
 const setup = () => {

@@ -1,5 +1,5 @@
 import { tMinus } from '../lib/countdown';
-import { sortByDeadline } from '../lib/opportunities';
+import { isClosed, sortByDeadline } from '../lib/opportunities';
 import { ACTIVE_STATUSES, type Milestone, type MyOpportunity } from '../lib/types';
 import { MilestoneLine } from './MilestoneLine';
 import { TMinusClock } from './TMinusClock';
@@ -42,8 +42,8 @@ function Launch({ item, milestones, now, onToggleMilestone }: { item: MyOpportun
 export function MissionBoard({ items, milestones, now, onToggleMilestone }: Props) {
   const at = now ?? new Date();
   const active = sortByDeadline(items.filter((o) => o.track_id && ACTIVE_STATUSES.includes(o.track_status)), at);
-  const live = active.filter((o) => tMinus(o.apply_deadline, at).state !== 'closed');
-  const past = active.filter((o) => tMinus(o.apply_deadline, at).state === 'closed');
+  const live = active.filter((o) => !isClosed(o, at));
+  const past = active.filter((o) => isClosed(o, at));
   const byTrack = (o: MyOpportunity) => milestones.filter((m) => m.track_id === o.track_id).sort((a, b) => a.sort - b.sort);
 
   if (!active.length) return <p className="empty">Nothing on the pad. <a href="#/radar">Open Radar.</a></p>;

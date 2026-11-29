@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState, type PointerEvent } from 'react';
-import { tMinus } from '../lib/countdown';
-import { applyFilter, sortByDeadline } from '../lib/opportunities';
+import { applyFilter, isClosed, sortByDeadline } from '../lib/opportunities';
 import type { MyOpportunity, TrackStatus } from '../lib/types';
 import { OpportunityCard } from './OpportunityCard';
 import { useTriageKeys } from './useTriageKeys';
@@ -22,7 +21,7 @@ export function Radar({ items, now, onSetStatus }: Props) {
   const queue = useMemo(() => {
     const at = now ?? new Date();
     const fresh = items.filter(
-      (o) => o.track_status === 'new' && !decided.has(o.id) && tMinus(o.apply_deadline, at).state !== 'closed',
+      (o) => o.track_status === 'new' && !decided.has(o.id) && !isClosed(o, at),
     );
     return sortByDeadline(applyFilter(fresh, { showIneligible }), at);
   }, [items, decided, showIneligible, now]);

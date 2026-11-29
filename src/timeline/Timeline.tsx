@@ -1,6 +1,6 @@
 import { TMinusClock } from '../board/TMinusClock';
 import { DUSHANBE_TZ, formatDushanbe, tMinus } from '../lib/countdown';
-import { sortByDeadline } from '../lib/opportunities';
+import { isClosed, sortByDeadline } from '../lib/opportunities';
 import type { MyOpportunity } from '../lib/types';
 
 type Props = { items: MyOpportunity[]; now?: Date };
@@ -36,7 +36,7 @@ function Row({ item, now }: { item: MyOpportunity; now?: Date }) {
 
 export function Timeline({ items, now }: Props) {
   const at = now ?? new Date();
-  const visible = items.filter((o) => o.track_status !== 'skip' && o.verdict !== 'no');
+  const visible = items.filter((o) => o.track_status !== 'skip' && o.verdict !== 'no' && !isClosed(o, at));
   const dated = sortByDeadline(visible.filter((o) => tMinus(o.apply_deadline, at).state === 'open'), at);
   const rolling = visible.filter((o) => !o.apply_deadline);
   const last = dated.length ? new Date(dated[dated.length - 1].apply_deadline!) : at;

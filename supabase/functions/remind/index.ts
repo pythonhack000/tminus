@@ -1,5 +1,5 @@
 import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
-import { fail, ok } from '../_shared/opportunity.ts';
+import { effectiveDeadline, fail, ok } from '../_shared/opportunity.ts';
 import { digest, dueReminders, type RemindItem } from '../_shared/reminders.ts';
 
 const ACTIVE = ['want', 'drafting', 'ready', 'submitted', 'in_progress'];
@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
     const fields = override.get(t.opportunity.id) ?? {};
     const title = fields.title ?? t.opportunity.title;
     // Submitted applications only remind about their open milestones, not the closed application deadline.
-    const deadline = t.status === 'submitted' ? [] : [{ key: `track:${t.id}`, title, dueAt: fields.apply_deadline ?? t.opportunity.apply_deadline }];
+    const deadline = t.status === 'submitted' ? [] : [{ key: `track:${t.id}`, title, dueAt: effectiveDeadline(fields, t.opportunity.apply_deadline) }];
     const steps = t.milestones
       .filter((m) => !m.done_at)
       .map((m) => ({ key: `milestone:${m.id}`, title: `${title}: ${m.title}`, dueAt: m.due_at }));

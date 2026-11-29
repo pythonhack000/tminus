@@ -1,5 +1,5 @@
 begin;
-select plan(6);
+select plan(7);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.local'),
@@ -23,6 +23,12 @@ select is((select title from my_opportunities where id = '10000000-0000-0000-000
 select throws_ok(
   $$insert into opportunities (kind, title, url) values ('job', 'x', 'https://example.com/x')$$,
   '42501', null, 'user cannot write the catalogue');
+
+reset role;
+update opportunities set apply_deadline = '2026-12-01T00:00:00Z' where id = '10000000-0000-0000-0000-000000000001';
+update opportunity_overrides set fields = '{"title":"Mine","apply_deadline":null}' where user_id = '00000000-0000-0000-0000-00000000000a';
+set local role authenticated;
+select is((select apply_deadline from my_opportunities where id = '10000000-0000-0000-0000-000000000001'), null, 'a cleared override deadline stays cleared');
 
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}';
 select is((select count(*) from opportunity_overrides), 0::bigint, 'user B cannot read A overrides');

@@ -1,9 +1,14 @@
 import { tMinus } from './countdown';
 import type { MyOpportunity, OppFilter } from './types';
 
+/** Closed by date or by the source saying so. */
+export function isClosed(o: MyOpportunity, now: Date): boolean {
+  return o.status === 'closed' || tMinus(o.apply_deadline, now).state === 'closed';
+}
+
 const bucket = (o: MyOpportunity, now: Date) => {
-  const state = tMinus(o.apply_deadline, now).state;
-  return state === 'open' ? 0 : state === 'rolling' ? 1 : 2;
+  if (isClosed(o, now)) return 2;
+  return tMinus(o.apply_deadline, now).state === 'open' ? 0 : 1;
 };
 
 export function sortByDeadline(items: MyOpportunity[], now: Date): MyOpportunity[] {

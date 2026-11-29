@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeUrl, opportunityInput } from './opportunity';
+import { effectiveDeadline, normalizeUrl, opportunityInput } from './opportunity';
 
 const base = { kind: 'hackathon', title: 'Kiroween', url: 'https://kiroween.devpost.com', apply_deadline: '2026-12-05T03:00:00+05:00' };
 
@@ -32,5 +32,23 @@ describe('opportunityInput', () => {
   it('rejects a verdict without a reason', () => {
     expect(opportunityInput.safeParse({ ...base, verdict: 'yes' }).success).toBe(false);
     expect(opportunityInput.safeParse({ ...base, verdict: 'yes', reason: 'open worldwide' }).success).toBe(true);
+  });
+});
+
+describe('opportunityInput on the update path', () => {
+  it('adds no defaults that would overwrite stored values', () => {
+    const parsed = opportunityInput.parse({ kind: 'job', title: 'x', url: 'https://x.dev' });
+    expect(parsed).not.toHaveProperty('requirements');
+    expect(parsed).not.toHaveProperty('status');
+  });
+});
+
+describe('effectiveDeadline', () => {
+  it('uses the override when the key is present, even as null', () => {
+    expect(effectiveDeadline({ apply_deadline: null }, '2026-12-01T00:00:00Z')).toBeNull();
+    expect(effectiveDeadline({ apply_deadline: '2026-12-05T00:00:00Z' }, '2026-12-01T00:00:00Z')).toBe('2026-12-05T00:00:00Z');
+  });
+  it('falls back to the catalogue when the key is missing', () => {
+    expect(effectiveDeadline({}, '2026-12-01T00:00:00Z')).toBe('2026-12-01T00:00:00Z');
   });
 });

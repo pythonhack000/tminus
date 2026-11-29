@@ -14,12 +14,9 @@ Deno.serve(async (req) => {
   const { verdict: _v, reason: _r, ...opp } = parsed.data.opportunity;
   const url = normalizeUrl(opp.url);
 
-  const { data: saved, error: oppError } = await db
-    .from('opportunities')
-    .upsert({ ...opp, url, last_checked_at: new Date().toISOString() }, { onConflict: 'url' })
-    .select('id')
-    .single();
+  const { data: upsertedOpp, error: oppError } = await db.rpc('upsert_opportunities', { items: [{ ...opp, url }] });
   if (oppError) return json(fail(`opportunity upsert failed: ${oppError.message}`), 500);
+  const saved = (upsertedOpp as { id: string }[])[0];
 
   const { data: track, error: trackError } = await db
     .from('tracks')

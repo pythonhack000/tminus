@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFilter, sortByDeadline } from './opportunities';
+import { applyFilter, isClosed, sortByDeadline } from './opportunities';
 import type { MyOpportunity } from './types';
 
 const now = new Date('2026-11-29T12:00:00Z');
@@ -30,5 +30,19 @@ describe('applyFilter', () => {
   });
   it('filters by kind', () => {
     expect(applyFilter(items, { kinds: ['job'] }).map((o) => o.id)).toEqual(['c']);
+  });
+});
+
+describe('isClosed', () => {
+  it('treats a closed status without a date as closed', () => {
+    expect(isClosed(opp('x', { status: 'closed', apply_deadline: null }), now)).toBe(true);
+  });
+  it('treats a past deadline as closed and an open future one as open', () => {
+    expect(isClosed(opp('x', { apply_deadline: '2026-11-01T00:00:00Z' }), now)).toBe(true);
+    expect(isClosed(opp('x', { apply_deadline: '2026-12-20T00:00:00Z' }), now)).toBe(false);
+  });
+  it('sorts a closed-status item with the closed ones', () => {
+    const items = [opp('shut', { status: 'closed' }), opp('roll')];
+    expect(sortByDeadline(items, now).map((o) => o.id)).toEqual(['roll', 'shut']);
   });
 });
