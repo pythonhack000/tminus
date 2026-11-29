@@ -418,3 +418,6 @@ verify_jwt = false
 
 [functions.ingest-track]
 verify_jwt = false
+
+[functions.remind]
+verify_jwt = false
