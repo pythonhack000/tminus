@@ -30,6 +30,12 @@ describe('tierOf', () => {
     expect(tierOf({ ...base, kind: 'summer_school', funding: 'fully_funded', verdict: 'yes' }, NOW).tier).toBe('S');
   });
 
+  it('counts security, CTF, trading and fintech as his stack', () => {
+    for (const theme of ['CTF', 'Security', 'Cybersecurity', 'Trading', 'Fintech', 'Quant', 'Blockchain']) {
+      expect(tierOf({ ...base, themes: [theme] }, NOW).reasons.map((r) => r.code)).toContain('stack');
+    }
+  });
+
   it('gives an unknown with no data a C', () => {
     expect(tierOf(base, NOW).tier).toBe('C');
   });

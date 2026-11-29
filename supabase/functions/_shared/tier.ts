@@ -17,7 +17,7 @@ type ReasonCode = 'prize' | 'per_head' | 'small_field' | 'crowded' | 'eligible' 
 export type Reason = { code: ReasonCode; value?: number | string };
 
 const TIER_AT: [Tier, number][] = [['S', 6], ['A', 4], ['B', 2]];
-const STACK = /machine learning|\bai\b|web|mobile|gaming|games|open ended|productivity|education|social good|design/i;
+const STACK = /machine learning|\bai\b|web|mobile|gaming|games|open ended|productivity|education|social good|design|security|cyber|ctf|hack quest|jeopardy|trading|fintech|finance|quant|blockchain|crypto|web3/i;
 const PROGRAMS = new Set(['internship', 'fellowship', 'summer_school', 'conference', 'course']);
 const HOUR = 3600 * 1000;
 const SMALL_FIELD = 300;

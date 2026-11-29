@@ -85,3 +85,30 @@ describe('parseDevfolio', () => {
     for (const item of items) expect(opportunityInput.safeParse(item).success).toBe(true);
   });
 });
+
+describe('ctftime', async () => {
+  const { parseCtftime, parseCtfPrize } = await import('./ctftime');
+  const fixture = (await import('./fixtures/ctftime.json')).default;
+
+  it('reads the biggest dollar amount from the prize text', () => {
+    expect(parseCtfPrize('1st place: USD 512\r\n2nd place: USD 256')).toBe(512);
+    expect(parseCtfPrize('Top prize $1,000, then $500')).toBe(1000);
+    expect(parseCtfPrize('Total Prize Pool: SAR 790,000 (Approx. USD 210,000)')).toBe(210000);
+    expect(parseCtfPrize('TBA but they will be cute')).toBeNull();
+  });
+
+  it('keeps online CTFs anyone can join and drops on-site or invite-only ones', () => {
+    const items = parseCtftime(fixture, NOW);
+    expect(items.map((i) => i.title)).toEqual(['TUCTF 2026', 'x3CTF 2026', "Leo's 20th Birthday Bash"]);
+    for (const item of items) expect(opportunityInput.safeParse(item).success).toBe(true);
+  });
+
+  it('maps a CTF onto the opportunity fields', () => {
+    const leo = parseCtftime(fixture, NOW).find((i) => i.title.startsWith('Leo'))!;
+    expect(leo).toMatchObject({ kind: 'hackathon', source: 'ctftime', mode: 'online', prize_usd: 512 });
+    expect(leo.url).toMatch(/^https:\/\/ctftime\.org\/event\/\d+\/$/);
+    expect(leo.apply_deadline).toBe(leo.starts_at);
+    expect(leo.themes).toEqual(expect.arrayContaining(['CTF', 'Security', 'Hack quest']));
+    expect(leo.summary).toContain('Casual');
+  });
+});
