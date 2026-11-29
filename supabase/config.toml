@@ -415,3 +415,6 @@ enabled = true
 
 [functions.ingest]
 verify_jwt = false
+
+[functions.ingest-track]
+verify_jwt = false
