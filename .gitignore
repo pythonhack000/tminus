@@ -5,3 +5,4 @@ supabase/.temp
 .superpowers
 test-results
 playwright-report
+supabase/functions/.env

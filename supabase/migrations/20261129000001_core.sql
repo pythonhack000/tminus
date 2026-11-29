@@ -143,3 +143,5 @@ grant select on my_opportunities to authenticated;
 grant select on opportunities to authenticated;
 grant select, insert, update, delete on opportunity_overrides, profile, tracks, milestones to authenticated;
 grant select on eligibility, reminders_sent to authenticated;
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
