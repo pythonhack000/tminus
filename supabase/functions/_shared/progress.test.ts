@@ -4,6 +4,8 @@ import { progressBody, progressNote } from './progress';
 describe('progressBody', () => {
   it('accepts a list request and an apply request', () => {
     expect(progressBody.safeParse({ action: 'list' }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'radar', limit: 10 }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'radar', limit: 500 }).success).toBe(false);
     expect(progressBody.safeParse({
       action: 'apply',
       track_id: '20000000-0000-0000-0000-000000000001',

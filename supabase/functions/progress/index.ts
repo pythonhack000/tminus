@@ -1,5 +1,6 @@
 import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
+import { rankRadar } from '../_shared/bot.ts';
 import { progressBody, progressNote } from '../_shared/progress.ts';
 import { sendTelegram } from '../_shared/telegram.ts';
 
@@ -18,6 +19,16 @@ Deno.serve(async (req) => {
     const { data, error } = await db.rpc('bot_tracks', { p_user: owner });
     if (error) return json(fail(`read failed: ${error.message}`), 500);
     return json(ok({ tracks: data }));
+  }
+
+  if (parsed.data.action === 'radar') {
+    const { data, error } = await db.rpc('bot_radar', { p_user: owner, p_limit: 200 });
+    if (error) return json(fail(`read failed: ${error.message}`), 500);
+    const top = rankRadar(data ?? [], new Date()).slice(0, parsed.data.limit).map(({ item, tier }) => ({
+      id: item.id, kind: item.kind, title: item.title, url: item.url, apply_deadline: item.apply_deadline, prize_usd: item.prize_usd,
+      participants: item.participants, verdict: item.verdict, requirements: item.requirements, tier: tier.tier,
+    }));
+    return json(ok({ radar: top }));
   }
 
   const { track_id, project_path, steps } = parsed.data;

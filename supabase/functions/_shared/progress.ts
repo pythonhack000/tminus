@@ -9,6 +9,7 @@ const step = z.object({
 
 export const progressBody = z.discriminatedUnion('action', [
   z.object({ action: z.literal('list') }),
+  z.object({ action: z.literal('radar'), limit: z.number().int().min(1).max(100).default(10) }),
   z.object({
     action: z.literal('apply'),
     track_id: z.guid(),
