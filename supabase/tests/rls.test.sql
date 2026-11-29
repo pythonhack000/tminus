@@ -1,5 +1,5 @@
 begin;
-select plan(5);
+select plan(6);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.local'),
@@ -17,8 +17,9 @@ select throws_ok($$select count(*) from opportunities$$, '42501', null, 'anon ca
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}';
+select is((select count(*) from tracks where user_id <> '00000000-0000-0000-0000-00000000000a'), 0::bigint, 'user A sees no foreign tracks');
 select is((select count(*) from tracks), 1::bigint, 'user A sees only own tracks');
-select is((select title from my_opportunities limit 1), 'Mine', 'view applies own override');
+select is((select title from my_opportunities where id = '10000000-0000-0000-0000-000000000001'), 'Mine', 'view applies own override');
 select throws_ok(
   $$insert into opportunities (kind, title, url) values ('job', 'x', 'https://example.com/x')$$,
   '42501', null, 'user cannot write the catalogue');
