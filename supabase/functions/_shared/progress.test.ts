@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { progressBody, progressNote } from './progress';
+import { closeNote, progressBody, progressNote } from './progress';
 
 describe('progressBody', () => {
   it('accepts a list request and an apply request', () => {
@@ -52,5 +52,20 @@ describe('progressNote', () => {
 
   it('stays quiet when nothing changed', () => {
     expect(progressNote('X', [{ title: 'a', done: true, changed: false }])).toBeNull();
+  });
+});
+
+describe('close', () => {
+  const id = '20000000-0000-0000-0000-000000000001';
+  it('accepts submitted with a results date and dropped without one, nothing else', () => {
+    expect(progressBody.safeParse({ action: 'close', track_id: id, outcome: 'submitted', results_at: '2027-02-15T12:00:00Z', note: 'gallery' }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'close', track_id: id, outcome: 'dropped' }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'close', track_id: id, outcome: 'won' }).success).toBe(false);
+  });
+
+  it('tells him what happened in one line', () => {
+    expect(closeNote('Kiroween 2026', 'submitted', '2027-02-15T07:00:00Z', null)).toBe('Kiroween 2026: сдано, ждём результатов. Объявят 15 FEB 12:00');
+    expect(closeNote('Kiroween 2026', 'submitted', null, null)).toBe('Kiroween 2026: сдано, ждём результатов. Дата объявления не найдена');
+    expect(closeNote('Cloud9', 'dropped', null, 'Demo video')).toBe('Cloud9: брошено. Слился на шаге «Demo video»');
   });
 });

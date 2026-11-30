@@ -1,7 +1,7 @@
 import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { rankRadar } from '../_shared/bot.ts';
-import { progressBody, progressNote } from '../_shared/progress.ts';
+import { closeNote, progressBody, progressNote } from '../_shared/progress.ts';
 import { sendTelegram } from '../_shared/telegram.ts';
 
 // The local project check reads active tracks here and reports which steps are done.
@@ -29,6 +29,22 @@ Deno.serve(async (req) => {
       participants: item.participants, verdict: item.verdict, requirements: item.requirements, tier: tier.tier,
     }));
     return json(ok({ radar: top }));
+  }
+
+  if (parsed.data.action === 'close') {
+    const { track_id, outcome, results_at, note } = parsed.data;
+    const { data: track, error: readError } = await db.from('tracks').select('id, opportunities(title)').eq('id', track_id).eq('user_id', owner).maybeSingle();
+    if (readError) return json(fail(`read failed: ${readError.message}`), 500);
+    if (!track) return json(fail('track not found'), 404);
+    const { data: stalled, error } = await db.rpc('close_track', { p_track: track_id, p_outcome: outcome, p_results_at: results_at ?? null, p_note: note ?? null });
+    if (error) return json(fail(`close failed: ${error.message}`), 500);
+    const title = (track.opportunities as unknown as { title: string }).title;
+    try {
+      await sendTelegram(`T-minus\n${closeNote(title, outcome, results_at ?? null, stalled as string | null)}`);
+    } catch (e) {
+      console.error('progress: telegram failed', e instanceof Error ? e.message : e);
+    }
+    return json(ok({ outcome, stalled_step: stalled }));
   }
 
   const { track_id, project_path, steps, keep_done, replace_template } = parsed.data;

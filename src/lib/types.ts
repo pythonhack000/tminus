@@ -1,5 +1,5 @@
 export type OppKind = 'hackathon' | 'job' | 'internship' | 'summer_school' | 'fellowship' | 'conference' | 'course' | 'other';
-export type TrackStatus = 'new' | 'want' | 'skip' | 'drafting' | 'ready' | 'submitted' | 'in_progress' | 'accepted' | 'rejected' | 'done';
+export type TrackStatus = 'new' | 'want' | 'skip' | 'drafting' | 'ready' | 'submitted' | 'in_progress' | 'accepted' | 'rejected' | 'done' | 'dropped';
 export type Verdict = 'yes' | 'maybe' | 'no';
 
 export type MyOpportunity = {

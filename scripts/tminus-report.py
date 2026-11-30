@@ -7,6 +7,8 @@ Usage:
   tminus-report.py plan  <track> <plan.json> [folder]     post a whole plan (see below)
   tminus-report.py done  <track> "<step>" "<evidence>"    mark a step done (creates it if new)
   tminus-report.py open  <track> "<step>" "<what is missing>"
+  tminus-report.py close <track> submitted "<results date or ->" "<note>"   after the deadline: sent, waiting
+  tminus-report.py close <track> dropped - "<note>"                          after the deadline: gave up
   tminus-report.py due   <track> "<step>" "2026-12-04 18:00"   set a step deadline (Dushanbe time
                                                               unless the date carries an offset)
 
@@ -130,6 +132,16 @@ def main(argv):
         folder = os.path.abspath(argv[3]) if len(argv) > 3 else None
         call({"action": "apply", "track_id": track["id"], "project_path": folder, "steps": plan_steps(argv[2]), "replace_template": True})
         show(find_track(argv[1]))
+        return
+    if argv[:1] == ["close"] and len(argv) >= 3:
+        track = find_track(argv[1])
+        if argv[2] not in ("submitted", "dropped"):
+            sys.exit("outcome is submitted or dropped")
+        when = argv[3] if len(argv) > 3 and argv[3] != "-" else None
+        body = {"action": "close", "track_id": track["id"], "outcome": argv[2], "results_at": iso_due(when) if when else None}
+        if len(argv) > 4:
+            body["note"] = argv[4][:MAX_EVIDENCE]
+        print(json.dumps(call(body), ensure_ascii=False))
         return
     if len(argv) < 2 or argv[0] not in ("steps", "done", "open", "due"):
         sys.exit(__doc__)

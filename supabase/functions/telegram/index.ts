@@ -94,9 +94,11 @@ Deno.serve(async (req) => {
         if (error) throw error;
         await send(statusMessage((data ?? []).map(toBotTrack), now));
       } else if (action.name === 'week') {
-        const { data, error } = await db.rpc('bot_tracks', { p_user: owner });
-        if (error) throw error;
-        await send({ text: weekLoad(data ?? [], now), keyboard: [] });
+        const [tracks, drops] = await Promise.all([db.rpc('bot_tracks', { p_user: owner }), db.rpc('drop_stats', { p_user: owner })]);
+        if (tracks.error) throw tracks.error;
+        if (drops.error) throw drops.error;
+        const stalled = (drops.data ?? []).map((r: { stalled_step: string }) => r.stalled_step);
+        await send({ text: weekLoad(tracks.data ?? [], now, stalled), keyboard: [] });
       } else {
         await send({ text: HELP, keyboard: [] });
       }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { weekLoad, type LoadTrack } from './load';
+import { dropLine, weekLoad, type LoadTrack } from './load';
 
 const now = new Date('2026-11-30T04:00:00Z'); // Monday 09:00 Dushanbe
 const step = (title: string, due: string | null, done = false) => ({ id: title, title, due_at: due, done_at: done ? '2026-11-29T00:00:00Z' : null });
@@ -46,5 +46,17 @@ describe('weekLoad', () => {
 
   it('ignores submitted tracks', () => {
     expect(weekLoad([{ ...kiro, status: 'submitted' }], now)).toContain('ничего не горит');
+  });
+});
+
+describe('dropLine', () => {
+  it('groups stalled steps by kind of work and names the usual one', () => {
+    expect(dropLine(['Demo video', 'Demo videos for both entries', 'Working MVP'])).toBe('Брошено 3, чаще всего на видео (2), потом MVP (1)');
+  });
+  it('is silent with no drops', () => {
+    expect(dropLine([])).toBeNull();
+  });
+  it('ends the week summary when there are drops', () => {
+    expect(weekLoad([], now, ['Blog posts on dev.to'])).toContain('Брошено 1, чаще всего на тексте и блоге (1)');
   });
 });

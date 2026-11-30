@@ -21,7 +21,22 @@ export const progressBody = z.discriminatedUnion('action', [
     // An agent's real plan replaces the bot's template steps it did not keep (only untouched ones).
     replace_template: z.boolean().default(false),
   }),
+  z.object({
+    action: z.literal('close'),
+    track_id: z.guid(),
+    outcome: z.enum(['submitted', 'dropped']),
+    results_at: z.iso.datetime({ offset: true }).nullish(),
+    note: z.string().trim().max(300).optional(),
+  }),
 ]);
+
+/** The Telegram line after Claude closes a track past its deadline. */
+export function closeNote(title: string, outcome: 'submitted' | 'dropped', resultsAt: string | null, stalled: string | null): string {
+  if (outcome === 'submitted') {
+    return `${title}: сдано, ждём результатов. ${resultsAt ? `Объявят ${formatDushanbe(resultsAt)}` : 'Дата объявления не найдена'}`;
+  }
+  return `${title}: брошено. ${stalled ? `Слился на шаге «${stalled}»` : 'Шагов не было'}`;
+}
 
 type Result = { title: string; done: boolean; changed: boolean; due?: string | null };
 

@@ -20,8 +20,34 @@ function plural(n: number, [one, few, many]: [string, string, string]): string {
 
 const at = (iso: string) => Date.parse(iso);
 
+/** Kinds of work a step belongs to, checked in order; the first match wins. */
+const WORK: [RegExp, string][] = [
+  [/video|demo|trailer|recording/i, 'видео'],
+  [/submi|devpost|sent|send|apply|application/i, 'сабмите'],
+  [/blog|post|description|readme|write|text|letter|essay/i, 'тексте и блоге'],
+  [/mvp|build|playable|feature|prototype|code/i, 'MVP'],
+  [/rule|plan|requirement/i, 'плане'],
+];
+const kindOf = (step: string) => WORK.find(([re]) => re.test(step))?.[1] ?? step;
+
+/** Where he gives up, most common first; null when he never dropped anything. */
+export function dropLine(stalled: string[]): string | null {
+  if (!stalled.length) return null;
+  const counts = new Map<string, number>();
+  for (const kind of stalled.map(kindOf)) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  const [first, ...rest] = [...counts].sort((a, b) => b[1] - a[1]);
+  const tail = rest.length ? `, потом ${rest.map(([k, n]) => `${k} (${n})`).join(', ')}` : '';
+  return `Брошено ${stalled.length}, чаще всего на ${first[0]} (${first[1]})${tail}`;
+}
+
 /** The Monday message: what burns this week across all tracks, and a warning when it is too much. */
-export function weekLoad(tracks: LoadTrack[], now: Date): string {
+export function weekLoad(tracks: LoadTrack[], now: Date, stalled: string[] = []): string {
+  const drops = dropLine(stalled);
+  const body = weekBody(tracks, now);
+  return drops ? `${body}\n\n${drops}` : body;
+}
+
+function weekBody(tracks: LoadTrack[], now: Date): string {
   const start = now.getTime();
   const end = start + WEEK_DAYS * DAY;
   const active = tracks.filter((t) => t.status !== 'submitted');
