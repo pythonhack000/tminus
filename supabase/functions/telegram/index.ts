@@ -1,9 +1,10 @@
 import { parseUpdate, radarDetail, radarPage, rankRadar, statusMessage, stepsMessage, type BotTrack, type Keyboard } from '../_shared/bot.ts';
+import { weekLoad } from '../_shared/load.ts';
 import { env, json, safeEqualHeader, serviceClient } from '../_shared/http.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 
 const API = () => `https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}`;
-const HELP = 'T-minus\n/radar — все находки по тирам, листай и открывай\n/status — что сделано и что осталось по каждому проекту';
+const HELP = 'T-minus\n/radar — все находки по тирам, листай и открывай\n/status — что сделано и что осталось по каждому проекту\n/week — что горит на этой неделе и не взял ли ты лишнего';
 const RADAR_FETCH = 200;
 async function tg(method: string, body: Record<string, unknown>): Promise<void> {
   const res = await fetch(`${API()}/${method}`, {
@@ -56,6 +57,7 @@ async function setup(): Promise<Response> {
     commands: [
       { command: 'radar', description: 'Новые находки' },
       { command: 'status', description: 'Что сделано и что осталось' },
+      { command: 'week', description: 'Загрузка на неделю' },
     ],
   });
   return hook.ok ? json(ok({ webhook: url })) : json(fail(`setWebhook failed: ${hook.description}`), 502);
@@ -69,7 +71,7 @@ Deno.serve(async (req) => {
   }
   // Server-side trigger (cron key): run a bot command for the owner, e.g. to push the Radar after a scan.
   const run = new URL(req.url).searchParams.get('run');
-  const internal = run === 'radar' || run === 'status';
+  const internal = run === 'radar' || run === 'status' || run === 'week';
   if (internal && !safeEqualHeader(req, 'x-cron-key', 'CRON_KEY')) return json(fail('unauthorized'), 401);
   // Telegram signs every webhook call with the secret given at setup.
   if (!internal && !safeEqualHeader(req, 'x-telegram-bot-api-secret-token', 'TELEGRAM_WEBHOOK_SECRET')) return json(fail('unauthorized'), 401);
@@ -91,6 +93,10 @@ Deno.serve(async (req) => {
         const { data, error } = await db.rpc('bot_tracks', { p_user: owner });
         if (error) throw error;
         await send(statusMessage((data ?? []).map(toBotTrack), now));
+      } else if (action.name === 'week') {
+        const { data, error } = await db.rpc('bot_tracks', { p_user: owner });
+        if (error) throw error;
+        await send({ text: weekLoad(data ?? [], now), keyboard: [] });
       } else {
         await send({ text: HELP, keyboard: [] });
       }
@@ -138,10 +144,12 @@ Deno.serve(async (req) => {
         .update({ done_at: now.toISOString(), source: 'manual' })
         .eq('id', action.id)
         .eq('user_id', owner)
+        .is('done_at', null)
         .select('title')
-        .single();
+        .maybeSingle();
       if (error) throw error;
-      answer = `Готово: ${data.title}`;
+      // A reminder's button can be pressed again later; the first press wins.
+      answer = data ? `Готово: ${data.title}` : 'Уже отмечено.';
     }
     await tg('answerCallbackQuery', { callback_query_id: action.callbackId, text: answer || undefined });
     return json(ok({ handled: action.op }));

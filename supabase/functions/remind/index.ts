@@ -1,6 +1,6 @@
 import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { effectiveDeadline, fail, ok } from '../_shared/opportunity.ts';
-import { digest, dueReminders, type RemindItem } from '../_shared/reminders.ts';
+import { digest, digestKeyboard, dueReminders, type RemindItem } from '../_shared/reminders.ts';
 import { sendTelegram } from '../_shared/telegram.ts';
 
 const ACTIVE = ['want', 'drafting', 'ready', 'submitted', 'in_progress'];
@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
     const steps = t.milestones
       .filter((m) => !m.done_at)
       // The due date is in the key, so moving a step's deadline starts its reminders over.
-      .map((m) => ({ key: `milestone:${m.id}:${m.due_at}`, title: `${title}: ${m.title}`, dueAt: m.due_at }));
+      .map((m) => ({ key: `milestone:${m.id}:${m.due_at}`, title: `${title}: ${m.title}`, dueAt: m.due_at, step: { id: m.id, title: m.title } }));
     return [...deadline, ...steps];
   });
 
@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
   if (!text) return json(ok({ sent: 0 }));
 
   try {
-    await sendTelegram(text);
+    await sendTelegram(text, digestKeyboard(due));
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error('remind: telegram send failed', message);

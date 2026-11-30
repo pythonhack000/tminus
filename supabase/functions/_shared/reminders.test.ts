@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dueReminders } from './reminders';
+import { digestKeyboard, dueReminders } from './reminders';
 
 const H = 3600 * 1000;
 const item = (dueAt: string | null) => ({ key: 'track:1', title: 'Kiroween 2026', dueAt });
@@ -59,5 +59,20 @@ describe('digest', () => {
   it('returns null when nothing is due', async () => {
     const { digest } = await import('./reminders');
     expect(digest([])).toBeNull();
+  });
+});
+
+describe('digestKeyboard', () => {
+  it('offers a done button for each step reminder, tightest first, none for application deadlines', () => {
+    const now = new Date('2026-12-04T00:00:00Z');
+    const out = dueReminders([
+      { key: 'track:1', title: 'Kiroween', dueAt: '2026-12-04T22:00:00Z' },
+      { key: 'milestone:a:x', title: 'Kiroween: Blog posts', dueAt: '2026-12-04T13:00:00Z', step: { id: 'a', title: 'Blog posts' } },
+      { key: 'milestone:b:x', title: 'Kiroween: Demo video', dueAt: '2026-12-04T05:00:00Z', step: { id: 'b', title: 'Demo video' } },
+    ], now, new Set());
+    expect(digestKeyboard(out)).toEqual([
+      [{ text: 'Готово: Demo video', callback_data: 'tick:b' }],
+      [{ text: 'Готово: Blog posts', callback_data: 'tick:a' }],
+    ]);
   });
 });
