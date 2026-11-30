@@ -4,8 +4,9 @@ import { formatDushanbe, tMinus } from './time.ts';
 export const RADAR_PAGE = 5;
 const LEFT_PREVIEW = 3;
 const ID = /^[0-9a-zA-Z-]{1,40}$/;
-const COMMANDS = ['start', 'help', 'radar', 'status', 'week', 'stats'] as const;
-const OPS = ['pg', 'op', 'in', 'skip', 'steps', 'tick'] as const;
+const COMMANDS = ['start', 'help', 'radar', 'status', 'week', 'stats', 'batch', 'funnel'] as const;
+// pick: take a weekly batch item; resp: what came back on an application (the page slot holds the response index).
+const OPS = ['pg', 'op', 'in', 'skip', 'steps', 'tick', 'pick', 'resp'] as const;
 const PAGE = /^\d{1,3}$/;
 export const CATEGORIES = ['all', 'hack', 'job', 'intern', 'school', 'grant'] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -73,6 +74,7 @@ export type RadarItem = {
   id: string; kind: string; title: string; url: string; summary: string | null; apply_deadline: string | null;
   prize_usd: number | null; funding: string | null; participants: number | null; themes: string[] | null;
   requirements: Record<string, unknown> | null; verdict: string | null; reason: string | null;
+  mode?: string | null;
 };
 export type Ranked = { item: RadarItem; tier: ReturnType<typeof tierOf> };
 

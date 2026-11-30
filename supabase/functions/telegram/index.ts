@@ -1,11 +1,15 @@
 import { parseUpdate, radarDetail, radarPage, rankRadar, statusMessage, stepsMessage, type BotTrack, type Keyboard } from '../_shared/bot.ts';
 import { statsLine, weekLoad, type Stats } from '../_shared/load.ts';
+import { awaiting, awaitingMessage, batchMessage, funnelMessage, RESPONSES, weeklyPicks, type AppTrack, type FunnelRow } from '../_shared/apply.ts';
 import { env, json, safeEqualHeader, serviceClient } from '../_shared/http.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 
 const API = () => `https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}`;
-const HELP = 'T-minus\n/radar — все находки по тирам, листай и открывай\n/status — что сделано и что осталось по каждому проекту\n/week — что горит на этой неделе и не взял ли ты лишнего\n/stats — сколько подал, выиграл и заработал';
+const HELP = 'T-minus\n/radar — все находки по тирам, листай и открывай\n/status — что сделано и что осталось по каждому проекту\n/week — что горит на этой неделе и не взял ли ты лишнего\n/stats — сколько подал, выиграл и заработал\n/batch — пачка недели: работы, стажировки, школы, гранты\n/funnel — отклики: сколько ушло, ответили, позвали';
+const MAX_AWAITING = 5;
 const RADAR_FETCH = 200;
+// Undated jobs sort last in bot_radar, so the batch reads further than the Radar does.
+const BATCH_FETCH = 2000;
 async function tg(method: string, body: Record<string, unknown>): Promise<void> {
   const res = await fetch(`${API()}/${method}`, {
     method: 'POST',
@@ -28,8 +32,8 @@ const send = (msg: Msg) => tg('sendMessage', payload(msg));
 /** Radar pages and cards replace the same message instead of adding new ones. */
 const edit = (messageId: number, msg: Msg) => tg('editMessageText', { ...payload(msg), message_id: messageId });
 
-async function loadRadar(db: ReturnType<typeof serviceClient>, owner: string, now: Date) {
-  const { data, error } = await db.rpc('bot_radar', { p_user: owner, p_limit: RADAR_FETCH });
+async function loadRadar(db: ReturnType<typeof serviceClient>, owner: string, now: Date, limit = RADAR_FETCH) {
+  const { data, error } = await db.rpc('bot_radar', { p_user: owner, p_limit: limit });
   if (error) throw error;
   return rankRadar(data ?? [], now);
 }
@@ -43,6 +47,35 @@ function toBotTrack(row: Record<string, unknown>): BotTrack {
     checked_at: row.checked_at as string | null,
     milestones: (row.milestones as BotTrack['milestones']) ?? [],
   };
+}
+
+async function loadApps(db: ReturnType<typeof serviceClient>, owner: string): Promise<AppTrack[]> {
+  const { data, error } = await db.rpc('bot_tracks', { p_user: owner });
+  if (error) throw error;
+  return (data ?? []) as AppTrack[];
+}
+
+/** Applications a week old with no final answer, one message each, so every one gets its own buttons. */
+async function sendAwaiting(db: ReturnType<typeof serviceClient>, owner: string, now: Date): Promise<number> {
+  const waiting = awaiting(await loadApps(db, owner), now).slice(0, MAX_AWAITING);
+  for (const t of waiting) await send(awaitingMessage(t));
+  return waiting.length;
+}
+
+/** Five picks nobody offered before; remembered so next Sunday brings new ones. */
+async function sendBatch(db: ReturnType<typeof serviceClient>, owner: string, now: Date): Promise<void> {
+  const { data: seen, error } = await db.from('reminders_sent').select('reminder_key').eq('user_id', owner).like('reminder_key', 'pick:%');
+  if (error) throw error;
+  const offered = new Set((seen ?? []).map((r) => r.reminder_key.slice('pick:'.length)));
+  const picks = weeklyPicks(await loadRadar(db, owner, now, BATCH_FETCH), offered);
+  await send({ ...batchMessage(picks), html: true });
+  if (picks.length) {
+    const { error: saveError } = await db.from('reminders_sent').upsert(
+      picks.map(({ item }) => ({ user_id: owner, reminder_key: `pick:${item.id}` })), { onConflict: 'user_id,reminder_key' },
+    );
+    if (saveError) console.error('telegram: batch sent but not remembered', saveError.message);
+  }
+  await sendAwaiting(db, owner, now);
 }
 
 /** One-time setup, called with the cron key: point the bot at this function and publish its commands. */
@@ -59,6 +92,8 @@ async function setup(): Promise<Response> {
       { command: 'status', description: 'Что сделано и что осталось' },
       { command: 'week', description: 'Загрузка на неделю' },
       { command: 'stats', description: 'Счёт: подал, выиграл, призы' },
+      { command: 'batch', description: 'Пачка недели без хакатонов' },
+      { command: 'funnel', description: 'Отклики и ответы' },
     ],
   });
   return hook.ok ? json(ok({ webhook: url })) : json(fail(`setWebhook failed: ${hook.description}`), 502);
@@ -72,7 +107,7 @@ Deno.serve(async (req) => {
   }
   // Server-side trigger (cron key): run a bot command for the owner, e.g. to push the Radar after a scan.
   const run = new URL(req.url).searchParams.get('run');
-  const internal = run === 'radar' || run === 'status' || run === 'week';
+  const internal = run === 'radar' || run === 'status' || run === 'week' || run === 'batch';
   if (internal && !safeEqualHeader(req, 'x-cron-key', 'CRON_KEY')) return json(fail('unauthorized'), 401);
   // Telegram signs every webhook call with the secret given at setup.
   if (!internal && !safeEqualHeader(req, 'x-telegram-bot-api-secret-token', 'TELEGRAM_WEBHOOK_SECRET')) return json(fail('unauthorized'), 401);
@@ -102,6 +137,13 @@ Deno.serve(async (req) => {
         if (failed) throw failed;
         const stalled = (drops.data ?? []).map((r: { stalled_step: string }) => r.stalled_step);
         await send({ text: weekLoad(tracks.data ?? [], now, stalled, (stats.data ?? [])[0] as Stats | undefined), keyboard: [] });
+      } else if (action.name === 'batch') {
+        await sendBatch(db, owner, now);
+      } else if (action.name === 'funnel') {
+        const { data, error } = await db.rpc('apply_funnel', { p_user: owner });
+        if (error) throw error;
+        await send({ text: funnelMessage((data ?? []) as FunnelRow[]), keyboard: [] });
+        await sendAwaiting(db, owner, now);
       } else if (action.name === 'stats') {
         const { data, error } = await db.rpc('track_stats', { p_user: owner });
         if (error) throw error;
@@ -147,6 +189,27 @@ Deno.serve(async (req) => {
         await send(stepsMessage(toBotTrack(row)));
       } else {
         answer = 'Этот трек уже не активен.';
+      }
+    } else if (action.op === 'pick') {
+      const { data: existing, error: readError } = await db.from('tracks').select('id').eq('user_id', owner).eq('opportunity_id', action.id).maybeSingle();
+      if (readError) throw readError;
+      if (existing) {
+        answer = 'Уже взято.';
+      } else {
+        const { error } = await db.from('tracks').insert({ user_id: owner, opportunity_id: action.id, status: 'want', updated_at: now.toISOString() });
+        if (error) throw error;
+        const { error: seedError } = await db.rpc('seed_steps', { p_opportunity: action.id, p_user: owner });
+        if (seedError) throw seedError;
+        answer = 'Взято. Письмо и анкету Claude соберёт в ~/Projects/applications.';
+      }
+    } else if (action.op === 'resp') {
+      const response = RESPONSES[action.page];
+      if (!response) {
+        answer = 'Непонятный ответ.';
+      } else {
+        const { error } = await db.rpc('record_response', { p_track: action.id, p_response: response, p_note: 'from Telegram' });
+        if (error) throw error;
+        answer = 'Записано в отклики. /funnel покажет счёт.';
       }
     } else if (action.op === 'tick') {
       const { data, error } = await db

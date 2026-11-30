@@ -18,6 +18,12 @@ Usage:
   tminus-report.py due   <track> "<step>" "2026-12-04 18:00"   set a step deadline (Dushanbe time
                                                               unless the date carries an offset)
 
+Applications (jobs, internships, schools, grants; not hackathons):
+  tminus-report.py batch                                  picked in the bot, not sent yet: the work queue
+  tminus-report.py applied <track> "<site>" [cv] [note]   sent: ticks the step, follow-up in 7 days
+  tminus-report.py reply <track> replied|interview|offer|rejected|silence [note]
+  tminus-report.py funnel                                 sent -> answered -> interview -> offer, by kind, site, CV
+
 plan.json is a list of steps in order:
   [{"title": "Working MVP", "due": "2026-12-04 18:00", "todo": "what exactly to do"},
    {"title": "Rules read and plan", "done": true, "evidence": "rules: 3 min video, public repo"}]
@@ -39,6 +45,7 @@ URL = "https://zrfysbconahvqxlonauo.supabase.co/functions/v1/progress"
 MAX_EVIDENCE = 300
 CURL_TIMEOUT_S = "15"
 DUSHANBE_OFFSET = "+05:00"
+RESPONSES = ("replied", "interview", "offer", "rejected", "silence")
 
 
 def call(body):
@@ -98,9 +105,34 @@ def due_step(track, title, when):
 
 
 def needs_plan(track):
-    """Joined but not planned: no steps, or only the untouched template the bot added."""
+    """A hackathon joined but not planned: no steps, or only the untouched template the bot added.
+    Applications need no plan: their template steps are the plan, and they go to the batch queue."""
     steps = track["milestones"]
-    return not steps or all(m["source"] == "rules" and not m["done_at"] for m in steps)
+    return track.get("kind") == "hackathon" and (not steps or all(m["source"] == "rules" and not m["done_at"] for m in steps))
+
+
+def queued(track):
+    """Picked application not sent yet."""
+    return track.get("kind") not in (None, "hackathon") and not track.get("applied_at")
+
+
+def batch():
+    tracks = [t for t in call({"action": "list"})["tracks"] if queued(t)]
+    if not tracks:
+        print("Queue empty: nothing picked that is not sent. New picks come in the bot on Sundays (/batch).")
+    for t in tracks:
+        open_steps = [m["title"] + (f" (due {m['due_at'][:10]})" if m.get("due_at") else "") for m in t["milestones"] if not m["done_at"]]
+        print(f"{t['title']} [{t['kind']}] deadline {t['apply_deadline'] or 'none'}\n  {t['url']}\n  open: {', '.join(open_steps) or '-'}")
+
+
+def funnel():
+    rows = call({"action": "funnel"})["funnel"]
+    if not rows:
+        print("No applications recorded yet.")
+    for r in rows:
+        rate = round(100 * r["answered"] / r["sent"]) if r["sent"] else 0
+        print(f"{r['dim']:>4} {r['key']:<24} sent {r['sent']:>3}  answered {r['answered']:>3} ({rate}%)  "
+              f"interview {r['interviews']:>2}  offer {r['offers']:>2}  rejected {r['rejected']:>2}")
 
 
 def inbox():
@@ -119,6 +151,11 @@ def session():
     here = os.getcwd()
     lines = []
     fresh = [t for t in tracks if needs_plan(t)]
+    waiting = [t for t in tracks if queued(t)]
+    if waiting:
+        lines.append(f"T-minus applications: {len(waiting)} picked and not sent ("
+                     + ", ".join(t["title"] for t in waiting[:5])
+                     + "). They are done in ~/Projects/applications (see its CLAUDE.md), not in project folders.")
     if fresh:
         lines.append("T-minus inbox: he joined these and they have no real plan yet. Before other work in a matching project, "
                      "read the official rules and post a plan with tminus-report.py plan (see ~/.claude/CLAUDE.md).")
@@ -157,6 +194,30 @@ def main(argv):
         return
     if argv[:1] == ["session"]:
         session()
+        return
+    if argv[:1] == ["batch"]:
+        batch()
+        return
+    if argv[:1] == ["funnel"]:
+        funnel()
+        return
+    if argv[:1] == ["applied"] and len(argv) >= 3:
+        track = find_track(argv[1])
+        body = {"action": "applied", "track_id": track["id"], "via": argv[2]}
+        if len(argv) > 3 and argv[3] != "-":
+            body["cv"] = argv[3]
+        if len(argv) > 4:
+            body["note"] = argv[4][:MAX_EVIDENCE]
+        print(json.dumps(call(body), ensure_ascii=False))
+        return
+    if argv[:1] == ["reply"] and len(argv) >= 3:
+        if argv[2] not in RESPONSES:
+            sys.exit(f"answer is one of {', '.join(RESPONSES)}")
+        track = find_track(argv[1])
+        body = {"action": "reply", "track_id": track["id"], "response": argv[2]}
+        if len(argv) > 3:
+            body["note"] = argv[3][:MAX_EVIDENCE]
+        print(json.dumps(call(body), ensure_ascii=False))
         return
     if argv[:1] == ["plan"] and len(argv) >= 3:
         track = find_track(argv[1])

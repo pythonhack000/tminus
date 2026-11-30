@@ -1,7 +1,7 @@
 import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { rankRadar } from '../_shared/bot.ts';
-import { closeNote, progressBody, progressNote } from '../_shared/progress.ts';
+import { applicationNote, closeNote, progressBody, progressNote } from '../_shared/progress.ts';
 import { sendTelegram } from '../_shared/telegram.ts';
 
 // The local project check reads active tracks here and reports which steps are done.
@@ -29,6 +29,30 @@ Deno.serve(async (req) => {
       participants: item.participants, verdict: item.verdict, requirements: item.requirements, tier: tier.tier,
     }));
     return json(ok({ radar: top }));
+  }
+
+  if (parsed.data.action === 'funnel') {
+    const { data, error } = await db.rpc('apply_funnel', { p_user: owner });
+    if (error) return json(fail(`read failed: ${error.message}`), 500);
+    return json(ok({ funnel: data }));
+  }
+
+  if (parsed.data.action === 'applied' || parsed.data.action === 'reply') {
+    const body = parsed.data;
+    const { data: track, error: readError } = await db.from('tracks').select('id, opportunities(title)').eq('id', body.track_id).eq('user_id', owner).maybeSingle();
+    if (readError) return json(fail(`read failed: ${readError.message}`), 500);
+    if (!track) return json(fail('track not found'), 404);
+    const { error } = body.action === 'applied'
+      ? await db.rpc('record_application', { p_track: body.track_id, p_via: body.via, p_cv: body.cv ?? null, p_note: body.note ?? null })
+      : await db.rpc('record_response', { p_track: body.track_id, p_response: body.response, p_note: body.note ?? null });
+    if (error) return json(fail(`${body.action} failed: ${error.message}`), 500);
+    const title = (track.opportunities as unknown as { title: string }).title;
+    try {
+      await sendTelegram(`T-minus\n${applicationNote(title, body.action === 'applied' ? { via: body.via } : { response: body.response })}`);
+    } catch (e) {
+      console.error('progress: telegram failed', e instanceof Error ? e.message : e);
+    }
+    return json(ok({ recorded: body.action }));
   }
 
   if (parsed.data.action === 'projects') {

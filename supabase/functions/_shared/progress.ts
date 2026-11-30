@@ -31,6 +31,21 @@ export const progressBody = z.discriminatedUnion('action', [
     award: z.string().trim().max(120).nullish(),
   }),
   z.object({
+    action: z.literal('applied'),
+    track_id: z.guid(),
+    // Where it was sent (site or channel) and which CV went, so the funnel can compare them.
+    via: z.string().trim().min(1).max(60),
+    cv: z.string().trim().min(1).max(60).nullish(),
+    note: z.string().trim().max(300).optional(),
+  }),
+  z.object({
+    action: z.literal('reply'),
+    track_id: z.guid(),
+    response: z.enum(['silence', 'replied', 'interview', 'offer', 'rejected']),
+    note: z.string().trim().max(300).optional(),
+  }),
+  z.object({ action: z.literal('funnel') }),
+  z.object({
     action: z.literal('projects'),
     track_id: z.guid(),
     // Shown on the public track record; only http(s) links, so the page never renders a script URL.
@@ -76,4 +91,14 @@ export function progressNote(title: string, results: Result[]): string | null {
   }
   const open = results.filter((r) => !r.done).map((r) => r.title);
   return `${title}: готово ${newlyDone.join(', ')}. ${total}${open.length ? `, осталось: ${open.join(', ')}` : ', всё готово'}`;
+}
+
+const RESPONSE_NOTE: Record<string, string> = {
+  silence: 'тишина после follow-up', replied: 'ответили', interview: 'позвали на интервью', offer: 'ОФФЕР', rejected: 'отказ',
+};
+
+/** The Telegram line after an application is sent or an answer comes back. */
+export function applicationNote(title: string, change: { via: string } | { response: string }): string {
+  if ('via' in change) return `${title}: отклик ушёл через ${change.via}. Через 7 дней напомню про follow-up`;
+  return `${title}: ${RESPONSE_NOTE[change.response] ?? change.response}. Записано в отклики`;
 }
