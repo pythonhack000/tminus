@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { vi } from 'vitest';
 import { describe, expect, it } from 'vitest';
 import type { Milestone, MyOpportunity } from '../lib/types';
 import { MissionBoard } from './MissionBoard';
@@ -55,5 +56,20 @@ describe('MissionBoard', () => {
     renderBoard([]);
     expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Nothing on the pad. Open Radar.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Radar.' })).toHaveAttribute('href', '#/radar');
+  });
+  it('splits hackathons from applications', () => {
+    renderBoard([opp('h'), opp('j', { kind: 'job' })]);
+    expect(within(screen.getByRole('region', { name: 'Hackathons' })).getByText('Launch h')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Applications' })).getByText('Launch j')).toBeInTheDocument();
+  });
+
+  it('lets an untouched pick be taken back, and only that', () => {
+    const onUnpick = vi.fn();
+    render(<MissionBoard items={[opp('p', { track_status: 'want', kind: 'internship' }), opp('w', { track_status: 'want' })]}
+      milestones={ms('t-w', 2, 1)} now={now} onToggleMilestone={() => {}} onUnpick={onUnpick} />);
+    const buttons = screen.getAllByRole('button', { name: 'Not for me' });
+    expect(buttons).toHaveLength(1);
+    fireEvent.click(buttons[0]);
+    expect(onUnpick).toHaveBeenCalledWith('p');
   });
 });

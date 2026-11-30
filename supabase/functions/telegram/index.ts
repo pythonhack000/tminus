@@ -43,6 +43,7 @@ function toBotTrack(row: Record<string, unknown>): BotTrack {
     id: row.id as string,
     title: row.title as string,
     status: row.status as string,
+    kind: row.kind as string | undefined,
     apply_deadline: row.apply_deadline as string | null,
     checked_at: row.checked_at as string | null,
     milestones: (row.milestones as BotTrack['milestones']) ?? [],
@@ -183,7 +184,12 @@ Deno.serve(async (req) => {
       if (action.op === 'in') {
         const { data: added, error: seedError } = await db.rpc('seed_steps', { p_opportunity: action.id, p_user: owner });
         if (seedError) throw seedError;
-        answer = added ? `На табло, план из ${added} шагов со сроками. Подробно: /status` : 'На табло.';
+        const { data: opp, error: kindError } = await db.from('opportunities').select('kind').eq('id', action.id).maybeSingle();
+        if (kindError) throw kindError;
+        const where = opp?.kind === 'hackathon'
+          ? 'В хакатоны: план составит Claude в сессии проекта.'
+          : 'В анкеты: Claude заполнит с тобой в ~/Projects/applications.';
+        answer = `${where}${added ? ` Шагов: ${added}.` : ''} /status`;
       } else {
         answer = 'Скипнуто.';
       }
@@ -207,7 +213,7 @@ Deno.serve(async (req) => {
         if (error) throw error;
         const { error: seedError } = await db.rpc('seed_steps', { p_opportunity: action.id, p_user: owner });
         if (seedError) throw seedError;
-        answer = 'Взято. Письмо и анкету Claude соберёт в ~/Projects/applications.';
+        answer = 'В анкеты: Claude заполнит с тобой в ~/Projects/applications. /status';
       }
     } else if (action.op === 'resp') {
       const response = RESPONSES[action.page];
@@ -217,6 +223,22 @@ Deno.serve(async (req) => {
         const { error } = await db.rpc('record_response', { p_track: action.id, p_response: response, p_note: 'from Telegram' });
         if (error) throw error;
         answer = 'Записано в отклики. /funnel покажет счёт.';
+      }
+    } else if (action.op === 'unpick') {
+      const { data: done, error: readError } = await db.from('milestones').select('id').eq('track_id', action.id).not('done_at', 'is', null).limit(1);
+      if (readError) throw readError;
+      if (done?.length) {
+        answer = 'Тут уже есть сделанные шаги, не убираю.';
+      } else {
+        const { data, error } = await db.from('tracks').update({ status: 'skip', updated_at: now.toISOString() })
+          .eq('id', action.id).eq('user_id', owner).eq('status', 'want').select('id').maybeSingle();
+        if (error) throw error;
+        answer = data ? 'Убрано с табло.' : 'Уже не в выбранных.';
+        if (data) {
+          const { data: rows, error: listError } = await db.rpc('bot_tracks', { p_user: owner });
+          if (listError) throw listError;
+          await edit(action.messageId, statusMessage((rows ?? []).map(toBotTrack), now));
+        }
       }
     } else if (action.op === 'tick') {
       const { data, error } = await db

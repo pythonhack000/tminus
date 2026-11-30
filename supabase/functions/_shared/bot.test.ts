@@ -183,6 +183,15 @@ describe('statusMessage', () => {
     expect(keyboard[0][0]).toEqual({ text: 'Шаги: Kiroween 2026', callback_data: 'steps:t1' });
   });
 
+  it('splits hackathons from applications and offers to take back an untouched pick', () => {
+    const job: BotTrack = { id: 't2', title: 'Arc RN', status: 'want', kind: 'job', apply_deadline: null, checked_at: null,
+      milestones: [{ id: 'm9', title: 'CV tailored', done_at: null, evidence: null }] };
+    const { text, keyboard } = statusMessage([{ ...track, kind: 'hackathon' }, job], NOW);
+    expect(text.indexOf('== Хакатоны')).toBeLessThan(text.indexOf('Kiroween'));
+    expect(text.indexOf('== Анкеты')).toBeLessThan(text.indexOf('Arc RN'));
+    expect(keyboard.flat().map((b) => b.callback_data)).toEqual(['steps:t1', 'steps:t2', 'unpick:t2']);
+  });
+
   it('says so when there is nothing on the board', () => {
     expect(statusMessage([], NOW).text).toBe('На табло пусто. /radar покажет новые находки.');
   });

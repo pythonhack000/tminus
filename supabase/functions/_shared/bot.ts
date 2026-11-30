@@ -6,7 +6,7 @@ const LEFT_PREVIEW = 3;
 const ID = /^[0-9a-zA-Z-]{1,40}$/;
 const COMMANDS = ['start', 'help', 'radar', 'status', 'week', 'stats', 'batch', 'funnel'] as const;
 // pick: take a weekly batch item; resp: what came back on an application (the page slot holds the response index).
-const OPS = ['pg', 'op', 'in', 'skip', 'steps', 'tick', 'pick', 'resp'] as const;
+const OPS = ['pg', 'op', 'in', 'skip', 'steps', 'tick', 'pick', 'resp', 'unpick'] as const;
 const PAGE = /^\d{1,3}$/;
 export const CATEGORIES = ['all', 'hack', 'job', 'intern', 'school', 'grant'] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -177,13 +177,21 @@ export function radarDetail({ item: o, tier }: Ranked, page: number, now: Date, 
 }
 
 export type BotTrack = {
-  id: string; title: string; status: string; apply_deadline: string | null; checked_at: string | null;
+  id: string; title: string; status: string; kind?: string; apply_deadline: string | null; checked_at: string | null;
   milestones: { id: string; title: string; done_at: string | null; evidence: string | null }[];
 };
 
+/** A pick he can still take back: chosen, nothing done yet. */
+export const isUntouched = (t: BotTrack) => t.status === 'want' && !t.milestones.some((m) => m.done_at);
+
+const STATUS_GROUPS = [
+  { title: 'Хакатоны, делаешь сам', test: (t: BotTrack) => t.kind === 'hackathon' },
+  { title: 'Анкеты, заполняем с Claude', test: (t: BotTrack) => t.kind !== 'hackathon' },
+];
+
 export function statusMessage(tracks: BotTrack[], now: Date): { text: string; keyboard: Keyboard } {
   if (!tracks.length) return { text: 'На табло пусто. /radar покажет новые находки.', keyboard: [] };
-  const blocks = tracks.map((t) => {
+  const block = (t: BotTrack) => {
     const done = t.milestones.filter((m) => m.done_at).length;
     const open = t.milestones.filter((m) => !m.done_at).map((m) => m.title);
     const rest = open.length > LEFT_PREVIEW ? `${open.slice(0, LEFT_PREVIEW).join(', ')} и ещё ${open.length - LEFT_PREVIEW}` : open.join(', ');
@@ -192,10 +200,17 @@ export function statusMessage(tracks: BotTrack[], now: Date): { text: string; ke
       t.milestones.length ? `Готово ${done}/${t.milestones.length}` : 'Шагов пока нет',
       open.length ? `Осталось: ${rest}` : t.milestones.length ? 'Всё готово' : null,
     ].filter(Boolean).join('\n');
-  });
+  };
+  const sections = STATUS_GROUPS
+    .map((g) => ({ title: g.title, rows: tracks.filter(g.test) }))
+    .filter((g) => g.rows.length);
+  const ordered = sections.flatMap((g) => g.rows);
   return {
-    text: blocks.join('\n\n'),
-    keyboard: tracks.map((t) => [{ text: `Шаги: ${t.title}`, callback_data: `steps:${t.id}` }]),
+    text: sections.map((g) => [`== ${g.title} ==`, ...g.rows.map(block)].join('\n\n')).join('\n\n'),
+    keyboard: ordered.flatMap((t) => [
+      [{ text: `Шаги: ${t.title}`, callback_data: `steps:${t.id}` }],
+      ...(isUntouched(t) ? [[{ text: `Не моё: ${t.title}`, callback_data: `unpick:${t.id}` }]] : []),
+    ]),
   };
 }
 

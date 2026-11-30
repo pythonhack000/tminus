@@ -55,7 +55,14 @@ function Screen({ hash }: { hash: string }) {
   }
   if (hash === '#/radar') return <Radar items={items} onSetStatus={(v) => setStatus.mutate(v)} />;
   if (hash === '#/timeline') return <Timeline items={items} />;
-  return <MissionBoard items={items} milestones={allMilestones} onToggleMilestone={onToggle} />;
+  return (
+    <MissionBoard
+      items={items}
+      milestones={allMilestones}
+      onToggleMilestone={onToggle}
+      onUnpick={(opportunityId) => setStatus.mutate({ opportunityId, status: 'skip' })}
+    />
+  );
 }
 
 export function Shell() {
