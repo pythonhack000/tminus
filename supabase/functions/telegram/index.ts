@@ -102,6 +102,13 @@ async function setup(): Promise<Response> {
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json(fail('method not allowed'), 405);
 
+  // Diagnostics with the cron key: what Telegram says about delivering updates here (no token in the answer).
+  if (new URL(req.url).searchParams.get('setup') === 'info') {
+    if (!safeEqualHeader(req, 'x-cron-key', 'CRON_KEY')) return json(fail('unauthorized'), 401);
+    const info = await fetch(`${API()}/getWebhookInfo`).then((r) => r.json());
+    const { url, pending_update_count, last_error_date, last_error_message, allowed_updates } = info.result ?? {};
+    return json(ok({ url, pending_update_count, last_error_date, last_error_message, allowed_updates }));
+  }
   if (new URL(req.url).searchParams.get('setup') === '1') {
     return safeEqualHeader(req, 'x-cron-key', 'CRON_KEY') ? setup() : json(fail('unauthorized'), 401);
   }
