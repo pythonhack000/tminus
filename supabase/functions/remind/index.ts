@@ -38,7 +38,8 @@ Deno.serve(async (req) => {
     const deadline = t.status === 'submitted' ? [] : [{ key: `track:${t.id}`, title, dueAt: effectiveDeadline(fields, t.opportunity.apply_deadline) }];
     const steps = t.milestones
       .filter((m) => !m.done_at)
-      .map((m) => ({ key: `milestone:${m.id}`, title: `${title}: ${m.title}`, dueAt: m.due_at }));
+      // The due date is in the key, so moving a step's deadline starts its reminders over.
+      .map((m) => ({ key: `milestone:${m.id}:${m.due_at}`, title: `${title}: ${m.title}`, dueAt: m.due_at }));
     return [...deadline, ...steps];
   });
 
