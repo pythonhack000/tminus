@@ -31,6 +31,16 @@ Deno.serve(async (req) => {
     return json(ok({ radar: top }));
   }
 
+  if (parsed.data.action === 'projects') {
+    const { track_id, projects, public: isPublic } = parsed.data;
+    const patch = { ...(projects ? { projects } : {}), ...(isPublic === undefined ? {} : { public: isPublic }) };
+    if (!Object.keys(patch).length) return json(fail('nothing to change: send projects or public'), 400);
+    const { data, error } = await db.from('tracks').update(patch).eq('id', track_id).eq('user_id', owner).select('id').maybeSingle();
+    if (error) return json(fail(`write failed: ${error.message}`), 500);
+    if (!data) return json(fail('track not found'), 404);
+    return json(ok({ updated: Object.keys(patch) }));
+  }
+
   if (parsed.data.action === 'close') {
     const { track_id, outcome, results_at, note, prize_usd, award } = parsed.data;
     const { data: track, error: readError } = await db.from('tracks').select('id, opportunities(title)').eq('id', track_id).eq('user_id', owner).maybeSingle();

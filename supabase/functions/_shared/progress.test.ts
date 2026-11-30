@@ -74,3 +74,14 @@ describe('close', () => {
     expect(closeNote('Codegeist 2026', 'lost', null, null)).toBe('Codegeist 2026: не прошёл. Записано в счёт');
   });
 });
+
+describe('projects', () => {
+  const id = '20000000-0000-0000-0000-000000000001';
+  it('accepts named project links and an optional public flag', () => {
+    expect(progressBody.safeParse({ action: 'projects', track_id: id, projects: [{ name: 'Ripple', url: 'https://devpost.com/software/ripple' }] }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'projects', track_id: id, public: false }).success).toBe(true);
+  });
+  it('refuses links that are not http(s)', () => {
+    expect(progressBody.safeParse({ action: 'projects', track_id: id, projects: [{ name: 'x', url: 'javascript:alert(1)' }] }).success).toBe(false);
+  });
+});

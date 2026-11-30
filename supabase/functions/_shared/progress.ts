@@ -30,6 +30,13 @@ export const progressBody = z.discriminatedUnion('action', [
     prize_usd: z.number().nonnegative().nullish(),
     award: z.string().trim().max(120).nullish(),
   }),
+  z.object({
+    action: z.literal('projects'),
+    track_id: z.guid(),
+    // Shown on the public track record; only http(s) links, so the page never renders a script URL.
+    projects: z.array(z.object({ name: z.string().trim().min(1).max(80), url: z.url({ protocol: /^https?$/ }) })).max(10).optional(),
+    public: z.boolean().optional(),
+  }),
 ]);
 
 /** The Telegram line after Claude closes a track past its deadline. */

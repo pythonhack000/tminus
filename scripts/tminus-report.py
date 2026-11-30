@@ -11,6 +11,8 @@ Usage:
   tminus-report.py close <track> dropped - "<note>"                          after the deadline: gave up
   tminus-report.py close <track> won <prize usd or -> "<award>" "<note>"    after the results: won
   tminus-report.py close <track> lost - - "<note>"                             after the results: not placed
+  tminus-report.py projects <track> "Name|https://..." ...   project links for the public track record
+  tminus-report.py hide|show <track>                         keep a sent entry off / on the public record
   tminus-report.py due   <track> "<step>" "2026-12-04 18:00"   set a step deadline (Dushanbe time
                                                               unless the date carries an offset)
 
@@ -134,6 +136,20 @@ def main(argv):
         folder = os.path.abspath(argv[3]) if len(argv) > 3 else None
         call({"action": "apply", "track_id": track["id"], "project_path": folder, "steps": plan_steps(argv[2]), "replace_template": True})
         show(find_track(argv[1]))
+        return
+    if argv[:1] == ["projects"] and len(argv) >= 3:
+        track = find_track(argv[1])
+        links = []
+        for pair in argv[2:]:
+            name, sep, url = pair.partition("|")
+            if not sep:
+                sys.exit(f"use Name|https://link, got '{pair}'")
+            links.append({"name": name.strip(), "url": url.strip()})
+        print(json.dumps(call({"action": "projects", "track_id": track["id"], "projects": links})))
+        return
+    if argv[:1] in (["hide"], ["show"]) and len(argv) >= 2:
+        track = find_track(argv[1])
+        print(json.dumps(call({"action": "projects", "track_id": track["id"], "public": argv[0] == "show"})))
         return
     if argv[:1] == ["close"] and len(argv) >= 3:
         track = find_track(argv[1])
