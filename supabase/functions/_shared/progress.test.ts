@@ -14,6 +14,15 @@ describe('progressBody', () => {
     }).success).toBe(true);
   });
 
+  it('keeps done steps only when asked', () => {
+    const body = { action: 'apply', track_id: '20000000-0000-0000-0000-000000000001', project_path: null, steps: [{ title: 'a', done: false }] };
+    const plain = progressBody.parse(body);
+    const nightly = progressBody.parse({ ...body, keep_done: true });
+    expect(plain.action === 'apply' && plain.keep_done).toBe(false);
+    expect(nightly.action === 'apply' && nightly.keep_done).toBe(true);
+    expect(plain.action === 'apply' && plain.replace_template).toBe(false);
+  });
+
   it('rejects a bad track id, empty steps and a relative project path', () => {
     const base = { action: 'apply', project_path: '/Users/bekha/x', steps: [{ title: 'a', done: true }] };
     expect(progressBody.safeParse({ ...base, track_id: 'nope' }).success).toBe(false);
@@ -30,6 +39,15 @@ describe('progressNote', () => {
       { title: 'Hooks', done: true, changed: false },
     ]);
     expect(note).toBe('Kiroween 2026: готово Demo video. Сделано 2/3, осталось: Blog post');
+  });
+
+  it('sends the new plan with step deadlines when an agent adds open steps', () => {
+    const note = progressNote('Cloud9', [
+      { title: 'Rules read and plan', done: true, changed: false },
+      { title: 'Working MVP', done: false, changed: true, due: '2026-12-08T07:00:00Z' },
+      { title: 'Demo video', done: false, changed: true, due: null },
+    ]);
+    expect(note).toBe('Cloud9: новый план\n- Working MVP, до 08 DEC 12:00\n- Demo video\nСделано 1/3');
   });
 
   it('stays quiet when nothing changed', () => {

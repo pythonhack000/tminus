@@ -2,11 +2,19 @@
 """Report project progress to T-minus from any project folder.
 
 Usage:
+  tminus-report.py inbox                                  tracks he joined that still have no real plan
   tminus-report.py steps <track>                          list the track's steps
+  tminus-report.py plan  <track> <plan.json> [folder]     post a whole plan (see below)
   tminus-report.py done  <track> "<step>" "<evidence>"    mark a step done (creates it if new)
   tminus-report.py open  <track> "<step>" "<what is missing>"
   tminus-report.py due   <track> "<step>" "2026-12-04 18:00"   set a step deadline (Dushanbe time
                                                               unless the date carries an offset)
+
+plan.json is a list of steps in order:
+  [{"title": "Working MVP", "due": "2026-12-04 18:00", "todo": "what exactly to do"},
+   {"title": "Rules read and plan", "done": true, "evidence": "rules: 3 min video, public repo"}]
+Steps with the same title as an existing one update it; new titles are added.
+The owner gets the plan in Telegram.
 
 <track> is part of the track title (e.g. "kiroween") or a project folder; with "." the
 current folder is matched against each track's project_path.
@@ -80,7 +88,49 @@ def due_step(track, title, when):
     return {"title": title, "done": bool(current and current["done_at"]), "due_at": iso_due(when)}
 
 
+def needs_plan(track):
+    """Joined but not planned: no steps, or only the untouched template the bot added."""
+    steps = track["milestones"]
+    return not steps or all(m["source"] == "rules" and not m["done_at"] for m in steps)
+
+
+def inbox():
+    tracks = [t for t in call({"action": "list"})["tracks"] if needs_plan(t)]
+    if not tracks:
+        print("Nothing new: every joined track has a plan.")
+    for t in tracks:
+        print(f"{t['title']} [{t['status']}] deadline {t['apply_deadline'] or 'unknown'}\n  {t['url']}")
+        for m in t["milestones"]:
+            print(f"    template: {m['title']}")
+
+
+def plan_steps(path):
+    with open(path) as f:
+        items = json.load(f)
+    if not isinstance(items, list) or not items:
+        sys.exit("plan.json must be a non-empty list of steps")
+    steps = []
+    for item in items:
+        step = {"title": str(item["title"]), "done": bool(item.get("done", False))}
+        note = item.get("evidence") or item.get("todo")
+        if note:
+            step["evidence"] = str(note)[:MAX_EVIDENCE]
+        if item.get("due"):
+            step["due_at"] = iso_due(str(item["due"]))
+        steps.append(step)
+    return steps
+
+
 def main(argv):
+    if argv[:1] == ["inbox"]:
+        inbox()
+        return
+    if argv[:1] == ["plan"] and len(argv) >= 3:
+        track = find_track(argv[1])
+        folder = os.path.abspath(argv[3]) if len(argv) > 3 else None
+        call({"action": "apply", "track_id": track["id"], "project_path": folder, "steps": plan_steps(argv[2]), "replace_template": True})
+        show(find_track(argv[1]))
+        return
     if len(argv) < 2 or argv[0] not in ("steps", "done", "open", "due"):
         sys.exit(__doc__)
     track = find_track(argv[1])

@@ -26,18 +26,23 @@ export function useMilestones() {
   });
 }
 
+const SEEDS_STEPS: ReadonlySet<TrackStatus> = new Set(['want', 'in_progress', 'drafting']);
+
 export function useSetTrackStatus() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ opportunityId, status }: { opportunityId: string; status: TrackStatus }) => {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('not signed in');
-      return unwrap(
+      await unwrap(
         supabase.from('tracks').upsert(
           { user_id: auth.user.id, opportunity_id: opportunityId, status, updated_at: new Date().toISOString() },
           { onConflict: 'user_id,opportunity_id' },
         ),
       );
+      // Joining gives an empty track a template plan with due dates; tracks with steps are left alone.
+      if (SEEDS_STEPS.has(status)) await unwrap(supabase.rpc('seed_steps', { p_opportunity: opportunityId }));
+      return null;
     },
     onMutate: async ({ opportunityId, status }) => {
       await qc.cancelQueries({ queryKey: KEYS.opps });
@@ -48,7 +53,7 @@ export function useSetTrackStatus() {
       return { previous };
     },
     onError: (_e, _v, ctx) => ctx?.previous && qc.setQueryData(KEYS.opps, ctx.previous),
-    onSettled: () => qc.invalidateQueries({ queryKey: KEYS.opps }),
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: KEYS.opps }), qc.invalidateQueries({ queryKey: KEYS.milestones })]),
   });
 }
 

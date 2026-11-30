@@ -1,3 +1,4 @@
+import { formatDushanbe } from './time.ts';
 import { z } from 'zod';
 
 const step = z.object({
@@ -15,16 +16,27 @@ export const progressBody = z.discriminatedUnion('action', [
     track_id: z.guid(),
     project_path: z.string().startsWith('/').max(500).nullable(),
     steps: z.array(step).min(1).max(40),
+    // The nightly check sets this: it may tick steps but never untick what an agent reported.
+    keep_done: z.boolean().default(false),
+    // An agent's real plan replaces the bot's template steps it did not keep (only untouched ones).
+    replace_template: z.boolean().default(false),
   }),
 ]);
 
-type Result = { title: string; done: boolean; changed: boolean };
+type Result = { title: string; done: boolean; changed: boolean; due?: string | null };
 
-/** One Telegram line when a check moved something, otherwise null. */
+/** One Telegram message when a report moved something (steps done, or a new plan), otherwise null. */
 export function progressNote(title: string, results: Result[]): string | null {
   const newlyDone = results.filter((r) => r.changed && r.done).map((r) => r.title);
-  if (!newlyDone.length) return null;
+  const planned = results.filter((r) => r.changed && !r.done);
+  if (!newlyDone.length && !planned.length) return null;
   const done = results.filter((r) => r.done).length;
+  const total = `Сделано ${done}/${results.length}`;
+  if (planned.length) {
+    const lines = planned.map((r) => `- ${r.title}${r.due ? `, до ${formatDushanbe(r.due)}` : ''}`);
+    const head = newlyDone.length ? `${title}: готово ${newlyDone.join(', ')}; новый план` : `${title}: новый план`;
+    return [head, ...lines, total].join('\n');
+  }
   const open = results.filter((r) => !r.done).map((r) => r.title);
-  return `${title}: готово ${newlyDone.join(', ')}. Сделано ${done}/${results.length}${open.length ? `, осталось: ${open.join(', ')}` : ', всё готово'}`;
+  return `${title}: готово ${newlyDone.join(', ')}. ${total}${open.length ? `, осталось: ${open.join(', ')}` : ', всё готово'}`;
 }

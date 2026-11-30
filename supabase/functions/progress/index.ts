@@ -31,20 +31,31 @@ Deno.serve(async (req) => {
     return json(ok({ radar: top }));
   }
 
-  const { track_id, project_path, steps } = parsed.data;
+  const { track_id, project_path, steps, keep_done, replace_template } = parsed.data;
   const { data: track, error: trackError } = await db.from('tracks').select('id, opportunities(title)').eq('id', track_id).eq('user_id', owner).maybeSingle();
   if (trackError) return json(fail(`read failed: ${trackError.message}`), 500);
   if (!track) return json(fail('track not found'), 404);
 
-  const { data: results, error } = await db.rpc('apply_progress', { p_track: track_id, p_project_path: project_path, steps });
+  if (replace_template) {
+    const keep = new Set(steps.map((s) => s.title.trim().toLowerCase()));
+    const { data: template, error: readError } = await db.from('milestones').select('id, title').eq('track_id', track_id).eq('source', 'rules').is('done_at', null);
+    if (readError) return json(fail(`read failed: ${readError.message}`), 500);
+    const drop = (template ?? []).filter((m) => !keep.has(m.title.trim().toLowerCase())).map((m) => m.id);
+    if (drop.length) {
+      const { error: dropError } = await db.from('milestones').delete().in('id', drop);
+      if (dropError) return json(fail(`template cleanup failed: ${dropError.message}`), 500);
+    }
+  }
+
+  const { data: results, error } = await db.rpc('apply_progress', { p_track: track_id, p_project_path: project_path, steps, p_keep_done: keep_done });
   if (error) return json(fail(`apply failed: ${error.message}`), 500);
 
   // The full step list, not only the reported ones, decides "done x/y".
-  const { data: all } = await db.from('milestones').select('title, done_at').eq('track_id', track_id);
+  const { data: all } = await db.from('milestones').select('title, done_at, due_at').order('sort').eq('track_id', track_id);
   const changedTitles = new Set((results as { title: string; changed: boolean }[]).filter((r) => r.changed).map((r) => r.title.toLowerCase()));
   const note = progressNote(
     (track.opportunities as unknown as { title: string }).title,
-    (all ?? []).map((m) => ({ title: m.title, done: Boolean(m.done_at), changed: changedTitles.has(m.title.toLowerCase()) })),
+    (all ?? []).map((m) => ({ title: m.title, done: Boolean(m.done_at), changed: changedTitles.has(m.title.toLowerCase()), due: m.due_at })),
   );
   if (note) {
     try {

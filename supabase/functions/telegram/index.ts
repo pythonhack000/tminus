@@ -115,7 +115,13 @@ Deno.serve(async (req) => {
         { onConflict: 'user_id,opportunity_id' },
       );
       if (error) throw error;
-      answer = action.op === 'in' ? 'На табло. Шаги появятся после проверки проекта.' : 'Скипнуто.';
+      if (action.op === 'in') {
+        const { data: added, error: seedError } = await db.rpc('seed_steps', { p_opportunity: action.id, p_user: owner });
+        if (seedError) throw seedError;
+        answer = added ? `На табло, план из ${added} шагов со сроками. Подробно: /status` : 'На табло.';
+      } else {
+        answer = 'Скипнуто.';
+      }
       await edit(action.messageId, { ...radarPage(await loadRadar(db, owner, now), action.page, now, action.cat), html: true });
     } else if (action.op === 'steps') {
       const { data, error } = await db.rpc('bot_tracks', { p_user: owner });
