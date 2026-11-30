@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { byYear, headline, type RecordEntry } from './recordData';
-import { RecordView } from './Record';
+import { RecordView } from './RecordView';
 
 const entry = (title: string, year: number, extra: Partial<RecordEntry> = {}): RecordEntry => ({
   title, url: `https://${title.toLowerCase()}.devpost.com`, kind: 'hackathon', year, outcome: 'submitted', award: null, prize_usd: null, projects: [],
