@@ -1,11 +1,20 @@
 import { z } from 'zod';
 
-const project = z.object({ name: z.string(), url: z.url({ protocol: /^https?$/ }) });
+const httpUrl = z.url({ protocol: /^https?$/ });
+const project = z.object({ name: z.string(), url: httpUrl.nullish().catch(null), summary: z.string().nullish() });
+export type Project = z.infer<typeof project>;
+
+/** Who the record belongs to; only shown when the owner set it. */
+export const owner = z.object({
+  name: z.string().min(1),
+  links: z.array(z.object({ label: z.string(), url: httpUrl })).catch([]),
+});
+export type Owner = z.infer<typeof owner>;
 
 /** One row of public_record(); parsed because this page is public and renders links from the database. */
 export const recordEntry = z.object({
   title: z.string(),
-  url: z.url({ protocol: /^https?$/ }),
+  url: httpUrl,
   kind: z.string(),
   year: z.number().int(),
   outcome: z.enum(['won', 'submitted']),

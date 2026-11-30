@@ -11,7 +11,7 @@ const entry = (title: string, year: number, extra: Partial<RecordEntry> = {}): R
 const entries = [
   entry('Codegeist', 2026, { outcome: 'won', award: '2nd place', prize_usd: 1500, projects: [{ name: 'Ripple', url: 'https://devpost.com/software/ripple' }] }),
   entry('Reddit', 2026, { projects: [{ name: 'Crumple', url: 'https://devpost.com/software/crumple' }, { name: 'Feudlands', url: 'https://devpost.com/software/feudlands' }] }),
-  entry('Older', 2025),
+  entry('Older', 2025, { projects: [{ name: 'Notes', url: null, summary: 'A plain project with no public page' }] }),
 ];
 
 describe('headline', () => {
@@ -42,6 +42,19 @@ describe('RecordView', () => {
     render(<RecordView entries={entries} />);
     expect(screen.getByText('Won 2nd place, $1,500')).toBeTruthy();
     expect(screen.getAllByText('Submitted')).toHaveLength(2);
+  });
+
+  it('shows what each project does, and a project without a page as plain text', () => {
+    render(<RecordView entries={entries} />);
+    expect(screen.getByText('A plain project with no public page')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Notes' })).toBeNull();
+    expect(screen.getByText('Notes')).toBeTruthy();
+  });
+
+  it('names the owner and links their profiles when set', () => {
+    render(<RecordView entries={entries} owner={{ name: 'Test Person', links: [{ label: 'GitHub', url: 'https://github.com/test' }] }} />);
+    expect(screen.getByText('Test Person')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'GitHub' }).getAttribute('href')).toBe('https://github.com/test');
   });
 
   it('says plainly when there is nothing yet', () => {

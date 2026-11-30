@@ -81,6 +81,11 @@ describe('projects', () => {
     expect(progressBody.safeParse({ action: 'projects', track_id: id, projects: [{ name: 'Ripple', url: 'https://devpost.com/software/ripple' }] }).success).toBe(true);
     expect(progressBody.safeParse({ action: 'projects', track_id: id, public: false }).success).toBe(true);
   });
+  it('accepts a project with a one-line summary and no link', () => {
+    expect(progressBody.safeParse({ action: 'projects', track_id: id, projects: [{ name: 'Ripple', summary: 'Maps what breaks when someone leaves' }] }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'projects', track_id: id, projects: [{ name: 'x', summary: 'y'.repeat(200) }] }).success).toBe(false);
+  });
+
   it('refuses links that are not http(s)', () => {
     expect(progressBody.safeParse({ action: 'projects', track_id: id, projects: [{ name: 'x', url: 'javascript:alert(1)' }] }).success).toBe(false);
   });

@@ -34,7 +34,12 @@ export const progressBody = z.discriminatedUnion('action', [
     action: z.literal('projects'),
     track_id: z.guid(),
     // Shown on the public track record; only http(s) links, so the page never renders a script URL.
-    projects: z.array(z.object({ name: z.string().trim().min(1).max(80), url: z.url({ protocol: /^https?$/ }) })).max(10).optional(),
+    projects: z.array(z.object({
+      name: z.string().trim().min(1).max(80),
+      url: z.url({ protocol: /^https?$/ }).optional(),
+      // One plain sentence on what it does, for recruiters reading the public record.
+      summary: z.string().trim().min(1).max(160).optional(),
+    })).max(10).optional(),
     public: z.boolean().optional(),
   }),
 ]);

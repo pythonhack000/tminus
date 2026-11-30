@@ -44,9 +44,16 @@
 .entry__title:hover { text-decoration: underline; }
 .entry__outcome { margin: 0; align-self: baseline; color: var(--dim); white-space: nowrap; }
 .entry--won .entry__outcome { color: var(--signal); }
-.entry__projects { grid-column: 1 / -1; margin: 0; color: var(--dim); }
-.entry__projects a { color: var(--ink); text-underline-offset: 0.2em; text-decoration-color: var(--line); }
-.entry__projects a:hover { text-decoration-color: currentColor; }
+.entry__projects { grid-column: 1 / -1; list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.6rem; }
+.project { display: grid; gap: 0.1rem; max-width: 62ch; }
+.project__name { color: var(--ink); font-weight: 500; text-underline-offset: 0.2em; text-decoration-color: var(--line); }
+a.project__name:hover { text-decoration-color: currentColor; }
+.project__summary { color: var(--dim); }
+
+.record__owner { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1.25rem; margin: 0 0 1.5rem; color: var(--dim); }
+.record__name { color: var(--ink); font-weight: 520; }
+.record__owner a { text-underline-offset: 0.2em; text-decoration-color: var(--line); }
+.record__owner a:hover { color: var(--ink); text-decoration-color: currentColor; }
 
 .record__foot { margin: 3rem 0 0; padding-top: 1.75rem; border-top: 1px solid var(--line); color: var(--dim); font-size: var(--t-sm); }
 

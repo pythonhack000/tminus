@@ -1,4 +1,4 @@
-import { byYear, headline, outcomeLabel, type RecordEntry } from './recordData';
+import { byYear, headline, outcomeLabel, type Owner, type Project, type RecordEntry } from './recordData';
 import './record.css';
 
 function Headline({ entries }: { entries: RecordEntry[] }) {
@@ -16,6 +16,28 @@ function Headline({ entries }: { entries: RecordEntry[] }) {
   );
 }
 
+function OwnerLine({ owner }: { owner: Owner }) {
+  return (
+    <p className="record__owner">
+      <span className="record__name">{owner.name}</span>
+      {owner.links.map((l) => (
+        <a key={l.url} href={l.url} rel="noopener noreferrer me" target="_blank">{l.label}</a>
+      ))}
+    </p>
+  );
+}
+
+function ProjectItem({ project }: { project: Project }) {
+  return (
+    <li className="project">
+      {project.url
+        ? <a className="project__name" href={project.url} rel="noopener noreferrer" target="_blank">{project.name}</a>
+        : <span className="project__name">{project.name}</span>}
+      {project.summary && <span className="project__summary">{project.summary}</span>}
+    </li>
+  );
+}
+
 function Entry({ entry }: { entry: RecordEntry }) {
   const won = entry.outcome === 'won';
   return (
@@ -23,22 +45,20 @@ function Entry({ entry }: { entry: RecordEntry }) {
       <a className="entry__title" href={entry.url} rel="noopener noreferrer" target="_blank">{entry.title}</a>
       <p className="entry__outcome">{outcomeLabel(entry)}</p>
       {entry.projects.length > 0 && (
-        <p className="entry__projects">
-          {entry.projects.map((p, i) => (
-            <span key={p.url}>
-              {i > 0 && ', '}
-              <a href={p.url} rel="noopener noreferrer" target="_blank">{p.name}</a>
-            </span>
-          ))}
-        </p>
+        <ul className="entry__projects">
+          {entry.projects.map((p) => <ProjectItem key={p.name} project={p} />)}
+        </ul>
       )}
     </li>
   );
 }
 
-export function RecordView({ entries }: { entries: RecordEntry[] }) {
+type Props = { entries: RecordEntry[]; owner?: Owner | null };
+
+export function RecordView({ entries, owner }: Props) {
   return (
     <main className="record">
+      {owner && <OwnerLine owner={owner} />}
       <Headline entries={entries} />
       {byYear(entries).map(([year, list]) => (
         <section key={year} className="record__year" aria-labelledby={`y${year}`}>

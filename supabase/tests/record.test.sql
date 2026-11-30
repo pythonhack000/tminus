@@ -1,5 +1,5 @@
 begin;
-select plan(9);
+select plan(11);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000e1', 'e1@test.local');
 insert into opportunities (id, kind, title, url, apply_deadline) values
@@ -17,6 +17,7 @@ insert into tracks (user_id, opportunity_id, status, prize_won_usd, award, proje
   ('00000000-0000-0000-0000-0000000000e1', '70000000-0000-0000-0000-000000000005', 'submitted', null, null, '[]', false),
   ('00000000-0000-0000-0000-0000000000e1', '70000000-0000-0000-0000-000000000006', 'submitted', null, null, '[]', true);
 
+insert into profile (user_id, links) values ('00000000-0000-0000-0000-0000000000e1', '{"email_note":"private","public":{"name":"Test Person","links":[]}}');
 set local role anon;
 select is((select count(*) from public_record() where url like 'https://record-test.local/%'), 2::bigint, 'only sent entries are public; active, dropped and hidden ones are not');
 select is((select outcome from public_record() where url = 'https://record-test.local/won'), 'won', 'a win shows as won');
@@ -27,6 +28,8 @@ select is((select year from public_record() where url = 'https://record-test.loc
 select is((select count(*) from public_record() where url = 'https://record-test.local/job'), 0::bigint, 'job applications never go public');
 select throws_ok('select * from tracks', '42501', null, 'anon still cannot read tracks');
 select throws_ok('select * from milestones', '42501', null, 'anon still cannot read steps');
+select is(public_owner() ->> 'name', 'Test Person', 'the public name is readable');
+select is(public_owner() ? 'email_note', false, 'other profile links stay private');
 reset role;
 
 select * from finish();
