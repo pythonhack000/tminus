@@ -15,6 +15,10 @@ const HEADING: Record<Category, string> = {
   all: 'все', hack: 'хакатоны', job: 'работа', intern: 'стажировки', school: 'школы и курсы', grant: 'гранты и конференции',
 };
 
+/** Order of the non-hackathon kinds everywhere they are listed: jobs, internships, schools, then grants. */
+export const APPLY_ORDER = ['job', 'intern', 'school', 'grant'] as const;
+const applyRank = (kind: string | undefined) => APPLY_ORDER.indexOf(categoryOf(kind ?? 'other') as (typeof APPLY_ORDER)[number]);
+
 /** Which Radar tab a kind of opportunity belongs to. */
 export function categoryOf(kind: string): Exclude<Category, 'all'> {
   if (kind === 'hackathon') return 'hack';
@@ -186,7 +190,7 @@ export const isUntouched = (t: BotTrack) => t.status === 'want' && !t.milestones
 
 const STATUS_GROUPS = [
   { title: 'Хакатоны, делаешь сам', test: (t: BotTrack) => t.kind === 'hackathon' },
-  { title: 'Анкеты, заполняем с Claude', test: (t: BotTrack) => t.kind !== 'hackathon' },
+  { title: 'Анкеты, заполняем с Claude', test: (t: BotTrack) => t.kind !== 'hackathon', byKind: true },
 ];
 
 export function statusMessage(tracks: BotTrack[], now: Date): { text: string; keyboard: Keyboard } {
@@ -196,13 +200,16 @@ export function statusMessage(tracks: BotTrack[], now: Date): { text: string; ke
     const open = t.milestones.filter((m) => !m.done_at).map((m) => m.title);
     const rest = open.length > LEFT_PREVIEW ? `${open.slice(0, LEFT_PREVIEW).join(', ')} и ещё ${open.length - LEFT_PREVIEW}` : open.join(', ');
     return [
-      `${t.title}: ${left(t.apply_deadline, now)}`,
+      `${t.kind && t.kind !== 'hackathon' ? `[${KIND_RU[t.kind] ?? 'Возможность'}] ` : ''}${t.title}: ${left(t.apply_deadline, now)}`,
       t.milestones.length ? `Готово ${done}/${t.milestones.length}` : 'Шагов пока нет',
       open.length ? `Осталось: ${rest}` : t.milestones.length ? 'Всё готово' : null,
     ].filter(Boolean).join('\n');
   };
   const sections = STATUS_GROUPS
-    .map((g) => ({ title: g.title, rows: tracks.filter(g.test) }))
+    .map((g) => {
+      const rows = tracks.filter(g.test);
+      return { title: g.title, rows: 'byKind' in g ? [...rows].sort((a, b) => applyRank(a.kind) - applyRank(b.kind)) : rows };
+    })
     .filter((g) => g.rows.length);
   const ordered = sections.flatMap((g) => g.rows);
   return {

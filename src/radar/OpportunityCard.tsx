@@ -2,12 +2,8 @@ import { TMinusClock } from '../board/TMinusClock';
 import { formatDushanbe, tMinus } from '../lib/countdown';
 import { reasonLabel, requirementLines, tierOf } from '../lib/tier';
 import type { MyOpportunity } from '../lib/types';
+import { KIND_LABEL as KIND } from '../lib/kind';
 import { moneyLine } from './money';
-
-const KIND: Record<MyOpportunity['kind'], string> = {
-  hackathon: 'Hackathon', job: 'Job', internship: 'Internship', summer_school: 'Summer school',
-  fellowship: 'Fellowship', conference: 'Conference', course: 'Course', other: 'Opportunity',
-};
 
 const compact = (n: number) => (n >= 1000 ? `${Math.round(n / 100) / 10}k`.replace('.0k', 'k') : String(n));
 

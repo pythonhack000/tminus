@@ -1,4 +1,6 @@
+import { APPLY_ORDER, categoryOf } from '../lib/category';
 import { tMinus } from '../lib/countdown';
+import { KIND_LABEL } from '../lib/kind';
 import { isClosed, sortByDeadline } from '../lib/opportunities';
 import { ACTIVE_STATUSES, type Milestone, type MyOpportunity } from '../lib/types';
 import { MilestoneLine } from './MilestoneLine';
@@ -16,12 +18,14 @@ type Props = {
 /** Hackathons he builds himself; everything else is a form Claude fills with him in ~/Projects/applications. */
 const GROUPS = [
   { key: 'hack', title: 'Hackathons', note: 'You build these.', test: (o: MyOpportunity) => o.kind === 'hackathon' },
-  { key: 'apply', title: 'Applications', note: 'Jobs, internships, schools, grants: Claude fills the forms with you.', test: (o: MyOpportunity) => o.kind !== 'hackathon' },
+  { key: 'apply', title: 'Applications', note: 'Jobs, internships, schools, grants: Claude fills the forms with you.', test: (o: MyOpportunity) => o.kind !== 'hackathon', byKind: true },
 ] as const;
 
 const STATUS_LABEL: Partial<Record<MyOpportunity['track_status'], string>> = {
   want: 'Picked', drafting: 'Drafting', ready: 'Ready to send', submitted: 'Submitted, waiting for results', in_progress: 'In progress',
 };
+
+const applyRank = (o: MyOpportunity) => APPLY_ORDER.indexOf(categoryOf(o.kind) as (typeof APPLY_ORDER)[number]);
 
 function nextOpen(ms: Milestone[]) {
   return ms.find((m) => !m.done_at)?.title;
@@ -37,6 +41,7 @@ function Launch({ item, milestones, now, onToggleMilestone, onUnpick }: { item: 
       <div className="launch__info">
         <a className="launch__title" href={`#/o/${item.id}`}>{item.title}</a>
         <p className="launch__meta">
+          {item.kind !== 'hackathon' && `${KIND_LABEL[item.kind]}, `}
           {STATUS_LABEL[item.track_status]}
           {item.org && `, ${item.org}`}
         </p>
@@ -66,7 +71,8 @@ export function MissionBoard({ items, milestones, now, onToggleMilestone, onUnpi
   return (
     <section className="board" aria-label="Mission board">
       {GROUPS.map((g) => {
-        const rows = live.filter(g.test);
+        const picked = live.filter(g.test);
+        const rows = 'byKind' in g ? [...picked].sort((a, b) => applyRank(a) - applyRank(b)) : picked;
         return rows.length > 0 && (
           <section key={g.key} className="board__group" aria-label={g.title}>
             <h2 className="board__heading">{g.title} <span className="board__note">{g.note}</span></h2>

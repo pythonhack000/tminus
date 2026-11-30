@@ -192,6 +192,16 @@ describe('statusMessage', () => {
     expect(keyboard.flat().map((b) => b.callback_data)).toEqual(['steps:t1', 'steps:t2', 'unpick:t2']);
   });
 
+  it('lists applications by kind with the kind in front: jobs, internships, schools, grants', () => {
+    const app = (id: string, kind: string): BotTrack => ({ id, title: id, status: 'want', kind, apply_deadline: null, checked_at: null, milestones: [] });
+    const { text } = statusMessage([app('g', 'fellowship'), app('s', 'summer_school'), app('j', 'job'), app('i', 'internship')], NOW);
+    const at = (t: string) => text.indexOf(t);
+    expect(at('[Работа] j')).toBeGreaterThan(-1);
+    expect(at('[Работа] j')).toBeLessThan(at('[Стажировка] i'));
+    expect(at('[Стажировка] i')).toBeLessThan(at('[Летняя школа] s'));
+    expect(at('[Летняя школа] s')).toBeLessThan(at('[Стипендия] g'));
+  });
+
   it('says so when there is nothing on the board', () => {
     expect(statusMessage([], NOW).text).toBe('На табло пусто. /radar покажет новые находки.');
   });

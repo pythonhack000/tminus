@@ -1,4 +1,4 @@
-import { categoryOf, type Keyboard, type Ranked } from './bot.ts';
+import { APPLY_ORDER, categoryOf, type Keyboard, type Ranked } from './bot.ts';
 import { formatDushanbe } from './time.ts';
 
 export const BATCH_SIZE = 5;
@@ -18,7 +18,10 @@ const KIND_RU: Record<string, string> = {
   fellowship: 'Стипендия', conference: 'Конференция', other: 'Возможность',
 };
 /** One of each first, so a batch is not five copies of the same kind. */
-const ROTATION = ['job', 'intern', 'school', 'grant'] as const;
+const ROTATION = APPLY_ORDER;
+const GROUP_RU: Record<(typeof ROTATION)[number], string> = {
+  job: 'Работа', intern: 'Стажировки', school: 'Школы и курсы', grant: 'Гранты и стипендии',
+};
 const TIER_RANK: Record<string, number> = { S: 0, A: 1, B: 2, C: 3 };
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -51,24 +54,30 @@ export function batchMessage(picks: Ranked[]): { text: string; keyboard: Keyboar
   if (!picks.length) {
     return { text: 'Пачка недели пустая: новых работ, стажировок и школ нет. Разведчик ищет по средам и воскресеньям.', keyboard: [] };
   }
-  const rows = picks.flatMap(({ item: o, tier }, i) => {
+  const groups = ROTATION
+    .map((cat) => ({ cat, rows: picks.filter((p) => categoryOf(p.item.kind) === cat) }))
+    .filter((g) => g.rows.length);
+  const ordered = groups.flatMap((g) => g.rows);
+  const entry = ({ item: o, tier }: Ranked) => {
+    const n = ordered.findIndex((p) => p.item.id === o.id) + 1;
     const facts = [
       KIND_RU[o.kind] ?? 'Возможность',
       isRemote(o) ? 'удалённо' : null,
       o.apply_deadline ? `до ${formatDushanbe(o.apply_deadline)}` : 'без дедлайна',
     ].filter(Boolean).join(', ');
     return [
-      `<b>${i + 1}.</b> [${tier.tier}] <b>${esc(o.title)}</b>`,
+      `<b>${n}.</b> [${tier.tier}] <b>${esc(o.title)}</b>`,
       `      ${facts}`,
       ...(o.summary ? [`      ${esc(short(o.summary, SUMMARY_MAX))}`] : []),
     ];
-  });
+  };
+  const rows = groups.flatMap((g) => ['', `== ${GROUP_RU[g.cat]} ==`, ...g.rows.flatMap(entry)]);
   return {
     text: [
-      `<b>Пачка недели</b>: ${picks.length} без хакатонов`, '', ...rows, '',
+      `<b>Пачка недели</b>: ${picks.length} без хакатонов`, ...rows, '',
       'Жми «Беру» на нужных. По взятым Claude за один заход соберёт письма и ответы в ~/Projects/applications.',
     ].join('\n'),
-    keyboard: picks.map(({ item }, i) => [
+    keyboard: ordered.map(({ item }, i) => [
       { text: `Беру ${i + 1}`, callback_data: `pick:${item.id}` },
       { text: `Открыть ${i + 1}`, url: item.url },
     ]),

@@ -48,6 +48,20 @@ describe('batchMessage', () => {
     expect(msg.keyboard[0]).toEqual([{ text: 'Беру 1', callback_data: 'pick:j1' }, { text: 'Открыть 1', url: 'https://x.test/j1' }]);
   });
 
+  it('groups picks by kind: jobs, internships, schools, then grants, numbered in that order', () => {
+    const msg = batchMessage([ranked(item('f1', 'fellowship')), ranked(item('s1', 'summer_school')), ranked(item('j1', 'job')), ranked(item('i1', 'internship'))]);
+    const at = (t: string) => msg.text.indexOf(t);
+    expect(at('== Работа ==')).toBeLessThan(at('== Стажировки =='));
+    expect(at('== Стажировки ==')).toBeLessThan(at('== Школы и курсы =='));
+    expect(at('== Школы и курсы ==')).toBeLessThan(at('== Гранты и стипендии =='));
+    expect(msg.keyboard.map((row) => row[0].callback_data)).toEqual(['pick:j1', 'pick:i1', 'pick:s1', 'pick:f1']);
+    expect(msg.text).toContain('<b>1.</b> [A] <b>T j1</b>');
+  });
+
+  it('skips headings for kinds that are not in the batch', () => {
+    expect(batchMessage([ranked(item('j1', 'job'))]).text).not.toContain('Стажировки');
+  });
+
   it('says so when there is nothing new', () => {
     expect(batchMessage([]).keyboard).toEqual([]);
   });

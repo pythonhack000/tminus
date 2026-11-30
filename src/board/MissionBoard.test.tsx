@@ -63,6 +63,13 @@ describe('MissionBoard', () => {
     expect(within(screen.getByRole('region', { name: 'Applications' })).getByText('Launch j')).toBeInTheDocument();
   });
 
+  it('lists applications by kind, jobs first, with the kind on each', () => {
+    renderBoard([opp('s', { kind: 'summer_school' }), opp('j', { kind: 'job' }), opp('i', { kind: 'internship' })]);
+    const titles = within(screen.getByRole('region', { name: 'Applications' })).getAllByRole('link').map((a) => a.textContent);
+    expect(titles).toEqual(['Launch j', 'Launch i', 'Launch s']);
+    expect(screen.getByText(/^Job,/)).toBeInTheDocument();
+  });
+
   it('lets an untouched pick be taken back, and only that', () => {
     const onUnpick = vi.fn();
     render(<MissionBoard items={[opp('p', { track_status: 'want', kind: 'internship' }), opp('w', { track_status: 'want' })]}

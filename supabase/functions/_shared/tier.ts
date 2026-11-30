@@ -5,6 +5,7 @@ export type Lang = 'ru' | 'en';
 
 export type TierInput = {
   kind: string;
+  title?: string | null;
   prize_usd: number | null;
   participants: number | null;
   verdict: string | null;
@@ -13,11 +14,14 @@ export type TierInput = {
   funding: string | null;
 };
 
-type ReasonCode = 'prize' | 'per_head' | 'small_field' | 'crowded' | 'eligible' | 'rush' | 'short' | 'stack' | 'funded' | 'part_funded';
+type ReasonCode = 'prize' | 'per_head' | 'small_field' | 'crowded' | 'eligible' | 'rush' | 'short' | 'stack' | 'focus' | 'funded' | 'part_funded';
 export type Reason = { code: ReasonCode; value?: number | string };
 
 const TIER_AT: [Tier, number][] = [['S', 6], ['A', 4], ['B', 2]];
 const STACK = /machine learning|\bai\b|web|mobile|gaming|games|open ended|productivity|education|social good|design|security|cyber|ctf|hack quest|jeopardy|trading|fintech|finance|quant|blockchain|crypto|web3/i;
+/** What he wants most: security (ethical hacking, CTF) and trading. Matched in the title and the themes. */
+const FOCUS = /secur|cyber|\bctf\b|pentest|penetration|infosec|ethical hack|red team|blue team|\bsoc\b|appsec|trading|trader|\bquant|fintech/i;
+const FOCUS_POINTS = 2;
 const PROGRAMS = new Set(['internship', 'fellowship', 'summer_school', 'conference', 'course']);
 const HOUR = 3600 * 1000;
 const SMALL_FIELD = 300;
@@ -55,6 +59,9 @@ export function tierOf(o: TierInput, now: Date): { tier: Tier; score: number; re
   const fit = (o.themes ?? []).filter((t) => STACK.test(t));
   if (fit.length) add(1, { code: 'stack', value: fit.slice(0, 2).join(', ') });
 
+  const focus = [o.title ?? '', ...(o.themes ?? [])].find((t) => FOCUS.test(t));
+  if (focus) add(FOCUS_POINTS, { code: 'focus', value: focus });
+
   if (PROGRAMS.has(o.kind)) {
     if (o.funding === 'fully_funded') add(4, { code: 'funded' });
     else if (o.funding === 'partial') add(1, { code: 'part_funded' });
@@ -75,6 +82,7 @@ const LABELS: Record<ReasonCode, Record<Lang, (v: Reason['value']) => string>> =
   rush: { ru: (v) => `всего ${v}ч, не успеть нормально`, en: (v) => `${v}h left, a rush` },
   short: { ru: (v) => `${v} дн., впритык`, en: (v) => `${v} days, tight` },
   stack: { ru: (v) => `твой стек: ${v}`, en: (v) => `your stack: ${v}` },
+  focus: { ru: () => 'кибер или трейдинг, твой приоритет', en: () => 'security or trading, a priority' },
   funded: { ru: () => 'всё оплачено', en: () => 'fully funded' },
   part_funded: { ru: () => 'частично оплачено', en: () => 'partly funded' },
 };

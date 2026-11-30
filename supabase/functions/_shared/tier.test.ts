@@ -36,6 +36,14 @@ describe('tierOf', () => {
     }
   });
 
+  it('puts security and trading first: focus from the title or the themes', () => {
+    const sec = tierOf({ ...base, kind: 'internship', title: 'Junior Penetration Tester', themes: [] }, NOW);
+    expect(sec.reasons.map((r) => r.code)).toContain('focus');
+    expect(tierOf({ ...base, kind: 'job', themes: ['Quant'] }, NOW).reasons.map((r) => r.code)).toContain('focus');
+    expect(tierOf({ ...base, kind: 'job', title: 'React Native Developer', themes: ['Mobile'] }, NOW).reasons.map((r) => r.code)).not.toContain('focus');
+    expect(sec.score).toBeGreaterThan(tierOf({ ...base, kind: 'internship', title: 'Software intern' }, NOW).score);
+  });
+
   it('gives an unknown with no data a C', () => {
     expect(tierOf(base, NOW).tier).toBe('C');
   });
