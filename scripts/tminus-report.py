@@ -3,6 +3,7 @@
 
 Usage:
   tminus-report.py inbox                                  tracks he joined that still have no real plan
+  tminus-report.py session                                short context for a new Claude session (used by a hook)
   tminus-report.py steps <track>                          list the track's steps
   tminus-report.py plan  <track> <plan.json> [folder]     post a whole plan (see below)
   tminus-report.py done  <track> "<step>" "<evidence>"    mark a step done (creates it if new)
@@ -36,6 +37,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 URL = "https://zrfysbconahvqxlonauo.supabase.co/functions/v1/progress"
 MAX_EVIDENCE = 300
+CURL_TIMEOUT_S = "15"
 DUSHANBE_OFFSET = "+05:00"
 
 
@@ -44,7 +46,7 @@ def call(body):
     with open(os.path.join(ROOT, "supabase", ".ingest-key")) as f:
         key = f.read().strip()
     res = subprocess.run(
-        ["curl", "-sS", "-X", "POST", URL, "-H", "content-type: application/json",
+        ["curl", "-sS", "--max-time", CURL_TIMEOUT_S, "-X", "POST", URL, "-H", "content-type: application/json",
          "-H", f"x-ingest-key: {key}", "--data-binary", "@-"],
         input=json.dumps(body), capture_output=True, text=True, timeout=60,
     )
@@ -111,6 +113,27 @@ def inbox():
             print(f"    template: {m['title']}")
 
 
+def session():
+    """What a new Claude session in ~/Projects should know: new picks without a plan, and this folder's track."""
+    tracks = call({"action": "list"})["tracks"]
+    here = os.getcwd()
+    lines = []
+    fresh = [t for t in tracks if needs_plan(t)]
+    if fresh:
+        lines.append("T-minus inbox: he joined these and they have no real plan yet. Before other work in a matching project, "
+                     "read the official rules and post a plan with tminus-report.py plan (see ~/.claude/CLAUDE.md).")
+        lines += [f"- {t['title']} (deadline {t['apply_deadline'] or 'unknown'}): {t['url']}" for t in fresh]
+    mine = [t for t in tracks if t["project_path"] and here.startswith(t["project_path"])]
+    for t in mine:
+        open_steps = [m for m in t["milestones"] if not m["done_at"]]
+        lines.append(f"This folder belongs to the T-minus track '{t['title']}' [{t['status']}]. Open steps:")
+        lines += [f"- {m['title']}" + (f" (due {m['due_at'][:16]})" if m.get("due_at") else "") for m in open_steps]
+        lines.append("Report each finished step: ~/Projects/tminus/scripts/tminus-report.py done "
+                     f"\"{t['title'].split()[0].lower()}\" \"<step>\" \"<evidence>\"")
+    if lines:
+        print("\n".join(lines))
+
+
 def plan_steps(path):
     with open(path) as f:
         items = json.load(f)
@@ -131,6 +154,9 @@ def plan_steps(path):
 def main(argv):
     if argv[:1] == ["inbox"]:
         inbox()
+        return
+    if argv[:1] == ["session"]:
+        session()
         return
     if argv[:1] == ["plan"] and len(argv) >= 3:
         track = find_track(argv[1])
