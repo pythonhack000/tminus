@@ -40,11 +40,21 @@ export function dropLine(stalled: string[]): string | null {
   return `Брошено ${stalled.length}, чаще всего на ${first[0]} (${first[1]})${tail}`;
 }
 
+export type Stats = { submitted: number; won: number; lost: number; dropped: number; prize_usd: number };
+
+/** The honest record: sent, won, lost, waiting, dropped and the money; null before there is any. */
+export function statsLine(s: Stats): string | null {
+  if (!s.submitted && !s.dropped) return null;
+  const waiting = s.submitted - s.won - s.lost;
+  const money = `$${Number(s.prize_usd).toLocaleString('en-US')}`;
+  return `Счёт: подал ${s.submitted}, выиграл ${s.won}, не прошёл ${s.lost}, ждёт ${waiting}, брошено ${s.dropped}. Призы ${money}`;
+}
+
 /** The Monday message: what burns this week across all tracks, and a warning when it is too much. */
-export function weekLoad(tracks: LoadTrack[], now: Date, stalled: string[] = []): string {
-  const drops = dropLine(stalled);
+export function weekLoad(tracks: LoadTrack[], now: Date, stalled: string[] = [], stats?: Stats): string {
+  const tail = [dropLine(stalled), stats ? statsLine(stats) : null].filter(Boolean);
   const body = weekBody(tracks, now);
-  return drops ? `${body}\n\n${drops}` : body;
+  return tail.length ? `${body}\n\n${tail.join('\n')}` : body;
 }
 
 function weekBody(tracks: LoadTrack[], now: Date): string {

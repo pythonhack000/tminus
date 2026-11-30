@@ -4,7 +4,7 @@ import { formatDushanbe, tMinus } from './time.ts';
 export const RADAR_PAGE = 5;
 const LEFT_PREVIEW = 3;
 const ID = /^[0-9a-zA-Z-]{1,40}$/;
-const COMMANDS = ['start', 'help', 'radar', 'status', 'week'] as const;
+const COMMANDS = ['start', 'help', 'radar', 'status', 'week', 'stats'] as const;
 const OPS = ['pg', 'op', 'in', 'skip', 'steps', 'tick'] as const;
 const PAGE = /^\d{1,3}$/;
 export const CATEGORIES = ['all', 'hack', 'job', 'intern', 'school', 'grant'] as const;

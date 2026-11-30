@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dropLine, weekLoad, type LoadTrack } from './load';
+import { dropLine, statsLine, weekLoad, type LoadTrack } from './load';
 
 const now = new Date('2026-11-30T04:00:00Z'); // Monday 09:00 Dushanbe
 const step = (title: string, due: string | null, done = false) => ({ id: title, title, due_at: due, done_at: done ? '2026-11-29T00:00:00Z' : null });
@@ -58,5 +58,17 @@ describe('dropLine', () => {
   });
   it('ends the week summary when there are drops', () => {
     expect(weekLoad([], now, ['Blog posts on dev.to'])).toContain('Брошено 1, чаще всего на тексте и блоге (1)');
+  });
+});
+
+describe('statsLine', () => {
+  it('gives the honest record with the money', () => {
+    expect(statsLine({ submitted: 4, won: 1, lost: 2, dropped: 1, prize_usd: 1500 })).toBe('Счёт: подал 4, выиграл 1, не прошёл 2, ждёт 1, брошено 1. Призы $1,500');
+  });
+  it('is silent before anything was sent or dropped', () => {
+    expect(statsLine({ submitted: 0, won: 0, lost: 0, dropped: 0, prize_usd: 0 })).toBeNull();
+  });
+  it('ends the week summary', () => {
+    expect(weekLoad([], now, [], { submitted: 2, won: 0, lost: 0, dropped: 0, prize_usd: 0 })).toContain('Счёт: подал 2, выиграл 0, не прошёл 0, ждёт 2, брошено 0. Призы $0');
   });
 });

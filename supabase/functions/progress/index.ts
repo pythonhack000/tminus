@@ -32,15 +32,15 @@ Deno.serve(async (req) => {
   }
 
   if (parsed.data.action === 'close') {
-    const { track_id, outcome, results_at, note } = parsed.data;
+    const { track_id, outcome, results_at, note, prize_usd, award } = parsed.data;
     const { data: track, error: readError } = await db.from('tracks').select('id, opportunities(title)').eq('id', track_id).eq('user_id', owner).maybeSingle();
     if (readError) return json(fail(`read failed: ${readError.message}`), 500);
     if (!track) return json(fail('track not found'), 404);
-    const { data: stalled, error } = await db.rpc('close_track', { p_track: track_id, p_outcome: outcome, p_results_at: results_at ?? null, p_note: note ?? null });
+    const { data: stalled, error } = await db.rpc('close_track', { p_track: track_id, p_outcome: outcome, p_results_at: results_at ?? null, p_note: note ?? null, p_prize_usd: prize_usd ?? null, p_award: award ?? null });
     if (error) return json(fail(`close failed: ${error.message}`), 500);
     const title = (track.opportunities as unknown as { title: string }).title;
     try {
-      await sendTelegram(`T-minus\n${closeNote(title, outcome, results_at ?? null, stalled as string | null)}`);
+      await sendTelegram(`T-minus\n${closeNote(title, outcome, results_at ?? null, stalled as string | null, prize_usd ?? null, award ?? null)}`);
     } catch (e) {
       console.error('progress: telegram failed', e instanceof Error ? e.message : e);
     }

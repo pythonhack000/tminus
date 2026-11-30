@@ -60,12 +60,17 @@ describe('close', () => {
   it('accepts submitted with a results date and dropped without one, nothing else', () => {
     expect(progressBody.safeParse({ action: 'close', track_id: id, outcome: 'submitted', results_at: '2027-02-15T12:00:00Z', note: 'gallery' }).success).toBe(true);
     expect(progressBody.safeParse({ action: 'close', track_id: id, outcome: 'dropped' }).success).toBe(true);
-    expect(progressBody.safeParse({ action: 'close', track_id: id, outcome: 'won' }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'close', track_id: id, outcome: 'won', prize_usd: 1500, award: '2nd place' }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'close', track_id: id, outcome: 'won', prize_usd: -5 }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'close', track_id: id, outcome: 'champion' }).success).toBe(false);
   });
 
   it('tells him what happened in one line', () => {
     expect(closeNote('Kiroween 2026', 'submitted', '2027-02-15T07:00:00Z', null)).toBe('Kiroween 2026: сдано, ждём результатов. Объявят 15 FEB 12:00');
     expect(closeNote('Kiroween 2026', 'submitted', null, null)).toBe('Kiroween 2026: сдано, ждём результатов. Дата объявления не найдена');
     expect(closeNote('Cloud9', 'dropped', null, 'Demo video')).toBe('Cloud9: брошено. Слился на шаге «Demo video»');
+    expect(closeNote('Codegeist 2026', 'won', null, null, 1500, '2nd place')).toBe('Codegeist 2026: ВЫИГРАЛ. 2nd place, $1,500');
+    expect(closeNote('Codegeist 2026', 'won', null, null, null, null)).toBe('Codegeist 2026: ВЫИГРАЛ');
+    expect(closeNote('Codegeist 2026', 'lost', null, null)).toBe('Codegeist 2026: не прошёл. Записано в счёт');
   });
 });

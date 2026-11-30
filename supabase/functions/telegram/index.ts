@@ -1,10 +1,10 @@
 import { parseUpdate, radarDetail, radarPage, rankRadar, statusMessage, stepsMessage, type BotTrack, type Keyboard } from '../_shared/bot.ts';
-import { weekLoad } from '../_shared/load.ts';
+import { statsLine, weekLoad, type Stats } from '../_shared/load.ts';
 import { env, json, safeEqualHeader, serviceClient } from '../_shared/http.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 
 const API = () => `https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}`;
-const HELP = 'T-minus\n/radar — все находки по тирам, листай и открывай\n/status — что сделано и что осталось по каждому проекту\n/week — что горит на этой неделе и не взял ли ты лишнего';
+const HELP = 'T-minus\n/radar — все находки по тирам, листай и открывай\n/status — что сделано и что осталось по каждому проекту\n/week — что горит на этой неделе и не взял ли ты лишнего\n/stats — сколько подал, выиграл и заработал';
 const RADAR_FETCH = 200;
 async function tg(method: string, body: Record<string, unknown>): Promise<void> {
   const res = await fetch(`${API()}/${method}`, {
@@ -58,6 +58,7 @@ async function setup(): Promise<Response> {
       { command: 'radar', description: 'Новые находки' },
       { command: 'status', description: 'Что сделано и что осталось' },
       { command: 'week', description: 'Загрузка на неделю' },
+      { command: 'stats', description: 'Счёт: подал, выиграл, призы' },
     ],
   });
   return hook.ok ? json(ok({ webhook: url })) : json(fail(`setWebhook failed: ${hook.description}`), 502);
@@ -94,11 +95,18 @@ Deno.serve(async (req) => {
         if (error) throw error;
         await send(statusMessage((data ?? []).map(toBotTrack), now));
       } else if (action.name === 'week') {
-        const [tracks, drops] = await Promise.all([db.rpc('bot_tracks', { p_user: owner }), db.rpc('drop_stats', { p_user: owner })]);
-        if (tracks.error) throw tracks.error;
-        if (drops.error) throw drops.error;
+        const [tracks, drops, stats] = await Promise.all([
+          db.rpc('bot_tracks', { p_user: owner }), db.rpc('drop_stats', { p_user: owner }), db.rpc('track_stats', { p_user: owner }),
+        ]);
+        const failed = tracks.error ?? drops.error ?? stats.error;
+        if (failed) throw failed;
         const stalled = (drops.data ?? []).map((r: { stalled_step: string }) => r.stalled_step);
-        await send({ text: weekLoad(tracks.data ?? [], now, stalled), keyboard: [] });
+        await send({ text: weekLoad(tracks.data ?? [], now, stalled, (stats.data ?? [])[0] as Stats | undefined), keyboard: [] });
+      } else if (action.name === 'stats') {
+        const { data, error } = await db.rpc('track_stats', { p_user: owner });
+        if (error) throw error;
+        const row = (data ?? [])[0] as Stats | undefined;
+        await send({ text: `T-minus\n${(row && statsLine(row)) ?? 'Счёт пока пустой: ещё ничего не сдано и не брошено.'}`, keyboard: [] });
       } else {
         await send({ text: HELP, keyboard: [] });
       }

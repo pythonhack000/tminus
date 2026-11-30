@@ -9,6 +9,8 @@ Usage:
   tminus-report.py open  <track> "<step>" "<what is missing>"
   tminus-report.py close <track> submitted "<results date or ->" "<note>"   after the deadline: sent, waiting
   tminus-report.py close <track> dropped - "<note>"                          after the deadline: gave up
+  tminus-report.py close <track> won <prize usd or -> "<award>" "<note>"    after the results: won
+  tminus-report.py close <track> lost - - "<note>"                             after the results: not placed
   tminus-report.py due   <track> "<step>" "2026-12-04 18:00"   set a step deadline (Dushanbe time
                                                               unless the date carries an offset)
 
@@ -135,12 +137,22 @@ def main(argv):
         return
     if argv[:1] == ["close"] and len(argv) >= 3:
         track = find_track(argv[1])
-        if argv[2] not in ("submitted", "dropped"):
-            sys.exit("outcome is submitted or dropped")
-        when = argv[3] if len(argv) > 3 and argv[3] != "-" else None
-        body = {"action": "close", "track_id": track["id"], "outcome": argv[2], "results_at": iso_due(when) if when else None}
-        if len(argv) > 4:
-            body["note"] = argv[4][:MAX_EVIDENCE]
+        outcome = argv[2]
+        if outcome not in ("submitted", "dropped", "won", "lost"):
+            sys.exit("outcome is submitted, dropped, won or lost")
+        arg = lambda i: argv[i] if len(argv) > i and argv[i] != "-" else None
+        body = {"action": "close", "track_id": track["id"], "outcome": outcome}
+        if outcome in ("won", "lost"):
+            prize = arg(3)
+            body["prize_usd"] = float(prize.replace(",", "").lstrip("$")) if prize else None
+            body["award"] = arg(4)
+            note = arg(5)
+        else:
+            when = arg(3)
+            body["results_at"] = iso_due(when) if when else None
+            note = arg(4)
+        if note:
+            body["note"] = note[:MAX_EVIDENCE]
         print(json.dumps(call(body), ensure_ascii=False))
         return
     if len(argv) < 2 or argv[0] not in ("steps", "done", "open", "due"):

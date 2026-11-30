@@ -24,14 +24,24 @@ export const progressBody = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('close'),
     track_id: z.guid(),
-    outcome: z.enum(['submitted', 'dropped']),
+    outcome: z.enum(['submitted', 'dropped', 'won', 'lost']),
     results_at: z.iso.datetime({ offset: true }).nullish(),
     note: z.string().trim().max(300).optional(),
+    prize_usd: z.number().nonnegative().nullish(),
+    award: z.string().trim().max(120).nullish(),
   }),
 ]);
 
 /** The Telegram line after Claude closes a track past its deadline. */
-export function closeNote(title: string, outcome: 'submitted' | 'dropped', resultsAt: string | null, stalled: string | null): string {
+export function closeNote(
+  title: string, outcome: 'submitted' | 'dropped' | 'won' | 'lost', resultsAt: string | null, stalled: string | null,
+  prizeUsd: number | null = null, award: string | null = null,
+): string {
+  if (outcome === 'won') {
+    const parts = [award, prizeUsd ? `$${prizeUsd.toLocaleString('en-US')}` : null].filter(Boolean);
+    return `${title}: ВЫИГРАЛ${parts.length ? `. ${parts.join(', ')}` : ''}`;
+  }
+  if (outcome === 'lost') return `${title}: не прошёл. Записано в счёт`;
   if (outcome === 'submitted') {
     return `${title}: сдано, ждём результатов. ${resultsAt ? `Объявят ${formatDushanbe(resultsAt)}` : 'Дата объявления не найдена'}`;
   }
