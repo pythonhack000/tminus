@@ -48,7 +48,7 @@ export function RecordView({ entries }: { entries: RecordEntry[] }) {
           </ul>
         </section>
       ))}
-      <p className="record__foot">Kept up to date by T-minus. Every entry links to the hackathon and the submitted projects.</p>
+      <p className="record__foot">Updated automatically after every submission and every result.</p>
     </main>
   );
 }

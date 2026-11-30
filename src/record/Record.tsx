@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { recordEntry } from './recordData';
@@ -6,6 +7,11 @@ import './record.css';
 
 /** Public, no sign-in: reads only public_record(), which returns sent and won hackathon entries. */
 export function Record() {
+  useEffect(() => {
+    const previous = document.title;
+    document.title = 'Hackathon record';
+    return () => { document.title = previous; };
+  }, []);
   const query = useQuery({
     queryKey: ['public-record'],
     queryFn: async () => {

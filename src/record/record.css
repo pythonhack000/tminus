@@ -48,7 +48,7 @@
 .entry__projects a { color: var(--ink); text-underline-offset: 0.2em; text-decoration-color: var(--line); }
 .entry__projects a:hover { text-decoration-color: currentColor; }
 
-.record__foot { margin: 3rem 0 0; padding-top: 1.75rem; border-top: 1px solid var(--line); color: var(--dim); font-size: var(--t-sm); max-width: 60ch; }
+.record__foot { margin: 3rem 0 0; padding-top: 1.75rem; border-top: 1px solid var(--line); color: var(--dim); font-size: var(--t-sm); }
 
 @media (max-width: 40rem) {
   .record__year { grid-template-columns: 1fr; gap: 0.75rem; }
