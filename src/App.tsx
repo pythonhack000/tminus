@@ -12,11 +12,13 @@ const subscribeHash = (cb: () => void) => {
   return () => window.removeEventListener('hashchange', cb);
 };
 const PUBLIC_RECORD = '#/record';
+// The shareable link is /tminus/record/; an offline app shell can answer that path instead of the static page.
+const RECORD_PATH = /\/record\/?$/;
 
 /** The track record is public; everything else needs the owner's session. */
 export function App() {
   const hash = useSyncExternalStore(subscribeHash, () => window.location.hash);
-  if (hash.startsWith(PUBLIC_RECORD)) {
+  if (hash.startsWith(PUBLIC_RECORD) || RECORD_PATH.test(window.location.pathname)) {
     return (
       <QueryClientProvider client={queryClient}>
         <Record />
