@@ -3,6 +3,7 @@ import { statsLine, weekLoad, type Stats } from '../_shared/load.ts';
 import { awaiting, awaitingMessage, batchMessage, funnelMessage, RESPONSES, weeklyPicks, type AppTrack, type FunnelRow } from '../_shared/apply.ts';
 import { env, json, safeEqualHeader, serviceClient } from '../_shared/http.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
+import { pickOpportunity } from '../_shared/pick.ts';
 
 const API = () => `https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}`;
 const HELP = 'T-minus\n/radar — все находки по тирам, листай и открывай\n/status — что сделано и что осталось по каждому проекту\n/week — что горит на этой неделе и не взял ли ты лишнего\n/stats — сколько подал, выиграл и заработал\n/batch — пачка недели: работы, стажировки, школы, гранты\n/funnel — отклики: сколько ушло, ответили, позвали';
@@ -204,17 +205,9 @@ Deno.serve(async (req) => {
         answer = 'Этот трек уже не активен.';
       }
     } else if (action.op === 'pick') {
-      const { data: existing, error: readError } = await db.from('tracks').select('id').eq('user_id', owner).eq('opportunity_id', action.id).maybeSingle();
-      if (readError) throw readError;
-      if (existing) {
-        answer = 'Уже взято.';
-      } else {
-        const { error } = await db.from('tracks').insert({ user_id: owner, opportunity_id: action.id, status: 'want', updated_at: now.toISOString() });
-        if (error) throw error;
-        const { error: seedError } = await db.rpc('seed_steps', { p_opportunity: action.id, p_user: owner });
-        if (seedError) throw seedError;
-        answer = 'В анкеты: Claude заполнит с тобой в ~/Projects/applications. /status';
-      }
+      answer = (await pickOpportunity(db, owner, action.id, now))
+        ? 'В анкеты: Claude заполнит с тобой в ~/Projects/applications. /status'
+        : 'Уже взято.';
     } else if (action.op === 'resp') {
       const response = RESPONSES[action.page];
       if (!response) {

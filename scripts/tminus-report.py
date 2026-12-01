@@ -19,6 +19,7 @@ Usage:
                                                               unless the date carries an offset)
 
 Applications (jobs, internships, schools, grants; not hackathons):
+  tminus-report.py pick <title part | opportunity id>     he chose a Radar item in chat: put it on his board
   tminus-report.py batch                                  picked in the bot, not sent yet: the work queue
   tminus-report.py applied <track> "<site>" [cv] [note]   sent: ticks the step, follow-up in 7 days
   tminus-report.py reply <track> replied|interview|offer|rejected|silence [note]
@@ -200,6 +201,18 @@ def main(argv):
         return
     if argv[:1] == ["funnel"]:
         funnel()
+        return
+    if argv[:1] == ["pick"] and len(argv) >= 2:
+        q = argv[1].lower()
+        if len(q) == 36 and q.count("-") == 4:
+            print(json.dumps(call({"action": "pick", "opportunity_id": q}), ensure_ascii=False))
+            return
+        radar = call({"action": "radar", "limit": 100})["radar"]
+        hits = [o for o in radar if q == o["id"] or q in o["title"].lower()]
+        if len(hits) != 1:
+            names = "\n  ".join(f'{o["title"]} [{o["kind"]}]' for o in (hits or radar))
+            sys.exit(f"{len(hits)} radar items match '{argv[1]}':\n  {names}")
+        print(json.dumps(call({"action": "pick", "opportunity_id": hits[0]["id"]}), ensure_ascii=False))
         return
     if argv[:1] == ["applied"] and len(argv) >= 3:
         track = find_track(argv[1])

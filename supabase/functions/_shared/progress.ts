@@ -45,6 +45,8 @@ export const progressBody = z.discriminatedUnion('action', [
     note: z.string().trim().max(300).optional(),
   }),
   z.object({ action: z.literal('funnel') }),
+  // He picked it himself in chat: put it on his board like the bot's «Участвую» does.
+  z.object({ action: z.literal('pick'), opportunity_id: z.guid() }),
   z.object({
     action: z.literal('projects'),
     track_id: z.guid(),

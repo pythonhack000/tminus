@@ -3,6 +3,7 @@ import { fail, ok } from '../_shared/opportunity.ts';
 import { rankRadar } from '../_shared/bot.ts';
 import { applicationNote, closeNote, progressBody, progressNote } from '../_shared/progress.ts';
 import { sendTelegram } from '../_shared/telegram.ts';
+import { pickOpportunity } from '../_shared/pick.ts';
 
 // The local project check reads active tracks here and reports which steps are done.
 Deno.serve(async (req) => {
@@ -29,6 +30,19 @@ Deno.serve(async (req) => {
       participants: item.participants, verdict: item.verdict, requirements: item.requirements, tier: tier.tier,
     }));
     return json(ok({ radar: top }));
+  }
+
+  if (parsed.data.action === 'pick') {
+    const { opportunity_id } = parsed.data;
+    const { data: opp, error: readError } = await db.from('opportunities').select('title').eq('id', opportunity_id).maybeSingle();
+    if (readError) return json(fail(`read failed: ${readError.message}`), 500);
+    if (!opp) return json(fail('opportunity not found'), 404);
+    try {
+      const added = await pickOpportunity(db, owner, opportunity_id, new Date());
+      return json(ok({ picked: opp.title, added }));
+    } catch (e) {
+      return json(fail(`pick failed: ${e instanceof Error ? e.message : String(e)}`), 500);
+    }
   }
 
   if (parsed.data.action === 'funnel') {

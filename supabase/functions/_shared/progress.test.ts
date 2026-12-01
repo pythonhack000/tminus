@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { closeNote, progressBody, progressNote } from './progress';
 
 describe('progressBody', () => {
+  it('accepts a pick by opportunity id and rejects anything else', () => {
+    expect(progressBody.safeParse({ action: 'pick', opportunity_id: '30000000-0000-0000-0000-000000000001' }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'pick', opportunity_id: 'not-an-id' }).success).toBe(false);
+  });
+
   it('accepts a list request and an apply request', () => {
     expect(progressBody.safeParse({ action: 'list' }).success).toBe(true);
     expect(progressBody.safeParse({ action: 'radar', limit: 10 }).success).toBe(true);
