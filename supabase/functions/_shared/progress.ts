@@ -93,6 +93,23 @@ export const progressBody = z.discriminatedUnion('action', [
     donor_url: z.url({ protocol: /^https?$/ }).max(500).optional(),
     design_url: z.url({ protocol: /^https?$/ }).max(500).optional(),
   }).refine((r) => r.dismiss || r.adaptation, { message: 'send an adaptation or dismiss: true', path: ['adaptation'] }),
+  // What Part E remixes from: the catalogue, donors the scout found, his niches, and titles already in the atlas.
+  z.object({ action: z.literal('ideas_atlas') }),
+  // New ideas Claude made by crossing a Dushanbe niche with a donor; few and fully spelled out.
+  z.object({
+    action: z.literal('idea_remix'),
+    items: z.array(z.object({
+      title: z.string().trim().min(1).max(120),
+      pitch: z.string().trim().min(1).max(2000),
+      niche: z.string().trim().min(1).max(80),
+      adaptation: z.string().trim().min(1).max(1200),
+      score: z.number().int().min(0).max(100),
+      fit: z.string().trim().max(600).optional(),
+      signal: z.string().trim().max(120).optional(),
+      donor_url: z.url({ protocol: /^https?$/ }).max(500).optional(),
+      design_url: z.url({ protocol: /^https?$/ }).max(500).optional(),
+    })).min(1).max(3),
+  }),
 ]);
 
 /** The Telegram line after Claude closes a track past its deadline. */

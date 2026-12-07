@@ -81,7 +81,7 @@ export function IdeasView({ ideas, sources, error, onCreate, onSave, onSetStatus
         <section aria-labelledby="ideas-found">
           <div className="ideas__bar">
             <h2 id="ideas-found" className="ideas__h2">Found by the scout <span className="ideas__count">{found.length}</span></h2>
-            <p className="ideas__aside">Hacker News, GitHub and Product Hunt, every morning. Take or dismiss; dismissed ones never come back.</p>
+            <p className="ideas__aside">Hacker News, GitHub and Product Hunt every morning, plus remixes twice a week. Take or dismiss; dismissed ones never come back.</p>
           </div>
           <ol className="idea-list">
             {foundShown.map((idea) => (

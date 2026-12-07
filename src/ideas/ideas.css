@@ -79,7 +79,7 @@
   border: 1px solid var(--line); border-radius: 4px; color: var(--ink);
 }
 .idea--found[data-reviewed='true'] .found__score { background: var(--ink); color: var(--void); border-color: var(--ink); }
-.idea__adapt { color: var(--ink); }
+.idea__adapt { color: var(--ink); white-space: pre-line; }
 .idea__adapt span { color: var(--signal); }
 .found__pending { margin: 0.6rem 0 0; color: var(--dim); font-size: var(--t-sm); }
 .found__links { display: flex; gap: 1.25rem; margin: 0.75rem 0 0; font-size: var(--t-sm); }

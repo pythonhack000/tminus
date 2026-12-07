@@ -5,6 +5,11 @@ import { applicationNote, closeNote, progressBody, progressNote } from '../_shar
 import { sendTelegram } from '../_shared/telegram.ts';
 import { pickOpportunity } from '../_shared/pick.ts';
 import { stripEmoji, stripEmojiOrNull } from '../_shared/ideas/text.ts';
+import { titleKey } from '../_shared/ideas/scout.ts';
+
+const UNIQUE_VIOLATION = '23505';
+const ATLAS_DONORS = 40;
+const ATLAS_TITLES = 400;
 
 // The local project check reads active tracks here and reports which steps are done.
 Deno.serve(async (req) => {
@@ -102,6 +107,40 @@ Deno.serve(async (req) => {
     if (error) return json(fail(`review failed: ${error.message}`), 500);
     if (!data) return json(fail('found idea not found'), 404);
     return json(ok({ reviewed: data.title, dismissed: dismiss }));
+  }
+
+  if (parsed.data.action === 'ideas_atlas') {
+    const [sources, donors, own] = await Promise.all([
+      db.from('idea_sources').select('kind, name, url, note').order('sort'),
+      db.from('ideas').select('title, niche, signal, donor_url').eq('user_id', owner).eq('origin', 'auto').neq('status', 'dismissed')
+        .not('donor_url', 'is', null).order('score', { ascending: false }).limit(ATLAS_DONORS),
+      db.from('ideas').select('title, niche, status').eq('user_id', owner).order('updated_at', { ascending: false }).limit(ATLAS_TITLES),
+    ]);
+    const failed = sources.error ?? donors.error ?? own.error;
+    if (failed) return json(fail(`read failed: ${failed.message}`), 500);
+    const kept = (own.data ?? []).filter((i) => i.status !== 'new' && i.status !== 'dismissed');
+    const niches = [...new Set(kept.map((i) => i.niche).filter(Boolean))];
+    return json(ok({ sources: sources.data, donors: donors.data, niches, titles: (own.data ?? []).map((i) => i.title) }));
+  }
+
+  if (parsed.data.action === 'idea_remix') {
+    const now = new Date().toISOString();
+    const added: string[] = [];
+    const duplicates: string[] = [];
+    for (const item of parsed.data.items) {
+      const title = stripEmoji(item.title);
+      const { error } = await db.from('ideas').insert({
+        user_id: owner, origin: 'auto', status: 'new', source_name: 'remix', title, pitch: stripEmoji(item.pitch),
+        niche: stripEmojiOrNull(item.niche), adaptation: stripEmojiOrNull(item.adaptation), fit: stripEmojiOrNull(item.fit ?? null),
+        signal: stripEmojiOrNull(item.signal ?? null), score: item.score, donor_url: item.donor_url ?? null,
+        design_url: item.design_url ?? null, title_key: titleKey(title), reviewed_at: now, found_at: now,
+      });
+      // The same name as an idea already in the atlas, dismissed ones included: never twice.
+      if (error?.code === UNIQUE_VIOLATION) duplicates.push(title);
+      else if (error) return json(fail(`remix failed: ${error.message}`), 500);
+      else added.push(title);
+    }
+    return json(ok({ added, duplicates }));
   }
 
   if (parsed.data.action === 'funnel') {

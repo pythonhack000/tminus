@@ -22,6 +22,21 @@ describe('progressBody', () => {
     expect(progressBody.safeParse({ action: 'ideas_pending' }).success).toBe(true);
   });
 
+  it('takes up to three remixed ideas, each one spelled out, and reads the atlas for them', () => {
+    const item = {
+      title: 'Box queue for car washes', pitch: 'Drivers pick a free box in Telegram.', niche: 'car wash',
+      adaptation: '1. Book a box. 2. Washes with 2 to 4 boxes. 3. Queue of 6 cars at 18:00. 4. 150 somoni a month. 5. Admin and booking screens.',
+      score: 80, signal: 'Remix: car wash x Cal.com, 34,000 stars', donor_url: 'https://github.com/calcom/cal.com',
+    };
+    expect(progressBody.safeParse({ action: 'ideas_atlas' }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'idea_remix', items: [item] }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'idea_remix', items: [] }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'idea_remix', items: [item, item, item, item] }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'idea_remix', items: [{ ...item, adaptation: undefined }] }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'idea_remix', items: [{ ...item, donor_url: 'javascript:alert(1)' }] }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'idea_remix', items: [{ ...item, score: 101 }] }).success).toBe(false);
+  });
+
   it('accepts a quick idea with a name and rejects a blank or oversized one', () => {
     expect(progressBody.safeParse({ action: 'idea', title: 'Barber queue', pitch: 'walk-ins', niche: 'barber' }).success).toBe(true);
     expect(progressBody.safeParse({ action: 'idea', title: '   ' }).success).toBe(false);
