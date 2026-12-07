@@ -39,7 +39,7 @@ export function FoundRow({ idea, onTake, onDismiss }: FoundRowProps) {
         {links.length > 0 && (
           <p className="found__links">
             {links.map((l) => (
-              <a key={l.label} href={l.href} target="_blank" rel="noreferrer noopener">{l.label}<span aria-hidden="true"> ↗</span></a>
+              <a key={l.label} href={l.href} target="_blank" rel="noreferrer noopener">{l.label}</a>
             ))}
           </p>
         )}

@@ -27,6 +27,9 @@ Applications (jobs, internships, schools, grants; not hackathons):
 
 Ideas (the idea atlas on the board, #/ideas):
   tminus-report.py idea "<name>" ["<pitch>"] ["<niche>"]   drop a product idea in as a spark
+  tminus-report.py demand "<idea title part>" <asked> <yes>  owners asked and owners who said yes
+  tminus-report.py build "<idea title part>" ["2027-01-10"]  start building: a track with dated steps
+                                                              (needs 3 yes; launch defaults to 4 weeks out)
   tminus-report.py ideas-pending [n]                       the scout's finds nobody adapted yet (JSON)
   tminus-report.py idea-review <reviews.json>              post adaptations, see below
 
@@ -219,6 +222,24 @@ def main(argv):
         if len(argv) > 3:
             body["niche"] = argv[3][:MAX_IDEA_NICHE]
         print(f"idea saved: {call(body)['title']}")
+        return
+    if argv[:1] == ["demand"] and len(argv) >= 4:
+        try:
+            asked, yes = int(argv[2]), int(argv[3])
+        except ValueError:
+            sys.exit("asked and yes are whole numbers")
+        done = call({"action": "idea_demand", "query": argv[1], "asked": asked, "yes": yes})
+        print(f"{done['idea']}: {done['yes']} of {done['asked']} owners said yes")
+        return
+    if argv[:1] == ["build"] and len(argv) >= 2:
+        body = {"action": "idea_start", "query": argv[1]}
+        if len(argv) > 2:
+            try:
+                body["launch"] = iso_due(argv[2] if " " in argv[2] else f"{argv[2]} 18:00")
+            except ValueError:
+                sys.exit(f"bad date '{argv[2]}', use 2027-01-10")
+        done = call(body)
+        print(f"building: {done['idea']} is on the board, steps are dated back from launch")
         return
     if argv[:1] == ["ideas-pending"]:
         limit = int(argv[1]) if len(argv) > 1 else 15

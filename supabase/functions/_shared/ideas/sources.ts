@@ -1,6 +1,7 @@
 // Idea sources: official APIs and public feeds only, nothing behind a login.
 // Reddit is left out: its feeds now refuse requests without an OAuth app. Indie Hackers has no API.
 import type { Candidate } from './scout.ts';
+import { stripEmoji } from './text.ts';
 
 const UA = 'tminus-idea-scout/1.0';
 const HN_WINDOW_DAYS = 30;
@@ -22,9 +23,8 @@ export type GhRepo = {
   archived?: boolean; fork?: boolean;
 };
 
-/** GitHub descriptions: no :shortcode: emoji or pictographs, which read as noise next to the type. */
-export const cleanDescription = (text: string) =>
-  text.replace(/:[a-z0-9_+-]+:/gi, '').replace(/[\p{Extended_Pictographic}\u{FE0F}]/gu, '').replace(/\s+/g, ' ').trim();
+/** GitHub descriptions: no :shortcode: emoji or pictographs. */
+export const cleanDescription = (text: string) => stripEmoji(text.replace(/:[a-z0-9_+-]+:/gi, '')).replace(/\s+/g, ' ').trim();
 
 const stripHtml = (html: string) =>
   html.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&amp;/g, '&')

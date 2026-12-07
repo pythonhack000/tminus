@@ -27,7 +27,7 @@ function State({ children }: { children: ReactNode }) {
 }
 
 function Screen({ hash }: { hash: string }) {
-  if (hash === '#/ideas') return <IdeasScreen />;
+  if (hash === '#/ideas' || hash.startsWith('#/ideas/')) return <IdeasScreen />;
   return <MissionScreen hash={hash} />;
 }
 
@@ -88,7 +88,7 @@ export function Shell() {
         <a className="shell__mark" href="#/">T-minus</a>
         <nav aria-label="Main">
           {NAV.map((n) => (
-            <a key={n.hash} href={n.hash} aria-current={hash === n.hash ? 'page' : undefined}>
+            <a key={n.hash} href={n.hash} aria-current={hash === n.hash || (n.hash === '#/ideas' && hash.startsWith('#/ideas/')) ? 'page' : undefined}>
               {n.label}
               {n.hash === '#/radar' && waiting > 0 && <span className="nav__count" aria-label={`${waiting} new`}>{waiting}</span>}
             </a>

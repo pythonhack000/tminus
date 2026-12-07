@@ -83,12 +83,28 @@
 .idea__adapt span { color: var(--signal); }
 .found__pending { margin: 0.6rem 0 0; color: var(--dim); font-size: var(--t-sm); }
 .found__links { display: flex; gap: 1.25rem; margin: 0.75rem 0 0; font-size: var(--t-sm); }
-.found__links a { text-decoration: none; color: var(--dim); }
+.found__links a { color: var(--dim); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .found__links a:hover { color: var(--ink); }
-.found__links a span { font-family: var(--font-num); }
 .idea--found .idea__side { justify-content: flex-start; }
 .idea-btn--plain { border-color: transparent; color: var(--dim); }
 .found__more { margin-top: 1rem; }
+
+/* ---------- Demand check ---------- */
+.demand { display: grid; gap: 0.6rem; margin-top: 1rem; padding-top: 0.9rem; border-top: 1px dashed var(--line); max-width: 62ch; }
+.demand__line { margin: 0; color: var(--dim); }
+.demand__label { display: inline-block; width: 4.25rem; font-family: var(--font-num); font-size: var(--t-sm); }
+.demand__count { font-family: var(--font-num); color: var(--ink); }
+.demand[data-ready='true'] .demand__count { color: var(--signal); }
+.demand__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.demand__row:has(> .idea-btn) { justify-content: flex-start; }
+.demand__log { display: flex; gap: 0.25rem; flex-wrap: wrap; }
+.demand__gate { margin: 0; color: var(--dim); font-size: var(--t-sm); }
+.demand__board { color: var(--ink); text-underline-offset: 3px; }
+.demand__start { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; }
+.demand__start label { display: grid; gap: 0.3rem; color: var(--dim); font-size: var(--t-sm); }
+.demand__start input { background: var(--flap); border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem 0.6rem; color: var(--ink); font: inherit; color-scheme: dark; }
+.idea-btn--signal { background: var(--signal); border-color: var(--signal); color: var(--void); font-weight: 600; }
+.status__notice { margin: 0; max-width: 18rem; color: var(--signal); font-size: var(--t-sm); text-align: right; }
 
 /* ---------- Atlas ---------- */
 .atlas__group { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: var(--gap); padding-block: 1.5rem; border-bottom: 1px solid var(--line); }
@@ -96,16 +112,15 @@
 .atlas__label p { margin: 0.3rem 0 0; color: var(--dim); font-size: var(--t-sm); }
 .atlas__num { font-family: var(--font-num); font-size: var(--t-sm); color: var(--dim); }
 .atlas__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1.1rem 2rem; }
-.atlas__list a { font-weight: 600; text-decoration: none; }
-.atlas__list a span { color: var(--dim); font-family: var(--font-num); font-size: var(--t-sm); }
+.atlas__list a { font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
 .atlas__list a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.atlas__list a:hover span { color: var(--signal); }
 .atlas__list p { margin: 0.2rem 0 0; color: var(--dim); font-size: var(--t-sm); line-height: 1.45; }
 
 @media (max-width: 720px) {
   .idea { grid-template-columns: 1fr; }
   .idea__side { align-items: flex-start; }
   .idea--found .idea__side { flex-direction: row; }
+  .status__notice { text-align: left; }
   .status { display: grid; grid-template-columns: repeat(5, 1fr); align-self: stretch; }
   .status__opt { padding-inline: 0.2rem; font-size: 0.62rem; }
   .idea-form__row { grid-template-columns: 1fr; }

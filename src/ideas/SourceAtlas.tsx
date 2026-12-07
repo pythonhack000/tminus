@@ -24,7 +24,7 @@ export function SourceAtlas({ sources }: { sources: IdeaSource[] }) {
           <ul className="atlas__list">
             {items.map((s) => (
               <li key={s.id}>
-                <a href={s.url} target="_blank" rel="noreferrer noopener">{s.name}<span aria-hidden="true"> ↗</span></a>
+                <a href={s.url} target="_blank" rel="noreferrer noopener">{s.name}</a>
                 <p>{s.note}</p>
               </li>
             ))}

@@ -25,8 +25,8 @@ select throws_ok($$insert into ideas (user_id, title) values ('00000000-0000-000
 select throws_ok($$insert into ideas (user_id, title) values (null, 'Fake starter')$$,
   '42501', null, 'cannot add a starter idea');
 
-update ideas set status = 'building' where id = '94000000-0000-0000-0000-000000000001';
-select is((select status from ideas where id = '94000000-0000-0000-0000-000000000001'), 'building'::idea_status, 'can change the status of an own idea');
+update ideas set status = 'research' where id = '94000000-0000-0000-0000-000000000001';
+select is((select status from ideas where id = '94000000-0000-0000-0000-000000000001'), 'research'::idea_status, 'can change the status of an own idea');
 
 update ideas set title = 'Hijacked' where user_id is null;
 reset role;

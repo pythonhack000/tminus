@@ -66,6 +66,15 @@ export const progressBody = z.discriminatedUnion('action', [
     pitch: z.string().trim().max(2000).optional(),
     niche: z.string().trim().max(80).optional(),
   }),
+  // Demand check from a session: owners asked and owners who said yes, for the idea whose title contains query.
+  z.object({
+    action: z.literal('idea_demand'),
+    query: z.string().trim().min(2).max(120),
+    asked: z.number().int().min(0).max(10000),
+    yes: z.number().int().min(0).max(10000),
+  }).refine((r) => r.yes <= r.asked, { message: 'yes cannot be more than asked', path: ['yes'] }),
+  // Start building: the idea becomes a track with dated steps. Refused below three yes.
+  z.object({ action: z.literal('idea_start'), query: z.string().trim().min(2).max(120), launch: z.iso.datetime({ offset: true }).optional() }),
   // The scout's finds Claude has not adapted yet.
   z.object({ action: z.literal('ideas_pending'), limit: z.number().int().min(1).max(50).default(15) }),
   // Claude's review of one find: how to make it for Dushanbe, or dismiss it for good.

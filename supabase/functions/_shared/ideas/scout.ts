@@ -1,3 +1,5 @@
+import { stripEmoji } from './text.ts';
+
 /**
  * Idea scout: turns public launches into product ideas scored for the owner's context
  * (Dushanbe and the CIS, a Telegram Mini App, a solo build in 2 to 4 weeks on Next.js, Expo and Supabase).
@@ -128,9 +130,9 @@ export function pickIdeas(candidates: Candidate[], minScore = MIN_SCORE): FoundI
   const scored = candidates.flatMap((c): FoundIdea[] => {
     const url = normalizeUrl(c.url);
     const { score, niche, fit } = scoreCandidate(c);
-    if (!url || !niche || score < minScore) return [];
+    if (!url || !niche || score < minScore || !stripEmoji(c.title)) return [];
     return [{
-      title: c.title.trim().slice(0, 120), pitch: c.pitch.trim().slice(0, 2000), niche, source_name: c.source_name,
+      title: stripEmoji(c.title).slice(0, 120), pitch: stripEmoji(c.pitch).slice(0, 2000), niche, source_name: c.source_name,
       source_url: url, signal: c.signal.slice(0, 120), score, fit: fit.slice(0, 600), title_key: titleKey(c.title), donor_url: c.donor_url,
     }];
   });

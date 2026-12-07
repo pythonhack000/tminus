@@ -1,4 +1,4 @@
-export type OppKind = 'hackathon' | 'job' | 'internship' | 'summer_school' | 'fellowship' | 'conference' | 'course' | 'other';
+export type OppKind = 'hackathon' | 'job' | 'internship' | 'summer_school' | 'fellowship' | 'conference' | 'course' | 'other' | 'product';
 export type TrackStatus = 'new' | 'want' | 'skip' | 'drafting' | 'ready' | 'submitted' | 'in_progress' | 'accepted' | 'rejected' | 'done' | 'dropped';
 export type Verdict = 'yes' | 'maybe' | 'no';
 

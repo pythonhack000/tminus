@@ -8,7 +8,7 @@ const idea = (id: string, over: Partial<Idea> = {}): Idea => ({
   id, user_id: 'me', title: `Idea ${id}`, pitch: '', niche: null, edge: null, next_step: null,
   status: 'spark', from_starter: null, sort: 0, updated_at: '2026-12-07T00:00:00Z',
   origin: over.user_id === null ? 'starter' : 'owner', source_name: null, source_url: null, signal: null, score: null, fit: null,
-  adaptation: null, donor_url: null, design_url: null, reviewed_at: null, ...over,
+  adaptation: null, donor_url: null, design_url: null, reviewed_at: null, owners_asked: 0, owners_yes: 0, opportunity_id: null, ...over,
 });
 
 const ideas = [
@@ -23,7 +23,7 @@ const sources: IdeaSource[] = [
 ];
 
 const setup = () => {
-  const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn() };
+  const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn() };
   render(<IdeasView ideas={ideas} sources={sources} {...handlers} />);
   return { ...handlers, user: userEvent.setup() };
 };
@@ -109,7 +109,7 @@ describe('found by the scout', () => {
     ...['a', 'b', 'c'].map((n) => found(n, { score: 40 })),
   ];
   const renderFound = () => {
-    const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn() };
+    const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn() };
     render(<IdeasView ideas={[idea('mine'), ...finds]} sources={[]} {...handlers} />);
     return { ...handlers, user: userEvent.setup() };
   };
@@ -152,9 +152,79 @@ describe('found by the scout', () => {
   });
 });
 
+describe('demand check', () => {
+  const renderOne = (over: Partial<Idea>) => {
+    const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn() };
+    render(<IdeasView ideas={[idea('wash', over)]} sources={[]} {...handlers} />);
+    return { ...handlers, user: userEvent.setup() };
+  };
+
+  it('logs each owner conversation', async () => {
+    const { user, onDemand } = renderOne({ owners_asked: 2, owners_yes: 1 });
+    expect(screen.getByText(/said yes, 2 asked/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Owner said yes' }));
+    expect(onDemand).toHaveBeenLastCalledWith('wash', 3, 2);
+    await user.click(screen.getByRole('button', { name: 'Said no' }));
+    expect(onDemand).toHaveBeenLastCalledWith('wash', 3, 1);
+  });
+
+  it('keeps Building and Start building shut below three yes, and says why', async () => {
+    const { user, onSetStatus } = renderOne({ owners_asked: 4, owners_yes: 1 });
+    expect(screen.getByRole('button', { name: 'Start building' })).toBeDisabled();
+    expect(screen.getByText('Talk to at least 3 owners first: 1 of 3 said yes')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Building' }));
+    expect(onSetStatus).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('Talk to at least 3 owners first: 1 of 3 said yes');
+  });
+
+  it('starts building with a launch date once three said yes', async () => {
+    const { user, onStart } = renderOne({ owners_asked: 5, owners_yes: 3 });
+    await user.click(screen.getByRole('button', { name: 'Start building' }));
+    const date = screen.getByLabelText('Launch by');
+    await user.clear(date);
+    await user.type(date, '2027-01-10');
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    expect(onStart).toHaveBeenCalledWith('wash', '2027-01-10T18:00:00+05:00');
+  });
+
+  it('links a started idea to its track on the board', () => {
+    renderOne({ owners_asked: 5, owners_yes: 3, status: 'building', opportunity_id: 'opp-1' });
+    expect(screen.getByRole('link', { name: /On the board/ })).toHaveAttribute('href', '#/o/opp-1');
+    expect(screen.queryByRole('button', { name: 'Start building' })).not.toBeInTheDocument();
+  });
+});
+
+describe('no emoji in the atlas', () => {
+  const PICTO = /\p{Extended_Pictographic}/u;
+  const migrations = import.meta.glob('../../supabase/migrations/*idea*.sql', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+
+  it('finds the atlas migrations to check', () => {
+    expect(Object.keys(migrations).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(Object.entries(migrations))('seed data in %s holds no emoji', (_file, sql) => {
+    expect(sql.match(new RegExp(PICTO.source, 'gu')) ?? []).toEqual([]);
+  });
+
+  it('renders no emoji in labels, buttons, statuses or empty states', () => {
+    const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn() };
+    const all = [idea('a'), idea('b', { status: 'new', origin: 'auto', source_url: 'https://x.dev', score: 60 }), idea('c', { user_id: null })];
+    const { container, unmount } = render(<IdeasView ideas={all} sources={sources} {...handlers} />);
+    expect(container.textContent).not.toMatch(PICTO);
+    unmount();
+    const empty = render(<IdeasView ideas={[]} sources={[]} {...handlers} />);
+    expect(empty.container.textContent).not.toMatch(PICTO);
+  });
+});
+
 describe('cleanDraft', () => {
   it('trims text and turns blank optional fields into null', () => {
-    expect(cleanDraft({ title: '  A ', pitch: ' p ', niche: '  ', edge: null, next_step: 'go ' }))
-      .toEqual({ title: 'A', pitch: 'p', niche: null, edge: null, next_step: 'go' });
+    expect(cleanDraft({ title: '  A ', pitch: ' p ', niche: '  ', edge: null, next_step: 'go ', owners_asked: 2, owners_yes: 1 }))
+      .toEqual({ title: 'A', pitch: 'p', niche: null, edge: null, next_step: 'go', owners_asked: 2, owners_yes: 1 });
+  });
+
+  it('strips emoji and keeps yes within asked', () => {
+    expect(cleanDraft({ title: 'Car wash \u{1F697}', pitch: '\u2728 fast', niche: '\u{1F525}', edge: null, next_step: null, owners_asked: 2, owners_yes: 5 }))
+      .toEqual({ title: 'Car wash', pitch: 'fast', niche: null, edge: null, next_step: null, owners_asked: 2, owners_yes: 2 });
   });
 });

@@ -18,7 +18,8 @@ type Props = {
 /** Hackathons he builds himself; everything else is a form Claude fills with him in ~/Projects/applications. */
 const GROUPS = [
   { key: 'hack', title: 'Hackathons', note: 'You build these.', test: (o: MyOpportunity) => o.kind === 'hackathon' },
-  { key: 'apply', title: 'Applications', note: 'Jobs, internships, schools, grants: Claude fills the forms with you.', test: (o: MyOpportunity) => o.kind !== 'hackathon', byKind: true },
+  { key: 'product', title: 'Products', note: 'Your own ideas, from the atlas.', test: (o: MyOpportunity) => o.kind === 'product' },
+  { key: 'apply', title: 'Applications', note: 'Jobs, internships, schools, grants: Claude fills the forms with you.', test: (o: MyOpportunity) => o.kind !== 'hackathon' && o.kind !== 'product', byKind: true },
 ] as const;
 
 const STATUS_LABEL: Partial<Record<MyOpportunity['track_status'], string>> = {

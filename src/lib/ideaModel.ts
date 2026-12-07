@@ -1,4 +1,8 @@
 // Idea atlas types and pure helpers; no database access here, so components and tests can import it.
+import { stripEmoji, stripEmojiOrNull } from '../../supabase/functions/_shared/ideas/text';
+
+/** Owners who must say yes before an idea may go to Building; the database enforces the same number. */
+export const DEMAND_YES = 3;
 /** The owner's track for an idea he keeps. */
 export const IDEA_STATUSES = ['spark', 'research', 'building', 'launched', 'shelved'] as const;
 /** Plus the scout's states: found and not triaged yet, or dismissed for good. */
@@ -29,12 +33,20 @@ export type Idea = {
   donor_url: string | null;
   design_url: string | null;
   reviewed_at: string | null;
+  owners_asked: number;
+  owners_yes: number;
+  opportunity_id: string | null;
 };
 
 export type IdeaSource = { id: string; kind: SourceKind; name: string; url: string; note: string; sort: number };
 
 /** Fields the owner writes; the rest is set by the database. */
-export type IdeaDraft = Pick<Idea, 'title' | 'pitch' | 'niche' | 'edge' | 'next_step'>;
+export type IdeaDraft = Pick<Idea, 'title' | 'pitch' | 'niche' | 'edge' | 'next_step' | 'owners_asked' | 'owners_yes'>;
+
+/** The database's refusal, said before he hits it. Null when Building is allowed. */
+export function demandGate(ownersYes: number): string | null {
+  return ownersYes >= DEMAND_YES ? null : `Talk to at least ${DEMAND_YES} owners first: ${ownersYes} of ${DEMAND_YES} said yes`;
+}
 
 export const isStarter = (idea: Idea) => idea.user_id === null;
 export const isFound = (idea: Idea) => idea.status === 'new';
@@ -57,8 +69,13 @@ export function safeHref(url: string | null): string | undefined {
   }
 }
 
-/** Empty strings become null so cleared fields stay cleared. */
+const count = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0);
+
+/** Empty strings become null so cleared fields stay cleared; no emoji; yes never above asked. */
 export function cleanDraft(draft: IdeaDraft): IdeaDraft {
-  const orNull = (v: string | null) => (v && v.trim() ? v.trim() : null);
-  return { title: draft.title.trim(), pitch: draft.pitch.trim(), niche: orNull(draft.niche), edge: orNull(draft.edge), next_step: orNull(draft.next_step) };
+  const asked = count(draft.owners_asked);
+  return {
+    title: stripEmoji(draft.title), pitch: stripEmoji(draft.pitch), niche: stripEmojiOrNull(draft.niche), edge: stripEmojiOrNull(draft.edge),
+    next_step: stripEmojiOrNull(draft.next_step), owners_asked: asked, owners_yes: Math.min(count(draft.owners_yes), asked),
+  };
 }

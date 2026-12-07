@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { IDEA_STATUSES, safeHref, type Idea, type IdeaDraft, type IdeaStatus } from '../lib/ideaModel';
+import { IDEA_STATUSES, demandGate, safeHref, type Idea, type IdeaDraft, type IdeaStatus } from '../lib/ideaModel';
+import { Demand } from './Demand';
 import { IdeaForm } from './IdeaForm';
 
 export const STATUS_LABEL: Record<(typeof IDEA_STATUSES)[number], string> = {
@@ -21,7 +22,7 @@ function IdeaBody({ idea }: { idea: Idea }) {
       {idea.next_step && <p className="idea__next"><span>Next</span>{idea.next_step}</p>}
       {safeHref(idea.source_url) && (
         <p className="found__links">
-          <a href={safeHref(idea.source_url)} target="_blank" rel="noreferrer noopener">Found on {idea.source_name ?? 'the web'}<span aria-hidden="true"> ↗</span></a>
+          <a href={safeHref(idea.source_url)} target="_blank" rel="noreferrer noopener">Found on {idea.source_name ?? 'the web'}</a>
         </p>
       )}
     </div>
@@ -33,10 +34,20 @@ interface IdeaRowProps {
   onSetStatus: (id: string, status: IdeaStatus) => void;
   onSave: (id: string, draft: IdeaDraft) => void;
   onDelete: (id: string) => void;
+  onDemand: (id: string, asked: number, yes: number) => void;
+  onStart: (id: string, launch: string) => void;
 }
 
-export function IdeaRow({ idea, onSetStatus, onSave, onDelete }: IdeaRowProps) {
+export function IdeaRow({ idea, onSetStatus, onSave, onDelete, onDemand, onStart }: IdeaRowProps) {
   const [editing, setEditing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const pick = (s: IdeaStatus) => {
+    if (idea.status === s) return;
+    const gate = s === 'building' ? demandGate(idea.owners_yes) : null;
+    setNotice(gate);
+    if (!gate) onSetStatus(idea.id, s);
+  };
 
   if (editing) {
     return (
@@ -54,7 +65,10 @@ export function IdeaRow({ idea, onSetStatus, onSave, onDelete }: IdeaRowProps) {
 
   return (
     <li className="idea" data-status={idea.status}>
-      <IdeaBody idea={idea} />
+      <div>
+        <IdeaBody idea={idea} />
+        <Demand idea={idea} onDemand={onDemand} onStart={onStart} />
+      </div>
       <div className="idea__side">
         <div className="status" role="radiogroup" aria-label={`Status of ${idea.title}`}>
           {IDEA_STATUSES.map((s) => (
@@ -65,12 +79,13 @@ export function IdeaRow({ idea, onSetStatus, onSave, onDelete }: IdeaRowProps) {
               aria-checked={idea.status === s}
               className="status__opt"
               data-status={s}
-              onClick={() => idea.status !== s && onSetStatus(idea.id, s)}
+              onClick={() => pick(s)}
             >
               {STATUS_LABEL[s]}
             </button>
           ))}
         </div>
+        {notice && demandGate(idea.owners_yes) && <p className="status__notice" role="status">{demandGate(idea.owners_yes)}</p>}
         <button type="button" className="idea-btn" onClick={() => setEditing(true)} aria-label={`Edit ${idea.title}`}>Edit</button>
       </div>
     </li>

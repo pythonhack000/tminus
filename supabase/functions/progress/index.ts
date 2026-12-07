@@ -4,6 +4,7 @@ import { rankRadar } from '../_shared/bot.ts';
 import { applicationNote, closeNote, progressBody, progressNote } from '../_shared/progress.ts';
 import { sendTelegram } from '../_shared/telegram.ts';
 import { pickOpportunity } from '../_shared/pick.ts';
+import { stripEmoji, stripEmojiOrNull } from '../_shared/ideas/text.ts';
 
 // The local project check reads active tracks here and reports which steps are done.
 Deno.serve(async (req) => {
@@ -46,10 +47,32 @@ Deno.serve(async (req) => {
   }
 
   if (parsed.data.action === 'idea') {
-    const { title, pitch, niche } = parsed.data;
-    const { data, error } = await db.rpc('add_idea', { p_user: owner, p_title: title, p_pitch: pitch ?? null, p_niche: niche ?? null });
+    const title = stripEmoji(parsed.data.title);
+    if (!title) return json(fail('title: nothing left without emoji'), 400);
+    const { data, error } = await db.rpc('add_idea', {
+      p_user: owner, p_title: title, p_pitch: stripEmojiOrNull(parsed.data.pitch), p_niche: stripEmojiOrNull(parsed.data.niche),
+    });
     if (error) return json(fail(`idea failed: ${error.message}`), 500);
     return json(ok({ idea_id: data, title }));
+  }
+
+  if (parsed.data.action === 'idea_demand' || parsed.data.action === 'idea_start') {
+    const body = parsed.data;
+    const { data: hits, error: findError } = await db.from('ideas').select('id, title')
+      .eq('user_id', owner).not('status', 'in', '(new,dismissed)').ilike('title', `%${body.query.replace(/[%_\\]/g, '\\$&')}%`).limit(6);
+    if (findError) return json(fail(`read failed: ${findError.message}`), 500);
+    if (!hits?.length) return json(fail(`no idea matches '${body.query}'`), 404);
+    if (hits.length > 1) return json(fail(`${hits.length} ideas match '${body.query}': ${hits.map((h) => h.title).join('; ')}`), 409);
+    const idea = hits[0];
+    if (body.action === 'idea_demand') {
+      const { error } = await db.from('ideas').update({ owners_asked: body.asked, owners_yes: body.yes }).eq('id', idea.id);
+      if (error) return json(fail(error.message), 400);
+      return json(ok({ idea: idea.title, asked: body.asked, yes: body.yes }));
+    }
+    const { data: opportunityId, error } = await db.rpc('start_idea_track', { p_idea: idea.id, p_launch: body.launch ?? null, p_user: owner });
+    // The demand gate speaks for itself: pass its message on as it is.
+    if (error) return json(fail(error.message), 400);
+    return json(ok({ idea: idea.title, opportunity_id: opportunityId }));
   }
 
   if (parsed.data.action === 'ideas_pending') {
@@ -65,7 +88,13 @@ Deno.serve(async (req) => {
     const { id, dismiss, action: _action, ...fields } = parsed.data;
     const patch = dismiss
       ? { status: 'dismissed', reviewed_at: new Date().toISOString() }
-      : { ...fields, reviewed_at: new Date().toISOString() };
+      : {
+        ...fields,
+        niche: stripEmojiOrNull(fields.niche) ?? undefined,
+        fit: stripEmojiOrNull(fields.fit) ?? undefined,
+        adaptation: stripEmojiOrNull(fields.adaptation) ?? undefined,
+        reviewed_at: new Date().toISOString(),
+      };
     const { data, error } = await db.from('ideas').update(patch).eq('id', id).eq('user_id', owner).eq('origin', 'auto')
       .select('id, title').maybeSingle();
     if (error) return json(fail(`review failed: ${error.message}`), 500);

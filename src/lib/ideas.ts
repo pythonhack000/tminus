@@ -4,7 +4,7 @@ import { supabase } from './supabase';
 
 const KEYS = { ideas: ['ideas'] as const, sources: ['idea_sources'] as const };
 const IDEA_COLUMNS =
-  'id, user_id, title, pitch, niche, edge, next_step, status, from_starter, sort, updated_at, origin, source_name, source_url, signal, score, fit, adaptation, donor_url, design_url, reviewed_at';
+  'id, user_id, title, pitch, niche, edge, next_step, status, from_starter, sort, updated_at, origin, source_name, source_url, signal, score, fit, adaptation, donor_url, design_url, reviewed_at, owners_asked, owners_yes, opportunity_id';
 
 async function unwrap<T>(query: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
   const { data, error } = await query;
@@ -65,5 +65,31 @@ export function useDeleteIdea() {
   return useMutation({
     mutationFn: (id: string) => unwrap(supabase.from('ideas').delete().eq('id', id)),
     onSettled: () => qc.invalidateQueries({ queryKey: KEYS.ideas }),
+  });
+}
+
+export function useSetDemand() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, asked, yes }: { id: string; asked: number; yes: number }) =>
+      unwrap(supabase.from('ideas').update({ owners_asked: asked, owners_yes: yes }).eq('id', id)),
+    onMutate: async ({ id, asked, yes }) => {
+      await qc.cancelQueries({ queryKey: KEYS.ideas });
+      const previous = qc.getQueryData<Idea[]>(KEYS.ideas);
+      qc.setQueryData<Idea[]>(KEYS.ideas, (rows) => rows?.map((i) => (i.id === id ? { ...i, owners_asked: asked, owners_yes: yes } : i)));
+      return { previous };
+    },
+    onError: (_e, _v, ctx) => ctx?.previous && qc.setQueryData(KEYS.ideas, ctx.previous),
+    onSettled: () => qc.invalidateQueries({ queryKey: KEYS.ideas }),
+  });
+}
+
+/** The idea becomes a track with dated steps; the board and the bot pick it up like any plan. */
+export function useStartBuilding() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, launch }: { id: string; launch: string }) =>
+      unwrap<string>(supabase.rpc('start_idea_track', { p_idea: id, p_launch: launch })),
+    onSettled: () => Promise.all(['ideas', 'opportunities', 'milestones'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
   });
 }

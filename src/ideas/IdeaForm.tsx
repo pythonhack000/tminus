@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { IdeaDraft } from '../lib/ideaModel';
 
-const EMPTY: IdeaDraft = { title: '', pitch: '', niche: null, edge: null, next_step: null };
+const EMPTY: IdeaDraft = { title: '', pitch: '', niche: null, edge: null, next_step: null, owners_asked: 0, owners_yes: 0 };
 const LIMITS = { title: 120, pitch: 2000, niche: 80, edge: 600, next_step: 300 } as const;
 
 interface IdeaFormProps {
@@ -16,8 +16,11 @@ interface IdeaFormProps {
 export function IdeaForm({ initial = EMPTY, submitLabel, onSubmit, onCancel, onDelete }: IdeaFormProps) {
   const [draft, setDraft] = useState<IdeaDraft>(initial);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const setCount = (field: 'owners_asked' | 'owners_yes') => (e: { target: { value: string } }) =>
+    setDraft({ ...draft, [field]: Math.max(0, Number.parseInt(e.target.value, 10) || 0) });
   const set = (field: keyof IdeaDraft) => (e: { target: { value: string } }) => setDraft({ ...draft, [field]: e.target.value });
-  const ready = draft.title.trim().length > 0;
+  const countsValid = draft.owners_yes <= draft.owners_asked;
+  const ready = draft.title.trim().length > 0 && countsValid;
   // A new idea starts as one line; the rest of the fields open once it has a name.
   const showDetails = Boolean(onCancel) || draft.title.length > 0;
 
@@ -50,12 +53,23 @@ export function IdeaForm({ initial = EMPTY, submitLabel, onSubmit, onCancel, onD
               <input value={draft.next_step ?? ''} onChange={set('next_step')} maxLength={LIMITS.next_step} placeholder="Call two owners" />
             </label>
           </div>
+          <div className="idea-form__row">
+            <label>
+              <span>Owners asked</span>
+              <input type="number" min={0} value={draft.owners_asked} onChange={setCount('owners_asked')} />
+            </label>
+            <label>
+              <span>Owners who said yes</span>
+              <input type="number" min={0} max={draft.owners_asked} value={draft.owners_yes} onChange={setCount('owners_yes')} />
+            </label>
+          </div>
           <label>
             <span>Edge over the clones</span>
             <input value={draft.edge ?? ''} onChange={set('edge')} maxLength={LIMITS.edge} placeholder="What a template from CodeCanyon will never have" />
           </label>
         </>
       )}
+      {!countsValid && <p className="demand__gate" role="alert">More owners said yes than were asked.</p>}
       <div className="idea-form__actions">
         <button type="submit" className="idea-btn idea-btn--solid" disabled={!ready}>{submitLabel}</button>
         {onCancel && <button type="button" className="idea-btn" onClick={onCancel}>Cancel</button>}

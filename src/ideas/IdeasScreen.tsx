@@ -1,4 +1,4 @@
-import { useDeleteIdea, useIdeas, useIdeaSources, useSaveIdea, useSetIdeaStatus } from '../lib/ideas';
+import { useDeleteIdea, useIdeas, useIdeaSources, useSaveIdea, useSetDemand, useSetIdeaStatus, useStartBuilding } from '../lib/ideas';
 import { IdeasView } from './IdeasView';
 
 /** Wires the idea atlas to the database. */
@@ -8,13 +8,15 @@ export function IdeasScreen() {
   const save = useSaveIdea();
   const setStatus = useSetIdeaStatus();
   const remove = useDeleteIdea();
+  const demand = useSetDemand();
+  const startBuilding = useStartBuilding();
 
   if (ideas.isPending || sources.isPending) return <p className="empty" role="status">Loading ideas.</p>;
   if (ideas.isError || sources.isError) {
     return <p className="empty" role="status">Could not load ideas: {(ideas.error ?? sources.error)?.message}. Reload to try again.</p>;
   }
 
-  const failed = save.error ?? setStatus.error ?? remove.error;
+  const failed = save.error ?? setStatus.error ?? remove.error ?? demand.error ?? startBuilding.error;
   return (
     <IdeasView
       ideas={ideas.data}
@@ -24,6 +26,8 @@ export function IdeasScreen() {
       onSave={(id, draft) => save.mutate({ id, draft })}
       onSetStatus={(id, status) => setStatus.mutate({ id, status })}
       onDelete={(id) => remove.mutate(id)}
+      onDemand={(id, asked, yes) => demand.mutate({ id, asked, yes })}
+      onStart={(id, launch) => startBuilding.mutate({ id, launch })}
     />
   );
 }

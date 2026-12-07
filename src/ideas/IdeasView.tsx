@@ -19,12 +19,16 @@ interface IdeasViewProps {
   onSave: (id: string, draft: IdeaDraft) => void;
   onSetStatus: (id: string, status: IdeaStatus) => void;
   onDelete: (id: string) => void;
+  onDemand: (id: string, asked: number, yes: number) => void;
+  onStart: (id: string, launch: string) => void;
 }
 
-const toDraft = (idea: Idea): IdeaDraft => ({ title: idea.title, pitch: idea.pitch, niche: idea.niche, edge: idea.edge, next_step: idea.next_step });
+const toDraft = (idea: Idea): IdeaDraft => ({
+  title: idea.title, pitch: idea.pitch, niche: idea.niche, edge: idea.edge, next_step: idea.next_step, owners_asked: 0, owners_yes: 0,
+});
 
 /** The idea atlas: his own ideas by status, starters to take, and where cloned apps come from. */
-export function IdeasView({ ideas, sources, error, onCreate, onSave, onSetStatus, onDelete }: IdeasViewProps) {
+export function IdeasView({ ideas, sources, error, onCreate, onSave, onSetStatus, onDelete, onDemand, onStart }: IdeasViewProps) {
   const [filter, setFilter] = useState<Filter>('all');
   const [allFound, setAllFound] = useState(false);
   const own = ideas.filter(isKept);
@@ -65,7 +69,7 @@ export function IdeasView({ ideas, sources, error, onCreate, onSave, onSetStatus
         {shown.length ? (
           <ol className="idea-list">
             {shown.map((idea) => (
-              <IdeaRow key={idea.id} idea={idea} onSetStatus={onSetStatus} onSave={onSave} onDelete={onDelete} />
+              <IdeaRow key={idea.id} idea={idea} onSetStatus={onSetStatus} onSave={onSave} onDelete={onDelete} onDemand={onDemand} onStart={onStart} />
             ))}
           </ol>
         ) : (

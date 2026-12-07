@@ -61,7 +61,11 @@ export function OpportunityView({ item, milestones, now, onSaveOverride, onToggl
         {!isIn && <div><dt>Can I enter</dt><dd><span className="verdict">{item.verdict ?? 'maybe'}</span> {item.reason ?? 'not checked yet'}</dd></div>}
         {money && <div><dt>Money</dt><dd>{money}</dd></div>}
         {item.summary && <div><dt>About</dt><dd>{item.summary}</dd></div>}
-        <div><dt>Rules</dt><dd><a href={item.url} target="_blank" rel="noopener noreferrer">{new URL(item.url).host}</a></dd></div>
+        {item.kind === 'product' ? (
+          <div><dt>Idea</dt><dd><a href="#/ideas">Demand check and notes in Ideas</a></dd></div>
+        ) : (
+          <div><dt>Rules</dt><dd><a href={item.url} target="_blank" rel="noopener noreferrer">{new URL(item.url).host}</a></dd></div>
+        )}
       </dl>
       {item.project_path && (
         <p className="opp__project">
@@ -82,7 +86,7 @@ export function OpportunityView({ item, milestones, now, onSaveOverride, onToggl
           </ol>
         </section>
       )}
-      <p className="opp__later">Application drafts arrive in the next version.</p>
+      {item.kind !== 'product' && <p className="opp__later">Application drafts arrive in the next version.</p>}
     </article>
   );
 }

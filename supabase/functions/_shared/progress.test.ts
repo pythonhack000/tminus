@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { closeNote, progressBody, progressNote } from './progress';
 
 describe('progressBody', () => {
+  it('takes a demand check only with yes within asked', () => {
+    expect(progressBody.safeParse({ action: 'idea_demand', query: 'slotly', asked: 5, yes: 3 }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'idea_demand', query: 'slotly', asked: 2, yes: 3 }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'idea_demand', query: 'slotly', asked: -1, yes: 0 }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'idea_start', query: 'slotly', launch: '2027-01-10T18:00:00+05:00' }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'idea_start', query: 'slotly', launch: 'next week' }).success).toBe(false);
+  });
+
   it('takes a review of a found idea only with an adaptation or a dismissal, and only http links', () => {
     const id = '95000000-0000-0000-0000-000000000001';
     expect(progressBody.safeParse({ action: 'idea_review', id, adaptation: 'Telegram Mini App for Dushanbe barbers' }).success).toBe(true);
