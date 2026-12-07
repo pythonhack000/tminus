@@ -33,6 +33,16 @@ export type FoundIdea = {
 };
 
 export const MIN_SCORE = 50;
+
+/**
+ * Each feed gets its own bar and its own cap. GitHub repos earn points for stars and open code that a Product Hunt
+ * launch or a Show HN post never can, and twenty starred repos must not push every other source out of a run.
+ */
+export const SOURCE_RULES: Record<SourceName, { minScore: number; cap: number }> = {
+  github: { minScore: MIN_SCORE, cap: 8 },
+  hn: { minScore: 40, cap: 8 },
+  producthunt: { minScore: 40, cap: 8 },
+};
 const MAX_POPULARITY_BONUS = 15;
 const NICHE_SCORE = 40;
 const EXTRA_NICHE_SCORE = 10;
@@ -54,6 +64,15 @@ const NICHES: { niche: string; words: RegExp }[] = [
   { niche: 'queue', words: /\b(queue|waitlist|wait ?list|walk-?ins?)\b/i },
   { niche: 'booking', words: /\b(bookings?|book (a|an|your|online)|appointments?|reservations?|scheduling|time ?slots?|seat ?map)\b/i },
   { niche: 'small business', words: /\b(invoic(e|ing)|loyalty|point of sale|pos system|inventory|crm for)\b/i },
+  // Consumer products that live well inside Telegram as a Mini App.
+  { niche: 'language learning', words: /\b(language learning|learn(ing)? (a )?languages?|pronunciation|vocabulary|flash ?cards?)\b/i },
+  { niche: 'cooking', words: /\b(recipes?|meal plan(s|ning)?|cooking|grocer(y|ies))\b/i },
+  // Tickets to a show or a match, never a support ticket or a ticket in a dev tracker.
+  { niche: 'events', words: /\b(concerts?|meetups?|festivals?|ticket resale|sell tickets|your tickets|(event|concert|match|show|movie|cinema) tickets?)\b/i },
+  { niche: 'travel', words: /\b(travel(l?ers?)?|trips?|itinerar(y|ies)|tourists?)\b/i },
+  { niche: 'personal finance', words: /\b(budgeting|budget (app|tracker|planner)|expense tracker|track (your )?(expenses|spending)|personal finance|split (the )?bills?|subscriptions? tracker)\b/i },
+  { niche: 'marketplace', words: /\b(marketplace|classifieds|second-?hand|resale|resell)\b/i },
+  { niche: 'delivery', words: /\b(food delivery|grocery delivery|delivery (app|service|drivers?)|couriers?|parcels?|last[- ]mile)\b/i },
 ];
 
 const MESSENGER = /\b(telegram|mini ?app|whatsapp|chat ?bot)\b/i;
@@ -66,8 +85,10 @@ const PENALTIES: { why: string; words: RegExp; points: number }[] = [
   { why: 'hardware', words: /\b(hardware|firmware|fpga|chip|robot(ics)?|pcb|arduino)\b/i, points: 30 },
   { why: 'deep tech', words: /\b(compiler|kernel|decompression|database engine|gpu|inference engine|model training)\b/i, points: 25 },
   { why: 'a developer library, not a product', words: /\b(library|sdk|scraper|npm package|react component|gantt)\b/i, points: 15 },
-  { why: 'a developer tool', words: /\b(tui|cli|command[- ]line|coding agents?|claude code|vs ?code|devtools?)\b/i, points: 20 },
+  { why: 'a developer tool', words: /\b(tui|cli|command[- ]line|coding agents?|claude code|vs ?code|devtools?|pull requests?|reviewed pr|software factory|process mining)\b/i, points: 20 },
   { why: 'enterprise', words: /\b(enterprise|kubernetes|soc ?2|data warehouse)\b/i, points: 15 },
+  { why: 'a desktop-only utility', words: /\b(for mac|macos|mac app|menu bar|finder|windows apps?|notch)\b/i, points: 25 },
+  { why: 'AI infrastructure', words: /\b(ai agents?|agentic|llms?|mcp|foundation models?|open-weight|ai gateway|reasoning model)\b/i, points: 20 },
 ];
 
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
@@ -126,11 +147,11 @@ export function scoreCandidate(c: Candidate): { score: number; niche: string | n
 }
 
 /** Scores, drops what does not fit, keeps the best of any duplicates. Highest score first. */
-export function pickIdeas(candidates: Candidate[], minScore = MIN_SCORE): FoundIdea[] {
+export function pickIdeas(candidates: Candidate[], rules = SOURCE_RULES): FoundIdea[] {
   const scored = candidates.flatMap((c): FoundIdea[] => {
     const url = normalizeUrl(c.url);
     const { score, niche, fit } = scoreCandidate(c);
-    if (!url || !niche || score < minScore || !stripEmoji(c.title)) return [];
+    if (!url || !niche || score < rules[c.source_name].minScore || !stripEmoji(c.title)) return [];
     return [{
       title: stripEmoji(c.title).slice(0, 120), pitch: stripEmoji(c.pitch).slice(0, 2000), niche, source_name: c.source_name,
       source_url: url, signal: c.signal.slice(0, 120), score, fit: fit.slice(0, 600), title_key: titleKey(c.title), donor_url: c.donor_url,
@@ -138,12 +159,16 @@ export function pickIdeas(candidates: Candidate[], minScore = MIN_SCORE): FoundI
   });
   const seenUrl = new Set<string>();
   const seenTitle = new Set<string>();
+  const perSource = new Map<SourceName, number>();
   return scored
     .sort((a, b) => b.score - a.score)
     .filter((i) => {
       if (seenUrl.has(i.source_url) || (i.title_key && seenTitle.has(i.title_key))) return false;
       seenUrl.add(i.source_url);
       if (i.title_key) seenTitle.add(i.title_key);
+      const taken = perSource.get(i.source_name) ?? 0;
+      if (taken >= rules[i.source_name].cap) return false;
+      perSource.set(i.source_name, taken + 1);
       return true;
     });
 }

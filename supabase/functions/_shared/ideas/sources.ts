@@ -13,7 +13,10 @@ const GH_PER_QUERY = 30;
 const PITCH_CHARS = 400;
 
 /** Search words for Hacker News "Show HN" launches. */
-export const HN_QUERIES = ['booking', 'appointment', 'telegram', 'small business', 'salon', 'restaurant', 'queue', 'reservation'];
+export const HN_QUERIES = [
+  'booking', 'appointment', 'telegram', 'small business', 'salon', 'restaurant', 'queue', 'reservation',
+  'language learning', 'recipes', 'travel', 'budget', 'marketplace', 'delivery', 'tickets',
+];
 /** GitHub topics with open booking and service apps (donor repos). */
 export const GH_TOPICS = ['booking', 'appointment-booking', 'booking-system', 'telegram-mini-app', 'reservation-system'];
 

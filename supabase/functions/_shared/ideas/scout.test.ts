@@ -2,7 +2,7 @@ import phFixture from './fixtures/producthunt.xml?raw';
 import { describe, expect, it } from 'vitest';
 import githubFixture from './fixtures/github.json';
 import hnFixture from './fixtures/hn.json';
-import { normalizeUrl, pickIdeas, scoreCandidate, titleKey, weekNote, type Candidate } from './scout';
+import { SOURCE_RULES, normalizeUrl, pickIdeas, scoreCandidate, titleKey, weekNote, type Candidate } from './scout';
 import { cleanDescription, parseGithub, parseHn, parseProductHunt, type HnHit } from './sources';
 
 const candidate = (over: Partial<Candidate> = {}): Candidate => ({
@@ -49,6 +49,25 @@ describe('scoreCandidate', () => {
     expect(scoreCandidate(candidate({ pitch: 'an attention queue TUI for Claude Code' })).score).toBeLessThan(50);
   });
 
+  it('reads consumer niches that work as a Mini App: languages, recipes, tickets, money', () => {
+    expect(scoreCandidate(candidate({ pitch: 'See where your pronunciation goes wrong' })).niche).toBe('language learning');
+    expect(scoreCandidate(candidate({ pitch: 'Turn TikTok and Instagram recipes into real recipes' })).niche).toBe('cooking');
+    expect(scoreCandidate(candidate({ pitch: 'Know what your tickets are worth and when to sell' })).niche).toBe('events');
+    expect(scoreCandidate(candidate({ pitch: 'Split bills and track expenses with friends' })).niche).toBe('personal finance');
+    expect(scoreCandidate(candidate({ pitch: 'Open-source software factory: from ticket to reviewed PR' })).niche).toBeNull();
+    expect(scoreCandidate(candidate({ pitch: 'Radiotherapy delivery demo, indexed on a 9 GB budget' })).niche).toBeNull();
+    expect(scoreCandidate(candidate({ pitch: 'Couriers pick up parcels across the city' })).niche).toBe('delivery');
+  });
+
+  it('sinks desktop-only Mac utilities and AI infrastructure', () => {
+    const mac = scoreCandidate(candidate({ pitch: 'A menu bar app for macOS to book an appointment' }));
+    const agents = scoreCandidate(candidate({ pitch: 'AI agents gateway to book an appointment' }));
+    const plain = scoreCandidate(candidate({ pitch: 'Book an appointment online' }));
+    expect(plain.score).toBeGreaterThan(0);
+    expect(mac.score).toBeLessThan(plain.score);
+    expect(agents.score).toBeLessThan(plain.score);
+  });
+
   it('gives nothing to products outside any service niche', () => {
     const { score, niche } = scoreCandidate(candidate({ title: 'Weavon', pitch: 'Pandoc in Rust, 15x faster', popularity: 348 }));
     expect(niche).toBeNull();
@@ -79,6 +98,22 @@ describe('pickIdeas', () => {
     ]);
     expect(picked).toHaveLength(1);
     expect(picked[0].fit).toContain('Telegram');
+  });
+
+  it('lets a Product Hunt launch in at a lower bar than a starred GitHub repo', () => {
+    const picked = pickIdeas([
+      candidate({ title: 'Verduni', pitch: 'Language learning with a tap-to-translate reader', url: 'https://verduni.app', source_name: 'producthunt' }),
+      candidate({ title: 'langrepo', pitch: 'Language learning with a tap-to-translate reader', url: 'https://github.com/x/langrepo', source_name: 'github' }),
+    ]);
+    expect(picked.map((i) => i.source_name)).toEqual(['producthunt']);
+  });
+
+  it('keeps no more than the cap from one source, so GitHub cannot fill the atlas', () => {
+    const repos = Array.from({ length: 20 }, (_, n) =>
+      candidate({ title: `Repo${n}x`, pitch: 'car wash booking in telegram for small businesses', url: `https://github.com/x/repo${n}`, source_name: 'github', popularity: 500 }));
+    const picked = pickIdeas([...repos, candidate({ title: 'Miga', pitch: 'Turn TikTok recipes into real recipes', url: 'https://miga.app', source_name: 'producthunt' })]);
+    expect(picked.filter((i) => i.source_name === 'github')).toHaveLength(SOURCE_RULES.github.cap);
+    expect(picked.some((i) => i.source_name === 'producthunt')).toBe(true);
   });
 
   it('never keeps an unsafe link', () => {
