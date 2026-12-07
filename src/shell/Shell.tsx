@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { MissionBoard } from '../board/MissionBoard';
+import { IdeasScreen } from '../ideas/IdeasScreen';
 import { radarCount } from '../lib/opportunities';
 import { useMilestones, useMyOpportunities, useSaveOverride, useSetTrackStatus, useToggleMilestone } from '../lib/queries';
 import { supabase } from '../lib/supabase';
@@ -12,6 +13,7 @@ const NAV = [
   { hash: '#/', label: 'Board', key: '1' },
   { hash: '#/radar', label: 'Radar', key: '2' },
   { hash: '#/timeline', label: 'Timeline', key: '3' },
+  { hash: '#/ideas', label: 'Ideas', key: '4' },
 ] as const;
 
 const subscribeHash = (cb: () => void) => {
@@ -25,6 +27,11 @@ function State({ children }: { children: ReactNode }) {
 }
 
 function Screen({ hash }: { hash: string }) {
+  if (hash === '#/ideas') return <IdeasScreen />;
+  return <MissionScreen hash={hash} />;
+}
+
+function MissionScreen({ hash }: { hash: string }) {
   const opps = useMyOpportunities({ showIneligible: true });
   const milestones = useMilestones();
   const setStatus = useSetTrackStatus();

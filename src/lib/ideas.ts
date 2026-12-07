@@ -1,0 +1,68 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { cleanDraft, type Idea, type IdeaDraft, type IdeaSource, type IdeaStatus } from './ideaModel';
+import { supabase } from './supabase';
+
+const KEYS = { ideas: ['ideas'] as const, sources: ['idea_sources'] as const };
+const IDEA_COLUMNS = 'id, user_id, title, pitch, niche, edge, next_step, status, from_starter, sort, updated_at';
+
+async function unwrap<T>(query: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+async function ownerId(): Promise<string> {
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) throw new Error('not signed in');
+  return data.user.id;
+}
+
+export function useIdeas() {
+  return useQuery({
+    queryKey: KEYS.ideas,
+    queryFn: () => unwrap<Idea[]>(supabase.from('ideas').select(IDEA_COLUMNS).order('sort').order('updated_at', { ascending: false })),
+  });
+}
+
+export function useIdeaSources() {
+  return useQuery({
+    queryKey: KEYS.sources,
+    staleTime: Infinity,
+    queryFn: () => unwrap<IdeaSource[]>(supabase.from('idea_sources').select('id, kind, name, url, note, sort').order('sort')),
+  });
+}
+
+export function useSaveIdea() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, draft, fromStarter }: { id?: string; draft: IdeaDraft; fromStarter?: string }) => {
+      const fields = cleanDraft(draft);
+      if (id) return unwrap(supabase.from('ideas').update(fields).eq('id', id));
+      return unwrap(supabase.from('ideas').insert({ ...fields, user_id: await ownerId(), from_starter: fromStarter ?? null }));
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: KEYS.ideas }),
+  });
+}
+
+export function useSetIdeaStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: IdeaStatus }) => unwrap(supabase.from('ideas').update({ status }).eq('id', id)),
+    onMutate: async ({ id, status }) => {
+      await qc.cancelQueries({ queryKey: KEYS.ideas });
+      const previous = qc.getQueryData<Idea[]>(KEYS.ideas);
+      qc.setQueryData<Idea[]>(KEYS.ideas, (rows) => rows?.map((i) => (i.id === id ? { ...i, status } : i)));
+      return { previous };
+    },
+    onError: (_e, _v, ctx) => ctx?.previous && qc.setQueryData(KEYS.ideas, ctx.previous),
+    onSettled: () => qc.invalidateQueries({ queryKey: KEYS.ideas }),
+  });
+}
+
+export function useDeleteIdea() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => unwrap(supabase.from('ideas').delete().eq('id', id)),
+    onSettled: () => qc.invalidateQueries({ queryKey: KEYS.ideas }),
+  });
+}

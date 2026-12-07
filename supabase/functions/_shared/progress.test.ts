@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { closeNote, progressBody, progressNote } from './progress';
 
 describe('progressBody', () => {
+  it('accepts a quick idea with a name and rejects a blank or oversized one', () => {
+    expect(progressBody.safeParse({ action: 'idea', title: 'Barber queue', pitch: 'walk-ins', niche: 'barber' }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'idea', title: '   ' }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'idea', title: 'x'.repeat(121) }).success).toBe(false);
+  });
+
   it('accepts a pick by opportunity id and rejects anything else', () => {
     expect(progressBody.safeParse({ action: 'pick', opportunity_id: '30000000-0000-0000-0000-000000000001' }).success).toBe(true);
     expect(progressBody.safeParse({ action: 'pick', opportunity_id: 'not-an-id' }).success).toBe(false);

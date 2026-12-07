@@ -198,6 +198,8 @@ kbd { font-family: var(--font-num); font-size: 0.7rem; opacity: 0.6; }
 
 @media (max-width: 640px) {
   .shell__bar { gap: 1rem; }
+  .shell__mark { white-space: nowrap; }
+  .shell__bar nav { gap: 0.9rem; }
   .nav__count { margin-left: 0.4rem; font-family: var(--font-num); font-size: var(--t-sm); color: var(--ink); }
 .shell__out { display: none; }
   .tl__month { grid-template-columns: 1fr; gap: 0.5rem; }

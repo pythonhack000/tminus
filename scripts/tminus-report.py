@@ -25,6 +25,9 @@ Applications (jobs, internships, schools, grants; not hackathons):
   tminus-report.py reply <track> replied|interview|offer|rejected|silence [note]
   tminus-report.py funnel                                 sent -> answered -> interview -> offer, by kind, site, CV
 
+Ideas (the idea atlas on the board, #/ideas):
+  tminus-report.py idea "<name>" ["<pitch>"] ["<niche>"]   drop a product idea in as a spark
+
 plan.json is a list of steps in order:
   [{"title": "Working MVP", "due": "2026-12-04 18:00", "todo": "what exactly to do"},
    {"title": "Rules read and plan", "done": true, "evidence": "rules: 3 min video, public repo"}]
@@ -44,6 +47,9 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 URL = "https://zrfysbconahvqxlonauo.supabase.co/functions/v1/progress"
 MAX_EVIDENCE = 300
+MAX_IDEA_TITLE = 120
+MAX_IDEA_PITCH = 2000
+MAX_IDEA_NICHE = 80
 CURL_TIMEOUT_S = "15"
 DUSHANBE_OFFSET = "+05:00"
 RESPONSES = ("replied", "interview", "offer", "rejected", "silence")
@@ -198,6 +204,14 @@ def main(argv):
         return
     if argv[:1] == ["batch"]:
         batch()
+        return
+    if argv[:1] == ["idea"] and len(argv) >= 2:
+        body = {"action": "idea", "title": argv[1][:MAX_IDEA_TITLE]}
+        if len(argv) > 2 and argv[2] != "-":
+            body["pitch"] = argv[2][:MAX_IDEA_PITCH]
+        if len(argv) > 3:
+            body["niche"] = argv[3][:MAX_IDEA_NICHE]
+        print(f"idea saved: {call(body)['title']}")
         return
     if argv[:1] == ["funnel"]:
         funnel()

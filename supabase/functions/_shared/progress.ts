@@ -59,6 +59,13 @@ export const progressBody = z.discriminatedUnion('action', [
     })).max(10).optional(),
     public: z.boolean().optional(),
   }),
+  // A quick product idea from a Claude session; it lands in the idea atlas as a spark.
+  z.object({
+    action: z.literal('idea'),
+    title: z.string().trim().min(1).max(120),
+    pitch: z.string().trim().max(2000).optional(),
+    niche: z.string().trim().max(80).optional(),
+  }),
 ]);
 
 /** The Telegram line after Claude closes a track past its deadline. */

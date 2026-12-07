@@ -45,6 +45,13 @@ Deno.serve(async (req) => {
     }
   }
 
+  if (parsed.data.action === 'idea') {
+    const { title, pitch, niche } = parsed.data;
+    const { data, error } = await db.rpc('add_idea', { p_user: owner, p_title: title, p_pitch: pitch ?? null, p_niche: niche ?? null });
+    if (error) return json(fail(`idea failed: ${error.message}`), 500);
+    return json(ok({ idea_id: data, title }));
+  }
+
   if (parsed.data.action === 'funnel') {
     const { data, error } = await db.rpc('apply_funnel', { p_user: owner });
     if (error) return json(fail(`read failed: ${error.message}`), 500);
