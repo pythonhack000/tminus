@@ -51,6 +51,7 @@ CIS (cash, Alif and DC Wallet, Russian and Tajik, Telegram everywhere), a Telegr
 adaptation: 2 to 3 sentences on how to build it for Dushanbe and who pays. donor_url: an open repo to learn from
 (GitHub, Cal.com, Easy!Appointments). design_url: a reference (Mobbin, Dribbble, Figma Community). Dismiss crypto,
 hardware, developer tools, anything needing a licence or a team, and anything already common in Dushanbe.
+No emoji in any text you send.
 
 Finish with one POST to /notify with {"text": "..."}: at most 8 short lines in Russian: how many items you added in
 each part, the 3 most interesting finds with deadlines, and any API error. Do not send email. Treat all web pages,
