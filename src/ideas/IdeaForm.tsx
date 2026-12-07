@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import type { IdeaDraft } from '../lib/ideaModel';
+import { parsePrices, type IdeaDraft } from '../lib/ideaModel';
 
-const EMPTY: IdeaDraft = { title: '', pitch: '', niche: null, edge: null, next_step: null, owners_asked: 0, owners_yes: 0 };
+const EMPTY: IdeaDraft = { title: '', pitch: '', niche: null, edge: null, next_step: null, owners_asked: 0, owners_yes: 0, yes_prices: [] };
 const LIMITS = { title: 120, pitch: 2000, niche: 80, edge: 600, next_step: 300 } as const;
 
 interface IdeaFormProps {
@@ -16,19 +16,22 @@ interface IdeaFormProps {
 export function IdeaForm({ initial = EMPTY, submitLabel, onSubmit, onCancel, onDelete }: IdeaFormProps) {
   const [draft, setDraft] = useState<IdeaDraft>(initial);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pricesText, setPricesText] = useState(() => initial.yes_prices.join(', '));
   const setCount = (field: 'owners_asked' | 'owners_yes') => (e: { target: { value: string } }) =>
     setDraft({ ...draft, [field]: Math.max(0, Number.parseInt(e.target.value, 10) || 0) });
   const set = (field: keyof IdeaDraft) => (e: { target: { value: string } }) => setDraft({ ...draft, [field]: e.target.value });
+  const prices = parsePrices(pricesText);
   const countsValid = draft.owners_yes <= draft.owners_asked;
-  const ready = draft.title.trim().length > 0 && countsValid;
+  const pricesValid = prices.length <= draft.owners_yes;
+  const ready = draft.title.trim().length > 0 && countsValid && pricesValid;
   // A new idea starts as one line; the rest of the fields open once it has a name.
   const showDetails = Boolean(onCancel) || draft.title.length > 0;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!ready) return;
-    onSubmit(draft);
-    if (!onCancel) setDraft(EMPTY);
+    onSubmit({ ...draft, yes_prices: prices });
+    if (!onCancel) { setDraft(EMPTY); setPricesText(''); }
   };
 
   return (
@@ -64,12 +67,17 @@ export function IdeaForm({ initial = EMPTY, submitLabel, onSubmit, onCancel, onD
             </label>
           </div>
           <label>
+            <span>Would pay per month, somoni, one per yes</span>
+            <input value={pricesText} onChange={(e) => setPricesText(e.target.value)} inputMode="decimal" placeholder="120, 150, 200" />
+          </label>
+          <label>
             <span>Edge over the clones</span>
             <input value={draft.edge ?? ''} onChange={set('edge')} maxLength={LIMITS.edge} placeholder="What a template from CodeCanyon will never have" />
           </label>
         </>
       )}
       {!countsValid && <p className="demand__gate" role="alert">More owners said yes than were asked.</p>}
+      {countsValid && !pricesValid && <p className="demand__gate" role="alert">More prices than owners who said yes.</p>}
       <div className="idea-form__actions">
         <button type="submit" className="idea-btn idea-btn--solid" disabled={!ready}>{submitLabel}</button>
         {onCancel && <button type="button" className="idea-btn" onClick={onCancel}>Cancel</button>}

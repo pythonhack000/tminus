@@ -65,9 +65,11 @@ Deno.serve(async (req) => {
     if (hits.length > 1) return json(fail(`${hits.length} ideas match '${body.query}': ${hits.map((h) => h.title).join('; ')}`), 409);
     const idea = hits[0];
     if (body.action === 'idea_demand') {
-      const { error } = await db.from('ideas').update({ owners_asked: body.asked, owners_yes: body.yes }).eq('id', idea.id);
+      const patch = { owners_asked: body.asked, owners_yes: body.yes, ...(body.prices ? { yes_prices: body.prices } : {}) };
+      const { data: saved, error } = await db.from('ideas').update(patch).eq('id', idea.id).select('yes_prices').single();
+      // A lower yes than the prices already named is refused by the database; its message says so.
       if (error) return json(fail(error.message), 400);
-      return json(ok({ idea: idea.title, asked: body.asked, yes: body.yes }));
+      return json(ok({ idea: idea.title, asked: body.asked, yes: body.yes, prices: saved.yes_prices }));
     }
     const { data: opportunityId, error } = await db.rpc('start_idea_track', { p_idea: idea.id, p_launch: body.launch ?? null, p_user: owner });
     // The demand gate speaks for itself: pass its message on as it is.

@@ -19,12 +19,12 @@ interface IdeasViewProps {
   onSave: (id: string, draft: IdeaDraft) => void;
   onSetStatus: (id: string, status: IdeaStatus) => void;
   onDelete: (id: string) => void;
-  onDemand: (id: string, asked: number, yes: number) => void;
+  onDemand: (id: string, asked: number, yes: number, prices: number[]) => void;
   onStart: (id: string, launch: string) => void;
 }
 
 const toDraft = (idea: Idea): IdeaDraft => ({
-  title: idea.title, pitch: idea.pitch, niche: idea.niche, edge: idea.edge, next_step: idea.next_step, owners_asked: 0, owners_yes: 0,
+  title: idea.title, pitch: idea.pitch, niche: idea.niche, edge: idea.edge, next_step: idea.next_step, owners_asked: 0, owners_yes: 0, yes_prices: [],
 });
 
 /** The idea atlas: his own ideas by status, starters to take, and where cloned apps come from. */

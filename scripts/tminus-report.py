@@ -27,7 +27,9 @@ Applications (jobs, internships, schools, grants; not hackathons):
 
 Ideas (the idea atlas on the board, #/ideas):
   tminus-report.py idea "<name>" ["<pitch>"] ["<niche>"]   drop a product idea in as a spark
-  tminus-report.py demand "<idea title part>" <asked> <yes>  owners asked and owners who said yes
+  tminus-report.py demand "<idea title part>" <asked> <yes> ["120,150,200"]
+                                                              owners asked, owners who said yes, and what
+                                                              each yes would pay per month in somoni
   tminus-report.py build "<idea title part>" ["2027-01-10"]  start building: a track with dated steps
                                                               (needs 3 yes; launch defaults to 4 weeks out)
   tminus-report.py ideas-pending [n]                       the scout's finds nobody adapted yet (JSON)
@@ -105,6 +107,18 @@ def show(track):
     print(f"{track['title']} [{track['status']}] {done}/{len(steps)}")
     for m in steps:
         print(f"  [{'x' if m['done_at'] else ' '}] {m['title']}  -- {m['evidence'] or ''}")
+
+
+def price_line(prices):
+    """', pays 120-200 somoni a month, median 150' or nothing."""
+    if not prices:
+        return ""
+    ordered = sorted(float(p) for p in prices)
+    mid = len(ordered) // 2
+    median = ordered[mid] if len(ordered) % 2 else (ordered[mid - 1] + ordered[mid]) / 2
+    fmt = lambda n: f"{n:g}"
+    span = fmt(ordered[0]) if ordered[0] == ordered[-1] else f"{fmt(ordered[0])}-{fmt(ordered[-1])}"
+    return f", pays {span} somoni a month, median {fmt(median)}"
 
 
 def iso_due(text):
@@ -228,8 +242,14 @@ def main(argv):
             asked, yes = int(argv[2]), int(argv[3])
         except ValueError:
             sys.exit("asked and yes are whole numbers")
-        done = call({"action": "idea_demand", "query": argv[1], "asked": asked, "yes": yes})
-        print(f"{done['idea']}: {done['yes']} of {done['asked']} owners said yes")
+        body = {"action": "idea_demand", "query": argv[1], "asked": asked, "yes": yes}
+        if len(argv) > 4:
+            try:
+                body["prices"] = [float(p) for p in argv[4].split(",") if p.strip()]
+            except ValueError:
+                sys.exit("prices are numbers in somoni, comma separated: 120,150,200")
+        done = call(body)
+        print(f"{done['idea']}: {done['yes']} of {done['asked']} owners said yes{price_line(done.get('prices') or [])}")
         return
     if argv[:1] == ["build"] and len(argv) >= 2:
         body = {"action": "idea_start", "query": argv[1]}

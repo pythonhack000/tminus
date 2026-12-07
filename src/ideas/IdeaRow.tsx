@@ -34,7 +34,7 @@ interface IdeaRowProps {
   onSetStatus: (id: string, status: IdeaStatus) => void;
   onSave: (id: string, draft: IdeaDraft) => void;
   onDelete: (id: string) => void;
-  onDemand: (id: string, asked: number, yes: number) => void;
+  onDemand: (id: string, asked: number, yes: number, prices: number[]) => void;
   onStart: (id: string, launch: string) => void;
 }
 

@@ -1,14 +1,14 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { cleanDraft, type Idea, type IdeaSource } from '../lib/ideaModel';
+import { cleanDraft, parsePrices, priceLine, priceSummary, type Idea, type IdeaSource } from '../lib/ideaModel';
 import { IdeasView } from './IdeasView';
 
 const idea = (id: string, over: Partial<Idea> = {}): Idea => ({
   id, user_id: 'me', title: `Idea ${id}`, pitch: '', niche: null, edge: null, next_step: null,
   status: 'spark', from_starter: null, sort: 0, updated_at: '2026-12-07T00:00:00Z',
   origin: over.user_id === null ? 'starter' : 'owner', source_name: null, source_url: null, signal: null, score: null, fit: null,
-  adaptation: null, donor_url: null, design_url: null, reviewed_at: null, owners_asked: 0, owners_yes: 0, opportunity_id: null, ...over,
+  adaptation: null, donor_url: null, design_url: null, reviewed_at: null, owners_asked: 0, owners_yes: 0, yes_prices: [], opportunity_id: null, ...over,
 });
 
 const ideas = [
@@ -163,9 +163,53 @@ describe('demand check', () => {
     const { user, onDemand } = renderOne({ owners_asked: 2, owners_yes: 1 });
     expect(screen.getByText(/said yes, 2 asked/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Owner said yes' }));
-    expect(onDemand).toHaveBeenLastCalledWith('wash', 3, 2);
+    await user.click(screen.getByRole('button', { name: 'Save yes' }));
+    expect(onDemand).toHaveBeenLastCalledWith('wash', 3, 2, []);
     await user.click(screen.getByRole('button', { name: 'Said no' }));
-    expect(onDemand).toHaveBeenLastCalledWith('wash', 3, 1);
+    expect(onDemand).toHaveBeenLastCalledWith('wash', 3, 1, []);
+  });
+
+  it('records what an owner who said yes would pay', async () => {
+    const { user, onDemand } = renderOne({ owners_asked: 2, owners_yes: 1, yes_prices: [120] });
+    await user.click(screen.getByRole('button', { name: 'Owner said yes' }));
+    await user.type(screen.getByLabelText(/Would pay per month/), '200');
+    await user.click(screen.getByRole('button', { name: 'Save yes' }));
+    expect(onDemand).toHaveBeenLastCalledWith('wash', 3, 2, [120, 200]);
+  });
+
+  it('refuses a price that is not a number', async () => {
+    const { user, onDemand } = renderOne({ owners_asked: 2, owners_yes: 1 });
+    await user.click(screen.getByRole('button', { name: 'Owner said yes' }));
+    await user.type(screen.getByLabelText(/Would pay per month/), '-5');
+    expect(screen.getByRole('button', { name: 'Save yes' })).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('A price is a number from 0 to 1000000.');
+    expect(onDemand).not.toHaveBeenCalled();
+  });
+
+  it('shows the median and range next to the yes count', () => {
+    renderOne({ owners_asked: 5, owners_yes: 3, yes_prices: [200, 100, 150] });
+    expect(screen.getByText(/said yes, 5 asked/)).toHaveTextContent('3 of 3 said yes, 5 asked, pays 100-200 somoni a month, median 150');
+  });
+
+  it('keeps the gate at three yes whatever the prices', () => {
+    renderOne({ owners_asked: 4, owners_yes: 2, yes_prices: [900, 1000] });
+    expect(screen.getByRole('button', { name: 'Start building' })).toBeDisabled();
+    expect(screen.getByText('Talk to at least 3 owners first: 2 of 3 said yes')).toBeInTheDocument();
+  });
+
+  it('edits the prices with the rest of the idea', async () => {
+    const { user, onSave } = renderOne({ owners_asked: 4, owners_yes: 2, yes_prices: [120] });
+    await user.click(screen.getByRole('button', { name: 'Edit Idea wash' }));
+    const field = screen.getByLabelText(/one per yes/);
+    expect(field).toHaveValue('120');
+    await user.clear(field);
+    await user.type(field, '120, 150, 180');
+    expect(screen.getByRole('alert')).toHaveTextContent('More prices than owners who said yes.');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.clear(field);
+    await user.type(field, '120, 150');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledWith('wash', expect.objectContaining({ yes_prices: [120, 150] }));
   });
 
   it('keeps Building and Start building shut below three yes, and says why', async () => {
@@ -219,12 +263,35 @@ describe('no emoji in the atlas', () => {
 
 describe('cleanDraft', () => {
   it('trims text and turns blank optional fields into null', () => {
-    expect(cleanDraft({ title: '  A ', pitch: ' p ', niche: '  ', edge: null, next_step: 'go ', owners_asked: 2, owners_yes: 1 }))
-      .toEqual({ title: 'A', pitch: 'p', niche: null, edge: null, next_step: 'go', owners_asked: 2, owners_yes: 1 });
+    expect(cleanDraft({ title: '  A ', pitch: ' p ', niche: '  ', edge: null, next_step: 'go ', owners_asked: 2, owners_yes: 1, yes_prices: [] }))
+      .toEqual({ title: 'A', pitch: 'p', niche: null, edge: null, next_step: 'go', owners_asked: 2, owners_yes: 1, yes_prices: [] });
+  });
+
+  it('keeps one valid price per yes at most', () => {
+    expect(cleanDraft({ title: 'A', pitch: '', niche: null, edge: null, next_step: null, owners_asked: 5, owners_yes: 2, yes_prices: [-1, 100, Number.NaN, 200, 300] }).yes_prices)
+      .toEqual([100, 200]);
   });
 
   it('strips emoji and keeps yes within asked', () => {
-    expect(cleanDraft({ title: 'Car wash \u{1F697}', pitch: '\u2728 fast', niche: '\u{1F525}', edge: null, next_step: null, owners_asked: 2, owners_yes: 5 }))
-      .toEqual({ title: 'Car wash', pitch: 'fast', niche: null, edge: null, next_step: null, owners_asked: 2, owners_yes: 2 });
+    expect(cleanDraft({ title: 'Car wash \u{1F697}', pitch: '\u2728 fast', niche: '\u{1F525}', edge: null, next_step: null, owners_asked: 2, owners_yes: 5, yes_prices: [] }))
+      .toEqual({ title: 'Car wash', pitch: 'fast', niche: null, edge: null, next_step: null, owners_asked: 2, owners_yes: 2, yes_prices: [] });
+  });
+});
+
+describe('prices', () => {
+  it('takes the middle price, or the mean of the two middle ones', () => {
+    expect(priceSummary([300, 100, 200])).toEqual({ min: 100, max: 300, median: 200, count: 3 });
+    expect(priceSummary([100, 300])).toEqual({ min: 100, max: 300, median: 200, count: 2 });
+    expect(priceSummary([])).toBeNull();
+  });
+
+  it('says one price without a range', () => {
+    expect(priceLine([80])).toBe('pays 80 somoni a month, median 80');
+    expect(priceLine([])).toBeNull();
+  });
+
+  it('reads prices typed with commas or spaces and drops the rest', () => {
+    expect(parsePrices('120, 150 200;abc -4 99.5')).toEqual([120, 150, 200, 99.5]);
+    expect(parsePrices('')).toEqual([]);
   });
 });

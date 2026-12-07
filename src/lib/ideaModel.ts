@@ -35,13 +35,52 @@ export type Idea = {
   reviewed_at: string | null;
   owners_asked: number;
   owners_yes: number;
+  /** Monthly price in somoni named by owners who said yes; at most one per yes. */
+  yes_prices: number[];
   opportunity_id: string | null;
 };
 
 export type IdeaSource = { id: string; kind: SourceKind; name: string; url: string; note: string; sort: number };
 
 /** Fields the owner writes; the rest is set by the database. */
-export type IdeaDraft = Pick<Idea, 'title' | 'pitch' | 'niche' | 'edge' | 'next_step' | 'owners_asked' | 'owners_yes'>;
+export type IdeaDraft = Pick<Idea, 'title' | 'pitch' | 'niche' | 'edge' | 'next_step' | 'owners_asked' | 'owners_yes' | 'yes_prices'>;
+
+/** The database refuses prices above this; a typo, not a price. */
+export const MAX_PRICE = 1_000_000;
+
+export type PriceSummary = { min: number; max: number; median: number; count: number };
+
+/** Median and range of what owners would pay; null when nobody named a price. */
+export function priceSummary(prices: readonly number[]): PriceSummary | null {
+  if (prices.length === 0) return null;
+  const sorted = [...prices].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  return { min: sorted[0], max: sorted[sorted.length - 1], median, count: sorted.length };
+}
+
+const somoni = (n: number) => String(Math.round(n * 100) / 100);
+
+/** 'pays 120-200 somoni a month, median 150', or null. */
+export function priceLine(prices: readonly number[]): string | null {
+  const s = priceSummary(prices);
+  if (!s) return null;
+  const span = s.min === s.max ? somoni(s.min) : `${somoni(s.min)}-${somoni(s.max)}`;
+  return `pays ${span} somoni a month, median ${somoni(s.median)}`;
+}
+
+/** A price he typed, or null when it is empty or not a price the database would keep. */
+export function parsePrice(text: string): number | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) && n >= 0 && n <= MAX_PRICE ? n : null;
+}
+
+/** '120, 150 200' into [120, 150, 200]; commas separate, a dot is the decimal point; non-prices are dropped. */
+export function parsePrices(text: string): number[] {
+  return text.split(/[\s,;]+/).map(parsePrice).filter((n): n is number => n !== null);
+}
 
 /** The database's refusal, said before he hits it. Null when Building is allowed. */
 export function demandGate(ownersYes: number): string | null {
@@ -71,11 +110,15 @@ export function safeHref(url: string | null): string | undefined {
 
 const count = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0);
 
-/** Empty strings become null so cleared fields stay cleared; no emoji; yes never above asked. */
+const isPrice = (n: number) => Number.isFinite(n) && n >= 0 && n <= MAX_PRICE;
+
+/** Empty strings become null so cleared fields stay cleared; no emoji; yes never above asked, prices never above yes. */
 export function cleanDraft(draft: IdeaDraft): IdeaDraft {
   const asked = count(draft.owners_asked);
+  const yes = Math.min(count(draft.owners_yes), asked);
   return {
     title: stripEmoji(draft.title), pitch: stripEmoji(draft.pitch), niche: stripEmojiOrNull(draft.niche), edge: stripEmojiOrNull(draft.edge),
-    next_step: stripEmojiOrNull(draft.next_step), owners_asked: asked, owners_yes: Math.min(count(draft.owners_yes), asked),
+    next_step: stripEmojiOrNull(draft.next_step), owners_asked: asked, owners_yes: yes,
+    yes_prices: (draft.yes_prices ?? []).filter(isPrice).slice(0, yes),
   };
 }

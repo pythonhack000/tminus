@@ -72,7 +72,11 @@ export const progressBody = z.discriminatedUnion('action', [
     query: z.string().trim().min(2).max(120),
     asked: z.number().int().min(0).max(10000),
     yes: z.number().int().min(0).max(10000),
-  }).refine((r) => r.yes <= r.asked, { message: 'yes cannot be more than asked', path: ['yes'] }),
+    // Monthly price in somoni each owner who said yes would pay; replaces the list when sent.
+    prices: z.array(z.number().min(0).max(1_000_000)).max(10000).optional(),
+  })
+    .refine((r) => r.yes <= r.asked, { message: 'yes cannot be more than asked', path: ['yes'] })
+    .refine((r) => !r.prices || r.prices.length <= r.yes, { message: 'one price per owner who said yes at most', path: ['prices'] }),
   // Start building: the idea becomes a track with dated steps. Refused below three yes.
   z.object({ action: z.literal('idea_start'), query: z.string().trim().min(2).max(120), launch: z.iso.datetime({ offset: true }).optional() }),
   // The scout's finds Claude has not adapted yet.

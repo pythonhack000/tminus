@@ -4,7 +4,7 @@ import { supabase } from './supabase';
 
 const KEYS = { ideas: ['ideas'] as const, sources: ['idea_sources'] as const };
 const IDEA_COLUMNS =
-  'id, user_id, title, pitch, niche, edge, next_step, status, from_starter, sort, updated_at, origin, source_name, source_url, signal, score, fit, adaptation, donor_url, design_url, reviewed_at, owners_asked, owners_yes, opportunity_id';
+  'id, user_id, title, pitch, niche, edge, next_step, status, from_starter, sort, updated_at, origin, source_name, source_url, signal, score, fit, adaptation, donor_url, design_url, reviewed_at, owners_asked, owners_yes, yes_prices, opportunity_id';
 
 async function unwrap<T>(query: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
   const { data, error } = await query;
@@ -68,15 +68,18 @@ export function useDeleteIdea() {
   });
 }
 
+export type DemandChange = { id: string; asked: number; yes: number; prices: number[] };
+
 export function useSetDemand() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, asked, yes }: { id: string; asked: number; yes: number }) =>
-      unwrap(supabase.from('ideas').update({ owners_asked: asked, owners_yes: yes }).eq('id', id)),
-    onMutate: async ({ id, asked, yes }) => {
+    mutationFn: ({ id, asked, yes, prices }: DemandChange) =>
+      unwrap(supabase.from('ideas').update({ owners_asked: asked, owners_yes: yes, yes_prices: prices }).eq('id', id)),
+    onMutate: async ({ id, asked, yes, prices }) => {
       await qc.cancelQueries({ queryKey: KEYS.ideas });
       const previous = qc.getQueryData<Idea[]>(KEYS.ideas);
-      qc.setQueryData<Idea[]>(KEYS.ideas, (rows) => rows?.map((i) => (i.id === id ? { ...i, owners_asked: asked, owners_yes: yes } : i)));
+      qc.setQueryData<Idea[]>(KEYS.ideas, (rows) =>
+        rows?.map((i) => (i.id === id ? { ...i, owners_asked: asked, owners_yes: yes, yes_prices: prices } : i)));
       return { previous };
     },
     onError: (_e, _v, ctx) => ctx?.previous && qc.setQueryData(KEYS.ideas, ctx.previous),

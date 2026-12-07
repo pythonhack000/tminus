@@ -26,7 +26,7 @@ export function IdeasScreen() {
       onSave={(id, draft) => save.mutate({ id, draft })}
       onSetStatus={(id, status) => setStatus.mutate({ id, status })}
       onDelete={(id) => remove.mutate(id)}
-      onDemand={(id, asked, yes) => demand.mutate({ id, asked, yes })}
+      onDemand={(id, asked, yes, prices) => demand.mutate({ id, asked, yes, prices })}
       onStart={(id, launch) => startBuilding.mutate({ id, launch })}
     />
   );

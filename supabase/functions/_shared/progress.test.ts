@@ -6,6 +6,9 @@ describe('progressBody', () => {
     expect(progressBody.safeParse({ action: 'idea_demand', query: 'slotly', asked: 5, yes: 3 }).success).toBe(true);
     expect(progressBody.safeParse({ action: 'idea_demand', query: 'slotly', asked: 2, yes: 3 }).success).toBe(false);
     expect(progressBody.safeParse({ action: 'idea_demand', query: 'slotly', asked: -1, yes: 0 }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'idea_demand', query: 'slotly', asked: 5, yes: 3, prices: [120, 200] }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'idea_demand', query: 'slotly', asked: 5, yes: 1, prices: [120, 200] }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'idea_demand', query: 'slotly', asked: 5, yes: 3, prices: [-1] }).success).toBe(false);
     expect(progressBody.safeParse({ action: 'idea_start', query: 'slotly', launch: '2027-01-10T18:00:00+05:00' }).success).toBe(true);
     expect(progressBody.safeParse({ action: 'idea_start', query: 'slotly', launch: 'next week' }).success).toBe(false);
   });
