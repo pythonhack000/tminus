@@ -16,7 +16,7 @@ Every POST sends headers `content-type: application/json` and `x-ingest-key: $TM
 
 The owner: citizen of Tajikistan AND Russia, 2nd-year Computer Science student at DII (Dushanbe), graduates 2029,
 good English but no IELTS/TOEFL yet, full-stack developer (React, React Native/Expo, Supabase, Python, three.js),
-open to any country, paid programs are fine, the goal is strong experience.
+open to any country, never pays for a program (no fee, tuition or ticket), the goal is strong experience.
 
 Part A, find what needs reading. Search the web for internships, summer/winter schools, fellowships, conferences with
 travel grants, research programs and remote junior jobs he could join in the next 6 months. Include programs open to
@@ -28,7 +28,8 @@ location_country, mode (online|onsite|hybrid), apply_deadline (ISO 8601 with off
 funding (fully_funded|partial|free|paid), cost_estimate_usd, source "scout", requirements {citizenships_allowed,
 citizenships_excluded (ISO alpha-2), students_only, min_year, max_year (graduation years), english_cert_required,
 age_min, age_max}. When the rules are prose, add verdict (yes|maybe|no) and a one-line reason for this owner. Never
-say yes unless the page confirms it. Skip anything closed.
+say yes unless the page confirms it. Skip anything closed. Skip anything he would have to pay for: a fee, tuition,
+a ticket or a deposit; do not post it at all.
 
 Part B, finish the scanner's hackathons. The daily scanner adds online hackathons from Devpost and Devfolio with
 empty requirements. Search the web for this week's biggest online hackathons with prizes over $5,000, open each one's
