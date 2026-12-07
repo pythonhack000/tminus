@@ -5,7 +5,7 @@ import { applicationNote, closeNote, progressBody, progressNote } from '../_shar
 import { sendTelegram } from '../_shared/telegram.ts';
 import { pickOpportunity } from '../_shared/pick.ts';
 import { stripEmoji, stripEmojiOrNull } from '../_shared/ideas/text.ts';
-import { titleKey } from '../_shared/ideas/scout.ts';
+import { normalizeUrl, titleKey } from '../_shared/ideas/scout.ts';
 
 const UNIQUE_VIOLATION = '23505';
 const ATLAS_DONORS = 40;
@@ -130,12 +130,13 @@ Deno.serve(async (req) => {
     for (const item of parsed.data.items) {
       const title = stripEmoji(item.title);
       const { error } = await db.from('ideas').insert({
-        user_id: owner, origin: 'auto', status: 'new', source_name: 'remix', title, pitch: stripEmoji(item.pitch),
+        user_id: owner, origin: 'auto', status: 'new', source_name: item.source_url ? 'web' : 'remix',
+        source_url: item.source_url ? normalizeUrl(item.source_url) : null, title, pitch: stripEmoji(item.pitch),
         niche: stripEmojiOrNull(item.niche), adaptation: stripEmojiOrNull(item.adaptation), fit: stripEmojiOrNull(item.fit ?? null),
         signal: stripEmojiOrNull(item.signal ?? null), score: item.score, donor_url: item.donor_url ?? null,
         design_url: item.design_url ?? null, title_key: titleKey(title), reviewed_at: now, found_at: now,
       });
-      // The same name as an idea already in the atlas, dismissed ones included: never twice.
+      // The same name or source page as an idea already in the atlas, dismissed ones included: never twice.
       if (error?.code === UNIQUE_VIOLATION) duplicates.push(title);
       else if (error) return json(fail(`remix failed: ${error.message}`), 500);
       else added.push(title);

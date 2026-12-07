@@ -95,7 +95,7 @@ export const progressBody = z.discriminatedUnion('action', [
   }).refine((r) => r.dismiss || r.adaptation, { message: 'send an adaptation or dismiss: true', path: ['adaptation'] }),
   // What Part E remixes from: the catalogue, donors the scout found, his niches, and titles already in the atlas.
   z.object({ action: z.literal('ideas_atlas') }),
-  // New ideas Claude made by crossing a Dushanbe niche with a donor; few and fully spelled out.
+  // New ideas Claude made by crossing a Dushanbe niche with a donor, or found on the open web; few and fully spelled out.
   z.object({
     action: z.literal('idea_remix'),
     items: z.array(z.object({
@@ -108,6 +108,8 @@ export const progressBody = z.discriminatedUnion('action', [
       signal: z.string().trim().max(120).optional(),
       donor_url: z.url({ protocol: /^https?$/ }).max(500).optional(),
       design_url: z.url({ protocol: /^https?$/ }).max(500).optional(),
+      // Set when the idea came from a page on the web (Part F); a remix of the atlas has none.
+      source_url: z.url({ protocol: /^https?$/ }).max(500).optional(),
     })).min(1).max(3),
   }),
 ]);

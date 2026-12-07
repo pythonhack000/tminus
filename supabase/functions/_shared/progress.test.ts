@@ -35,6 +35,8 @@ describe('progressBody', () => {
     expect(progressBody.safeParse({ action: 'idea_remix', items: [{ ...item, adaptation: undefined }] }).success).toBe(false);
     expect(progressBody.safeParse({ action: 'idea_remix', items: [{ ...item, donor_url: 'javascript:alert(1)' }] }).success).toBe(false);
     expect(progressBody.safeParse({ action: 'idea_remix', items: [{ ...item, score: 101 }] }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'idea_remix', items: [{ ...item, source_url: 'https://vc.ru/some-post' }] }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'idea_remix', items: [{ ...item, source_url: 'ftp://x' }] }).success).toBe(false);
   });
 
   it('accepts a quick idea with a name and rejects a blank or oversized one', () => {
