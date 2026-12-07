@@ -27,6 +27,13 @@ Applications (jobs, internships, schools, grants; not hackathons):
 
 Ideas (the idea atlas on the board, #/ideas):
   tminus-report.py idea "<name>" ["<pitch>"] ["<niche>"]   drop a product idea in as a spark
+  tminus-report.py ideas-pending [n]                       the scout's finds nobody adapted yet (JSON)
+  tminus-report.py idea-review <reviews.json>              post adaptations, see below
+
+reviews.json is a list, one entry per find from ideas-pending:
+  [{"id": "...", "adaptation": "how to build it for Dushanbe as a Telegram Mini App", "score": 80,
+    "fit": "why it fits him", "donor_url": "https://github.com/...", "design_url": "https://mobbin.com/..."},
+   {"id": "...", "dismiss": true}]
 
 plan.json is a list of steps in order:
   [{"title": "Working MVP", "due": "2026-12-04 18:00", "todo": "what exactly to do"},
@@ -212,6 +219,19 @@ def main(argv):
         if len(argv) > 3:
             body["niche"] = argv[3][:MAX_IDEA_NICHE]
         print(f"idea saved: {call(body)['title']}")
+        return
+    if argv[:1] == ["ideas-pending"]:
+        limit = int(argv[1]) if len(argv) > 1 else 15
+        print(json.dumps(call({"action": "ideas_pending", "limit": limit})["ideas"], ensure_ascii=False, indent=1))
+        return
+    if argv[:1] == ["idea-review"] and len(argv) >= 2:
+        with open(argv[1]) as f:
+            reviews = json.load(f)
+        if not isinstance(reviews, list):
+            sys.exit("reviews.json must be a list")
+        for review in reviews:
+            done = call({"action": "idea_review", **review})
+            print(f"{'dismissed' if done['dismissed'] else 'adapted'}: {done['reviewed']}")
         return
     if argv[:1] == ["funnel"]:
         funnel()

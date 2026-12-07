@@ -6,7 +6,9 @@ import { IdeasView } from './IdeasView';
 
 const idea = (id: string, over: Partial<Idea> = {}): Idea => ({
   id, user_id: 'me', title: `Idea ${id}`, pitch: '', niche: null, edge: null, next_step: null,
-  status: 'spark', from_starter: null, sort: 0, updated_at: '2026-12-07T00:00:00Z', ...over,
+  status: 'spark', from_starter: null, sort: 0, updated_at: '2026-12-07T00:00:00Z',
+  origin: over.user_id === null ? 'starter' : 'owner', source_name: null, source_url: null, signal: null, score: null, fit: null,
+  adaptation: null, donor_url: null, design_url: null, reviewed_at: null, ...over,
 });
 
 const ideas = [
@@ -93,6 +95,60 @@ describe('IdeasView', () => {
     const link = screen.getByRole('link', { name: /Cal\.com/ });
     expect(link).toHaveAttribute('href', 'https://github.com/calcom/cal.com');
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+  });
+});
+
+describe('found by the scout', () => {
+  const found = (id: string, over: Partial<Idea> = {}) =>
+    idea(id, { origin: 'auto', status: 'new', title: `Find ${id}`, score: 60, signal: 'GitHub, 100 stars', source_url: `https://github.com/x/${id}`, ...over });
+  const finds = [
+    found('plain', { score: 90 }),
+    found('adapted', { score: 55, reviewed_at: '2026-12-07T00:00:00Z', adaptation: 'Telegram Mini App for Dushanbe salons', donor_url: 'https://github.com/calcom/cal.com' }),
+    found('bad', { score: 50, design_url: 'javascript:alert(1)' }),
+    found('gone', { status: 'dismissed' }),
+    ...['a', 'b', 'c'].map((n) => found(n, { score: 40 })),
+  ];
+  const renderFound = () => {
+    const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn() };
+    render(<IdeasView ideas={[idea('mine'), ...finds]} sources={[]} {...handlers} />);
+    return { ...handlers, user: userEvent.setup() };
+  };
+
+  it('keeps finds out of his own list and hides dismissed ones', () => {
+    renderFound();
+    const mine = screen.getByRole('region', { name: /Yours/ });
+    expect(within(mine).queryByText('Find plain')).not.toBeInTheDocument();
+    expect(screen.queryByText('Find gone')).not.toBeInTheDocument();
+  });
+
+  it('puts adapted finds first and shows the adaptation', () => {
+    renderFound();
+    const region = screen.getByRole('region', { name: /Found by the scout/ });
+    const titles = within(region).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    expect(titles[0]).toBe('Find adapted');
+    expect(within(region).getByText('Telegram Mini App for Dushanbe salons')).toBeInTheDocument();
+  });
+
+  it('takes a find into his ideas or dismisses it', async () => {
+    const { user, onSetStatus } = renderFound();
+    await user.click(screen.getByRole('button', { name: 'Take Find plain' }));
+    expect(onSetStatus).toHaveBeenCalledWith('plain', 'spark');
+    await user.click(screen.getByRole('button', { name: 'Dismiss Find bad' }));
+    expect(onSetStatus).toHaveBeenCalledWith('bad', 'dismissed');
+  });
+
+  it('never renders a non-http link', () => {
+    renderFound();
+    const links = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
+    expect(links.every((h) => h?.startsWith('https://'))).toBe(true);
+  });
+
+  it('shows five finds, then all on request', async () => {
+    const { user } = renderFound();
+    const region = screen.getByRole('region', { name: /Found by the scout/ });
+    expect(within(region).getAllByRole('heading', { level: 3 })).toHaveLength(5);
+    await user.click(screen.getByRole('button', { name: 'Show all 6' }));
+    expect(within(region).getAllByRole('heading', { level: 3 })).toHaveLength(6);
   });
 });
 

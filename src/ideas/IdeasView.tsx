@@ -1,11 +1,15 @@
 import { useState } from 'react';
-import { IDEA_STATUSES, isStarter, type Idea, type IdeaDraft, type IdeaSource, type IdeaStatus } from '../lib/ideaModel';
+import { IDEA_STATUSES, isFound, isKept, isStarter, sortFound, type Idea, type IdeaDraft, type IdeaSource, type IdeaStatus } from '../lib/ideaModel';
+import { FoundRow } from './FoundRow';
 import { IdeaForm } from './IdeaForm';
 import { IdeaRow, STATUS_LABEL, StarterRow } from './IdeaRow';
 import { SourceAtlas } from './SourceAtlas';
 import './ideas.css';
 
 type Filter = IdeaStatus | 'all';
+
+/** Finds shown before "Show all": enough to triage over coffee. */
+const FOUND_PREVIEW = 5;
 
 interface IdeasViewProps {
   ideas: Idea[];
@@ -22,9 +26,12 @@ const toDraft = (idea: Idea): IdeaDraft => ({ title: idea.title, pitch: idea.pit
 /** The idea atlas: his own ideas by status, starters to take, and where cloned apps come from. */
 export function IdeasView({ ideas, sources, error, onCreate, onSave, onSetStatus, onDelete }: IdeasViewProps) {
   const [filter, setFilter] = useState<Filter>('all');
-  const own = ideas.filter((i) => !isStarter(i));
+  const [allFound, setAllFound] = useState(false);
+  const own = ideas.filter(isKept);
+  const found = sortFound(ideas.filter(isFound));
+  const foundShown = allFound ? found : found.slice(0, FOUND_PREVIEW);
   const starters = ideas.filter(isStarter);
-  const taken = new Set(own.map((i) => i.from_starter).filter(Boolean));
+  const taken = new Set(ideas.filter((i) => !isStarter(i)).map((i) => i.from_starter).filter(Boolean));
   const shown = filter === 'all' ? own : own.filter((i) => i.status === filter);
   const count = (s: IdeaStatus) => own.filter((i) => i.status === s).length;
 
@@ -65,6 +72,25 @@ export function IdeasView({ ideas, sources, error, onCreate, onSave, onSetStatus
           <p className="ideas__none">{own.length ? 'Nothing in this status.' : 'No ideas yet. Add one above or take a starter below.'}</p>
         )}
       </section>
+
+      {found.length > 0 && (
+        <section aria-labelledby="ideas-found">
+          <div className="ideas__bar">
+            <h2 id="ideas-found" className="ideas__h2">Found by the scout <span className="ideas__count">{found.length}</span></h2>
+            <p className="ideas__aside">Hacker News, GitHub and Product Hunt, every morning. Take or dismiss; dismissed ones never come back.</p>
+          </div>
+          <ol className="idea-list">
+            {foundShown.map((idea) => (
+              <FoundRow key={idea.id} idea={idea} onTake={(id) => onSetStatus(id, 'spark')} onDismiss={(id) => onSetStatus(id, 'dismissed')} />
+            ))}
+          </ol>
+          {found.length > FOUND_PREVIEW && (
+            <button type="button" className="idea-btn found__more" onClick={() => setAllFound(!allFound)}>
+              {allFound ? 'Show fewer' : `Show all ${found.length}`}
+            </button>
+          )}
+        </section>
+      )}
 
       {starters.length > 0 && (
         <section aria-labelledby="ideas-starters">

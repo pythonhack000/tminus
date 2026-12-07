@@ -2,6 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { closeNote, progressBody, progressNote } from './progress';
 
 describe('progressBody', () => {
+  it('takes a review of a found idea only with an adaptation or a dismissal, and only http links', () => {
+    const id = '95000000-0000-0000-0000-000000000001';
+    expect(progressBody.safeParse({ action: 'idea_review', id, adaptation: 'Telegram Mini App for Dushanbe barbers' }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'idea_review', id, dismiss: true }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'idea_review', id }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'idea_review', id, adaptation: 'x', donor_url: 'javascript:alert(1)' }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'ideas_pending' }).success).toBe(true);
+  });
+
   it('accepts a quick idea with a name and rejects a blank or oversized one', () => {
     expect(progressBody.safeParse({ action: 'idea', title: 'Barber queue', pitch: 'walk-ins', niche: 'barber' }).success).toBe(true);
     expect(progressBody.safeParse({ action: 'idea', title: '   ' }).success).toBe(false);

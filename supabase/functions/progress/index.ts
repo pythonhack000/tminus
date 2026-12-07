@@ -52,6 +52,27 @@ Deno.serve(async (req) => {
     return json(ok({ idea_id: data, title }));
   }
 
+  if (parsed.data.action === 'ideas_pending') {
+    const { data, error } = await db.from('ideas')
+      .select('id, title, pitch, niche, source_name, source_url, signal, score, fit, donor_url')
+      .eq('user_id', owner).eq('origin', 'auto').eq('status', 'new').is('reviewed_at', null)
+      .order('score', { ascending: false }).limit(parsed.data.limit);
+    if (error) return json(fail(`read failed: ${error.message}`), 500);
+    return json(ok({ ideas: data }));
+  }
+
+  if (parsed.data.action === 'idea_review') {
+    const { id, dismiss, action: _action, ...fields } = parsed.data;
+    const patch = dismiss
+      ? { status: 'dismissed', reviewed_at: new Date().toISOString() }
+      : { ...fields, reviewed_at: new Date().toISOString() };
+    const { data, error } = await db.from('ideas').update(patch).eq('id', id).eq('user_id', owner).eq('origin', 'auto')
+      .select('id, title').maybeSingle();
+    if (error) return json(fail(`review failed: ${error.message}`), 500);
+    if (!data) return json(fail('found idea not found'), 404);
+    return json(ok({ reviewed: data.title, dismissed: dismiss }));
+  }
+
   if (parsed.data.action === 'funnel') {
     const { data, error } = await db.rpc('apply_funnel', { p_user: owner });
     if (error) return json(fail(`read failed: ${error.message}`), 500);

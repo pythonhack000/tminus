@@ -1,0 +1,112 @@
+{
+ "hits": [
+  {
+   "objectID": "50762625",
+   "title": "Show HN: Weavon, 99.93% Pandoc in 9.3 MB of Rust, 15-50x faster, PDF without TeX",
+   "url": "https://github.com/weavon/weavon",
+   "points": 348,
+   "num_comments": 173,
+   "created_at": "2026-12-04T16:03:19Z",
+   "story_text": "Hi HN, I built Weavon, a drop-in Pandoc 3.13 replacement written in safe Rust.<p>Pandoc ships as a 195 MB binary, and producing PDFs usually requires installing gigabytes of TeX Live. Weavon is a single 9.3 MB stripped binary on macOS ARM64 with no runtime dependencies beyond libSystem. It supports all 52 Pandoc 3.13 input formats and 77 output formats, including Lua 5.4.8, LPeg, citeproc, and 194"
+  },
+  {
+   "objectID": "50742379",
+   "title": "Show HN: misa77 – Up to 3x faster decompression than zstd, with better ratios",
+   "url": "https://github.com/welcome-to-the-sunny-side/misa77/tree/main",
+   "points": 287,
+   "num_comments": 96,
+   "created_at": "2026-12-03T08:07:51Z",
+   "story_text": null
+  },
+  {
+   "objectID": "50706368",
+   "title": "Show HN: ArchLang – floor plans as code, compiled to SVG/DXF/PDF",
+   "url": "https://playground.archlang.uk/",
+   "points": 272,
+   "num_comments": 70,
+   "created_at": "2026-11-30T21:08:14Z",
+   "story_text": null
+  },
+  {
+   "objectID": "50713581",
+   "title": "Show HN: A GUI for polishing the text your coding agent writes",
+   "url": "https://draftmux.raine.dev/",
+   "points": 237,
+   "num_comments": 102,
+   "created_at": "2026-12-01T11:29:50Z",
+   "story_text": null
+  },
+  {
+   "objectID": "50704595",
+   "title": "Show HN: Device, a free open-source DAW for Mac, Windows and Linux",
+   "url": "https://devicedaw.github.io/",
+   "points": 208,
+   "num_comments": 100,
+   "created_at": "2026-11-30T19:18:14Z",
+   "story_text": null
+  },
+  {
+   "objectID": "50735795",
+   "title": "Show HN: Open-source guitar practice studio with stem extraction and NAM rigs",
+   "url": "https://guitarist.tools",
+   "points": 189,
+   "num_comments": 60,
+   "created_at": "2026-12-02T20:40:38Z",
+   "story_text": null
+  },
+  {
+   "objectID": "50748684",
+   "title": "Show HN: Macotron – Good-looking Mac menu bar plugins with QuickJS, agent-ready",
+   "url": "https://macotron.statico.io/",
+   "points": 8,
+   "num_comments": 0,
+   "created_at": "2026-12-03T16:54:58Z",
+   "story_text": "Hi folks,<p>I got tired of keeping ~15 little mac utilities and dealing with idiosyncrasies, constant updates, bugs that devs wouldn&#x27;t fix, and things that just didn&#x27;t look good.<p>I used to use Hammerspoon, xBar&#x2F;SwiftBar, Rectangle, Stay.app, Raycast, a fan control thing, an upcoming meeting bar thing, CPU&#x2F;GPU meter, calendar. Those apps either felt clunky or painful to config"
+  },
+  {
+   "objectID": "50561199",
+   "title": "Show HN: Fast deterministic natural language search for OpenStreetMap data",
+   "url": "https://hippomaps.ch/?q=cafes+by+the+Limmat+100+m+from+the+lake+in+zurich#map=15.02/47.36708/8.54935",
+   "points": 143,
+   "num_comments": 52,
+   "created_at": "2026-11-19T15:16:02Z",
+   "story_text": "I want to show you HippoMaps. It is a fully featured map and navigation app built on OpenStreetMap with a custom Overpass API engine for really fast search of POIs, areas and ways.<p>My aim with HippoMaps is to get to a level where I don&#x27;t need Google Maps anymore. The biggest hurdle IMHO with OSM based apps is the lack of nice and fast search (where GMaps excels at). To get there I started w"
+  },
+  {
+   "objectID": "50496787",
+   "title": "Show HN: Zigzag, a native Mac browser for people leaving Arc",
+   "url": "https://github.com/ZigaoWang/zigzag",
+   "points": 123,
+   "num_comments": 78,
+   "created_at": "2026-11-14T13:17:10Z",
+   "story_text": "Hello HN! I am Zigao, a high school student from Shanghai. I am new to HN so hello to y’all!<p>I used Arc everyday, and I never had any issues with it. So when The Browser Company announced that they will shut down Arc on Dec 22 I was devastated. I don’t want to switch back to boring tabs along the top. Everything else i’ve tried is either a Chromium fork or an AI integrated browser that I don’t w"
+  },
+  {
+   "objectID": "50454951",
+   "title": "Show HN: Klad, a paint app your coding agent can drive (source-available)",
+   "url": "https://github.com/klad-app/klad",
+   "points": 85,
+   "num_comments": 34,
+   "created_at": "2026-11-11T16:00:50Z",
+   "story_text": "I&#x27;ve been developing applications for a long time and have turned to game development as well lately. One of the things that frustrated me the most was that using AI agents for game development is very annoying in the art department. Your only options right now are to either use an image genAI model and roll the dice every time you want to make an edit, or have your agent draw with something "
+  },
+  {
+   "objectID": "50629936",
+   "title": "Show HN: Brickie – Deploy sandboxes in your own AWS account",
+   "url": "https://github.com/hatchet-dev/brickie",
+   "points": 35,
+   "num_comments": 13,
+   "created_at": "2026-11-24T15:48:34Z",
+   "story_text": "Hey HN, this is Alexander from Hatchet (<a href=\"https:&#x2F;&#x2F;github.com&#x2F;hatchet-dev&#x2F;hatchet\" rel=\"nofollow\">https:&#x2F;&#x2F;github.com&#x2F;hatchet-dev&#x2F;hatchet</a>). We’re releasing a new open-source project today called Brickie. Brickie lets you run sandboxes in your own cloud account, primarily targeting EKS on AWS.<p>Sandboxes are an incredibly useful primitive for agenti"
+  },
+  {
+   "objectID": "50731291",
+   "title": "Show HN: Regentis – A self-learning process mining model",
+   "url": "https://regentis.ai/",
+   "points": 9,
+   "num_comments": 5,
+   "created_at": "2026-12-02T16:24:17Z",
+   "story_text": "Hi HN, I&#x27;m one of the founders of Regentis (<a href=\"https:&#x2F;&#x2F;regentis.ai\" rel=\"nofollow\">https:&#x2F;&#x2F;regentis.ai</a>).<p>I&#x27;ve always been a data person, and I think we&#x27;re still pretty bad at using the data we already have to improve day-to-day business operations.<p>Companies generate a ton of data through emails, CRM records, support tickets, internal conversations,"
+  }
+ ]
+}

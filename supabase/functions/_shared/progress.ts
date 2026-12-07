@@ -66,6 +66,20 @@ export const progressBody = z.discriminatedUnion('action', [
     pitch: z.string().trim().max(2000).optional(),
     niche: z.string().trim().max(80).optional(),
   }),
+  // The scout's finds Claude has not adapted yet.
+  z.object({ action: z.literal('ideas_pending'), limit: z.number().int().min(1).max(50).default(15) }),
+  // Claude's review of one find: how to make it for Dushanbe, or dismiss it for good.
+  z.object({
+    action: z.literal('idea_review'),
+    id: z.guid(),
+    dismiss: z.boolean().default(false),
+    score: z.number().int().min(0).max(100).optional(),
+    niche: z.string().trim().max(80).optional(),
+    fit: z.string().trim().max(600).optional(),
+    adaptation: z.string().trim().min(1).max(1200).optional(),
+    donor_url: z.url({ protocol: /^https?$/ }).max(500).optional(),
+    design_url: z.url({ protocol: /^https?$/ }).max(500).optional(),
+  }).refine((r) => r.dismiss || r.adaptation, { message: 'send an adaptation or dismiss: true', path: ['adaptation'] }),
 ]);
 
 /** The Telegram line after Claude closes a track past its deadline. */

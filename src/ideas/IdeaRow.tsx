@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { IDEA_STATUSES, type Idea, type IdeaDraft, type IdeaStatus } from '../lib/ideaModel';
+import { IDEA_STATUSES, safeHref, type Idea, type IdeaDraft, type IdeaStatus } from '../lib/ideaModel';
 import { IdeaForm } from './IdeaForm';
 
-export const STATUS_LABEL: Record<IdeaStatus, string> = {
+export const STATUS_LABEL: Record<(typeof IDEA_STATUSES)[number], string> = {
   spark: 'Spark',
   research: 'Research',
   building: 'Building',
@@ -17,7 +17,13 @@ function IdeaBody({ idea }: { idea: Idea }) {
       <h3 className="idea__title">{idea.title}</h3>
       {idea.pitch && <p className="idea__pitch">{idea.pitch}</p>}
       {idea.edge && <p className="idea__edge"><span>Edge</span>{idea.edge}</p>}
+      {idea.adaptation && <p className="idea__edge idea__adapt"><span>Here</span>{idea.adaptation}</p>}
       {idea.next_step && <p className="idea__next"><span>Next</span>{idea.next_step}</p>}
+      {safeHref(idea.source_url) && (
+        <p className="found__links">
+          <a href={safeHref(idea.source_url)} target="_blank" rel="noreferrer noopener">Found on {idea.source_name ?? 'the web'}<span aria-hidden="true"> ↗</span></a>
+        </p>
+      )}
     </div>
   );
 }
