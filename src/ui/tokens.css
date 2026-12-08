@@ -157,11 +157,11 @@ kbd { font-family: var(--font-num); font-size: 0.7rem; opacity: 0.6; }
 .tl { width: var(--page); margin-inline: auto; padding-block: 1rem 4rem; }
 .tl__month { display: grid; grid-template-columns: 8rem 1fr; gap: var(--gap); padding-block: 1.25rem; border-bottom: 1px solid var(--line); }
 .tl__label { margin: 0; font-family: var(--font-num); font-size: var(--t-sm); font-weight: 500; color: var(--dim); padding-top: 0.2rem; }
-.tl__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.9rem; }
+.tl__list { min-width: 0; list-style: none; margin: 0; padding: 0; display: grid; gap: 0.9rem; }
 .tl__item { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .tl__item a { display: flex; gap: 1rem; align-items: baseline; text-decoration: none; min-width: 0; }
 .tl__date { font-family: var(--font-num); font-size: var(--t-sm); color: var(--dim); white-space: nowrap; }
-.tl__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl__item a:hover .tl__title { text-decoration: underline; }
 .tl__item[data-urgent='true'] .tl__date, .tl__item[data-urgent='true'] .clock__digits { color: var(--signal); }
 .tl__none { margin: 0; color: var(--dim); }
@@ -190,19 +190,23 @@ kbd { font-family: var(--font-num); font-size: 0.7rem; opacity: 0.6; }
 .signin { min-height: 100dvh; display: grid; align-content: center; gap: 1rem; width: min(26rem, 100vw - 2 * var(--gap)); margin-inline: auto; }
 .signin__mark { margin: 0; font-family: var(--font-num); color: var(--dim); }
 .signin__title { margin: 0; font-size: var(--t-xl); letter-spacing: -0.02em; }
-.signin__form { display: flex; gap: 0.5rem; }
-.signin__form input { flex: 1; background: var(--flap); border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem; color: var(--ink); font: inherit; }
-.signin__form button { background: var(--ink); color: var(--void); border: 0; border-radius: 8px; padding: 0 1.1rem; font: inherit; font-weight: 600; cursor: pointer; }
+.signin__form { display: flex; gap: 0.5rem; min-width: 0; }
+.signin__form input { flex: 1; min-width: 0; background: var(--flap); border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem; color: var(--ink); font: inherit; }
+.signin__form button { white-space: nowrap; background: var(--ink); color: var(--void); border: 0; border-radius: 8px; padding: 0 1.1rem; font: inherit; font-weight: 600; cursor: pointer; }
 .signin__note { color: var(--ink); }
+.signin__alt { justify-self: start; background: none; border: 0; padding: 0; color: var(--dim); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.signin__alt:disabled { opacity: 0.5; cursor: default; }
 .signin__error { color: var(--signal); }
 
 @media (max-width: 640px) {
   .shell__bar { gap: 1rem; }
   .shell__mark { white-space: nowrap; }
   .shell__bar nav { gap: 0.9rem; }
-  .nav__count { margin-left: 0.4rem; font-family: var(--font-num); font-size: var(--t-sm); color: var(--ink); }
-.shell__out { display: none; }
+  /* No room for four links and Sign out in one row: the links take a row of their own. */
+  .shell__bar { flex-wrap: wrap; row-gap: 0.5rem; }
+  .shell__bar nav { order: 3; width: 100%; justify-content: space-between; }
   .tl__month { grid-template-columns: 1fr; gap: 0.5rem; }
+  .tl__item { flex-wrap: wrap; row-gap: 0.35rem; }
 }
 
 /* ---------- Tier ---------- */
