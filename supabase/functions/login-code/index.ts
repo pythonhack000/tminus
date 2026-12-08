@@ -37,7 +37,7 @@ async function sendCode(email: string, now: Date): Promise<void> {
   // Generated for the stored address only: generateLink would create a user for any other.
   const { data: link, error: linkError } = await db.auth.admin.generateLink({ type: 'magiclink', email: found.user.email });
   if (linkError || !link.properties?.email_otp) throw new Error(`generate: ${linkError?.message ?? 'no code'}`);
-  await sendTelegram(loginMessage(link.properties.email_otp));
+  await sendTelegram(loginMessage(link.properties.email_otp), [], true);
 }
 
 const CORS = {

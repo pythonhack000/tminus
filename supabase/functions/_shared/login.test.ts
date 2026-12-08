@@ -17,8 +17,12 @@ describe('sign-in code', () => {
     expect(loginKey(new Date('2026-12-08T10:01:00Z'))).not.toBe(a);
   });
 
-  it('puts the code in the message', () => {
-    expect(loginMessage('482913')).toContain('482913');
+  it('wraps the code so Telegram copies it with one tap', () => {
+    expect(loginMessage('482913')).toContain('<code>482913</code>');
+  });
+
+  it('refuses a code that is not digits, so no markup gets into the message', () => {
+    expect(() => loginMessage('<b>1</b>')).toThrow();
   });
 
   it('needs an email in the body', () => {
