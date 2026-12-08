@@ -28,10 +28,10 @@ export function useIdeas() {
 export function useSaveIdea() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, draft, fromStarter }: { id?: string; draft: IdeaDraft; fromStarter?: string }) => {
+    mutationFn: async ({ id, draft }: { id?: string; draft: IdeaDraft }) => {
       const fields = cleanDraft(draft);
       if (id) return unwrap(supabase.from('ideas').update(fields).eq('id', id));
-      return unwrap(supabase.from('ideas').insert({ ...fields, user_id: await ownerId(), from_starter: fromStarter ?? null }));
+      return unwrap(supabase.from('ideas').insert({ ...fields, user_id: await ownerId() }));
     },
     onSettled: () => qc.invalidateQueries({ queryKey: KEYS.ideas }),
   });
@@ -85,6 +85,15 @@ export function useStartBuilding() {
   return useMutation({
     mutationFn: ({ id, launch }: { id: string; launch: string }) =>
       unwrap<string>(supabase.rpc('start_idea_track', { p_idea: id, p_launch: launch })),
+    onSettled: () => Promise.all(['ideas', 'opportunities', 'milestones'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
+  });
+}
+
+/** Copies a starter into his ideas with a product track whose first step is due in a week. */
+export function useTakeStarter() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (starterId: string) => unwrap<string>(supabase.rpc('take_starter', { p_starter: starterId })),
     onSettled: () => Promise.all(['ideas', 'opportunities', 'milestones'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
   });
 }

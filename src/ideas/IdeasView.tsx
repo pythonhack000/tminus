@@ -13,7 +13,8 @@ const FOUND_PREVIEW = 5;
 interface IdeasViewProps {
   ideas: Idea[];
   error?: string | null;
-  onCreate: (draft: IdeaDraft, fromStarter?: string) => void;
+  onCreate: (draft: IdeaDraft) => void;
+  onTakeStarter: (starterId: string) => void;
   onSave: (id: string, draft: IdeaDraft) => void;
   onSetStatus: (id: string, status: IdeaStatus) => void;
   onDelete: (id: string) => void;
@@ -21,12 +22,8 @@ interface IdeasViewProps {
   onStart: (id: string, launch: string) => void;
 }
 
-const toDraft = (idea: Idea): IdeaDraft => ({
-  title: idea.title, pitch: idea.pitch, niche: idea.niche, edge: idea.edge, next_step: idea.next_step, owners_asked: 0, owners_yes: 0, yes_prices: [],
-});
-
 /** The atlas: his own ideas by status, the scout's finds and starters to take. */
-export function IdeasView({ ideas, error, onCreate, onSave, onSetStatus, onDelete, onDemand, onStart }: IdeasViewProps) {
+export function IdeasView({ ideas, error, onCreate, onSave, onSetStatus, onDelete, onDemand, onStart, onTakeStarter }: IdeasViewProps) {
   const [filter, setFilter] = useState<Filter>('all');
   const [allFound, setAllFound] = useState(false);
   const own = ideas.filter(isKept);
@@ -98,11 +95,11 @@ export function IdeasView({ ideas, error, onCreate, onSave, onSetStatus, onDelet
         <section aria-labelledby="ideas-starters">
           <div className="ideas__bar">
             <h2 id="ideas-starters" className="ideas__h2">Starters</h2>
-            <p className="ideas__aside">The best ideas Claude notices anywhere in the world that nobody has built yet, simple to hard. Take one to make it yours.</p>
+            <p className="ideas__aside">The best ideas Claude notices anywhere in the world that nobody has built yet, simple to hard. Take one and its first step lands on the board, due in a week.</p>
           </div>
           <ol className="idea-list">
             {starters.map((idea) => (
-              <StarterRow key={idea.id} idea={idea} taken={taken.has(idea.id)} onTake={(s) => onCreate(toDraft(s), s.id)} />
+              <StarterRow key={idea.id} idea={idea} taken={taken.has(idea.id)} onTake={(s) => onTakeStarter(s.id)} />
             ))}
           </ol>
         </section>

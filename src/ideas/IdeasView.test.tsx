@@ -19,7 +19,7 @@ const ideas = [
   idea('taken', { from_starter: 'garage', title: 'My garage' }),
 ];
 const setup = () => {
-  const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn() };
+  const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn(), onTakeStarter: vi.fn() };
   render(<IdeasView ideas={ideas} {...handlers} />);
   return { ...handlers, user: userEvent.setup() };
 };
@@ -73,7 +73,7 @@ describe('IdeasView', () => {
   });
 
   it('shows how big a starter is and why nobody built it', () => {
-    const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn() };
+    const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn(), onTakeStarter: vi.fn() };
     const starter = idea('bag', { user_id: null, title: 'Lost bag tracker', niche: 'travel', signal: 'Medium: one person, 2 to 3 months', edge: 'Airlines answer by phone only.' });
     render(<IdeasView ideas={[starter]} {...handlers} />);
     const starters = screen.getByRole('region', { name: 'Starters' });
@@ -81,10 +81,11 @@ describe('IdeasView', () => {
     expect(within(starters).getByText('Gap')).toBeInTheDocument();
   });
 
-  it('takes a starter once', async () => {
-    const { user, onCreate } = setup();
+  it('takes a starter once, by its id', async () => {
+    const { user, onTakeStarter, onCreate } = setup();
     await user.click(screen.getByRole('button', { name: 'Take One booking core' }));
-    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ title: 'One booking core' }), 'core');
+    expect(onTakeStarter).toHaveBeenCalledWith('core');
+    expect(onCreate).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Garage by plate is in your ideas' })).toBeDisabled();
   });
 
@@ -113,7 +114,7 @@ describe('found by the scout', () => {
     ...['a', 'b', 'c'].map((n) => found(n, { score: 40 })),
   ];
   const renderFound = () => {
-    const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn() };
+    const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn(), onTakeStarter: vi.fn() };
     render(<IdeasView ideas={[idea('mine'), ...finds]} {...handlers} />);
     return { ...handlers, user: userEvent.setup() };
   };
@@ -158,7 +159,7 @@ describe('found by the scout', () => {
 
 describe('demand check', () => {
   const renderOne = (over: Partial<Idea>) => {
-    const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn() };
+    const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn(), onTakeStarter: vi.fn() };
     render(<IdeasView ideas={[idea('wash', over)]} {...handlers} />);
     return { ...handlers, user: userEvent.setup() };
   };
@@ -255,7 +256,7 @@ describe('no emoji in the atlas', () => {
   });
 
   it('renders no emoji in labels, buttons, statuses or empty states', () => {
-    const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn() };
+    const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn(), onTakeStarter: vi.fn() };
     const all = [idea('a'), idea('b', { status: 'new', origin: 'auto', source_url: 'https://x.dev', score: 60 }), idea('c', { user_id: null })];
     const { container, unmount } = render(<IdeasView ideas={all} {...handlers} />);
     expect(container.textContent).not.toMatch(PICTO);

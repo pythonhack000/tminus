@@ -2,6 +2,8 @@ import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { effectiveDeadline, fail, ok } from '../_shared/opportunity.ts';
 import { digest, digestKeyboard, dueReminders, type RemindItem } from '../_shared/reminders.ts';
 import { sendTelegram } from '../_shared/telegram.ts';
+import { scoutMissed } from '../_shared/watchdog.ts';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 const ACTIVE = ['want', 'drafting', 'ready', 'submitted', 'in_progress'];
 
@@ -11,6 +13,20 @@ type TrackRow = {
   opportunity: { id: string; title: string; apply_deadline: string | null };
   milestones: { id: string; title: string; due_at: string | null; done_at: string | null }[];
 };
+
+/** Tells the owner when the scout routine sent no summary by its deadline; once a day, and never blocks reminders. */
+async function alertIfScoutMissed(db: SupabaseClient, owner: string, now: Date, sent: ReadonlySet<string>) {
+  const alert = scoutMissed(now, sent);
+  if (!alert) return;
+  try {
+    await sendTelegram(alert.text);
+  } catch (e) {
+    console.error('remind: scout alert not sent', e instanceof Error ? e.message : String(e));
+    return;
+  }
+  const { error } = await db.from('reminders_sent').insert({ user_id: owner, reminder_key: alert.key });
+  if (error) console.error('remind: scout alert sent but not recorded', error.message);
+}
 
 Deno.serve(async (req) => {
   const denied = checkKey(req, 'x-cron-key', 'CRON_KEY');
@@ -43,7 +59,11 @@ Deno.serve(async (req) => {
     return [...deadline, ...steps];
   });
 
-  const due = dueReminders(items, new Date(), new Set((sentRows.data ?? []).map((r) => r.reminder_key)));
+  const now = new Date();
+  const sent = new Set((sentRows.data ?? []).map((r) => r.reminder_key));
+  await alertIfScoutMissed(db, owner, now, sent);
+
+  const due = dueReminders(items, now, sent);
   const text = digest(due);
   if (!text) return json(ok({ sent: 0 }));
 
