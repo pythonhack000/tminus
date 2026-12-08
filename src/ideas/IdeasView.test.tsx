@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { cleanDraft, parsePrices, priceLine, priceSummary, type Idea, type IdeaSource } from '../lib/ideaModel';
+import { cleanDraft, parsePrices, priceLine, priceSummary, type Idea } from '../lib/ideaModel';
 import { IdeasView } from './IdeasView';
 
 const idea = (id: string, over: Partial<Idea> = {}): Idea => ({
@@ -18,13 +18,9 @@ const ideas = [
   idea('garage', { user_id: null, title: 'Garage by plate' }),
   idea('taken', { from_starter: 'garage', title: 'My garage' }),
 ];
-const sources: IdeaSource[] = [
-  { id: 's1', kind: 'engine', name: 'Cal.com', url: 'https://github.com/calcom/cal.com', note: 'Open-source scheduling', sort: 1 },
-];
-
 const setup = () => {
   const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn() };
-  render(<IdeasView ideas={ideas} sources={sources} {...handlers} />);
+  render(<IdeasView ideas={ideas} {...handlers} />);
   return { ...handlers, user: userEvent.setup() };
 };
 
@@ -90,11 +86,10 @@ describe('IdeasView', () => {
     expect(screen.getByRole('heading', { name: 'Idea pitch' })).toBeInTheDocument();
   });
 
-  it('shows the source atlas with safe external links', () => {
+  it('is titled Atlas and no longer lists where clones come from', () => {
     setup();
-    const link = screen.getByRole('link', { name: /Cal\.com/ });
-    expect(link).toHaveAttribute('href', 'https://github.com/calcom/cal.com');
-    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+    expect(screen.getByRole('heading', { level: 1, name: 'Atlas' })).toBeInTheDocument();
+    expect(screen.queryByText('Where the clones come from')).not.toBeInTheDocument();
   });
 });
 
@@ -110,7 +105,7 @@ describe('found by the scout', () => {
   ];
   const renderFound = () => {
     const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn() };
-    render(<IdeasView ideas={[idea('mine'), ...finds]} sources={[]} {...handlers} />);
+    render(<IdeasView ideas={[idea('mine'), ...finds]} {...handlers} />);
     return { ...handlers, user: userEvent.setup() };
   };
 
@@ -155,7 +150,7 @@ describe('found by the scout', () => {
 describe('demand check', () => {
   const renderOne = (over: Partial<Idea>) => {
     const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn() };
-    render(<IdeasView ideas={[idea('wash', over)]} sources={[]} {...handlers} />);
+    render(<IdeasView ideas={[idea('wash', over)]} {...handlers} />);
     return { ...handlers, user: userEvent.setup() };
   };
 
@@ -253,10 +248,10 @@ describe('no emoji in the atlas', () => {
   it('renders no emoji in labels, buttons, statuses or empty states', () => {
     const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn() };
     const all = [idea('a'), idea('b', { status: 'new', origin: 'auto', source_url: 'https://x.dev', score: 60 }), idea('c', { user_id: null })];
-    const { container, unmount } = render(<IdeasView ideas={all} sources={sources} {...handlers} />);
+    const { container, unmount } = render(<IdeasView ideas={all} {...handlers} />);
     expect(container.textContent).not.toMatch(PICTO);
     unmount();
-    const empty = render(<IdeasView ideas={[]} sources={[]} {...handlers} />);
+    const empty = render(<IdeasView ideas={[]} {...handlers} />);
     expect(empty.container.textContent).not.toMatch(PICTO);
   });
 });

@@ -62,7 +62,7 @@ export function OpportunityView({ item, milestones, now, onSaveOverride, onToggl
         {money && <div><dt>Money</dt><dd>{money}</dd></div>}
         {item.summary && <div><dt>About</dt><dd>{item.summary}</dd></div>}
         {item.kind === 'product' ? (
-          <div><dt>Idea</dt><dd><a href="#/ideas">Demand check and notes in Ideas</a></dd></div>
+          <div><dt>Idea</dt><dd><a href="#/ideas">Demand check and notes in the Atlas</a></dd></div>
         ) : (
           <div><dt>Rules</dt><dd><a href={item.url} target="_blank" rel="noopener noreferrer">{new URL(item.url).host}</a></dd></div>
         )}

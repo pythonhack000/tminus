@@ -107,15 +107,6 @@
 .idea-btn--signal { background: var(--signal); border-color: var(--signal); color: var(--void); font-weight: 600; }
 .status__notice { margin: 0; max-width: 18rem; color: var(--signal); font-size: var(--t-sm); text-align: right; }
 
-/* ---------- Atlas ---------- */
-.atlas__group { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: var(--gap); padding-block: 1.5rem; border-bottom: 1px solid var(--line); }
-.atlas__label h3 { margin: 0.35rem 0 0; font-size: var(--t-base); font-weight: 600; }
-.atlas__label p { margin: 0.3rem 0 0; color: var(--dim); font-size: var(--t-sm); }
-.atlas__num { font-family: var(--font-num); font-size: var(--t-sm); color: var(--dim); }
-.atlas__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1.1rem 2rem; }
-.atlas__list a { font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
-.atlas__list a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.atlas__list p { margin: 0.2rem 0 0; color: var(--dim); font-size: var(--t-sm); line-height: 1.45; }
 
 @media (max-width: 720px) {
   .idea { grid-template-columns: 1fr; }
@@ -125,5 +116,4 @@
   .status { display: grid; grid-template-columns: repeat(5, 1fr); align-self: stretch; }
   .status__opt { padding-inline: 0.2rem; font-size: 0.62rem; }
   .idea-form__row { grid-template-columns: 1fr; }
-  .atlas__group { grid-template-columns: 1fr; gap: 1rem; }
 }

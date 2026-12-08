@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { cleanDraft, type Idea, type IdeaDraft, type IdeaSource, type IdeaStatus } from './ideaModel';
+import { cleanDraft, type Idea, type IdeaDraft, type IdeaStatus } from './ideaModel';
 import { supabase } from './supabase';
 
-const KEYS = { ideas: ['ideas'] as const, sources: ['idea_sources'] as const };
+const KEYS = { ideas: ['ideas'] as const };
 const IDEA_COLUMNS =
   'id, user_id, title, pitch, niche, edge, next_step, status, from_starter, sort, updated_at, origin, source_name, source_url, signal, score, fit, adaptation, donor_url, design_url, reviewed_at, owners_asked, owners_yes, yes_prices, opportunity_id';
 
@@ -22,14 +22,6 @@ export function useIdeas() {
   return useQuery({
     queryKey: KEYS.ideas,
     queryFn: () => unwrap<Idea[]>(supabase.from('ideas').select(IDEA_COLUMNS).order('sort').order('updated_at', { ascending: false })),
-  });
-}
-
-export function useIdeaSources() {
-  return useQuery({
-    queryKey: KEYS.sources,
-    staleTime: Infinity,
-    queryFn: () => unwrap<IdeaSource[]>(supabase.from('idea_sources').select('id, kind, name, url, note, sort').order('sort')),
   });
 }
 

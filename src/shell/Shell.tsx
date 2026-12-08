@@ -13,7 +13,7 @@ const NAV = [
   { hash: '#/', label: 'Board', key: '1' },
   { hash: '#/radar', label: 'Radar', key: '2' },
   { hash: '#/timeline', label: 'Timeline', key: '3' },
-  { hash: '#/ideas', label: 'Ideas', key: '4' },
+  { hash: '#/ideas', label: 'Atlas', key: '4' },
 ] as const;
 
 const subscribeHash = (cb: () => void) => {

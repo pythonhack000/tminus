@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { IDEA_STATUSES, isFound, isKept, isStarter, sortFound, type Idea, type IdeaDraft, type IdeaSource, type IdeaStatus } from '../lib/ideaModel';
+import { IDEA_STATUSES, isFound, isKept, isStarter, sortFound, type Idea, type IdeaDraft, type IdeaStatus } from '../lib/ideaModel';
 import { FoundRow } from './FoundRow';
 import { IdeaForm } from './IdeaForm';
 import { IdeaRow, STATUS_LABEL, StarterRow } from './IdeaRow';
-import { SourceAtlas } from './SourceAtlas';
 import './ideas.css';
 
 type Filter = IdeaStatus | 'all';
@@ -13,7 +12,6 @@ const FOUND_PREVIEW = 5;
 
 interface IdeasViewProps {
   ideas: Idea[];
-  sources: IdeaSource[];
   error?: string | null;
   onCreate: (draft: IdeaDraft, fromStarter?: string) => void;
   onSave: (id: string, draft: IdeaDraft) => void;
@@ -27,8 +25,8 @@ const toDraft = (idea: Idea): IdeaDraft => ({
   title: idea.title, pitch: idea.pitch, niche: idea.niche, edge: idea.edge, next_step: idea.next_step, owners_asked: 0, owners_yes: 0, yes_prices: [],
 });
 
-/** The idea atlas: his own ideas by status, starters to take, and where cloned apps come from. */
-export function IdeasView({ ideas, sources, error, onCreate, onSave, onSetStatus, onDelete, onDemand, onStart }: IdeasViewProps) {
+/** The atlas: his own ideas by status, the scout's finds and starters to take. */
+export function IdeasView({ ideas, error, onCreate, onSave, onSetStatus, onDelete, onDemand, onStart }: IdeasViewProps) {
   const [filter, setFilter] = useState<Filter>('all');
   const [allFound, setAllFound] = useState(false);
   const own = ideas.filter(isKept);
@@ -42,9 +40,9 @@ export function IdeasView({ ideas, sources, error, onCreate, onSave, onSetStatus
   return (
     <div className="ideas">
       <header className="ideas__head">
-        <h1 className="ideas__title">Ideas</h1>
+        <h1 className="ideas__title">Atlas</h1>
         <p className="ideas__lede">
-          Every booking clone on Instagram is the same six tables in a new coat. Write down yours, push each one a status forward, and keep the map of where the clones come from.
+          Every booking clone on Instagram is the same six tables in a new coat. Write down yours and push each one a status forward.
         </p>
       </header>
 
@@ -110,14 +108,6 @@ export function IdeasView({ ideas, sources, error, onCreate, onSave, onSetStatus
         </section>
       )}
 
-      {sources.length > 0 && (
-        <section aria-labelledby="ideas-atlas">
-          <div className="ideas__bar">
-            <h2 id="ideas-atlas" className="ideas__h2">Where the clones come from</h2>
-          </div>
-          <SourceAtlas sources={sources} />
-        </section>
-      )}
     </div>
   );
 }

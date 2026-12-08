@@ -8,9 +8,6 @@ export const IDEA_STATUSES = ['spark', 'research', 'building', 'launched', 'shel
 /** Plus the scout's states: found and not triaged yet, or dismissed for good. */
 export type IdeaStatus = (typeof IDEA_STATUSES)[number] | 'new' | 'dismissed';
 
-export const SOURCE_KINDS = ['design', 'generator', 'components', 'template', 'engine', 'platform'] as const;
-export type SourceKind = (typeof SOURCE_KINDS)[number];
-
 export type Idea = {
   id: string;
   user_id: string | null;
@@ -39,8 +36,6 @@ export type Idea = {
   yes_prices: number[];
   opportunity_id: string | null;
 };
-
-export type IdeaSource = { id: string; kind: SourceKind; name: string; url: string; note: string; sort: number };
 
 /** Fields the owner writes; the rest is set by the database. */
 export type IdeaDraft = Pick<Idea, 'title' | 'pitch' | 'niche' | 'edge' | 'next_step' | 'owners_asked' | 'owners_yes' | 'yes_prices'>;
