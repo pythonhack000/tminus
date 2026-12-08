@@ -35,6 +35,23 @@ describe('opportunityInput', () => {
   });
 });
 
+describe('opportunityInput requirements', () => {
+  it('treats null requirement fields as unknown and drops them', () => {
+    const parsed = opportunityInput.parse({
+      ...base,
+      requirements: { citizenships_allowed: null, citizenships_excluded: ['ru'], min_year: null, age_max: null, students_only: true },
+    });
+    expect(parsed.requirements).toEqual({ citizenships_excluded: ['RU'], students_only: true });
+  });
+  it('accepts null requirements as none given', () => {
+    const parsed = opportunityInput.parse({ ...base, requirements: null });
+    expect(parsed).not.toHaveProperty('requirements');
+  });
+  it('still rejects a wrong type', () => {
+    expect(opportunityInput.safeParse({ ...base, requirements: { min_year: 'soon' } }).success).toBe(false);
+  });
+});
+
 describe('opportunityInput on the update path', () => {
   it('adds no defaults that would overwrite stored values', () => {
     const parsed = opportunityInput.parse({ kind: 'job', title: 'x', url: 'https://x.dev' });

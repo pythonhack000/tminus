@@ -18,7 +18,13 @@ export function normalizeUrl(raw: string): string {
 const isoDate = z.iso.datetime({ offset: true });
 const citizenships = z.array(z.string().length(2).toUpperCase());
 
-export const requirementsInput = z
+/** Null means "the page does not say": the key is dropped, exactly as if it were left out. */
+const withoutNulls = (value: unknown) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).filter(([, v]) => v !== null))
+    : value;
+
+export const requirementsInput = z.preprocess(withoutNulls, z
   .object({
     citizenships_allowed: citizenships,
     citizenships_excluded: citizenships,
@@ -30,9 +36,16 @@ export const requirementsInput = z
     age_max: z.number().int(),
     team_size: z.string(),
   })
-  .partial();
+  .partial());
 
-export const opportunityInput = z
+/** `requirements: null` means none given; dropping the key keeps stored requirements on the update path. */
+const withoutNullRequirements = (value: unknown) => {
+  if (!value || typeof value !== 'object' || (value as { requirements?: unknown }).requirements !== null) return value;
+  const { requirements: _none, ...rest } = value as Record<string, unknown>;
+  return rest;
+};
+
+export const opportunityInput = z.preprocess(withoutNullRequirements, z
   .object({
     kind: z.enum(['hackathon', 'job', 'internship', 'summer_school', 'fellowship', 'conference', 'course', 'other']),
     title: z.string().trim().min(1).max(300),
@@ -55,7 +68,7 @@ export const opportunityInput = z
     verdict: z.enum(['yes', 'maybe', 'no']).optional(),
     reason: z.string().trim().min(1).max(500).optional(),
   })
-  .refine((o) => !o.verdict || !!o.reason, { message: 'verdict needs a reason', path: ['reason'] });
+  .refine((o) => !o.verdict || !!o.reason, { message: 'verdict needs a reason', path: ['reason'] }));
 
 export type OpportunityInput = z.infer<typeof opportunityInput>;
 
