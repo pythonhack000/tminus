@@ -446,7 +446,7 @@ verify_jwt = false
 
 [functions.og]
 verify_jwt = false
+entrypoint = "./functions/og/index.tsx"
 
 [functions.login-code]
 verify_jwt = false
-entrypoint = "./functions/og/index.tsx"
