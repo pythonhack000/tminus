@@ -115,10 +115,12 @@ that needs a team or a year.
    that create a duty nobody serves yet (EU AI Act, accessibility acts, e-invoicing mandates, data rules), new
    capabilities that open a door (on-device models, cheap speech, open datasets), and trades still run on paper,
    spreadsheets or WhatsApp.
-3. For each candidate, run one more WebSearch for an existing product that already solves it well. Drop it if one
-   exists and people are happy with it.
-4. Keep at most 2, only ideas that would make him say "why does this not exist". Send none rather than a decent one,
-   but only after the 10 searches.
+3. For each candidate, run one more WebSearch for what already exists, then judge the gap. It passes when nothing
+   solves it, or when what exists fails the people with the pain: priced for enterprises only, hated in its reviews,
+   abandoned, US or English only, or a workaround people stitch together by hand. It fails only when a cheap product
+   exists that these people use and like. Name the incumbents and their flaw in `gap`.
+4. Keep the best 2 that passed, the ones that would make him say "why does this not exist" or "why is the only option
+   this bad". Ten honest searches usually turn up at least one; send none only when every candidate is solved well.
 5. POST /progress {"action": "idea_starter", "items": [{"title": "...", "pitch": "two sentences: what it does and
    for whom", "niche": "...", "gap": "why nobody has built it, or why what exists fails", "first_step": "the first
    concrete thing to do, doable in a week", "level": "simple" | "medium" | "hard", "source_url": "the page that
