@@ -1,7 +1,7 @@
 import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { rankRadar } from '../_shared/bot.ts';
-import { applicationNote, closeNote, progressBody, progressNote } from '../_shared/progress.ts';
+import { applicationNote, closeNote, progressBody, progressNote, starterSignal } from '../_shared/progress.ts';
 import { sendTelegram } from '../_shared/telegram.ts';
 import { pickOpportunity } from '../_shared/pick.ts';
 import { stripEmoji, stripEmojiOrNull } from '../_shared/ideas/text.ts';
@@ -110,17 +110,18 @@ Deno.serve(async (req) => {
   }
 
   if (parsed.data.action === 'ideas_atlas') {
-    const [sources, donors, own] = await Promise.all([
+    const [sources, donors, own, starters] = await Promise.all([
       db.from('idea_sources').select('kind, name, url, note').order('sort'),
       db.from('ideas').select('title, niche, signal, donor_url').eq('user_id', owner).eq('origin', 'auto').neq('status', 'dismissed')
         .not('donor_url', 'is', null).order('score', { ascending: false }).limit(ATLAS_DONORS),
       db.from('ideas').select('title, niche, status').eq('user_id', owner).order('updated_at', { ascending: false }).limit(ATLAS_TITLES),
+      db.from('ideas').select('title').is('user_id', null).limit(ATLAS_TITLES),
     ]);
-    const failed = sources.error ?? donors.error ?? own.error;
+    const failed = sources.error ?? donors.error ?? own.error ?? starters.error;
     if (failed) return json(fail(`read failed: ${failed.message}`), 500);
     const kept = (own.data ?? []).filter((i) => i.status !== 'new' && i.status !== 'dismissed');
     const niches = [...new Set(kept.map((i) => i.niche).filter(Boolean))];
-    return json(ok({ sources: sources.data, donors: donors.data, niches, titles: (own.data ?? []).map((i) => i.title) }));
+    return json(ok({ sources: sources.data, donors: donors.data, niches, titles: (own.data ?? []).map((i) => i.title), starters: (starters.data ?? []).map((i) => i.title) }));
   }
 
   if (parsed.data.action === 'idea_remix') {
@@ -140,6 +141,30 @@ Deno.serve(async (req) => {
       if (error?.code === UNIQUE_VIOLATION) duplicates.push(title);
       else if (error) return json(fail(`remix failed: ${error.message}`), 500);
       else added.push(title);
+    }
+    return json(ok({ added, duplicates }));
+  }
+
+  if (parsed.data.action === 'idea_starter') {
+    const added: string[] = [];
+    const duplicates: string[] = [];
+    for (const item of parsed.data.items) {
+      const title = stripEmoji(item.title);
+      const key = titleKey(title);
+      // The unique index treats every null user as different, so starters are checked by hand,
+      // against other starters and against his own ideas.
+      const { data: seen, error: seenError } = await db.from('ideas').select('id')
+        .or(`user_id.is.null,user_id.eq.${owner}`).eq('title_key', key).limit(1);
+      if (seenError) return json(fail(`read failed: ${seenError.message}`), 500);
+      if (seen?.length) { duplicates.push(title); continue; }
+      const { error } = await db.from('ideas').insert({
+        user_id: null, origin: 'starter', status: 'spark', sort: 0, title, title_key: key,
+        pitch: stripEmoji(item.pitch), niche: stripEmojiOrNull(item.niche), edge: stripEmojiOrNull(item.gap),
+        next_step: stripEmojiOrNull(item.first_step), signal: starterSignal(item.level),
+        source_name: item.source_url ? 'web' : null, source_url: item.source_url ? normalizeUrl(item.source_url) : null,
+      });
+      if (error) return json(fail(`starter failed: ${error.message}`), 500);
+      added.push(title);
     }
     return json(ok({ added, duplicates }));
   }

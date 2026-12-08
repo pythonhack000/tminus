@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closeNote, progressBody, progressNote } from './progress';
+import { closeNote, progressBody, progressNote, starterSignal } from './progress';
 
 describe('progressBody', () => {
   it('takes a demand check only with yes within asked', () => {
@@ -37,6 +37,27 @@ describe('progressBody', () => {
     expect(progressBody.safeParse({ action: 'idea_remix', items: [{ ...item, score: 101 }] }).success).toBe(false);
     expect(progressBody.safeParse({ action: 'idea_remix', items: [{ ...item, source_url: 'https://vc.ru/some-post' }] }).success).toBe(true);
     expect(progressBody.safeParse({ action: 'idea_remix', items: [{ ...item, source_url: 'ftp://x' }] }).success).toBe(false);
+  });
+
+  it('takes up to two starters, each with the gap, a first step and a level', () => {
+    const item = {
+      title: 'Lost luggage tracker for Central Asian airports', pitch: 'Report a lost bag in Telegram and watch where it is.',
+      niche: 'travel', gap: 'Airlines here answer by phone only; WorldTracer has no consumer front.',
+      first_step: 'Ask five people who lost a bag at DYU how they got it back.', level: 'medium',
+      source_url: 'https://www.reddit.com/r/travel/some-thread',
+    };
+    expect(progressBody.safeParse({ action: 'idea_starter', items: [item] }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'idea_starter', items: [] }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'idea_starter', items: [item, item, item] }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'idea_starter', items: [{ ...item, gap: undefined }] }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'idea_starter', items: [{ ...item, level: 'easy' }] }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'idea_starter', items: [{ ...item, source_url: undefined }] }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'idea_starter', items: [{ ...item, source_url: 'javascript:alert(1)' }] }).success).toBe(false);
+  });
+
+  it('says how big a starter is in words', () => {
+    expect(starterSignal('simple')).toMatch(/^Simple/);
+    expect(starterSignal('hard')).toMatch(/^Hard/);
   });
 
   it('accepts a quick idea with a name and rejects a blank or oversized one', () => {

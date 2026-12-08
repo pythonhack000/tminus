@@ -98,7 +98,7 @@ export function IdeasView({ ideas, error, onCreate, onSave, onSetStatus, onDelet
         <section aria-labelledby="ideas-starters">
           <div className="ideas__bar">
             <h2 id="ideas-starters" className="ideas__h2">Starters</h2>
-            <p className="ideas__aside">Read-only. Take one to make it yours.</p>
+            <p className="ideas__aside">The best ideas Claude notices anywhere in the world that nobody has built yet, simple to hard. Take one to make it yours.</p>
           </div>
           <ol className="idea-list">
             {starters.map((idea) => (

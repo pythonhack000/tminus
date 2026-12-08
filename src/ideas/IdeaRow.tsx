@@ -11,13 +11,15 @@ export const STATUS_LABEL: Record<(typeof IDEA_STATUSES)[number], string> = {
   shelved: 'Shelved',
 };
 
-function IdeaBody({ idea }: { idea: Idea }) {
+type IdeaBodyProps = { idea: Idea; kicker?: string; edgeLabel?: string };
+
+function IdeaBody({ idea, kicker = idea.niche ?? '', edgeLabel = 'Edge' }: IdeaBodyProps) {
   return (
     <div className="idea__body">
-      {idea.niche && <p className="idea__niche">{idea.niche}</p>}
+      {kicker && <p className="idea__niche">{kicker}</p>}
       <h3 className="idea__title">{idea.title}</h3>
       {idea.pitch && <p className="idea__pitch">{idea.pitch}</p>}
-      {idea.edge && <p className="idea__edge"><span>Edge</span>{idea.edge}</p>}
+      {idea.edge && <p className="idea__edge"><span>{edgeLabel}</span>{idea.edge}</p>}
       {idea.adaptation && <p className="idea__edge idea__adapt"><span>Here</span>{idea.adaptation}</p>}
       {idea.next_step && <p className="idea__next"><span>Next</span>{idea.next_step}</p>}
       {safeHref(idea.source_url) && (
@@ -101,7 +103,8 @@ interface StarterRowProps {
 export function StarterRow({ idea, taken, onTake }: StarterRowProps) {
   return (
     <li className="idea idea--starter">
-      <IdeaBody idea={idea} />
+      {/* A starter's edge is the gap: why nobody has built it yet. The signal says how big it is. */}
+      <IdeaBody idea={idea} kicker={[idea.niche, idea.signal].filter(Boolean).join(' · ')} edgeLabel="Gap" />
       <div className="idea__side">
         <button
           type="button"

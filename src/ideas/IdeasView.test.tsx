@@ -72,6 +72,15 @@ describe('IdeasView', () => {
     expect(onDelete).toHaveBeenCalledWith('wash');
   });
 
+  it('shows how big a starter is and why nobody built it', () => {
+    const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn() };
+    const starter = idea('bag', { user_id: null, title: 'Lost bag tracker', niche: 'travel', signal: 'Medium: one person, 2 to 3 months', edge: 'Airlines answer by phone only.' });
+    render(<IdeasView ideas={[starter]} {...handlers} />);
+    const starters = screen.getByRole('region', { name: 'Starters' });
+    expect(within(starters).getByText('travel · Medium: one person, 2 to 3 months')).toBeInTheDocument();
+    expect(within(starters).getByText('Gap')).toBeInTheDocument();
+  });
+
   it('takes a starter once', async () => {
     const { user, onCreate } = setup();
     await user.click(screen.getByRole('button', { name: 'Take One booking core' }));

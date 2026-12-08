@@ -1,6 +1,14 @@
 import { formatDushanbe } from './time.ts';
 import { z } from 'zod';
 
+export const STARTER_LEVELS = ['simple', 'medium', 'hard'] as const;
+export type StarterLevel = (typeof STARTER_LEVELS)[number];
+const STARTER_LEVEL_LABEL: Record<StarterLevel, string> = {
+  simple: 'Simple: one person, 2 to 4 weeks',
+  medium: 'Medium: one person, 2 to 3 months',
+  hard: 'Hard: a team or a year',
+};
+
 const step = z.object({
   title: z.string().trim().min(1).max(200),
   done: z.boolean(),
@@ -112,7 +120,26 @@ export const progressBody = z.discriminatedUnion('action', [
       source_url: z.url({ protocol: /^https?$/ }).max(500).optional(),
     })).min(1).max(3),
   }),
+  // Starters: the best ideas Claude notices anywhere in the world, simple or hard, that nobody has built
+  // or everyone built badly. Shared and read-only on the screen; the owner takes one into his ideas.
+  z.object({
+    action: z.literal('idea_starter'),
+    items: z.array(z.object({
+      title: z.string().trim().min(1).max(120),
+      pitch: z.string().trim().min(1).max(2000),
+      niche: z.string().trim().min(1).max(80),
+      gap: z.string().trim().min(1).max(600),
+      first_step: z.string().trim().min(1).max(300),
+      level: z.enum(STARTER_LEVELS),
+      source_url: z.url({ protocol: /^https?$/ }).max(500).optional(),
+    })).min(1).max(2),
+  }),
 ]);
+
+/** How big a starter is, shown on the card so simple and hard ideas sit side by side. */
+export function starterSignal(level: StarterLevel): string {
+  return STARTER_LEVEL_LABEL[level];
+}
 
 /** The Telegram line after Claude closes a track past its deadline. */
 export function closeNote(
