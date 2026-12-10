@@ -77,7 +77,8 @@ than a weak one. Never repeat a title or a close variant of one in titles. POST 
 
 Part F, search the whole web for ideas the feeds miss. Use WebSearch and WebFetch on public pages only, no logins and
 no paywalls: vc.ru and Habr (small products that make money, founders' revenue stories), Indie Hackers and Reddit
-(r/SideProject, r/smallbusiness, r/startups: what people pay for and what owners complain about), Product Hunt and
+(r/SideProject, r/smallbusiness, r/startups: what people pay for and what owners complain about), TrustMRR
+(https://trustmrr.com: small startups with verified monthly revenue, proof that people pay), Product Hunt and
 Y Combinator launches of the last month, the top charts of App Store and Google Play in Russia, Kazakhstan and
 Uzbekistan, Telegram Apps Center and the biggest Telegram Mini Apps, and products that work in Turkey, Indonesia,
 Brazil or India and that the CIS does not have yet. Pick at most 3 that would work in Dushanbe as a Telegram Mini App
@@ -115,16 +116,28 @@ that needs a team or a year.
    that create a duty nobody serves yet (EU AI Act, accessibility acts, e-invoicing mandates, data rules), new
    capabilities that open a door (on-device models, cheap speech, open datasets), and trades still run on paper,
    spreadsheets or WhatsApp.
+   Two more places every run:
+   - TrustMRR (https://trustmrr.com, open to curl): small startups with verified monthly revenue, many for sale.
+     Revenue proves people pay. Look for a product that earns with a weak build, a niche where several small
+     products all earn, or one that charges a lot for little; the starter is the better or cheaper version.
+   - Reviews of the market leaders. Trustpilot blocks automated reads: use only what WebSearch shows from it
+     (`site:trustpilot.com <product>` gives the rating and snippets) and never try to get past its check. For full
+     reviews read the App Store feed https://itunes.apple.com/us/rss/customerreviews/id=<app id>/sortBy=mostRecent/json
+     (open JSON, 50 reviews with stars), Google Play pages and Reddit threads. Count what the 1 and 2 star reviews
+     keep saying: those complaints are the spec of the product to build.
 3. For each candidate, run one more WebSearch for what already exists, then judge the gap. It passes when nothing
    solves it, or when what exists fails the people with the pain: priced for enterprises only, hated in its reviews,
    abandoned, US or English only, or a workaround people stitch together by hand. It fails only when a cheap product
-   exists that these people use and like. Name the incumbents and their flaw in `gap`.
+   exists that these people use and like. Name the incumbents and their flaw in `gap`, with the review score when you
+   have one ("Trustpilot 1.9 from 3,400 reviews: billing traps, no support"). When the idea fixes what reviews hate,
+   `first_step` names the top complaints to fix first.
 4. Keep the best 2 that passed, the ones that would make him say "why does this not exist" or "why is the only option
    this bad". Ten honest searches usually turn up at least one; send none only when every candidate is solved well.
 5. POST /progress {"action": "idea_starter", "items": [{"title": "...", "pitch": "two sentences: what it does and
    for whom", "niche": "...", "gap": "why nobody has built it, or why what exists fails", "first_step": "the first
    concrete thing to do, doable in a week", "level": "simple" | "medium" | "hard", "source_url": "the page that
-   proves the pain"}]}. No emoji in any text.
+   proves the pain"}]}. Limits: title 120, pitch 2000, niche 80, gap 600, first_step 300 characters. No emoji in any
+   text.
 6. Finish with one POST to /notify {"text": "..."}: at most 4 short lines in Russian: how many searches you ran,
    the starters you added with one line each, or why none passed, and any API error.
 
