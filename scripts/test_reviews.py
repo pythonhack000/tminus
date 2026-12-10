@@ -42,6 +42,21 @@ class ReviewsTest(unittest.TestCase):
         self.assertEqual(result, {"found": False})
         self.assertIn("ZeroDivisionError", errors["hn"])
 
+    def test_trustpilot_skips_without_a_key(self):
+        result = reviews.trustpilot("getjobber.com", None)
+        self.assertFalse(result["found"])
+        self.assertIn("TRUSTPILOT_API_KEY", result["skipped"])
+
+    def test_reads_trustpilot_unit_with_nested_review_count(self):
+        unit = {"displayName": "Jobber", "trustScore": 2.1, "stars": 2, "numberOfReviews": {"total": 143}}
+        self.assertEqual(reviews.parse_trustpilot_unit(unit),
+                         {"name": "Jobber", "trust_score": 2.1, "rating": 2, "ratings": 143})
+
+    def test_reads_trustpilot_reviews(self):
+        payload = {"reviews": [{"stars": 1, "title": "Scam", "text": "Charged after cancel"}]}
+        self.assertEqual(reviews.parse_trustpilot_reviews(payload),
+                         [{"stars": 1, "title": "Scam", "text": "Charged after cancel"}])
+
 
 if __name__ == "__main__":
     unittest.main()

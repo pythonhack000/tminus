@@ -122,12 +122,14 @@ that needs a team or a year.
      products all earn, or one that charges a lot for little; the starter is the better or cheaper version.
    - Reviews of the market leaders. For every incumbent you judge in step 3, run the review collector:
      `curl -s https://raw.githubusercontent.com/pythonhack000/tminus/main/scripts/reviews.py -o /tmp/reviews.py`
-     once, then `python3 /tmp/reviews.py "<product>"` (add `--play <package id>` when it picks the wrong app).
+     once, then `python3 /tmp/reviews.py "<product>" --domain <company site>` (add `--play <package id>` when it
+     picks the wrong app). With TRUSTPILOT_API_KEY set it adds the TrustScore and latest reviews from Trustpilot's
+     official API; when `trustpilot.skipped` says the key is missing, fall back to WebSearch for its score.
      It prints JSON: App Store and Google Play ratings, a blended `score`, `recent_low_share` (the share of 1 and
      2 star reviews among the latest 100: a high share under a high rating means users turned on it lately),
-     Hacker News complaints, complaint `themes` counted, and `samples` to quote. Trustpilot blocks automated
-     reads: take its score only from WebSearch (`site:trustpilot.com <product>`) and never try to get past its
-     check. The most counted themes are the spec of the product to build.
+     Hacker News complaints, complaint `themes` counted, and `samples` to quote. Trustpilot's web pages block
+     automated reads: outside its API take its score only from WebSearch (`site:trustpilot.com <product>`) and
+     never try to get past its check. The most counted themes are the spec of the product to build.
 3. For each candidate, run one more WebSearch for what already exists, then judge the gap. It passes when nothing
    solves it, or when what exists fails the people with the pain: priced for enterprises only, hated in its reviews,
    abandoned, US or English only, or a workaround people stitch together by hand. It fails only when a cheap product

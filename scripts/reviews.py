@@ -7,7 +7,9 @@ Sources, all public and open to automated reads:
   - App Store: rating, rating count and the latest reviews with stars (iTunes search + RSS feed).
   - Google Play: rating and rating count from the app page.
   - Hacker News: comments that mention the product (Algolia API).
-Trustpilot is not fetched: it blocks automated reads. Use web search snippets for its score.
+  - Trustpilot: TrustScore, review count and the latest reviews through the official Data Solutions API,
+    only when TRUSTPILOT_API_KEY is set and --domain names the company's site. Its web pages block
+    automated reads, so without a key use web search snippets for its score.
 
 Prints one JSON object: per-source ratings, a blended score out of 5, complaint themes counted
 over 1 and 2 star reviews and HN comments, and sample complaints to quote.
@@ -60,14 +62,14 @@ def tls_context() -> ssl.SSLContext:
 TLS = tls_context()
 
 
-def fetch(url: str) -> str:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+def fetch(url: str, headers: dict[str, str] | None = None) -> str:
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
     with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS, context=TLS) as response:
         return response.read().decode("utf-8", "replace")
 
 
-def fetch_json(url: str) -> Any:
-    return json.loads(fetch(url))
+def fetch_json(url: str, headers: dict[str, str] | None = None) -> Any:
+    return json.loads(fetch(url, headers))
 
 
 def clip(text: str) -> str:
@@ -165,6 +167,50 @@ def hacker_news(product: str) -> dict[str, Any]:
     return {"mentions": len(texts), "complaints": len(complaints), "complaint_texts": complaints}
 
 
+TRUSTPILOT_API = "https://datasolutions.trustpilot.com/v1"
+
+
+def first(data: dict[str, Any], *keys: str) -> Any:
+    for key in keys:
+        if data.get(key) is not None:
+            return data[key]
+    return None
+
+
+def parse_trustpilot_unit(unit: dict[str, Any]) -> dict[str, Any]:
+    reviews = first(unit, "numberOfReviews", "reviewCount", "totalNumberOfReviews")
+    if isinstance(reviews, dict):
+        reviews = first(reviews, "total", "usedForTrustScoreCalculation")
+    return {
+        "name": unit.get("displayName"),
+        "trust_score": first(unit, "trustScore", "score"),
+        "rating": first(unit, "stars", "starRating"),
+        "ratings": int(reviews) if reviews is not None else 0,
+    }
+
+
+def parse_trustpilot_reviews(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    items = payload.get("reviews", []) if isinstance(payload, dict) else payload
+    return [{"stars": int(item.get("stars", 0)), "title": item.get("title") or "", "text": item.get("text") or ""}
+            for item in items if isinstance(item, dict)]
+
+
+def trustpilot(domain: str | None, api_key: str | None) -> dict[str, Any]:
+    if not api_key or not domain:
+        return {"found": False, "skipped": "needs TRUSTPILOT_API_KEY and --domain"}
+    headers = {"apikey": api_key}
+    query = urllib.parse.urlencode({"domain": domain})
+    units = fetch_json(f"{TRUSTPILOT_API}/business-units?{query}", headers).get("businessUnits", [])
+    if not units:
+        return {"found": False, "domain": domain}
+    unit_id = units[0]["id"]
+    details = parse_trustpilot_unit(fetch_json(f"{TRUSTPILOT_API}/business-units/{unit_id}", headers))
+    latest = parse_trustpilot_reviews(fetch_json(f"{TRUSTPILOT_API}/business-units/{unit_id}/reviews/latest", headers))
+    low = [r for r in latest if r["stars"] <= LOW_STARS]
+    return {"found": True, "domain": domain, "url": f"https://www.trustpilot.com/review/{domain}", **details,
+            "latest_reviews": len(latest), "low_texts": [f"{r['title']}. {r['text']}" for r in low]}
+
+
 def blended_score(sources: list[dict[str, Any]]) -> float | None:
     rated = [(s["rating"], s["ratings"]) for s in sources if s.get("rating") and s.get("ratings")]
     total = sum(count for _, count in rated)
@@ -179,21 +225,22 @@ def safely(name: str, errors: dict[str, str], call, *args) -> dict[str, Any]:
         return {"found": False}
 
 
-def report(product: str, package: str | None, pages: int) -> dict[str, Any]:
+def report(product: str, package: str | None, pages: int, domain: str | None = None) -> dict[str, Any]:
     errors: dict[str, str] = {}
     apple = safely("app_store", errors, app_store, product, pages)
     play = safely("google_play", errors, google_play, product, package)
     hn = safely("hacker_news", errors, hacker_news, product)
-    complaint_texts = apple.pop("low_texts", []) + hn.pop("complaint_texts", [])
+    tp = safely("trustpilot", errors, trustpilot, domain, os.environ.get("TRUSTPILOT_API_KEY"))
+    complaint_texts = tp.pop("low_texts", []) + apple.pop("low_texts", []) + hn.pop("complaint_texts", [])
     return {
         "product": product,
-        "score": blended_score([apple, play]),
+        "score": blended_score([apple, play, tp]),
         "app_store": apple,
         "google_play": play,
         "hacker_news": hn,
         "themes": themes_in(complaint_texts),
         "samples": [clip(t) for t in complaint_texts[:MAX_SAMPLES]],
-        "trustpilot": "not fetched; search the web for site:trustpilot.com " + product,
+        "trustpilot": tp,
         "errors": errors,
     }
 
@@ -201,10 +248,11 @@ def report(product: str, package: str | None, pages: int) -> dict[str, Any]:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("product")
+    parser.add_argument("--domain", help="the company's site, e.g. getjobber.com, for Trustpilot")
     parser.add_argument("--play", help="Google Play package id, when search picks the wrong app")
     parser.add_argument("--pages", type=int, default=2, help="App Store review pages, 50 reviews each (max 10)")
     args = parser.parse_args(argv)
-    print(json.dumps(report(args.product, args.play, max(1, min(args.pages, 10))), ensure_ascii=False, indent=1))
+    print(json.dumps(report(args.product, args.play, max(1, min(args.pages, 10)), args.domain), ensure_ascii=False, indent=1))
     return 0
 
 
