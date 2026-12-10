@@ -2,34 +2,45 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { OpportunityView } from '../opportunity/OpportunityView';
+import type { Milestone } from '../lib/types';
 import { makeOpp, NOW } from '../test/fixtures';
 import { Timeline } from './Timeline';
 
 describe('Timeline', () => {
-  const items = [
-    makeOpp('dec', { apply_deadline: '2026-12-05T00:00:00Z' }),
-    makeOpp('jan', { apply_deadline: '2027-01-13T00:00:00Z' }),
-    makeOpp('roll', { apply_deadline: null }),
-    makeOpp('past', { apply_deadline: '2026-10-01T00:00:00Z' }),
-  ];
+  // NOW is 29 Nov 17:00 in Dushanbe.
+  const mine = (id: string, extra = {}) => makeOpp(id, { track_id: `t-${id}`, track_status: 'want', ...extra });
+  const step = (track: string, title: string, due_at: string | null, done_at: string | null = null): Milestone =>
+    ({ id: `${track}-${title}`, track_id: track, title, due_at, done_at, sort: 0 });
 
-  it('places items under their deadline month, starting this month', () => {
-    render(<Timeline items={items} now={NOW} />);
-    const months = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'));
-    expect(months).toEqual(['Nov 2026', 'Dec 2026', 'Jan 2027', 'No date']);
-    expect(within(screen.getByRole('region', { name: 'Dec 2026' })).getByText('Launch dec')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Jan 2027' })).getByText('Launch jan')).toBeInTheDocument();
-    expect(screen.queryByText('Launch past')).not.toBeInTheDocument();
+  it('shows only his working tracks, not untriaged or sent ones, and points to Radar for the rest', () => {
+    render(<Timeline items={[mine('a'), makeOpp('found'), mine('sent', { track_status: 'submitted' })]} now={NOW} />);
+    expect(screen.getByText('Deadline: Launch a')).toBeInTheDocument();
+    expect(screen.queryByText(/Launch found/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Launch sent/)).not.toBeInTheDocument();
+    expect(screen.getByText(/1 more finds wait on/)).toBeInTheDocument();
   });
 
-  it('lists rolling items in the no date strip', () => {
-    render(<Timeline items={items} now={NOW} />);
+  it('puts open steps and deadlines in overdue, today, this week, next week and month groups', () => {
+    const items = [mine('a', { apply_deadline: '2026-12-08T06:00:00Z' }), mine('b', { apply_deadline: '2027-01-20T06:00:00Z' })];
+    const steps = [
+      step('t-a', 'Join on Devpost', '2026-11-27T06:00:00Z'),
+      step('t-a', 'Record video', '2026-11-29T15:00:00Z'),
+      step('t-a', 'Old done step', '2026-11-20T06:00:00Z', '2026-11-20T06:00:00Z'),
+      step('t-b', 'Write README', '2026-12-02T06:00:00Z'),
+    ];
+    render(<Timeline items={items} milestones={steps} now={NOW} />);
+    const labels = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'));
+    expect(labels).toEqual(['Overdue', 'Today', 'This week', 'Next week', 'January 2027']);
+    expect(within(screen.getByRole('region', { name: 'Overdue' })).getByText('Join on Devpost')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Overdue' })).getByText('overdue 2 days')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Next week' })).getByText('Deadline: Launch a')).toBeInTheDocument();
+    expect(screen.queryByText('Old done step')).not.toBeInTheDocument();
+  });
+
+  it('lists undated tracks under no date and links every row to its page', () => {
+    render(<Timeline items={[mine('roll', { apply_deadline: null }), mine('a')]} now={NOW} />);
     expect(within(screen.getByRole('region', { name: 'No date' })).getByText('Launch roll')).toBeInTheDocument();
-  });
-
-  it('links each item to its page', () => {
-    render(<Timeline items={items} now={NOW} />);
-    expect(screen.getByRole('link', { name: /Launch dec/ })).toHaveAttribute('href', '#/o/dec');
+    expect(screen.getByRole('link', { name: /Deadline: Launch a/ })).toHaveAttribute('href', '#/o/a');
   });
 });
 
@@ -73,5 +84,31 @@ describe('OpportunityView', () => {
     expect(screen.getByText('no draft found')).toBeInTheDocument();
     expect(screen.getByText(/kiroween-2026/)).toBeInTheDocument();
     expect(screen.getByText(/checked 29 NOV 11:00/)).toBeInTheDocument();
+  });
+
+  it('orders steps by due date, flags the late one, and offers sent, close and not for me', async () => {
+    const onSetStatus = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <OpportunityView
+        item={makeOpp('x', { track_status: 'want', track_id: 't' })}
+        milestones={[
+          { id: 'b', track_id: 't', title: 'Letter', due_at: '2026-12-05T06:00:00Z', done_at: null, sort: 0 },
+          { id: 'a', track_id: 't', title: 'Account', due_at: '2026-11-26T06:00:00Z', done_at: null, sort: 1 },
+        ]}
+        now={NOW}
+        onSaveOverride={() => {}}
+        onToggleMilestone={() => {}}
+        onSetStatus={onSetStatus}
+      />,
+    );
+    const stepList = screen.getAllByRole('list').at(-1)!;
+    const titles = within(stepList).getAllByRole('listitem').map((li) => li.textContent);
+    expect(titles).toEqual(['Account, overdue 3 days', 'Letter, due 5 Dec']);
+    expect(screen.queryByText(/next version/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mark sent' }));
+    expect(onSetStatus).toHaveBeenCalledWith('x', 'submitted');
+    await user.click(screen.getByRole('button', { name: 'Not for me' }));
+    expect(onSetStatus).toHaveBeenCalledWith('x', 'skip');
   });
 });

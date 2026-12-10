@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { APPLY_ORDER, categoryOf } from '../lib/category';
 import { tMinus } from '../lib/countdown';
+import { dueText, shortLeft } from '../lib/due';
 import { KIND_LABEL } from '../lib/kind';
 import type { Milestone, MyOpportunity, TrackStatus } from '../lib/types';
 import { boardSections, nextStep, stepsOf, urgencyAt } from './boardModel';
@@ -29,8 +30,6 @@ const STATUS_LABEL: Partial<Record<TrackStatus, string>> = {
   want: 'Picked', drafting: 'Drafting', ready: 'Ready to send', submitted: 'Sent, waiting for an answer', in_progress: 'In progress',
 };
 
-const DUE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Dushanbe' });
-
 const applyRank = (o: MyOpportunity) => APPLY_ORDER.indexOf(categoryOf(o.kind) as (typeof APPLY_ORDER)[number]);
 
 type Mode = 'todo' | 'done' | 'waiting' | 'past';
@@ -39,18 +38,22 @@ type LaunchProps = {
   item: MyOpportunity;
   steps: Milestone[];
   mode: Mode;
+  /** The most urgent open track: the only one with the big clock. */
+  isLead?: boolean;
   now?: Date;
   onToggleMilestone: Props['onToggleMilestone'];
   onSetStatus?: SetStatus;
 };
 
-function Launch({ item, steps, mode, now, onToggleMilestone, onSetStatus }: LaunchProps) {
-  const t = tMinus(item.apply_deadline, now ?? new Date());
+function Launch({ item, steps, mode, isLead = false, now, onToggleMilestone, onSetStatus }: LaunchProps) {
+  const at = now ?? new Date();
+  const t = tMinus(item.apply_deadline, at);
   const next = nextStep(steps);
+  const due = next?.due_at ? dueText(next.due_at, at) : null;
   const isQuiet = mode !== 'todo';
   const canUnpick = Boolean(onSetStatus) && mode === 'todo' && item.track_status === 'want' && !steps.some((m) => m.done_at);
   return (
-    <li className="launch" data-urgent={t.urgent && !isQuiet} data-waiting={mode === 'waiting'} data-mode={mode}>
+    <li className="launch" data-urgent={t.urgent && !isQuiet} data-waiting={mode === 'waiting'} data-mode={mode} data-lead={isLead}>
       <div className="launch__info">
         <a className="launch__title" href={`#/o/${item.id}`}>{item.title}</a>
         <p className="launch__meta">
@@ -59,7 +62,9 @@ function Launch({ item, steps, mode, now, onToggleMilestone, onSetStatus }: Laun
           {item.org && `, ${item.org}`}
         </p>
         {mode === 'todo' && next && (
-          <p className="launch__next">Next: {next.title}{next.due_at && <span className="launch__due">, due {DUE.format(new Date(next.due_at))}</span>}</p>
+          <p className="launch__next" data-late={due?.isLate ?? false} data-soon={due?.isSoon ?? false}>
+            Next: {next.title}{due && <span className="launch__due">, {due.text}</span>}
+          </p>
         )}
         {mode !== 'waiting' && <MilestoneLine milestones={steps} onToggle={onToggleMilestone} />}
         {mode === 'done' && onSetStatus && (
@@ -72,7 +77,7 @@ function Launch({ item, steps, mode, now, onToggleMilestone, onSetStatus }: Laun
           <button type="button" className="launch__unpick" onClick={() => onSetStatus?.(item.id, 'skip')}>Not for me</button>
         )}
       </div>
-      <TMinusClock deadline={item.apply_deadline} now={now} size={isQuiet ? 'sm' : 'lg'} />
+      {isLead ? <TMinusClock deadline={item.apply_deadline} now={now} /> : <span className="launch__left">{shortLeft(item.apply_deadline, at)}</span>}
     </li>
   );
 }
@@ -98,18 +103,33 @@ export function MissionBoard({ items, milestones, now, onToggleMilestone, onSetS
   const byDateThenKind = (list: MyOpportunity[]) =>
     [...list].sort((a, b) => urgencyAt(a, stepsOf(a, milestones)) - urgencyAt(b, stepsOf(b, milestones)) || applyRank(a) - applyRank(b));
 
+  const [lead, ...rest] = s.todo;
+  const overdue = s.todo.filter((o) => {
+    const due = nextStep(stepsOf(o, milestones))?.due_at;
+    return due ? dueText(due, at).isLate : false;
+  }).length;
+
   if (!total) return <p className="empty">Nothing on the pad. <a href="#/radar">Open Radar.</a></p>;
 
   return (
     <section className="board" aria-label="Mission board">
       <p className="board__summary">
         <span><b>{s.todo.length}</b> to do</span>
+        {overdue > 0 && <span className="board__late"><b>{overdue}</b> overdue</span>}
         {s.stepsDone.length > 0 && <span><b>{s.stepsDone.length}</b> steps done</span>}
         <span><b>{s.waiting.length}</b> waiting</span>
       </p>
       {!s.todo.length && <p className="board__clear">Nothing left to do. <a href="#/radar">Pick something on Radar.</a></p>}
+      {lead && (
+        <section className="board__lead" aria-label="Next up">
+          <h2 className="board__heading">Next up <span className="board__note">An overdue step, or the nearest date.</span></h2>
+          <ul className="board__list">
+            <Launch item={lead} steps={stepsOf(lead, milestones)} mode="todo" isLead now={now} onToggleMilestone={onToggleMilestone} onSetStatus={onSetStatus} />
+          </ul>
+        </section>
+      )}
       {GROUPS.map((g) => {
-        const rows = g.key === 'apply' ? byDateThenKind(s.todo.filter(g.test)) : s.todo.filter(g.test);
+        const rows = g.key === 'apply' ? byDateThenKind(rest.filter(g.test)) : rest.filter(g.test);
         return rows.length > 0 && (
           <section key={g.key} className="board__group" aria-label={g.title}>
             <h2 className="board__heading">{g.title} <span className="board__count">{rows.length}</span> <span className="board__note">{g.note}</span></h2>

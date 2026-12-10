@@ -57,11 +57,12 @@ function MissionScreen({ hash }: { hash: string }) {
         milestones={allMilestones.filter((m) => m.track_id === item.track_id)}
         onSaveOverride={(v) => saveOverride.mutate(v)}
         onToggleMilestone={onToggle}
+        onSetStatus={(opportunityId, status) => setStatus.mutate({ opportunityId, status })}
       />
     );
   }
   if (hash === '#/radar') return <Radar items={items} onSetStatus={(v) => setStatus.mutate(v)} />;
-  if (hash === '#/timeline') return <Timeline items={items} />;
+  if (hash === '#/timeline') return <Timeline items={items} milestones={allMilestones} />;
   return (
     <MissionBoard
       items={items}
