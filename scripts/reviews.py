@@ -36,6 +36,7 @@ SAMPLES_PER_SOURCE = 3
 PLAY_PAGES = 5
 PLAY_PAGE_SIZE = 40
 REDDIT_HITS = 100
+EMPTY_PAGES_TO_STOP = 3
 SAMPLE_CHARS = 280
 HN_HITS = 50
 
@@ -127,19 +128,33 @@ def parse_rss_reviews(feed: dict[str, Any]) -> list[dict[str, Any]]:
     return reviews
 
 
+def collect_pages(fetch_page, pages: int) -> list[dict[str, Any]]:
+    """Apple sometimes serves an empty page in the middle of the feed; stop only after three in a row."""
+    reviews: list[dict[str, Any]] = []
+    empty_in_a_row = 0
+    for page in range(1, pages + 1):
+        batch = fetch_page(page)
+        empty_in_a_row = 0 if batch else empty_in_a_row + 1
+        if empty_in_a_row >= EMPTY_PAGES_TO_STOP:
+            break
+        reviews.extend(batch)
+    return reviews
+
+
+def app_store_reviews(app_id: int, pages: int) -> list[dict[str, Any]]:
+    def fetch_page(page: int) -> list[dict[str, Any]]:
+        url = f"https://itunes.apple.com/us/rss/customerreviews/page={page}/id={app_id}/sortBy=mostRecent/json"
+        return parse_rss_reviews(fetch_json(url))
+    return collect_pages(fetch_page, pages)
+
+
 def app_store(product: str, pages: int) -> dict[str, Any]:
     query = urllib.parse.urlencode({"term": product, "entity": "software", "limit": 1})
     results = fetch_json(f"https://itunes.apple.com/search?{query}").get("results", [])
     if not results:
         return {"found": False}
     app = results[0]
-    reviews: list[dict[str, Any]] = []
-    for page in range(1, pages + 1):
-        url = f"https://itunes.apple.com/us/rss/customerreviews/page={page}/id={app['trackId']}/sortBy=mostRecent/json"
-        batch = parse_rss_reviews(fetch_json(url))
-        if not batch:
-            break
-        reviews.extend(batch)
+    reviews = app_store_reviews(app["trackId"], pages)
     return {
         "found": True,
         "name": app.get("trackName"),

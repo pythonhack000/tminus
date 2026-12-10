@@ -28,6 +28,8 @@ Applications (jobs, internships, schools, grants; not hackathons):
 Ideas (the idea atlas on the board, #/ideas):
   tminus-report.py idea "<name>" ["<pitch>"] ["<niche>"]   drop a product idea in as a spark
   tminus-report.py starters                               the atlas starter titles, one per line
+  tminus-report.py starter-add <starters.json>             add starters: [{title, pitch, niche, gap, first_step,
+                                                              level simple|medium|hard, source_url}]
   tminus-report.py notify "<text>"                        send him a Telegram message
   tminus-report.py demand "<idea title part>" <asked> <yes> ["120,150,200"]
                                                               owners asked, owners who said yes, and what
@@ -62,6 +64,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 URL = "https://zrfysbconahvqxlonauo.supabase.co/functions/v1/progress"
 NOTIFY_URL = "https://zrfysbconahvqxlonauo.supabase.co/functions/v1/notify"
 MAX_NOTIFY = 3500
+STARTERS_PER_CALL = 2
 MAX_EVIDENCE = 300
 MAX_IDEA_TITLE = 120
 MAX_IDEA_PITCH = 2000
@@ -235,6 +238,16 @@ def main(argv):
         return
     if argv[:1] == ["starters"]:
         print("\n".join(call({"action": "ideas_atlas"}).get("starters") or []))
+        return
+    if argv[:1] == ["starter-add"] and len(argv) >= 2:
+        with open(argv[1]) as f:
+            items = json.load(f)
+        for start in range(0, len(items), STARTERS_PER_CALL):
+            done = call({"action": "idea_starter", "items": items[start:start + STARTERS_PER_CALL]})
+            for title in done["added"]:
+                print(f"added: {title}")
+            for title in done["duplicates"]:
+                print(f"already there: {title}")
         return
     if argv[:1] == ["notify"] and len(argv) >= 2:
         call({"text": argv[1][:MAX_NOTIFY]}, NOTIFY_URL)

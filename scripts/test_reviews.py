@@ -77,6 +77,15 @@ class ReviewsTest(unittest.TestCase):
         self.assertEqual(reviews.complaints_by_source(sources), {"a": ["x"], "b": ["y"]})
         self.assertEqual(sources["a"], {"rating": 4})
 
+    def test_skips_one_empty_page_in_the_middle(self):
+        pages = {1: [], 2: [{"stars": 1}], 3: [{"stars": 5}]}
+        self.assertEqual(len(reviews.collect_pages(lambda n: pages.get(n, []), 5)), 2)
+
+    def test_stops_after_three_empty_pages(self):
+        calls = []
+        reviews.collect_pages(lambda n: calls.append(n) or [], 10)
+        self.assertEqual(calls, [1, 2, 3])
+
 
 if __name__ == "__main__":
     unittest.main()

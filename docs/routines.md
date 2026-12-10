@@ -78,7 +78,8 @@ than a weak one. Never repeat a title or a close variant of one in titles. POST 
 Part F, search the whole web for ideas the feeds miss. Use WebSearch and WebFetch on public pages only, no logins and
 no paywalls: vc.ru and Habr (small products that make money, founders' revenue stories), Indie Hackers and Reddit
 (r/SideProject, r/smallbusiness, r/startups: what people pay for and what owners complain about), TrustMRR
-(https://trustmrr.com: small startups with verified monthly revenue, proof that people pay), Product Hunt and
+(startups with verified revenue, proof that people pay: read only its public endpoints
+https://trustmrr.com/api/ai/discovery and https://trustmrr.com/api/ai, never scrape the site), Product Hunt and
 Y Combinator launches of the last month, the top charts of App Store and Google Play in Russia, Kazakhstan and
 Uzbekistan, Telegram Apps Center and the biggest Telegram Mini Apps, and products that work in Turkey, Indonesia,
 Brazil or India and that the CIS does not have yet. Pick at most 3 that would work in Dushanbe as a Telegram Mini App
@@ -117,9 +118,12 @@ that needs a team or a year.
    capabilities that open a door (on-device models, cheap speech, open datasets), and trades still run on paper,
    spreadsheets or WhatsApp.
    Two more places every run:
-   - TrustMRR (https://trustmrr.com, open to curl): small startups with verified monthly revenue, many for sale.
-     Revenue proves people pay. Look for a product that earns with a weak build, a niche where several small
-     products all earn, or one that charges a lot for little; the starter is the better or cheaper version.
+   - TrustMRR: startups with revenue verified from their payment provider. Use only its public AI endpoints, never
+     scrape the site: `curl -s https://trustmrr.com/api/ai/discovery` (recently added and fastest growing) and
+     `curl -s https://trustmrr.com/api/ai` (recently listed and best deals), and for detail
+     `https://trustmrr.com/startup/<slug>.md`. Revenue proves people pay. Skip anything unethical (exam cheating,
+     people search, face swap, scraping, link spam). Pick one that earns well in a market the owner could serve
+     better, run the review collector on its biggest incumbent, and make the starter the better version.
    - Reviews of the market leaders. For every incumbent you judge in step 3, run the review collector:
      `curl -s https://raw.githubusercontent.com/pythonhack000/tminus/main/scripts/reviews.py -o /tmp/reviews.py`
      once, then `python3 /tmp/reviews.py "<product>" --domain <company site>` (add `--play <package id>` when it
@@ -135,8 +139,9 @@ that needs a team or a year.
    abandoned, US or English only, or a workaround people stitch together by hand. It fails only when a cheap product
    exists that these people use and like. Name the incumbents and their flaw in `gap`, with the review score when you
    have one ("App Store 4.8 but 33% of the last 100 reviews are 1-2 stars: pricing, lost time entries"). When the idea fixes what reviews hate,
-   `first_step` names the top complaints to fix first.
-4. Keep the best 2 that passed, the ones that would make him say "why does this not exist" or "why is the only option
+   `first_step` names the top complaints to fix first. For a TrustMRR starter, the pitch names its 30-day revenue,
+   and `first_step` starts with "Improvement: " and says what the better version changes, then the first build.
+4. Keep the best 2 that passed (one of them from TrustMRR when a TrustMRR candidate passed), the ones that would make him say "why does this not exist" or "why is the only option
    this bad". Ten honest searches usually turn up at least one; send none only when every candidate is solved well.
 5. POST /progress {"action": "idea_starter", "items": [{"title": "...", "pitch": "two sentences: what it does and
    for whom", "niche": "...", "gap": "why nobody has built it, or why what exists fails", "first_step": "the first
