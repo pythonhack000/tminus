@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useT } from '../i18n';
-import { DEMAND_YES, IDEA_STATUSES, demandGate, improvement, safeHref, type Idea, type IdeaDraft, type IdeaStatus } from '../lib/ideaModel';
+import { useLang, useT } from '../i18n';
+import { DEMAND_YES, IDEA_STATUSES, demandGate, ideaLevel, ideaText, improvement, safeHref, type Idea, type IdeaDraft, type IdeaStatus } from '../lib/ideaModel';
 import { Demand } from './Demand';
 import { IdeaForm } from './IdeaForm';
 
@@ -12,24 +12,32 @@ export const STATUS_KEY = {
   shelved: 'ideaShelved',
 } as const satisfies Record<(typeof IDEA_STATUSES)[number], string>;
 
-type IdeaBodyProps = { idea: Idea; kicker?: string; edgeLabel?: 'labelEdge' | 'labelGap'; titleLevel?: 'h3' | 'h4' };
+type IdeaBodyProps = { idea: Idea; withSize?: boolean; edgeLabel?: 'labelEdge' | 'labelGap'; titleLevel?: 'h3' | 'h4' };
 
-function IdeaBody({ idea, kicker = idea.niche ?? '', edgeLabel = 'labelEdge', titleLevel: Title = 'h3' }: IdeaBodyProps) {
+const SIZE_KEY = { Simple: 'sizeSimple', Medium: 'sizeMedium', Hard: 'sizeHard' } as const;
+
+function IdeaBody({ idea, withSize = false, edgeLabel = 'labelEdge', titleLevel: Title = 'h3' }: IdeaBodyProps) {
   const t = useT();
-  const fix = improvement(idea.next_step);
+  const text = ideaText(idea, useLang());
+  const level = ideaLevel(idea.signal);
+  // A starter's size line is generated from its level, so it is translated here rather than stored.
+  const size = withSize ? (level ? t[SIZE_KEY[level]] : text.signal) : null;
+  const kicker = [text.niche, size].filter(Boolean).join(' · ');
+  const isFix = improvement(idea.next_step) !== null;
+  const step = text.next_step && (improvement(text.next_step) ?? text.next_step);
   return (
     <div className="idea__body">
       {kicker && <p className="idea__niche">{kicker}</p>}
-      <Title className="idea__title">{idea.title}</Title>
-      {idea.pitch && <p className="idea__pitch">{idea.pitch}</p>}
-      {idea.edge && <p className="idea__edge"><span>{t[edgeLabel]}</span>{idea.edge}</p>}
-      {idea.adaptation && <p className="idea__edge idea__adapt"><span>{t.labelHere}</span>{idea.adaptation}</p>}
-      {fix
-        ? <p className="idea__next idea__fix"><span>{t.labelFix}</span>{fix}</p>
-        : idea.next_step && <p className="idea__next"><span>{t.labelNext}</span>{idea.next_step}</p>}
+      <Title className="idea__title">{text.title}</Title>
+      {text.pitch && <p className="idea__pitch">{text.pitch}</p>}
+      {text.edge && <p className="idea__edge"><span>{t[edgeLabel]}</span>{text.edge}</p>}
+      {text.adaptation && <p className="idea__edge idea__adapt"><span>{t.labelHere}</span>{text.adaptation}</p>}
+      {step && (isFix
+        ? <p className="idea__next idea__fix"><span>{t.labelFix}</span>{step}</p>
+        : <p className="idea__next"><span>{t.labelNext}</span>{step}</p>)}
       {safeHref(idea.source_url) && (
         <p className="found__links">
-          <a href={safeHref(idea.source_url)} target="_blank" rel="noreferrer noopener">{t.foundOn(idea.source_name ?? t.theWeb)}</a>
+          <a href={safeHref(idea.source_url)} target="_blank" rel="noreferrer noopener">{t.foundOn(!idea.source_name || idea.source_name === 'web' ? t.theWeb : idea.source_name)}</a>
         </p>
       )}
     </div>
@@ -111,7 +119,7 @@ export function StarterRow({ idea, taken, onTake }: StarterRowProps) {
   return (
     <li className="idea idea--starter">
       {/* A starter's edge is the gap: why nobody has built it yet. The signal says how big it is. */}
-      <IdeaBody idea={idea} kicker={[idea.niche, idea.signal].filter(Boolean).join(' · ')} edgeLabel="labelGap" titleLevel="h4" />
+      <IdeaBody idea={idea} withSize edgeLabel="labelGap" titleLevel="h4" />
       <div className="idea__side">
         <button
           type="button"

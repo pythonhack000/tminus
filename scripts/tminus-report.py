@@ -38,6 +38,10 @@ Ideas (the idea atlas on the board, #/ideas):
                                                               (needs 3 yes; launch defaults to 4 weeks out)
   tminus-report.py ideas-pending [n]                       the scout's finds nobody adapted yet (JSON)
   tminus-report.py idea-review <reviews.json>              post adaptations, see below
+  tminus-report.py ideas-ru-pending [n]                    atlas cards still without Russian text (JSON)
+  tminus-report.py idea-ru <ru.json>                       post Russian text: [{"id": "...", "ru": {"title": "...",
+                                                              "pitch", "niche", "edge", "next_step", "signal",
+                                                              "adaptation", "fit"}}]; keys left out stay English
 
 reviews.json is a list, one entry per find from ideas-pending:
   [{"id": "...", "adaptation": "how to build it for Dushanbe as a Telegram Mini App", "score": 80,
@@ -65,6 +69,7 @@ URL = "https://zrfysbconahvqxlonauo.supabase.co/functions/v1/progress"
 NOTIFY_URL = "https://zrfysbconahvqxlonauo.supabase.co/functions/v1/notify"
 MAX_NOTIFY = 3500
 STARTERS_PER_CALL = 2
+RU_PER_CALL = 20
 MAX_EVIDENCE = 300
 MAX_IDEA_TITLE = 120
 MAX_IDEA_PITCH = 2000
@@ -297,6 +302,19 @@ def main(argv):
         for review in reviews:
             done = call({"action": "idea_review", **review})
             print(f"{'dismissed' if done['dismissed'] else 'adapted'}: {done['reviewed']}")
+        return
+    if argv[:1] == ["ideas-ru-pending"]:
+        limit = int(argv[1]) if len(argv) > 1 else 20
+        print(json.dumps(call({"action": "ideas_ru_pending", "limit": limit})["ideas"], ensure_ascii=False, indent=1))
+        return
+    if argv[:1] == ["idea-ru"] and len(argv) >= 2:
+        with open(argv[1]) as f:
+            items = json.load(f)
+        if not isinstance(items, list):
+            sys.exit("ru.json must be a list")
+        for start in range(0, len(items), RU_PER_CALL):
+            done = call({"action": "idea_ru", "items": items[start:start + RU_PER_CALL]})
+            print(f"translated {len(done['saved'])}" + (f", not found: {', '.join(done['missing'])}" if done["missing"] else ""))
         return
     if argv[:1] == ["funnel"]:
         funnel()

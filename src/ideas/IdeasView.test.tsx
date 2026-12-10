@@ -90,7 +90,7 @@ describe('IdeasView', () => {
     render(<IdeasView ideas={[starter]} {...handlers} />);
     const starters = screen.getByRole('region', { name: /Startups/ });
     expect(within(starters).getByText('travel · Medium: one person, 2 to 3 months')).toBeInTheDocument();
-    expect(within(starters).getByText('Gap')).toBeInTheDocument();
+    expect(within(starters).getByText('Complaints')).toBeInTheDocument();
   });
 
   it('takes a starter once, by its id', async () => {
@@ -324,7 +324,7 @@ describe('startup shelves', () => {
 
   it('labels the proposed improvement as the fix', () => {
     renderShelf();
-    expect(screen.getByText('Fix')).toBeInTheDocument();
+    expect(screen.getByText('Do better')).toBeInTheDocument();
     expect(screen.getByText('flat price, no commission')).toBeInTheDocument();
     expect(screen.queryByText(/Improvement:/)).not.toBeInTheDocument();
   });

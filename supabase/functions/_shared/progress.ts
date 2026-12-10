@@ -9,6 +9,20 @@ const STARTER_LEVEL_LABEL: Record<StarterLevel, string> = {
   hard: 'Hard: a team or a year',
 };
 
+/** The Russian copy of an idea's text; a key left out shows the English one. */
+// Russian runs about a third longer than English, so the limits are looser than the English fields'.
+export const ideaRu = z.object({
+  title: z.string().trim().min(1).max(200),
+  pitch: z.string().trim().max(3000),
+  niche: z.string().trim().max(160),
+  edge: z.string().trim().max(1500),
+  next_step: z.string().trim().max(1000),
+  signal: z.string().trim().max(200),
+  adaptation: z.string().trim().max(2000),
+  fit: z.string().trim().max(1000),
+}).partial().strict();
+export type IdeaRu = z.infer<typeof ideaRu>;
+
 const step = z.object({
   title: z.string().trim().min(1).max(200),
   done: z.boolean(),
@@ -100,6 +114,7 @@ export const progressBody = z.discriminatedUnion('action', [
     adaptation: z.string().trim().min(1).max(1200).optional(),
     donor_url: z.url({ protocol: /^https?$/ }).max(500).optional(),
     design_url: z.url({ protocol: /^https?$/ }).max(500).optional(),
+    ru: ideaRu.optional(),
   }).refine((r) => r.dismiss || r.adaptation, { message: 'send an adaptation or dismiss: true', path: ['adaptation'] }),
   // What Part E remixes from: the catalogue, donors the scout found, his niches, and titles already in the atlas.
   z.object({ action: z.literal('ideas_atlas') }),
@@ -118,6 +133,7 @@ export const progressBody = z.discriminatedUnion('action', [
       design_url: z.url({ protocol: /^https?$/ }).max(500).optional(),
       // Set when the idea came from a page on the web (Part F); a remix of the atlas has none.
       source_url: z.url({ protocol: /^https?$/ }).max(500).optional(),
+      ru: ideaRu.optional(),
     })).min(1).max(3),
   }),
   // Starters: the best ideas Claude notices anywhere in the world, simple or hard, that nobody has built
@@ -132,7 +148,15 @@ export const progressBody = z.discriminatedUnion('action', [
       first_step: z.string().trim().min(1).max(300),
       level: z.enum(STARTER_LEVELS),
       source_url: z.url({ protocol: /^https?$/ }).max(500).optional(),
+      ru: ideaRu.optional(),
     })).min(1).max(2),
+  }),
+  // Atlas cards still without Russian text: starters and his live ideas, dismissed ones left out.
+  z.object({ action: z.literal('ideas_ru_pending'), limit: z.number().int().min(1).max(50).default(20) }),
+  // Russian text for atlas cards, written by Claude.
+  z.object({
+    action: z.literal('idea_ru'),
+    items: z.array(z.object({ id: z.guid(), ru: ideaRu.refine((r) => Object.keys(r).length > 0, 'send at least one field') })).min(1).max(20),
   }),
 ]);
 

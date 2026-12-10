@@ -35,7 +35,20 @@ export type Idea = {
   /** Monthly price in somoni named by owners who said yes; at most one per yes. */
   yes_prices: number[];
   opportunity_id: string | null;
+  /** Russian copy of the text fields; a missing key shows the English one. */
+  ru?: IdeaRu;
 };
+
+export const IDEA_TEXT_FIELDS = ['title', 'pitch', 'niche', 'edge', 'next_step', 'signal', 'adaptation', 'fit'] as const;
+export type IdeaTextField = (typeof IDEA_TEXT_FIELDS)[number];
+export type IdeaRu = Partial<Record<IdeaTextField, string>>;
+export type IdeaText = { [K in IdeaTextField]: Idea[K] };
+
+/** The words a card shows in the chosen language; logic keeps reading the English fields. */
+export function ideaText(idea: Idea, lang: 'en' | 'ru'): IdeaText {
+  const ru = lang === 'ru' ? idea.ru ?? {} : {};
+  return Object.fromEntries(IDEA_TEXT_FIELDS.map((k) => [k, ru[k] || idea[k]])) as IdeaText;
+}
 
 /** Fields the owner writes; the rest is set by the database. */
 export type IdeaDraft = Pick<Idea, 'title' | 'pitch' | 'niche' | 'edge' | 'next_step' | 'owners_asked' | 'owners_yes' | 'yes_prices'>;

@@ -1,5 +1,5 @@
-import { useT } from '../i18n';
-import { safeHref, type Idea } from '../lib/ideaModel';
+import { useLang, useT } from '../i18n';
+import { ideaText, safeHref, type Idea } from '../lib/ideaModel';
 
 interface FoundRowProps {
   idea: Idea;
@@ -18,6 +18,7 @@ const sameLink = (a: string, b: string | null) => a.toLowerCase().replace(/\/+$/
 /** One find of the scout: the signal, Claude's adaptation for Dushanbe once reviewed, take or dismiss. */
 export function FoundRow({ idea, onTake, onDismiss }: FoundRowProps) {
   const t = useT();
+  const text = ideaText(idea, useLang());
   const links = LINKS.flatMap(({ key, label }) => {
     const href = safeHref(idea[key]);
     // The source is often the repo itself; one link is enough.
@@ -30,14 +31,14 @@ export function FoundRow({ idea, onTake, onDismiss }: FoundRowProps) {
       <div className="idea__body">
         <p className="idea__niche">
           <span className="found__score" aria-label={t.fitScore(idea.score ?? 0)}>{idea.score ?? 0}</span>
-          {[idea.niche, idea.signal].filter(Boolean).join(' · ')}
+          {[text.niche, text.signal].filter(Boolean).join(' · ')}
         </p>
-        <h3 className="idea__title">{idea.title}</h3>
-        {idea.pitch && <p className="idea__pitch">{idea.pitch}</p>}
-        {idea.adaptation
-          ? <p className="idea__edge idea__adapt"><span>{t.labelHere}</span>{idea.adaptation}</p>
+        <h3 className="idea__title">{text.title}</h3>
+        {text.pitch && <p className="idea__pitch">{text.pitch}</p>}
+        {text.adaptation
+          ? <p className="idea__edge idea__adapt"><span>{t.labelHere}</span>{text.adaptation}</p>
           : <p className="found__pending">{t.notAdapted}</p>}
-        {idea.fit && <p className="idea__edge"><span>{t.labelWhy}</span>{idea.fit}</p>}
+        {text.fit && <p className="idea__edge"><span>{t.labelWhy}</span>{text.fit}</p>}
         {links.length > 0 && (
           <p className="found__links">
             {links.map((l) => (

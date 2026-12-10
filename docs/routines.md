@@ -31,6 +31,12 @@ citizenships_excluded (ISO alpha-2), students_only, min_year, max_year (graduati
 age_min, age_max}. When the rules are prose, add verdict (yes|maybe|no) and a one-line reason for this owner. Never
 say yes unless the page confirms it. Skip anything closed. Skip anything he would have to pay for: a fee, tuition,
 a ticket or a deposit; do not post it at all.
+Conferences count only when fully funded: flights, visa and hotel paid by the organiser or by a travel grant he can
+get (ICANN Fellowship, RIPE Fellowship, ISOC Youth Ambassadors, IGF, IETF, Heidelberg Laureate Forum, PyCon and
+EuroPython financial aid, university and foundation conferences with travel grants). An event sold as "fully
+funded" that asks an application or registration fee, appears only on scholarship aggregators, or is run by a
+private "Inc." with no track record (One Future, Future Diplomats Forum, World Leaders Convention, Youth Action
+Summit) is a pay-to-apply scheme: never post it.
 
 Part B, finish the scanner's hackathons. The daily scanner adds online hackathons from Devpost and Devfolio with
 empty requirements. Search the web for this week's biggest online hackathons with prizes over $5,000, open each one's
@@ -54,7 +60,9 @@ customers himself. Every adaptation is the idea itself in five short lines:
 Context for every idea: Dushanbe and the CIS (cash, Alif and DC Wallet, Russian and Tajik, Telegram everywhere), a
 Telegram Mini App or Expo app, his stack (Next.js, Expo, Supabase), offline businesses that book or order by phone
 today, and consumer products people in the CIS would pay for. Prefer a local twist over a straight clone. No emoji in
-any text you send.
+any text you send. Every idea you send also carries "ru": the same text in plain Russian for the fields you send,
+{"title", "pitch", "niche", "signal", "adaptation", "fit"}; translate the meaning, not word by word, and keep product
+names, numbers and somoni. The owner reads the atlas in Russian.
 
 Part D, adapt the scout's finds. POST to /progress {"action": "ideas_pending", "limit": 15}: launches the daily
 ideas-scout pulled from Hacker News, GitHub and Product Hunt, pre-scored by keywords. Open each source link. For each one
@@ -86,6 +94,11 @@ Brazil or India and that the CIS does not have yet. Pick at most 3 that would wo
 or an Expo app and POST them with idea_remix like Part E, adding "source_url": the page you found it on, and
 "signal": what proves people want it (paying users, revenue, downloads, upvotes, the size of the complaint thread).
 Never repeat a title from titles. Send none rather than a weak one.
+
+Part G, translate what is left. POST /progress {"action": "ideas_ru_pending", "limit": 20}: atlas cards still without
+Russian text. For each, write plain Russian for every field it has (title, pitch, niche, edge, next_step, signal,
+adaptation, fit; drop an "Improvement: " prefix from next_step) and POST {"action": "idea_ru", "items": [{"id":
+"...", "ru": {...}}]}, up to 20 items a call, until the list is empty.
 
 Finish with one POST to /notify with {"text": "..."}: at most 8 short lines in Russian: how many items you added in
 each part, the 3 most interesting finds with deadlines, the best new idea from Parts E and F, one line each, and any API
@@ -161,7 +174,9 @@ that needs a team or a year.
    for whom", "niche": "...", "gap": "why nobody has built it, or why what exists fails", "first_step": "the first
    concrete thing to do, doable in a week", "level": "simple" | "medium" | "hard", "source_url": "the page that
    proves the pain"}]}. Limits: title 120, pitch 2000, niche 80, gap 600, first_step 300 characters. No emoji in any
-   text.
+   text. Each item also carries "ru": {"title", "pitch", "niche", "edge": the gap, "next_step": the first_step
+   without "Improvement: "} in plain Russian; translate the meaning, not word by word, and keep product names and
+   numbers. The owner reads the atlas in Russian.
 6. Finish with one POST to /notify {"text": "..."}: at most 4 short lines in Russian: how many searches you ran,
    how many starters you added and the two best in one line each, or why none passed, and any API error.
 

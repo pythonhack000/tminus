@@ -1,13 +1,18 @@
 import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { rankRadar } from '../_shared/bot.ts';
-import { applicationNote, closeNote, progressBody, progressNote, starterSignal } from '../_shared/progress.ts';
+import { applicationNote, closeNote, progressBody, progressNote, starterSignal, type IdeaRu } from '../_shared/progress.ts';
 import { sendTelegram } from '../_shared/telegram.ts';
 import { pickOpportunity } from '../_shared/pick.ts';
 import { stripEmoji, stripEmojiOrNull } from '../_shared/ideas/text.ts';
 import { normalizeUrl, titleKey } from '../_shared/ideas/scout.ts';
 
 const UNIQUE_VIOLATION = '23505';
+const IDEA_TEXT = 'id, origin, title, pitch, niche, edge, next_step, signal, adaptation, fit';
+
+/** Russian text with emoji stripped and empty values dropped, so they fall back to English. */
+const cleanRu = (ru: IdeaRu | undefined): Record<string, string> =>
+  Object.fromEntries(Object.entries(ru ?? {}).map(([k, v]) => [k, stripEmoji(v ?? '')]).filter(([, v]) => v));
 const ATLAS_DONORS = 40;
 const ATLAS_TITLES = 400;
 
@@ -100,6 +105,7 @@ Deno.serve(async (req) => {
         niche: stripEmojiOrNull(fields.niche) ?? undefined,
         fit: stripEmojiOrNull(fields.fit) ?? undefined,
         adaptation: stripEmojiOrNull(fields.adaptation) ?? undefined,
+        ru: cleanRu(fields.ru),
         reviewed_at: new Date().toISOString(),
       };
     const { data, error } = await db.from('ideas').update(patch).eq('id', id).eq('user_id', owner).eq('origin', 'auto')
@@ -135,7 +141,7 @@ Deno.serve(async (req) => {
         source_url: item.source_url ? normalizeUrl(item.source_url) : null, title, pitch: stripEmoji(item.pitch),
         niche: stripEmojiOrNull(item.niche), adaptation: stripEmojiOrNull(item.adaptation), fit: stripEmojiOrNull(item.fit ?? null),
         signal: stripEmojiOrNull(item.signal ?? null), score: item.score, donor_url: item.donor_url ?? null,
-        design_url: item.design_url ?? null, title_key: titleKey(title), reviewed_at: now, found_at: now,
+        design_url: item.design_url ?? null, title_key: titleKey(title), reviewed_at: now, found_at: now, ru: cleanRu(item.ru),
       });
       // The same name or source page as an idea already in the atlas, dismissed ones included: never twice.
       if (error?.code === UNIQUE_VIOLATION) duplicates.push(title);
@@ -162,11 +168,32 @@ Deno.serve(async (req) => {
         pitch: stripEmoji(item.pitch), niche: stripEmojiOrNull(item.niche), edge: stripEmojiOrNull(item.gap),
         next_step: stripEmojiOrNull(item.first_step), signal: starterSignal(item.level),
         source_name: item.source_url ? 'web' : null, source_url: item.source_url ? normalizeUrl(item.source_url) : null,
+        ru: cleanRu(item.ru),
       });
       if (error) return json(fail(`starter failed: ${error.message}`), 500);
       added.push(title);
     }
     return json(ok({ added, duplicates }));
+  }
+
+  if (parsed.data.action === 'ideas_ru_pending') {
+    const { data, error } = await db.from('ideas').select(IDEA_TEXT)
+      .or(`user_id.is.null,user_id.eq.${owner}`).neq('status', 'dismissed').eq('ru', '{}')
+      .order('updated_at', { ascending: false }).limit(parsed.data.limit);
+    if (error) return json(fail(`read failed: ${error.message}`), 500);
+    return json(ok({ ideas: data }));
+  }
+
+  if (parsed.data.action === 'idea_ru') {
+    const saved: string[] = [];
+    const missing: string[] = [];
+    for (const item of parsed.data.items) {
+      const { data, error } = await db.from('ideas').update({ ru: cleanRu(item.ru) })
+        .eq('id', item.id).or(`user_id.is.null,user_id.eq.${owner}`).select('title').maybeSingle();
+      if (error) return json(fail(`translation failed: ${error.message}`), 500);
+      if (data) saved.push(data.title); else missing.push(item.id);
+    }
+    return json(ok({ saved, missing }));
   }
 
   if (parsed.data.action === 'funnel') {

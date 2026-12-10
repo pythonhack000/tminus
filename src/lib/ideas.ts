@@ -4,7 +4,7 @@ import { supabase } from './supabase';
 
 const KEYS = { ideas: ['ideas'] as const };
 const IDEA_COLUMNS =
-  'id, user_id, title, pitch, niche, edge, next_step, status, from_starter, sort, updated_at, origin, source_name, source_url, signal, score, fit, adaptation, donor_url, design_url, reviewed_at, owners_asked, owners_yes, yes_prices, opportunity_id';
+  'id, user_id, title, pitch, niche, edge, next_step, status, from_starter, sort, updated_at, origin, source_name, source_url, signal, score, fit, adaptation, donor_url, design_url, reviewed_at, owners_asked, owners_yes, yes_prices, opportunity_id, ru';
 
 async function unwrap<T>(query: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
   const { data, error } = await query;
@@ -30,7 +30,8 @@ export function useSaveIdea() {
   return useMutation({
     mutationFn: async ({ id, draft }: { id?: string; draft: IdeaDraft }) => {
       const fields = cleanDraft(draft);
-      if (id) return unwrap(supabase.from('ideas').update(fields).eq('id', id));
+      // His own words replace the text, so an old translation would show stale words: drop it.
+      if (id) return unwrap(supabase.from('ideas').update({ ...fields, ru: {} }).eq('id', id));
       return unwrap(supabase.from('ideas').insert({ ...fields, user_id: await ownerId() }));
     },
     onSettled: () => qc.invalidateQueries({ queryKey: KEYS.ideas }),

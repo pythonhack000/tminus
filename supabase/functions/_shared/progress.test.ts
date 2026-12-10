@@ -159,3 +159,19 @@ describe('projects', () => {
     expect(progressBody.safeParse({ action: 'projects', track_id: id, projects: [{ name: 'x', url: 'javascript:alert(1)' }] }).success).toBe(false);
   });
 });
+
+describe('Russian atlas text', () => {
+  const id = '3d0ac189-b724-4d65-a4a0-014aeaff087b';
+
+  it('accepts a translation and refuses unknown or empty ones', () => {
+    expect(progressBody.safeParse({ action: 'idea_ru', items: [{ id, ru: { title: 'Запись в салон', pitch: 'Без комиссии' } }] }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'idea_ru', items: [{ id, ru: {} }] }).success).toBe(false);
+    expect(progressBody.safeParse({ action: 'idea_ru', items: [{ id, ru: { tittle: 'x' } }] }).success).toBe(false);
+  });
+
+  it('lets new starters carry their Russian text', () => {
+    const starter = { title: 'Booking', pitch: 'p', niche: 'n', gap: 'g', first_step: 's', level: 'simple', ru: { title: 'Запись' } };
+    expect(progressBody.safeParse({ action: 'idea_starter', items: [starter] }).success).toBe(true);
+    expect(progressBody.safeParse({ action: 'ideas_ru_pending' }).success).toBe(true);
+  });
+});

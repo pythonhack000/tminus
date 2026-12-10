@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MissionBoard } from '../board/MissionBoard';
 import { makeOpp } from '../test/fixtures';
+import { IdeasView } from '../ideas/IdeasView';
 import { Timeline } from '../timeline/Timeline';
 import { en } from './en';
 import { setLang } from './index';
@@ -41,5 +42,26 @@ describe('Russian interface', () => {
     expect(screen.getByRole('button', { name: 'RU' })).toHaveAttribute('aria-pressed', 'true');
     expect(window.localStorage.getItem('tminus.lang')).toBe('ru');
     expect(document.documentElement.lang).toBe('ru');
+  });
+});
+
+describe('Russian atlas cards', () => {
+  const handlers = { onCreate: () => {}, onSave: () => {}, onSetStatus: () => {}, onDelete: () => {}, onDemand: () => {}, onStart: () => {}, onTakeStarter: () => {} };
+  const starter = {
+    id: 'bag', user_id: null, title: 'Lost bag tracker', pitch: 'Find a bag', niche: 'booking', edge: 'Airlines answer by phone only.',
+    next_step: 'Improvement: a live status page', status: 'spark', from_starter: null, sort: 0, updated_at: '2026-12-01T00:00:00Z',
+    origin: 'starter', source_name: null, source_url: null, signal: 'Medium: one person, 2 to 3 months', score: null, fit: null,
+    adaptation: null, donor_url: null, design_url: null, reviewed_at: null, owners_asked: 0, owners_yes: 0, yes_prices: [],
+    opportunity_id: null, ru: { title: 'Поиск потерянного багажа', niche: 'запись', next_step: 'Страница со статусом в реальном времени' },
+  } as const;
+
+  it('shows the Russian text and keeps the shelf from the English niche', () => {
+    act(() => setLang('ru'));
+    render(<IdeasView ideas={[{ ...starter, yes_prices: [] }]} {...handlers} />);
+    expect(screen.getByRole('heading', { name: 'Поиск потерянного багажа' })).toBeInTheDocument();
+    expect(screen.getByText('запись · Средний: один человек, 2–3 месяца')).toBeInTheDocument();
+    expect(screen.getByText('Страница со статусом в реальном времени')).toBeInTheDocument();
+    expect(screen.getByText('Find a bag')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Запись и местный бизнес/ })).toBeInTheDocument();
   });
 });
