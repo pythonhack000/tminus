@@ -41,7 +41,7 @@ describe('MissionBoard', () => {
 
   it('puts closed launches in the collapsed past group', () => {
     renderBoard([opp('old', { apply_deadline: '2026-11-01T00:00:00Z' })]);
-    const past = screen.getByText('Past').closest('details')!;
+    const past = screen.getByText('Past', { exact: false, selector: 'summary' }).closest('details')!;
     expect(past).not.toHaveAttribute('open');
     expect(within(past).getByText('Launch old')).toBeInTheDocument();
     expect(within(past).getByText('CLOSED')).toBeInTheDocument();
@@ -71,12 +71,46 @@ describe('MissionBoard', () => {
   });
 
   it('lets an untouched pick be taken back, and only that', () => {
-    const onUnpick = vi.fn();
+    const onSetStatus = vi.fn();
     render(<MissionBoard items={[opp('p', { track_status: 'want', kind: 'internship' }), opp('w', { track_status: 'want' })]}
-      milestones={ms('t-w', 2, 1)} now={now} onToggleMilestone={() => {}} onUnpick={onUnpick} />);
+      milestones={ms('t-w', 2, 1)} now={now} onToggleMilestone={() => {}} onSetStatus={onSetStatus} />);
     const buttons = screen.getAllByRole('button', { name: 'Not for me' });
     expect(buttons).toHaveLength(1);
     fireEvent.click(buttons[0]);
-    expect(onUnpick).toHaveBeenCalledWith('p');
+    expect(onSetStatus).toHaveBeenCalledWith('p', 'skip');
+  });
+
+  it('moves a track with every step ticked to its own group, where it can be sent or closed', () => {
+    const onSetStatus = vi.fn();
+    render(<MissionBoard items={[opp('fin', { track_status: 'want' }), opp('open')]}
+      milestones={[...ms('t-fin', 3, 3), ...ms('t-open', 3, 1)]} now={now} onToggleMilestone={() => {}} onSetStatus={onSetStatus} />);
+    const done = screen.getByRole('region', { name: 'All steps done' });
+    expect(within(done).getByText('Launch fin')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Hackathons' })).queryByText('Launch fin')).not.toBeInTheDocument();
+    fireEvent.click(within(done).getByRole('button', { name: 'Mark sent' }));
+    expect(onSetStatus).toHaveBeenCalledWith('fin', 'submitted');
+    fireEvent.click(within(done).getByRole('button', { name: 'Close' }));
+    expect(onSetStatus).toHaveBeenCalledWith('fin', 'done');
+  });
+
+  it('folds sent tracks into a collapsed waiting group and counts everything on top', () => {
+    renderBoard([opp('a'), opp('s1', { track_status: 'submitted', apply_deadline: null }), opp('s2', { track_status: 'submitted' })]);
+    const waiting = screen.getByText('Waiting for answers', { exact: false, selector: 'summary' }).closest('details')!;
+    expect(waiting).not.toHaveAttribute('open');
+    expect(within(waiting).getByText('Launch s1')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Hackathons' })).queryByText('Launch s2')).not.toBeInTheDocument();
+    expect(screen.getByText('to do').parentElement).toHaveTextContent('1 to do');
+    expect(screen.getByText('waiting').parentElement).toHaveTextContent('2 waiting');
+  });
+
+  it('orders applications by the nearest deadline before kind', () => {
+    renderBoard([opp('j', { kind: 'job', apply_deadline: '2027-02-01T00:00:00Z' }), opp('s', { kind: 'summer_school', apply_deadline: '2026-12-05T00:00:00Z' })]);
+    const titles = within(screen.getByRole('region', { name: 'Applications' })).getAllByRole('link').map((a) => a.textContent);
+    expect(titles).toEqual(['Launch s', 'Launch j']);
+  });
+
+  it('shows when the next step is due', () => {
+    renderBoard([opp('a')], [{ id: 's', track_id: 't-a', title: 'Record video', due_at: '2026-12-14T06:00:00Z', done_at: null, sort: 0 }]);
+    expect(screen.getByText(/Next: Record video/)).toHaveTextContent('Next: Record video, due 14 Dec');
   });
 });

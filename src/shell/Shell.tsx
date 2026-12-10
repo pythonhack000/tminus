@@ -67,7 +67,7 @@ function MissionScreen({ hash }: { hash: string }) {
       items={items}
       milestones={allMilestones}
       onToggleMilestone={onToggle}
-      onUnpick={(opportunityId) => setStatus.mutate({ opportunityId, status: 'skip' })}
+      onSetStatus={(opportunityId, status) => setStatus.mutate({ opportunityId, status })}
     />
   );
 }
