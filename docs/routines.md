@@ -126,8 +126,8 @@ that needs a team or a year.
      picks the wrong app). With TRUSTPILOT_API_KEY set it adds the TrustScore and latest reviews from Trustpilot's
      official API; when `trustpilot.skipped` says the key is missing, fall back to WebSearch for its score.
      It prints JSON: App Store and Google Play ratings, a blended `score`, `recent_low_share` (the share of 1 and
-     2 star reviews among the latest 100: a high share under a high rating means users turned on it lately),
-     Hacker News complaints, complaint `themes` counted, and `samples` to quote. Trustpilot's web pages block
+     2 star reviews among the latest ones: a high share under a high rating means users turned on it lately),
+     Reddit and Hacker News complaints, complaint `themes` counted, and `samples` to quote. Trustpilot's web pages block
      automated reads: outside its API take its score only from WebSearch (`site:trustpilot.com <product>`) and
      never try to get past its check. The most counted themes are the spec of the product to build.
 3. For each candidate, run one more WebSearch for what already exists, then judge the gap. It passes when nothing
