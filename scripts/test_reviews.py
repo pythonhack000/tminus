@@ -1,3 +1,4 @@
+import json
 import unittest
 
 import reviews
@@ -56,6 +57,25 @@ class ReviewsTest(unittest.TestCase):
         payload = {"reviews": [{"stars": 1, "title": "Scam", "text": "Charged after cancel"}]}
         self.assertEqual(reviews.parse_trustpilot_reviews(payload),
                          [{"stars": 1, "title": "Scam", "text": "Charged after cancel"}])
+
+    def test_reads_play_reviews_and_next_token(self):
+        inner = [[["id1", ["Ann"], 1, None, "Lost my jobs"], ["id2", ["Bob"], 5, None, "Great"]], [None, "TOKEN"]]
+        raw = ")]}'\n\n" + json.dumps([["wrb.fr", "UsvDTd", json.dumps(inner)]])
+        reviews_, token = reviews.parse_play_reviews(raw)
+        self.assertEqual([r["stars"] for r in reviews_], [1, 5])
+        self.assertEqual(token, "TOKEN")
+
+    def test_play_reviews_end_when_payload_is_empty(self):
+        raw = ")]}'\n\n" + json.dumps([["wrb.fr", "UsvDTd", None]])
+        self.assertEqual(reviews.parse_play_reviews(raw), ([], None))
+
+    def test_low_share_counts_one_and_two_stars(self):
+        self.assertEqual(reviews.low_share([{"stars": 1}, {"stars": 2}, {"stars": 5}, {"stars": 4}]), 0.5)
+
+    def test_pulls_complaints_out_of_each_source(self):
+        sources = {"a": {"low_texts": ["x"], "rating": 4}, "b": {"complaint_texts": ["y"]}}
+        self.assertEqual(reviews.complaints_by_source(sources), {"a": ["x"], "b": ["y"]})
+        self.assertEqual(sources["a"], {"rating": 4})
 
 
 if __name__ == "__main__":

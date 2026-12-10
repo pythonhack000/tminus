@@ -236,3 +236,12 @@ Everything except hackathons goes through one loop:
 - `tminus-report.py applied <track> "<site>" <cv>` ticks the send and schedules a follow-up in 7 days;
   `reply` records the answer; `/funnel` and `tminus-report.py funnel` show sent → answered → interview → offer
   by kind, site and CV. `/stats` stays the hackathon score.
+
+## Weekly review digest
+
+A local scheduled task on the owner's Mac (`tminus-weekly-reviews`, Saturday 11:00) takes the starters it has not
+analysed yet, names their incumbents, runs `scripts/reviews.py` on each and reads their Trustpilot pages in the
+owner's Chrome through Claude in Chrome. Chrome passes Trustpilot's connection check on its own; when a check asks
+for a click or a puzzle, the task skips Trustpilot for that product. The digest goes to Telegram through
+`tminus-report.py notify`. It needs the Mac awake with the Claude app open and Chrome connected.
+

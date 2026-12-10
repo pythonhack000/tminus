@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
 """Collect what users say about a product and score it, from open review sources.
 
-Usage: reviews.py "<product name>" [--play <android package id>] [--pages N]
+Usage: reviews.py "<product name>" [--domain <site>] [--play <package id>] [--reddit-subs a,b] [--pages N]
 
 Sources, all public and open to automated reads:
-  - App Store: rating, rating count and the latest reviews with stars (iTunes search + RSS feed).
-  - Google Play: rating and rating count from the app page.
+  - App Store: rating, rating count and up to 500 latest reviews with stars (iTunes search + RSS feed).
+  - Google Play: rating and rating count from the app page, and the latest reviews with stars from the
+    endpoint the Play web page itself loads them from.
   - Hacker News: comments that mention the product (Algolia API).
+  - Reddit: comments that mention the product, from the PullPush archive (lags the live site by weeks).
   - Trustpilot: TrustScore, review count and the latest reviews through the official Data Solutions API,
     only when TRUSTPILOT_API_KEY is set and --domain names the company's site. Its web pages block
     automated reads, so without a key use web search snippets for its score.
 
 Prints one JSON object: per-source ratings, a blended score out of 5, complaint themes counted
-over 1 and 2 star reviews and HN comments, and sample complaints to quote.
+over 1 and 2 star reviews and complaining comments, and sample complaints from each source to quote.
 """
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import os
 import re
@@ -27,9 +30,12 @@ import urllib.request
 from typing import Any
 
 USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 Chrome/131 Safari/537.36"
-TIMEOUT_SECONDS = 20
+TIMEOUT_SECONDS = 30
 LOW_STARS = 2
-MAX_SAMPLES = 8
+SAMPLES_PER_SOURCE = 3
+PLAY_PAGES = 5
+PLAY_PAGE_SIZE = 40
+REDDIT_HITS = 100
 SAMPLE_CHARS = 280
 HN_HITS = 50
 
@@ -70,6 +76,23 @@ def fetch(url: str, headers: dict[str, str] | None = None) -> str:
 
 def fetch_json(url: str, headers: dict[str, str] | None = None) -> Any:
     return json.loads(fetch(url, headers))
+
+
+def post_form(url: str, fields: dict[str, str]) -> str:
+    body = urllib.parse.urlencode(fields).encode()
+    request = urllib.request.Request(url, data=body, headers={
+        "User-Agent": USER_AGENT, "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"})
+    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS, context=TLS) as response:
+        return response.read().decode("utf-8", "replace")
+
+
+def low_share(reviews: list[dict[str, Any]]) -> float | None:
+    low = [r for r in reviews if r["stars"] <= LOW_STARS]
+    return round(len(low) / len(reviews), 2) if reviews else None
+
+
+def low_texts(reviews: list[dict[str, Any]]) -> list[str]:
+    return [f"{r['title']}. {r['text']}".lstrip(". ") for r in reviews if r["stars"] <= LOW_STARS]
 
 
 def clip(text: str) -> str:
@@ -117,7 +140,6 @@ def app_store(product: str, pages: int) -> dict[str, Any]:
         if not batch:
             break
         reviews.extend(batch)
-    low = [r for r in reviews if r["stars"] <= LOW_STARS]
     return {
         "found": True,
         "name": app.get("trackName"),
@@ -126,8 +148,8 @@ def app_store(product: str, pages: int) -> dict[str, Any]:
         "ratings": app.get("userRatingCount", 0),
         "price": app.get("formattedPrice"),
         "recent_reviews": len(reviews),
-        "recent_low_share": round(len(low) / len(reviews), 2) if reviews else None,
-        "low_texts": [f"{r['title']}. {r['text']}" for r in low],
+        "recent_low_share": low_share(reviews),
+        "low_texts": low_texts(reviews),
     }
 
 
@@ -150,21 +172,76 @@ def find_play_id(product: str) -> str | None:
     return match.group(1) if match else None
 
 
+PLAY_REVIEWS_URL = "https://play.google.com/_/PlayStoreUi/data/batchexecute?hl=en&gl=us"
+
+
+def parse_play_reviews(raw: str) -> tuple[list[dict[str, Any]], str | None]:
+    """Reads one page of the Play reviews response: ([{stars, title, text}], next page token)."""
+    outer = json.loads(raw.split("\n", 2)[2] if raw.startswith(")]}'") else raw)
+    payload = outer[0][2]
+    if not payload:
+        return [], None
+    inner = json.loads(payload)
+    items = inner[0] or []
+    reviews = [{"stars": int(item[2]), "title": "", "text": item[4] or ""}
+               for item in items if isinstance(item, list) and len(item) > 4 and item[2]]
+    token = inner[-1][1] if len(inner) > 1 and isinstance(inner[-1], list) and len(inner[-1]) > 1 else None
+    return reviews, token
+
+
+def play_reviews(package: str) -> list[dict[str, Any]]:
+    reviews: list[dict[str, Any]] = []
+    token = None
+    for _ in range(PLAY_PAGES):
+        page = json.dumps([None, None, [2, 2, [PLAY_PAGE_SIZE, None, token], None, []], [package, 7]])
+        batch, token = parse_play_reviews(post_form(PLAY_REVIEWS_URL, {
+            "f.req": json.dumps([[["UsvDTd", page, None, "generic"]]])}))
+        reviews.extend(batch)
+        if not token or not batch:
+            break
+    return reviews
+
+
 def google_play(product: str, package: str | None) -> dict[str, Any]:
     package = package or find_play_id(product)
     if not package:
         return {"found": False}
     url = f"https://play.google.com/store/apps/details?id={package}&hl=en&gl=us"
     parsed = parse_play_rating(fetch(url))
-    return {"found": bool(parsed), "id": package, "url": url, **parsed}
+    reviews = play_reviews(package)
+    return {"found": bool(parsed), "id": package, "url": url, **parsed, "recent_reviews": len(reviews),
+            "recent_low_share": low_share(reviews), "low_texts": low_texts(reviews)}
 
 
 def hacker_news(product: str) -> dict[str, Any]:
     query = urllib.parse.urlencode({"query": product, "tags": "comment", "hitsPerPage": HN_HITS})
     hits = fetch_json(f"https://hn.algolia.com/api/v1/search?{query}").get("hits", [])
-    texts = [re.sub(r"<[^>]+>", " ", hit.get("comment_text") or "") for hit in hits]
-    complaints = [t for t in texts if any(word in t.lower() for word in COMPLAINT_WORDS)]
+    texts = [html.unescape(re.sub(r"<[^>]+>", " ", hit.get("comment_text") or "")) for hit in hits]
+    complaints = [t for t in texts if is_complaint(t)]
     return {"mentions": len(texts), "complaints": len(complaints), "complaint_texts": complaints}
+
+
+def is_complaint(text: str) -> bool:
+    lowered = text.lower()
+    return any(word in lowered for word in COMPLAINT_WORDS)
+
+
+def reddit(product: str, subs: list[str]) -> dict[str, Any]:
+    base = {"q": f'"{product}"', "size": REDDIT_HITS, "sort": "desc"}
+    queries = [{**base, "subreddit": sub} for sub in subs] or [base]
+    comments, failed = [], []
+    for query in queries:
+        url = f"https://api.pullpush.io/reddit/search/comment/?{urllib.parse.urlencode(query)}"
+        try:
+            comments.extend(fetch_json(url).get("data", []))
+        except Exception as error:  # the archive is slow; keep the subreddits that answered
+            failed.append(f"{query.get('subreddit', 'all')}: {type(error).__name__}")
+    if failed and not comments:
+        raise RuntimeError("; ".join(failed))
+    texts = [c.get("body") or "" for c in comments if product.lower() in (c.get("body") or "").lower()]
+    complaints = [t for t in texts if is_complaint(t)]
+    return {"mentions": len(texts), "complaints": len(complaints), "complaint_texts": complaints,
+            "failed": failed, "note": "PullPush archive; lags the live site by weeks"}
 
 
 TRUSTPILOT_API = "https://datasolutions.trustpilot.com/v1"
@@ -206,9 +283,8 @@ def trustpilot(domain: str | None, api_key: str | None) -> dict[str, Any]:
     unit_id = units[0]["id"]
     details = parse_trustpilot_unit(fetch_json(f"{TRUSTPILOT_API}/business-units/{unit_id}", headers))
     latest = parse_trustpilot_reviews(fetch_json(f"{TRUSTPILOT_API}/business-units/{unit_id}/reviews/latest", headers))
-    low = [r for r in latest if r["stars"] <= LOW_STARS]
     return {"found": True, "domain": domain, "url": f"https://www.trustpilot.com/review/{domain}", **details,
-            "latest_reviews": len(latest), "low_texts": [f"{r['title']}. {r['text']}" for r in low]}
+            "latest_reviews": len(latest), "low_texts": low_texts(latest)}
 
 
 def blended_score(sources: list[dict[str, Any]]) -> float | None:
@@ -225,22 +301,29 @@ def safely(name: str, errors: dict[str, str], call, *args) -> dict[str, Any]:
         return {"found": False}
 
 
-def report(product: str, package: str | None, pages: int, domain: str | None = None) -> dict[str, Any]:
+def complaints_by_source(sources: dict[str, dict[str, Any]]) -> dict[str, list[str]]:
+    """Takes the complaint texts out of each source, so the printed report stays short."""
+    return {name: source.pop("low_texts", []) + source.pop("complaint_texts", []) for name, source in sources.items()}
+
+
+def report(product: str, package: str | None, pages: int, domain: str | None = None,
+           subs: list[str] | None = None) -> dict[str, Any]:
     errors: dict[str, str] = {}
-    apple = safely("app_store", errors, app_store, product, pages)
-    play = safely("google_play", errors, google_play, product, package)
-    hn = safely("hacker_news", errors, hacker_news, product)
-    tp = safely("trustpilot", errors, trustpilot, domain, os.environ.get("TRUSTPILOT_API_KEY"))
-    complaint_texts = tp.pop("low_texts", []) + apple.pop("low_texts", []) + hn.pop("complaint_texts", [])
+    sources = {
+        "trustpilot": safely("trustpilot", errors, trustpilot, domain, os.environ.get("TRUSTPILOT_API_KEY")),
+        "app_store": safely("app_store", errors, app_store, product, pages),
+        "google_play": safely("google_play", errors, google_play, product, package),
+        "hacker_news": safely("hacker_news", errors, hacker_news, product),
+        "reddit": safely("reddit", errors, reddit, product, subs or []),
+    }
+    complaints = complaints_by_source(sources)
+    every_complaint = [text for texts in complaints.values() for text in texts]
     return {
         "product": product,
-        "score": blended_score([apple, play, tp]),
-        "app_store": apple,
-        "google_play": play,
-        "hacker_news": hn,
-        "themes": themes_in(complaint_texts),
-        "samples": [clip(t) for t in complaint_texts[:MAX_SAMPLES]],
-        "trustpilot": tp,
+        "score": blended_score([sources["app_store"], sources["google_play"], sources["trustpilot"]]),
+        **sources,
+        "themes": themes_in(every_complaint),
+        "samples": {name: [clip(t) for t in texts[:SAMPLES_PER_SOURCE]] for name, texts in complaints.items() if texts},
         "errors": errors,
     }
 
@@ -250,9 +333,12 @@ def main(argv: list[str]) -> int:
     parser.add_argument("product")
     parser.add_argument("--domain", help="the company's site, e.g. getjobber.com, for Trustpilot")
     parser.add_argument("--play", help="Google Play package id, when search picks the wrong app")
-    parser.add_argument("--pages", type=int, default=2, help="App Store review pages, 50 reviews each (max 10)")
+    parser.add_argument("--reddit-subs", default="", help="comma list of subreddits, when the name is a common word")
+    parser.add_argument("--pages", type=int, default=10, help="App Store review pages, 50 reviews each (max 10)")
     args = parser.parse_args(argv)
-    print(json.dumps(report(args.product, args.play, max(1, min(args.pages, 10)), args.domain), ensure_ascii=False, indent=1))
+    subs = [sub.strip() for sub in args.reddit_subs.split(",") if sub.strip()]
+    result = report(args.product, args.play, max(1, min(args.pages, 10)), args.domain, subs)
+    print(json.dumps(result, ensure_ascii=False, indent=1))
     return 0
 
 

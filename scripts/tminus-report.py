@@ -27,6 +27,8 @@ Applications (jobs, internships, schools, grants; not hackathons):
 
 Ideas (the idea atlas on the board, #/ideas):
   tminus-report.py idea "<name>" ["<pitch>"] ["<niche>"]   drop a product idea in as a spark
+  tminus-report.py starters                               the atlas starter titles, one per line
+  tminus-report.py notify "<text>"                        send him a Telegram message
   tminus-report.py demand "<idea title part>" <asked> <yes> ["120,150,200"]
                                                               owners asked, owners who said yes, and what
                                                               each yes would pay per month in somoni
@@ -58,6 +60,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 URL = "https://zrfysbconahvqxlonauo.supabase.co/functions/v1/progress"
+NOTIFY_URL = "https://zrfysbconahvqxlonauo.supabase.co/functions/v1/notify"
+MAX_NOTIFY = 3500
 MAX_EVIDENCE = 300
 MAX_IDEA_TITLE = 120
 MAX_IDEA_PITCH = 2000
@@ -67,12 +71,12 @@ DUSHANBE_OFFSET = "+05:00"
 RESPONSES = ("replied", "interview", "offer", "rejected", "silence")
 
 
-def call(body):
+def call(body, url=URL):
     # curl, not urllib: python.org builds on macOS often ship without CA certificates.
     with open(os.path.join(ROOT, "supabase", ".ingest-key")) as f:
         key = f.read().strip()
     res = subprocess.run(
-        ["curl", "-sS", "--max-time", CURL_TIMEOUT_S, "-X", "POST", URL, "-H", "content-type: application/json",
+        ["curl", "-sS", "--max-time", CURL_TIMEOUT_S, "-X", "POST", url, "-H", "content-type: application/json",
          "-H", f"x-ingest-key: {key}", "--data-binary", "@-"],
         input=json.dumps(body), capture_output=True, text=True, timeout=60,
     )
@@ -228,6 +232,13 @@ def main(argv):
         return
     if argv[:1] == ["batch"]:
         batch()
+        return
+    if argv[:1] == ["starters"]:
+        print("\n".join(call({"action": "ideas_atlas"}).get("starters") or []))
+        return
+    if argv[:1] == ["notify"] and len(argv) >= 2:
+        call({"text": argv[1][:MAX_NOTIFY]}, NOTIFY_URL)
+        print("sent")
         return
     if argv[:1] == ["idea"] and len(argv) >= 2:
         body = {"action": "idea", "title": argv[1][:MAX_IDEA_TITLE]}
