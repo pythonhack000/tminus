@@ -117,3 +117,37 @@ export function cleanDraft(draft: IdeaDraft): IdeaDraft {
     yes_prices: (draft.yes_prices ?? []).filter(isPrice).slice(0, yes),
   };
 }
+
+/** Shelves the atlas groups starters on, read from the free-text niche; first match wins, so the order matters. */
+export const IDEA_CATEGORIES = ['Booking & local', 'Compliance', 'Creators & marketing', 'Health & fitness', 'Learning', 'Events', 'Other'] as const;
+export type IdeaCategory = (typeof IDEA_CATEGORIES)[number];
+
+const CATEGORY_RULES: readonly [IdeaCategory, RegExp][] = [
+  ['Compliance', /complian|\bepr\b|\bact\b|\beaa\b|regulat|\bhr\b|legal|gdpr|\btax/],
+  ['Learning', /learn|language|tutor|school|course|educat/],
+  ['Health & fitness', /fitness|sport|sleep|wellness|health|dent|clinic|medic/],
+  ['Events', /wedding|event|ceremon|party/],
+  ['Creators & marketing', /creator|marketing|video|content|\bseo\b|brand|social/],
+  ['Booking & local', /book|salon|beauty|wash|garage|stadium|pitch|rental|bakery|platform|service|repair/],
+];
+
+export function ideaCategory(idea: Pick<Idea, 'niche' | 'title'>): IdeaCategory {
+  const text = `${idea.niche ?? ''} ${idea.title}`.toLowerCase();
+  return CATEGORY_RULES.find(([, rule]) => rule.test(text))?.[0] ?? 'Other';
+}
+
+export const IDEA_LEVELS = ['Simple', 'Medium', 'Hard'] as const;
+export type IdeaLevel = (typeof IDEA_LEVELS)[number];
+
+/** 'Medium: one person, 2 to 3 months' reads as Medium; a signal without a level reads as null. */
+export function ideaLevel(signal: string | null): IdeaLevel | null {
+  const head = (signal ?? '').split(':')[0].trim().toLowerCase();
+  return IDEA_LEVELS.find((l) => l.toLowerCase() === head) ?? null;
+}
+
+const IMPROVEMENT = /^improvement:\s*/i;
+
+/** The fix a starter proposes over the incumbents' complaints, or null when its next step is an ordinary step. */
+export function improvement(nextStep: string | null): string | null {
+  return nextStep && IMPROVEMENT.test(nextStep) ? nextStep.replace(IMPROVEMENT, '') : null;
+}

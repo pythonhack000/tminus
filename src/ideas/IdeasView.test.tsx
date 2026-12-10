@@ -1,7 +1,7 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { cleanDraft, parsePrices, priceLine, priceSummary, type Idea } from '../lib/ideaModel';
+import { cleanDraft, ideaCategory, ideaLevel, improvement, parsePrices, priceLine, priceSummary, type Idea } from '../lib/ideaModel';
 import { IdeasView } from './IdeasView';
 
 const idea = (id: string, over: Partial<Idea> = {}): Idea => ({
@@ -18,19 +18,31 @@ const ideas = [
   idea('garage', { user_id: null, title: 'Garage by plate' }),
   idea('taken', { from_starter: 'garage', title: 'My garage' }),
 ];
-const setup = () => {
+const openTab = (name: 'Startups' | 'Scout' | 'Yours') => fireEvent.click(screen.getByRole('tab', { name: new RegExp(name) }));
+const setup = (tab: 'Startups' | 'Yours' = 'Yours') => {
   const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn(), onTakeStarter: vi.fn() };
   render(<IdeasView ideas={ideas} {...handlers} />);
+  openTab(tab);
   return { ...handlers, user: userEvent.setup() };
 };
 
 describe('IdeasView', () => {
+  it('opens on the startups tab, with a count on every tab', () => {
+    const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn(), onTakeStarter: vi.fn() };
+    render(<IdeasView ideas={ideas} {...handlers} />);
+    expect(screen.getByRole('tab', { name: /Startups/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: '2 Startups' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '3 Yours' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /Startups/ })).toBeInTheDocument();
+  });
+
   it('splits own ideas from read-only starters', () => {
     setup();
     const mine = screen.getByRole('region', { name: /Yours/ });
     expect(within(mine).getByRole('heading', { name: 'Idea wash' })).toBeInTheDocument();
     expect(within(mine).queryByText('One booking core')).not.toBeInTheDocument();
-    const starters = screen.getByRole('region', { name: 'Starters' });
+    openTab('Startups');
+    const starters = screen.getByRole('region', { name: /Startups/ });
     expect(within(starters).queryByRole('radiogroup')).not.toBeInTheDocument();
     expect(within(starters).queryByRole('button', { name: /Edit/ })).not.toBeInTheDocument();
   });
@@ -76,13 +88,13 @@ describe('IdeasView', () => {
     const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn(), onTakeStarter: vi.fn() };
     const starter = idea('bag', { user_id: null, title: 'Lost bag tracker', niche: 'travel', signal: 'Medium: one person, 2 to 3 months', edge: 'Airlines answer by phone only.' });
     render(<IdeasView ideas={[starter]} {...handlers} />);
-    const starters = screen.getByRole('region', { name: 'Starters' });
+    const starters = screen.getByRole('region', { name: /Startups/ });
     expect(within(starters).getByText('travel · Medium: one person, 2 to 3 months')).toBeInTheDocument();
     expect(within(starters).getByText('Gap')).toBeInTheDocument();
   });
 
   it('takes a starter once, by its id', async () => {
-    const { user, onTakeStarter, onCreate } = setup();
+    const { user, onTakeStarter, onCreate } = setup('Startups');
     await user.click(screen.getByRole('button', { name: 'Take One booking core' }));
     expect(onTakeStarter).toHaveBeenCalledWith('core');
     expect(onCreate).not.toHaveBeenCalled();
@@ -116,11 +128,14 @@ describe('found by the scout', () => {
   const renderFound = () => {
     const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn(), onTakeStarter: vi.fn() };
     render(<IdeasView ideas={[idea('mine'), ...finds]} {...handlers} />);
+    openTab('Scout');
     return { ...handlers, user: userEvent.setup() };
   };
 
   it('keeps finds out of his own list and hides dismissed ones', () => {
     renderFound();
+    expect(screen.queryByText('Find gone')).not.toBeInTheDocument();
+    openTab('Yours');
     const mine = screen.getByRole('region', { name: /Yours/ });
     expect(within(mine).queryByText('Find plain')).not.toBeInTheDocument();
     expect(screen.queryByText('Find gone')).not.toBeInTheDocument();
@@ -161,6 +176,7 @@ describe('demand check', () => {
   const renderOne = (over: Partial<Idea>) => {
     const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn(), onTakeStarter: vi.fn() };
     render(<IdeasView ideas={[idea('wash', over)]} {...handlers} />);
+    openTab('Yours');
     return { ...handlers, user: userEvent.setup() };
   };
 
@@ -259,10 +275,69 @@ describe('no emoji in the atlas', () => {
     const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn(), onTakeStarter: vi.fn() };
     const all = [idea('a'), idea('b', { status: 'new', origin: 'auto', source_url: 'https://x.dev', score: 60 }), idea('c', { user_id: null })];
     const { container, unmount } = render(<IdeasView ideas={all} {...handlers} />);
-    expect(container.textContent).not.toMatch(PICTO);
+    for (const tab of ['Startups', 'Scout', 'Yours'] as const) {
+      openTab(tab);
+      expect(container.textContent).not.toMatch(PICTO);
+    }
     unmount();
     const empty = render(<IdeasView ideas={[]} {...handlers} />);
     expect(empty.container.textContent).not.toMatch(PICTO);
+  });
+});
+
+describe('startup shelves', () => {
+  const s = (id: string, niche: string, signal: string, over: Partial<Idea> = {}) =>
+    idea(id, { user_id: null, title: `Startup ${id}`, niche, signal, ...over });
+  const shelf = [
+    s('salon', 'Beauty and service booking', 'Medium: one person, 2 to 3 months', { next_step: 'Improvement: flat price, no commission' }),
+    s('epr', 'EU packaging compliance (PPWR / EPR)', 'Medium: one person, 2 to 3 months'),
+    s('sleep', 'Sleep and wellness', 'Simple: one person, 2 to 4 weeks'),
+    s('box', 'Combat sports fitness', 'Hard: a team, 6 months'),
+  ];
+  const renderShelf = () => {
+    const handlers = { onCreate: vi.fn(), onSave: vi.fn(), onSetStatus: vi.fn(), onDelete: vi.fn(), onDemand: vi.fn(), onStart: vi.fn(), onTakeStarter: vi.fn() };
+    render(<IdeasView ideas={shelf} {...handlers} />);
+    return userEvent.setup();
+  };
+  const shelfNames = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+
+  it('groups startups under their category', () => {
+    renderShelf();
+    expect(shelfNames()).toEqual(['Booking & local 1', 'Compliance 1', 'Health & fitness 2']);
+  });
+
+  it('narrows to one category, and back to all on a second click', async () => {
+    const user = renderShelf();
+    await user.click(screen.getByRole('button', { name: 'Health & fitness 2' }));
+    expect(shelfNames()).toEqual(['Health & fitness 2']);
+    expect(screen.queryByRole('heading', { name: 'Startup salon' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Health & fitness 2' }));
+    expect(shelfNames()).toHaveLength(3);
+  });
+
+  it('narrows by difficulty and recounts the categories', async () => {
+    const user = renderShelf();
+    await user.click(screen.getByRole('button', { name: 'Simple' }));
+    expect(shelfNames()).toEqual(['Health & fitness 1']);
+    expect(screen.getByRole('button', { name: 'All 1' })).toBeInTheDocument();
+  });
+
+  it('labels the proposed improvement as the fix', () => {
+    renderShelf();
+    expect(screen.getByText('Fix')).toBeInTheDocument();
+    expect(screen.getByText('flat price, no commission')).toBeInTheDocument();
+    expect(screen.queryByText(/Improvement:/)).not.toBeInTheDocument();
+  });
+
+  it('reads category, level and improvement from the stored text', () => {
+    expect(ideaCategory({ niche: 'dentist', title: 'Recall bot' })).toBe('Health & fitness');
+    expect(ideaCategory({ niche: 'wedding hall', title: 'Date book' })).toBe('Events');
+    expect(ideaCategory({ niche: 'HR compliance for EU SMEs', title: 'Pay bands' })).toBe('Compliance');
+    expect(ideaCategory({ niche: null, title: 'Something new' })).toBe('Other');
+    expect(ideaLevel('Medium: one person')).toBe('Medium');
+    expect(ideaLevel('Remix: x, 85 stars')).toBeNull();
+    expect(improvement('Improvement: no credits')).toBe('no credits');
+    expect(improvement('Call two owners')).toBeNull();
   });
 });
 

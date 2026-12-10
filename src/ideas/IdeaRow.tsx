@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { IDEA_STATUSES, demandGate, safeHref, type Idea, type IdeaDraft, type IdeaStatus } from '../lib/ideaModel';
+import { IDEA_STATUSES, demandGate, improvement, safeHref, type Idea, type IdeaDraft, type IdeaStatus } from '../lib/ideaModel';
 import { Demand } from './Demand';
 import { IdeaForm } from './IdeaForm';
 
@@ -11,17 +11,20 @@ export const STATUS_LABEL: Record<(typeof IDEA_STATUSES)[number], string> = {
   shelved: 'Shelved',
 };
 
-type IdeaBodyProps = { idea: Idea; kicker?: string; edgeLabel?: string };
+type IdeaBodyProps = { idea: Idea; kicker?: string; edgeLabel?: string; titleLevel?: 'h3' | 'h4' };
 
-function IdeaBody({ idea, kicker = idea.niche ?? '', edgeLabel = 'Edge' }: IdeaBodyProps) {
+function IdeaBody({ idea, kicker = idea.niche ?? '', edgeLabel = 'Edge', titleLevel: Title = 'h3' }: IdeaBodyProps) {
+  const fix = improvement(idea.next_step);
   return (
     <div className="idea__body">
       {kicker && <p className="idea__niche">{kicker}</p>}
-      <h3 className="idea__title">{idea.title}</h3>
+      <Title className="idea__title">{idea.title}</Title>
       {idea.pitch && <p className="idea__pitch">{idea.pitch}</p>}
       {idea.edge && <p className="idea__edge"><span>{edgeLabel}</span>{idea.edge}</p>}
       {idea.adaptation && <p className="idea__edge idea__adapt"><span>Here</span>{idea.adaptation}</p>}
-      {idea.next_step && <p className="idea__next"><span>Next</span>{idea.next_step}</p>}
+      {fix
+        ? <p className="idea__next idea__fix"><span>Fix</span>{fix}</p>
+        : idea.next_step && <p className="idea__next"><span>Next</span>{idea.next_step}</p>}
       {safeHref(idea.source_url) && (
         <p className="found__links">
           <a href={safeHref(idea.source_url)} target="_blank" rel="noreferrer noopener">Found on {idea.source_name ?? 'the web'}</a>
@@ -104,7 +107,7 @@ export function StarterRow({ idea, taken, onTake }: StarterRowProps) {
   return (
     <li className="idea idea--starter">
       {/* A starter's edge is the gap: why nobody has built it yet. The signal says how big it is. */}
-      <IdeaBody idea={idea} kicker={[idea.niche, idea.signal].filter(Boolean).join(' · ')} edgeLabel="Gap" />
+      <IdeaBody idea={idea} kicker={[idea.niche, idea.signal].filter(Boolean).join(' · ')} edgeLabel="Gap" titleLevel="h4" />
       <div className="idea__side">
         <button
           type="button"
