@@ -120,16 +120,19 @@ that needs a team or a year.
    - TrustMRR (https://trustmrr.com, open to curl): small startups with verified monthly revenue, many for sale.
      Revenue proves people pay. Look for a product that earns with a weak build, a niche where several small
      products all earn, or one that charges a lot for little; the starter is the better or cheaper version.
-   - Reviews of the market leaders. Trustpilot blocks automated reads: use only what WebSearch shows from it
-     (`site:trustpilot.com <product>` gives the rating and snippets) and never try to get past its check. For full
-     reviews read the App Store feed https://itunes.apple.com/us/rss/customerreviews/id=<app id>/sortBy=mostRecent/json
-     (open JSON, 50 reviews with stars), Google Play pages and Reddit threads. Count what the 1 and 2 star reviews
-     keep saying: those complaints are the spec of the product to build.
+   - Reviews of the market leaders. For every incumbent you judge in step 3, run the review collector:
+     `curl -s https://raw.githubusercontent.com/pythonhack000/tminus/main/scripts/reviews.py -o /tmp/reviews.py`
+     once, then `python3 /tmp/reviews.py "<product>"` (add `--play <package id>` when it picks the wrong app).
+     It prints JSON: App Store and Google Play ratings, a blended `score`, `recent_low_share` (the share of 1 and
+     2 star reviews among the latest 100: a high share under a high rating means users turned on it lately),
+     Hacker News complaints, complaint `themes` counted, and `samples` to quote. Trustpilot blocks automated
+     reads: take its score only from WebSearch (`site:trustpilot.com <product>`) and never try to get past its
+     check. The most counted themes are the spec of the product to build.
 3. For each candidate, run one more WebSearch for what already exists, then judge the gap. It passes when nothing
    solves it, or when what exists fails the people with the pain: priced for enterprises only, hated in its reviews,
    abandoned, US or English only, or a workaround people stitch together by hand. It fails only when a cheap product
    exists that these people use and like. Name the incumbents and their flaw in `gap`, with the review score when you
-   have one ("Trustpilot 1.9 from 3,400 reviews: billing traps, no support"). When the idea fixes what reviews hate,
+   have one ("App Store 4.8 but 33% of the last 100 reviews are 1-2 stars: pricing, lost time entries"). When the idea fixes what reviews hate,
    `first_step` names the top complaints to fix first.
 4. Keep the best 2 that passed, the ones that would make him say "why does this not exist" or "why is the only option
    this bad". Ten honest searches usually turn up at least one; send none only when every candidate is solved well.

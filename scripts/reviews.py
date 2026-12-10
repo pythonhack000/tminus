@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""Collect what users say about a product and score it, from open review sources.
+
+Usage: reviews.py "<product name>" [--play <android package id>] [--pages N]
+
+Sources, all public and open to automated reads:
+  - App Store: rating, rating count and the latest reviews with stars (iTunes search + RSS feed).
+  - Google Play: rating and rating count from the app page.
+  - Hacker News: comments that mention the product (Algolia API).
+Trustpilot is not fetched: it blocks automated reads. Use web search snippets for its score.
+
+Prints one JSON object: per-source ratings, a blended score out of 5, complaint themes counted
+over 1 and 2 star reviews and HN comments, and sample complaints to quote.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import ssl
+import sys
+import urllib.parse
+import urllib.request
+from typing import Any
+
+USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 Chrome/131 Safari/537.36"
+TIMEOUT_SECONDS = 20
+LOW_STARS = 2
+MAX_SAMPLES = 8
+SAMPLE_CHARS = 280
+HN_HITS = 50
+
+THEMES: dict[str, tuple[str, ...]] = {
+    "pricing": ("expensive", "price", "pricing", "overpriced", "cost", "pay more", "too much money", "subscription"),
+    "billing": ("charged", "refund", "billing", "auto-renew", "cancel", "cancellation", "trial"),
+    "support": ("support", "customer service", "no response", "never replied", "ticket", "help desk"),
+    "bugs": ("bug", "crash", "broken", "glitch", "doesn't work", "does not work", "error", "freezes"),
+    "sync": ("sync", "lost data", "lost my", "deleted", "offline", "not saving"),
+    "speed": ("slow", "lag", "loading", "takes forever"),
+    "ux": ("confusing", "clunky", "hard to use", "not intuitive", "cluttered", "ugly"),
+    "missing": ("missing", "wish it had", "no way to", "can't even", "cannot even", "lacks", "feature request"),
+    "updates": ("update ruined", "new update", "latest update", "since the update", "redesign"),
+}
+COMPLAINT_WORDS = ("hate", "terrible", "awful", "worst", "switched", "alternative", "frustrat", "annoying",
+                   "garbage", "useless", "expensive", "overpriced", "broken", "cancel")
+
+
+SYSTEM_CA_BUNDLE = "/etc/ssl/cert.pem"
+
+
+def tls_context() -> ssl.SSLContext:
+    """Verify certificates; fall back to the system bundle when this Python ships none (python.org macOS)."""
+    context = ssl.create_default_context()
+    if not context.cert_store_stats()["x509_ca"] and os.path.exists(SYSTEM_CA_BUNDLE):
+        context.load_verify_locations(SYSTEM_CA_BUNDLE)
+    return context
+
+
+TLS = tls_context()
+
+
+def fetch(url: str) -> str:
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS, context=TLS) as response:
+        return response.read().decode("utf-8", "replace")
+
+
+def fetch_json(url: str) -> Any:
+    return json.loads(fetch(url))
+
+
+def clip(text: str) -> str:
+    flat = " ".join(text.split())
+    return flat if len(flat) <= SAMPLE_CHARS else flat[: SAMPLE_CHARS - 1] + "…"
+
+
+def themes_in(texts: list[str]) -> dict[str, int]:
+    counts = {name: 0 for name in THEMES}
+    for text in texts:
+        lowered = text.lower()
+        for name, words in THEMES.items():
+            if any(word in lowered for word in words):
+                counts[name] += 1
+    return {name: n for name, n in sorted(counts.items(), key=lambda item: -item[1]) if n > 0}
+
+
+def parse_rss_reviews(feed: dict[str, Any]) -> list[dict[str, Any]]:
+    entries = feed.get("feed", {}).get("entry", [])
+    if isinstance(entries, dict):
+        entries = [entries]
+    reviews = []
+    for entry in entries:
+        rating = entry.get("im:rating", {}).get("label")
+        if rating is None:
+            continue
+        reviews.append({
+            "stars": int(rating),
+            "title": entry.get("title", {}).get("label", ""),
+            "text": entry.get("content", {}).get("label", ""),
+        })
+    return reviews
+
+
+def app_store(product: str, pages: int) -> dict[str, Any]:
+    query = urllib.parse.urlencode({"term": product, "entity": "software", "limit": 1})
+    results = fetch_json(f"https://itunes.apple.com/search?{query}").get("results", [])
+    if not results:
+        return {"found": False}
+    app = results[0]
+    reviews: list[dict[str, Any]] = []
+    for page in range(1, pages + 1):
+        url = f"https://itunes.apple.com/us/rss/customerreviews/page={page}/id={app['trackId']}/sortBy=mostRecent/json"
+        batch = parse_rss_reviews(fetch_json(url))
+        if not batch:
+            break
+        reviews.extend(batch)
+    low = [r for r in reviews if r["stars"] <= LOW_STARS]
+    return {
+        "found": True,
+        "name": app.get("trackName"),
+        "url": app.get("trackViewUrl"),
+        "rating": round(float(app.get("averageUserRating", 0)), 2),
+        "ratings": app.get("userRatingCount", 0),
+        "price": app.get("formattedPrice"),
+        "recent_reviews": len(reviews),
+        "recent_low_share": round(len(low) / len(reviews), 2) if reviews else None,
+        "low_texts": [f"{r['title']}. {r['text']}" for r in low],
+    }
+
+
+def parse_play_rating(page: str) -> dict[str, Any]:
+    for block in re.findall(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', page, re.S):
+        try:
+            data = json.loads(block)
+        except json.JSONDecodeError:
+            continue
+        rating = data.get("aggregateRating") if isinstance(data, dict) else None
+        if rating:
+            return {"name": data.get("name"), "rating": round(float(rating["ratingValue"]), 2),
+                    "ratings": int(rating.get("ratingCount", 0))}
+    return {}
+
+
+def find_play_id(product: str) -> str | None:
+    query = urllib.parse.urlencode({"q": product, "c": "apps", "hl": "en", "gl": "us"})
+    match = re.search(r"/store/apps/details\?id=([\w.]+)", fetch(f"https://play.google.com/store/search?{query}"))
+    return match.group(1) if match else None
+
+
+def google_play(product: str, package: str | None) -> dict[str, Any]:
+    package = package or find_play_id(product)
+    if not package:
+        return {"found": False}
+    url = f"https://play.google.com/store/apps/details?id={package}&hl=en&gl=us"
+    parsed = parse_play_rating(fetch(url))
+    return {"found": bool(parsed), "id": package, "url": url, **parsed}
+
+
+def hacker_news(product: str) -> dict[str, Any]:
+    query = urllib.parse.urlencode({"query": product, "tags": "comment", "hitsPerPage": HN_HITS})
+    hits = fetch_json(f"https://hn.algolia.com/api/v1/search?{query}").get("hits", [])
+    texts = [re.sub(r"<[^>]+>", " ", hit.get("comment_text") or "") for hit in hits]
+    complaints = [t for t in texts if any(word in t.lower() for word in COMPLAINT_WORDS)]
+    return {"mentions": len(texts), "complaints": len(complaints), "complaint_texts": complaints}
+
+
+def blended_score(sources: list[dict[str, Any]]) -> float | None:
+    rated = [(s["rating"], s["ratings"]) for s in sources if s.get("rating") and s.get("ratings")]
+    total = sum(count for _, count in rated)
+    return round(sum(r * c for r, c in rated) / total, 2) if total else None
+
+
+def safely(name: str, errors: dict[str, str], call, *args) -> dict[str, Any]:
+    try:
+        return call(*args)
+    except Exception as error:  # one dead source must not sink the report
+        errors[name] = f"{type(error).__name__}: {error}"
+        return {"found": False}
+
+
+def report(product: str, package: str | None, pages: int) -> dict[str, Any]:
+    errors: dict[str, str] = {}
+    apple = safely("app_store", errors, app_store, product, pages)
+    play = safely("google_play", errors, google_play, product, package)
+    hn = safely("hacker_news", errors, hacker_news, product)
+    complaint_texts = apple.pop("low_texts", []) + hn.pop("complaint_texts", [])
+    return {
+        "product": product,
+        "score": blended_score([apple, play]),
+        "app_store": apple,
+        "google_play": play,
+        "hacker_news": hn,
+        "themes": themes_in(complaint_texts),
+        "samples": [clip(t) for t in complaint_texts[:MAX_SAMPLES]],
+        "trustpilot": "not fetched; search the web for site:trustpilot.com " + product,
+        "errors": errors,
+    }
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("product")
+    parser.add_argument("--play", help="Google Play package id, when search picks the wrong app")
+    parser.add_argument("--pages", type=int, default=2, help="App Store review pages, 50 reviews each (max 10)")
+    args = parser.parse_args(argv)
+    print(json.dumps(report(args.product, args.play, max(1, min(args.pages, 10))), ensure_ascii=False, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
