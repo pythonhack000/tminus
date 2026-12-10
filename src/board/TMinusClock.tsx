@@ -1,4 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useT } from '../i18n';
 import { tMinus } from '../lib/countdown';
 import { useNow } from '../ui/useNow';
 
@@ -35,15 +36,16 @@ function Group({ value, unit }: { value: string; unit: string }) {
 
 export function TMinusClock({ deadline, now: fixed, size = 'lg' }: { deadline: string | null; now?: Date; size?: 'lg' | 'sm' }) {
   const t = tMinus(deadline, useNow(fixed));
-  if (t.state === 'rolling') return <span className={`clock clock--${size} clock--word`}>ROLLING</span>;
-  if (t.state === 'closed') return <span className={`clock clock--${size} clock--word`}>CLOSED</span>;
-  const label = `${t.days} days ${t.hours} hours ${t.minutes} minutes left`;
+  const tr = useT();
+  if (t.state === 'rolling') return <span className={`clock clock--${size} clock--word`}>{tr.clockRolling}</span>;
+  if (t.state === 'closed') return <span className={`clock clock--${size} clock--word`}>{tr.clockClosed}</span>;
+  const label = tr.clockLabel(t.days, t.hours, t.minutes);
   return (
     <span className={`clock clock--${size}`} role="timer" aria-label={label}>
-      <Group value={pad(t.days, t.days > 99 ? 3 : 2)} unit="d" />
-      <Group value={pad(t.hours)} unit="h" />
-      <Group value={pad(t.minutes)} unit="m" />
-      {size === 'lg' && <Group value={pad(t.seconds)} unit="s" />}
+      <Group value={pad(t.days, t.days > 99 ? 3 : 2)} unit={tr.unitD} />
+      <Group value={pad(t.hours)} unit={tr.unitH} />
+      <Group value={pad(t.minutes)} unit={tr.unitM} />
+      {size === 'lg' && <Group value={pad(t.seconds)} unit={tr.unitS} />}
     </span>
   );
 }

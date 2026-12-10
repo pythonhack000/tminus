@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useT } from '../i18n';
 import { CATEGORIES, categoryOf, type Category } from '../lib/category';
 import { applyFilter, isClosed, sortByDeadline } from '../lib/opportunities';
 import { tierOf } from '../lib/tier';
@@ -13,7 +14,7 @@ type Props = {
 };
 
 const SWIPE_PX = 80;
-const CHIP: Record<Category, string> = { all: 'All', hack: 'Hackathons', job: 'Jobs', intern: 'Internships', school: 'Schools', grant: 'Grants' };
+const CHIP = { all: 'chipAll', hack: 'chipHack', job: 'chipJob', intern: 'chipIntern', school: 'chipSchool', grant: 'chipGrant' } as const satisfies Record<Category, string>;
 
 export function Radar({ items, now, onSetStatus }: Props) {
   const [showIneligible, setShowIneligible] = useState(false);
@@ -21,6 +22,7 @@ export function Radar({ items, now, onSetStatus }: Props) {
   const [index, setIndex] = useState(0);
   const [cat, setCat] = useState<Category>('all');
   const swipeStart = useRef<number | null>(null);
+  const t = useT();
 
   const ranked = useMemo(() => {
     const at = now ?? new Date();
@@ -63,15 +65,15 @@ export function Radar({ items, now, onSetStatus }: Props) {
   };
 
   return (
-    <section className="radar" aria-label="Radar">
+    <section className="radar" aria-label={t.radarLabel}>
       <header className="radar__bar">
-        <span className="radar__count">{current ? `${position + 1} of ${queue.length}` : '0 of 0'}</span>
+        <span className="radar__count">{current ? t.radarCount(position + 1, queue.length) : t.radarCount(0, 0)}</span>
         <label className="radar__toggle">
           <input type="checkbox" checked={showIneligible} onChange={(e) => setShowIneligible(e.target.checked)} />
-          Show ineligible
+          {t.showIneligible}
         </label>
       </header>
-      <nav className="chips" aria-label="Categories">
+      <nav className="chips" aria-label={t.categories}>
         {CATEGORIES.map((c) => (
           <button
             key={c}
@@ -80,7 +82,7 @@ export function Radar({ items, now, onSetStatus }: Props) {
             aria-pressed={c === cat}
             onClick={() => { setCat(c); setIndex(0); }}
           >
-            {CHIP[c]} {countOf(c)}
+            {t[CHIP[c]]} {countOf(c)}
           </button>
         ))}
       </nav>
@@ -95,15 +97,15 @@ export function Radar({ items, now, onSetStatus }: Props) {
             <OpportunityCard item={current} now={now} />
           </div>
           <div className="radar__actions">
-            <button type="button" onClick={keys.s}>Skip <kbd>S</kbd></button>
-            <a href={current.url} target="_blank" rel="noopener noreferrer">Open source <kbd>O</kbd></a>
-            <button type="button" className="radar__want" onClick={keys.w}>I want this <kbd>W</kbd></button>
+            <button type="button" onClick={keys.s}>{t.skip} <kbd>S</kbd></button>
+            <a href={current.url} target="_blank" rel="noopener noreferrer">{t.openSource} <kbd>O</kbd></a>
+            <button type="button" className="radar__want" onClick={keys.w}>{t.iWantThis} <kbd>W</kbd></button>
           </div>
-          <p className="radar__hint">J and K move through the list.</p>
+          <p className="radar__hint">{t.radarHint}</p>
         </>
       ) : (
         <p className="empty">
-          {ranked.length ? 'Nothing here yet. The scout looks for these on Wednesdays and Sundays.' : 'Radar is clear. New finds land here after each scan.'}
+          {ranked.length ? t.radarEmptyCat : t.radarClear}
         </p>
       )}
     </section>

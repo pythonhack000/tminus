@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { APPLY_ORDER, categoryOf } from '../lib/category';
 import { tMinus } from '../lib/countdown';
 import { dueText, shortLeft } from '../lib/due';
-import { KIND_LABEL } from '../lib/kind';
+import { useLang, useT } from '../i18n';
+import { kindLabel } from '../lib/kind';
 import type { Milestone, MyOpportunity, TrackStatus } from '../lib/types';
 import { boardSections, nextStep, stepsOf, urgencyAt } from './boardModel';
 import { MilestoneLine } from './MilestoneLine';
@@ -21,14 +22,15 @@ type Props = {
 
 /** Hackathons he builds himself; everything else is a form Claude fills with him in ~/Projects/applications. */
 const GROUPS = [
-  { key: 'hack', title: 'Hackathons', note: 'You build these.', test: (o: MyOpportunity) => o.kind === 'hackathon' },
-  { key: 'product', title: 'Products', note: 'Your own ideas, from the atlas.', test: (o: MyOpportunity) => o.kind === 'product' },
-  { key: 'apply', title: 'Applications', note: 'Jobs, internships, schools, grants: Claude fills the forms with you.', test: (o: MyOpportunity) => o.kind !== 'hackathon' && o.kind !== 'product' },
+  { key: 'hack', title: 'groupHack', note: 'groupHackNote', test: (o: MyOpportunity) => o.kind === 'hackathon' },
+  { key: 'product', title: 'groupProduct', note: 'groupProductNote', test: (o: MyOpportunity) => o.kind === 'product' },
+  { key: 'apply', title: 'groupApply', note: 'groupApplyNote', test: (o: MyOpportunity) => o.kind !== 'hackathon' && o.kind !== 'product' },
 ] as const;
 
-const STATUS_LABEL: Partial<Record<TrackStatus, string>> = {
-  want: 'Picked', drafting: 'Drafting', ready: 'Ready to send', submitted: 'Sent, waiting for an answer', in_progress: 'In progress',
-};
+const STATUS_KEY = {
+  want: 'statusWant', drafting: 'statusDrafting', ready: 'statusReady', submitted: 'statusSubmitted', in_progress: 'statusInProgress',
+} as const;
+const statusKey = (s: TrackStatus) => (s in STATUS_KEY ? STATUS_KEY[s as keyof typeof STATUS_KEY] : null);
 
 const applyRank = (o: MyOpportunity) => APPLY_ORDER.indexOf(categoryOf(o.kind) as (typeof APPLY_ORDER)[number]);
 
@@ -47,9 +49,12 @@ type LaunchProps = {
 
 function Launch({ item, steps, mode, isLead = false, now, onToggleMilestone, onSetStatus }: LaunchProps) {
   const at = now ?? new Date();
+  const lang = useLang();
+  const tr = useT();
   const t = tMinus(item.apply_deadline, at);
   const next = nextStep(steps);
-  const due = next?.due_at ? dueText(next.due_at, at) : null;
+  const due = next?.due_at ? dueText(next.due_at, at, lang) : null;
+  const status = statusKey(item.track_status);
   const isQuiet = mode !== 'todo';
   const canUnpick = Boolean(onSetStatus) && mode === 'todo' && item.track_status === 'want' && !steps.some((m) => m.done_at);
   return (
@@ -57,27 +62,27 @@ function Launch({ item, steps, mode, isLead = false, now, onToggleMilestone, onS
       <div className="launch__info">
         <a className="launch__title" href={`#/o/${item.id}`}>{item.title}</a>
         <p className="launch__meta">
-          {item.kind !== 'hackathon' && `${KIND_LABEL[item.kind]}, `}
-          {mode === 'done' ? 'All steps done' : STATUS_LABEL[item.track_status]}
+          {item.kind !== 'hackathon' && `${kindLabel(item.kind, tr)}, `}
+          {mode === 'done' ? tr.allStepsDone : status && tr[status]}
           {item.org && `, ${item.org}`}
         </p>
         {mode === 'todo' && next && (
           <p className="launch__next" data-late={due?.isLate ?? false} data-soon={due?.isSoon ?? false}>
-            Next: {next.title}{due && <span className="launch__due">, {due.text}</span>}
+            {tr.next}: {next.title}{due && <span className="launch__due">, {due.text}</span>}
           </p>
         )}
         {mode !== 'waiting' && <MilestoneLine milestones={steps} onToggle={onToggleMilestone} />}
         {mode === 'done' && onSetStatus && (
           <div className="launch__actions">
-            <button type="button" className="launch__act launch__act--main" onClick={() => onSetStatus(item.id, 'submitted')}>Mark sent</button>
-            <button type="button" className="launch__act" onClick={() => onSetStatus(item.id, 'done')}>Close</button>
+            <button type="button" className="launch__act launch__act--main" onClick={() => onSetStatus(item.id, 'submitted')}>{tr.markSent}</button>
+            <button type="button" className="launch__act" onClick={() => onSetStatus(item.id, 'done')}>{tr.close}</button>
           </div>
         )}
         {canUnpick && (
-          <button type="button" className="launch__unpick" onClick={() => onSetStatus?.(item.id, 'skip')}>Not for me</button>
+          <button type="button" className="launch__unpick" onClick={() => onSetStatus?.(item.id, 'skip')}>{tr.notForMe}</button>
         )}
       </div>
-      {isLead ? <TMinusClock deadline={item.apply_deadline} now={now} /> : <span className="launch__left">{shortLeft(item.apply_deadline, at)}</span>}
+      {isLead ? <TMinusClock deadline={item.apply_deadline} now={now} /> : <span className="launch__left">{shortLeft(item.apply_deadline, at, lang)}</span>}
     </li>
   );
 }
@@ -94,6 +99,7 @@ function Fold({ title, count, children }: { title: string; count: number; childr
 
 export function MissionBoard({ items, milestones, now, onToggleMilestone, onSetStatus }: Props) {
   const at = now ?? new Date();
+  const t = useT();
   const s = boardSections(items, milestones, at);
   const total = s.todo.length + s.stepsDone.length + s.waiting.length + s.past.length;
   const row = (mode: Mode) => (o: MyOpportunity) => (
@@ -109,20 +115,20 @@ export function MissionBoard({ items, milestones, now, onToggleMilestone, onSetS
     return due ? dueText(due, at).isLate : false;
   }).length;
 
-  if (!total) return <p className="empty">Nothing on the pad. <a href="#/radar">Open Radar.</a></p>;
+  if (!total) return <p className="empty">{t.boardEmpty} <a href="#/radar">{t.openRadar}</a></p>;
 
   return (
-    <section className="board" aria-label="Mission board">
+    <section className="board" aria-label={t.boardLabel}>
       <p className="board__summary">
-        <span><b>{s.todo.length}</b> to do</span>
-        {overdue > 0 && <span className="board__late"><b>{overdue}</b> overdue</span>}
-        {s.stepsDone.length > 0 && <span><b>{s.stepsDone.length}</b> steps done</span>}
-        <span><b>{s.waiting.length}</b> waiting</span>
+        <span><b>{s.todo.length}</b> {t.toDo}</span>
+        {overdue > 0 && <span className="board__late"><b>{overdue}</b> {t.overdue}</span>}
+        {s.stepsDone.length > 0 && <span><b>{s.stepsDone.length}</b> {t.stepsDone}</span>}
+        <span><b>{s.waiting.length}</b> {t.waiting}</span>
       </p>
-      {!s.todo.length && <p className="board__clear">Nothing left to do. <a href="#/radar">Pick something on Radar.</a></p>}
+      {!s.todo.length && <p className="board__clear">{t.nothingLeft} <a href="#/radar">{t.pickOnRadar}</a></p>}
       {lead && (
-        <section className="board__lead" aria-label="Next up">
-          <h2 className="board__heading">Next up <span className="board__note">An overdue step, or the nearest date.</span></h2>
+        <section className="board__lead" aria-label={t.nextUp}>
+          <h2 className="board__heading">{t.nextUp} <span className="board__note">{t.nextUpNote}</span></h2>
           <ul className="board__list">
             <Launch item={lead} steps={stepsOf(lead, milestones)} mode="todo" isLead now={now} onToggleMilestone={onToggleMilestone} onSetStatus={onSetStatus} />
           </ul>
@@ -131,20 +137,20 @@ export function MissionBoard({ items, milestones, now, onToggleMilestone, onSetS
       {GROUPS.map((g) => {
         const rows = g.key === 'apply' ? byDateThenKind(rest.filter(g.test)) : rest.filter(g.test);
         return rows.length > 0 && (
-          <section key={g.key} className="board__group" aria-label={g.title}>
-            <h2 className="board__heading">{g.title} <span className="board__count">{rows.length}</span> <span className="board__note">{g.note}</span></h2>
+          <section key={g.key} className="board__group" aria-label={t[g.title]}>
+            <h2 className="board__heading">{t[g.title]} <span className="board__count">{rows.length}</span> <span className="board__note">{t[g.note]}</span></h2>
             <ul className="board__list">{rows.map(row('todo'))}</ul>
           </section>
         );
       })}
       {s.stepsDone.length > 0 && (
-        <section className="board__group board__group--done" aria-label="All steps done">
-          <h2 className="board__heading">All steps done <span className="board__count">{s.stepsDone.length}</span> <span className="board__note">Sent it? Mark it. Dropped it? Close it.</span></h2>
+        <section className="board__group board__group--done" aria-label={t.groupDone}>
+          <h2 className="board__heading">{t.groupDone} <span className="board__count">{s.stepsDone.length}</span> <span className="board__note">{t.groupDoneNote}</span></h2>
           <ul className="board__list">{s.stepsDone.map(row('done'))}</ul>
         </section>
       )}
-      <Fold title="Waiting for answers" count={s.waiting.length}>{s.waiting.map(row('waiting'))}</Fold>
-      <Fold title="Past" count={s.past.length}>{s.past.map(row('past'))}</Fold>
+      <Fold title={t.foldWaiting} count={s.waiting.length}>{s.waiting.map(row('waiting'))}</Fold>
+      <Fold title={t.foldPast} count={s.past.length}>{s.past.map(row('past'))}</Fold>
     </section>
   );
 }

@@ -1,63 +1,67 @@
 import { TMinusClock } from '../board/TMinusClock';
-import { formatDushanbe, tMinus } from '../lib/countdown';
+import { useLang, useT } from '../i18n';
+import { tMinus } from '../lib/countdown';
+import { formatDate } from '../lib/due';
 import { reasonLabel, requirementLines, tierOf } from '../lib/tier';
 import type { MyOpportunity } from '../lib/types';
-import { KIND_LABEL as KIND } from '../lib/kind';
+import { kindLabel, verdictLabel } from '../lib/kind';
 import { moneyLine } from './money';
 
 const compact = (n: number) => (n >= 1000 ? `${Math.round(n / 100) / 10}k`.replace('.0k', 'k') : String(n));
 
 export function OpportunityCard({ item, now }: { item: MyOpportunity; now?: Date }) {
   const at = now ?? new Date();
-  const money = moneyLine(item);
-  const where = [item.mode === 'online' ? 'Online' : item.location_country, item.org].filter(Boolean).join(', ');
+  const lang = useLang();
+  const t = useT();
+  const money = moneyLine(item, t);
+  const where = [item.mode === 'online' ? t.online : item.location_country, item.org].filter(Boolean).join(', ');
   const tier = tierOf({ ...item, participants: item.participants ?? null, themes: item.themes ?? null }, at);
-  const why = tier.reasons.map((r) => reasonLabel(r, 'en')).join(', ');
+  const why = tier.reasons.map((r) => reasonLabel(r, lang)).join(', ');
   return (
     <article className="find" data-verdict={item.verdict ?? 'maybe'} data-urgent={tMinus(item.apply_deadline, at).urgent}>
       <div className="find__top">
-        <span className="tier" data-tier={tier.tier} aria-label={`Tier ${tier.tier}`}>{tier.tier}</span>
+        <span className="tier" data-tier={tier.tier} aria-label={t.tierLabel(tier.tier)}>{tier.tier}</span>
         <p className="find__kind">
-          {KIND[item.kind]}
+          {kindLabel(item.kind, t)}
           {where && <span>, {where}</span>}
         </p>
       </div>
       <h2 className="find__title">{item.title}</h2>
-      <p className="find__why">{why || 'Not enough data to rank yet'}</p>
+      <p className="find__why">{why || t.notEnoughData}</p>
       {item.summary && <p className="find__summary">{item.summary}</p>}
       <dl className="find__facts">
         {item.themes && item.themes.length > 0 && (
           <div>
-            <dt>About</dt>
+            <dt>{t.about}</dt>
             <dd>{item.themes.join(', ')}</dd>
           </div>
         )}
         {money && (
           <div>
-            <dt>Money</dt>
+            <dt>{t.money}</dt>
             <dd>{money}</dd>
           </div>
         )}
         {item.participants ? (
           <div>
-            <dt>Entrants</dt>
+            <dt>{t.entrants}</dt>
             <dd>{compact(item.participants)}</dd>
           </div>
         ) : null}
         <div>
-          <dt>Deadline</dt>
-          <dd>{item.apply_deadline ? formatDushanbe(item.apply_deadline) : 'No fixed date'}</dd>
+          <dt>{t.deadline}</dt>
+          <dd>{item.apply_deadline ? formatDate(item.apply_deadline, lang) : t.noFixedDate}</dd>
         </div>
         <div>
-          <dt>Requirements</dt>
+          <dt>{t.requirements}</dt>
           <dd className="find__reqs">
-            {requirementLines(item.requirements, 'en').map((line) => <span key={line}>{line}</span>)}
+            {requirementLines(item.requirements, lang).map((line) => <span key={line}>{line}</span>)}
           </dd>
         </div>
         <div>
-          <dt>Can I enter</dt>
+          <dt>{t.canIEnter}</dt>
           <dd>
-            <span className="verdict">{item.verdict ?? 'maybe'}</span> <span>{item.reason ?? 'not checked yet'}</span>
+            <span className="verdict">{verdictLabel(item.verdict, t)}</span> <span>{item.reason ?? t.notChecked}</span>
           </dd>
         </div>
       </dl>

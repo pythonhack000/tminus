@@ -57,11 +57,11 @@ export function priceSummary(prices: readonly number[]): PriceSummary | null {
 const somoni = (n: number) => String(Math.round(n * 100) / 100);
 
 /** 'pays 120-200 somoni a month, median 150', or null. */
-export function priceLine(prices: readonly number[]): string | null {
+export function priceLine(prices: readonly number[], pays: (span: string, median: string) => string = (span, median) => `pays ${span} somoni a month, median ${median}`): string | null {
   const s = priceSummary(prices);
   if (!s) return null;
   const span = s.min === s.max ? somoni(s.min) : `${somoni(s.min)}-${somoni(s.max)}`;
-  return `pays ${span} somoni a month, median ${somoni(s.median)}`;
+  return pays(span, somoni(s.median));
 }
 
 /** A price he typed, or null when it is empty or not a price the database would keep. */

@@ -1,4 +1,5 @@
 import { useDeleteIdea, useIdeas, useSaveIdea, useSetDemand, useSetIdeaStatus, useStartBuilding, useTakeStarter } from '../lib/ideas';
+import { useT } from '../i18n';
 import { IdeasView } from './IdeasView';
 
 /** Wires the idea atlas to the database. */
@@ -10,10 +11,11 @@ export function IdeasScreen() {
   const demand = useSetDemand();
   const startBuilding = useStartBuilding();
   const takeStarter = useTakeStarter();
+  const t = useT();
 
-  if (ideas.isPending) return <p className="empty" role="status">Loading the atlas.</p>;
+  if (ideas.isPending) return <p className="empty" role="status">{t.loadingAtlas}</p>;
   if (ideas.isError) {
-    return <p className="empty" role="status">Could not load the atlas: {ideas.error.message}. Reload to try again.</p>;
+    return <p className="empty" role="status">{t.atlasFailed(ideas.error.message)}</p>;
   }
 
   const failed = save.error ?? setStatus.error ?? remove.error ?? demand.error ?? startBuilding.error ?? takeStarter.error;

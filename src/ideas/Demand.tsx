@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useT } from '../i18n';
 import { DEMAND_YES, MAX_PRICE, demandGate, parsePrice, priceLine, type Idea } from '../lib/ideaModel';
 
 const DEFAULT_LAUNCH_DAYS = 28;
@@ -24,9 +25,10 @@ export function Demand({ idea, onDemand, onStart }: DemandProps) {
   const [mode, setMode] = useState<Mode>('idle');
   const [price, setPrice] = useState('');
   const [launch, setLaunch] = useState(() => dayFromNow(DEFAULT_LAUNCH_DAYS));
-  const gate = demandGate(idea.owners_yes);
+  const t = useT();
+  const gate = demandGate(idea.owners_yes) ? t.demandGate(idea.owners_yes, DEMAND_YES) : null;
   const { owners_asked: asked, owners_yes: yes, yes_prices: prices } = idea;
-  const pays = priceLine(prices);
+  const pays = priceLine(prices, t.pays);
   const typedPrice = parsePrice(price);
   const priceValid = price.trim() === '' || typedPrice !== null;
 
@@ -48,21 +50,21 @@ export function Demand({ idea, onDemand, onStart }: DemandProps) {
     <div className="demand" data-ready={!gate}>
       <div className="demand__row">
         <p className="demand__line">
-          <span className="demand__label">Demand</span>
-          <span className="demand__count">{yes} of {DEMAND_YES}</span> said yes, {asked} asked
+          <span className="demand__label">{t.demand}</span>
+          <span className="demand__count">{t.saidYesOf(yes, DEMAND_YES)}</span>{t.saidYesAsked(asked)}
           {pays && <span className="demand__pays">, {pays}</span>}
         </p>
         {mode !== 'price' && (
-          <div className="demand__log" role="group" aria-label={`Log an owner conversation for ${idea.title}`}>
-            <button type="button" className="idea-btn" onClick={() => setMode('price')}>Owner said yes</button>
-            <button type="button" className="idea-btn idea-btn--plain" onClick={() => onDemand(idea.id, asked + 1, yes, prices)}>Said no</button>
+          <div className="demand__log" role="group" aria-label={t.logConversation(idea.title)}>
+            <button type="button" className="idea-btn" onClick={() => setMode('price')}>{t.ownerSaidYes}</button>
+            <button type="button" className="idea-btn idea-btn--plain" onClick={() => onDemand(idea.id, asked + 1, yes, prices)}>{t.saidNo}</button>
           </div>
         )}
       </div>
       {mode === 'price' && (
-        <form className="demand__start" onSubmit={saveYes} aria-label={`Log a yes for ${idea.title}`}>
+        <form className="demand__start" onSubmit={saveYes} aria-label={t.logYes(idea.title)}>
           <label>
-            <span>Would pay per month, somoni (optional)</span>
+            <span>{t.wouldPayOptional}</span>
             <input
               value={price}
               onChange={(e) => setPrice(e.target.value)}
@@ -72,25 +74,25 @@ export function Demand({ idea, onDemand, onStart }: DemandProps) {
               autoFocus
             />
           </label>
-          <button type="submit" className="idea-btn idea-btn--signal" disabled={!priceValid}>Save yes</button>
-          <button type="button" className="idea-btn idea-btn--plain" onClick={() => { setPrice(''); setMode('idle'); }}>Cancel</button>
-          {!priceValid && <p className="demand__gate" role="alert">A price is a number from 0 to {MAX_PRICE}.</p>}
+          <button type="submit" className="idea-btn idea-btn--signal" disabled={!priceValid}>{t.saveYes}</button>
+          <button type="button" className="idea-btn idea-btn--plain" onClick={() => { setPrice(''); setMode('idle'); }}>{t.cancel}</button>
+          {!priceValid && <p className="demand__gate" role="alert">{t.priceRange(MAX_PRICE)}</p>}
         </form>
       )}
       {idea.opportunity_id ? (
-        <a className="demand__board" href={`#/o/${idea.opportunity_id}`}>On the board: steps, dates and reminders</a>
+        <a className="demand__board" href={`#/o/${idea.opportunity_id}`}>{t.onTheBoard}</a>
       ) : mode === 'launch' ? (
-        <form className="demand__start" onSubmit={start} aria-label={`Start building ${idea.title}`}>
+        <form className="demand__start" onSubmit={start} aria-label={t.startBuildingLabel(idea.title)}>
           <label>
-            <span>Launch by</span>
+            <span>{t.launchBy}</span>
             <input type="date" value={launch} min={dayFromNow(MIN_LAUNCH_DAYS)} onChange={(e) => setLaunch(e.target.value)} required />
           </label>
-          <button type="submit" className="idea-btn idea-btn--signal">Start</button>
-          <button type="button" className="idea-btn idea-btn--plain" onClick={() => setMode('idle')}>Cancel</button>
+          <button type="submit" className="idea-btn idea-btn--signal">{t.start}</button>
+          <button type="button" className="idea-btn idea-btn--plain" onClick={() => setMode('idle')}>{t.cancel}</button>
         </form>
       ) : (
         <div className="demand__row">
-          <button type="button" className="idea-btn" disabled={Boolean(gate)} onClick={() => setMode('launch')}>Start building</button>
+          <button type="button" className="idea-btn" disabled={Boolean(gate)} onClick={() => setMode('launch')}>{t.startBuilding}</button>
           {gate && <p className="demand__gate">{gate}</p>}
         </div>
       )}

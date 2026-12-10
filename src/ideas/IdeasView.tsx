@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { IDEA_STATUSES, isFound, isKept, isStarter, sortFound, type Idea, type IdeaDraft, type IdeaStatus } from '../lib/ideaModel';
 import { FoundRow } from './FoundRow';
 import { IdeaForm } from './IdeaForm';
-import { IdeaRow, STATUS_LABEL } from './IdeaRow';
+import { useT } from '../i18n';
+import { IdeaRow, STATUS_KEY } from './IdeaRow';
 import { StartersPanel } from './StartersPanel';
 import './ideas.css';
 
@@ -29,6 +30,7 @@ export function IdeasView({ ideas, error, onCreate, onSave, onSetStatus, onDelet
   const [tab, setTab] = useState<Tab>('startups');
   const [filter, setFilter] = useState<Filter>('all');
   const [allFound, setAllFound] = useState(false);
+  const t = useT();
   const own = ideas.filter(isKept);
   const found = sortFound(ideas.filter(isFound));
   const foundShown = allFound ? found : found.slice(0, FOUND_PREVIEW);
@@ -38,21 +40,19 @@ export function IdeasView({ ideas, error, onCreate, onSave, onSetStatus, onDelet
   const count = (s: IdeaStatus) => own.filter((i) => i.status === s).length;
 
   const tabs: { id: Tab; label: string; n: number }[] = [
-    { id: 'startups', label: 'Startups', n: starters.length },
-    { id: 'scout', label: 'Scout', n: found.length },
-    { id: 'yours', label: 'Yours', n: own.length },
+    { id: 'startups', label: t.tabStartups, n: starters.length },
+    { id: 'scout', label: t.tabScout, n: found.length },
+    { id: 'yours', label: t.tabYours, n: own.length },
   ];
 
   return (
     <div className="ideas">
       <header className="ideas__head">
-        <h1 className="ideas__title">Atlas</h1>
-        <p className="ideas__lede">
-          Every booking clone on Instagram is the same six tables in a new coat. Pick a startup whose users are angry, build the fix, push it a status forward.
-        </p>
+        <h1 className="ideas__title">{t.atlasTitle}</h1>
+        <p className="ideas__lede">{t.atlasLede}</p>
       </header>
 
-      <nav className="atlas-tabs" role="tablist" aria-label="Atlas sections">
+      <nav className="atlas-tabs" role="tablist" aria-label={t.atlasSections}>
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -70,18 +70,18 @@ export function IdeasView({ ideas, error, onCreate, onSave, onSetStatus, onDelet
         ))}
       </nav>
 
-      {error && <p className="ideas__error" role="alert">Not saved: {error}</p>}
+      {error && <p className="ideas__error" role="alert">{t.notSaved(error)}</p>}
 
       <div role="tabpanel" id={`atlas-panel-${tab}`} aria-labelledby={`atlas-tab-${tab}`} className="atlas-panel">
         {tab === 'startups' && (starters.length
           ? <StartersPanel starters={starters} taken={taken} onTake={onTakeStarter} />
-          : <p className="ideas__none">No startups yet. The Saturday routine brings two a week.</p>)}
+          : <p className="ideas__none">{t.noStartups}</p>)}
 
         {tab === 'scout' && (
           <section aria-labelledby="ideas-found">
             <div className="ideas__bar">
-              <h2 id="ideas-found" className="ideas__h2">Found by the scout <span className="ideas__count">{found.length}</span></h2>
-              <p className="ideas__aside">Hacker News, GitHub and Product Hunt every morning, plus remixes twice a week. Take or dismiss; dismissed ones never come back.</p>
+              <h2 id="ideas-found" className="ideas__h2">{t.foundByScout} <span className="ideas__count">{found.length}</span></h2>
+              <p className="ideas__aside">{t.scoutAside}</p>
             </div>
             {found.length ? (
               <ol className="idea-list">
@@ -89,10 +89,10 @@ export function IdeasView({ ideas, error, onCreate, onSave, onSetStatus, onDelet
                   <FoundRow key={idea.id} idea={idea} onTake={(id) => onSetStatus(id, 'spark')} onDismiss={(id) => onSetStatus(id, 'dismissed')} />
                 ))}
               </ol>
-            ) : <p className="ideas__none">Nothing new from the scout. It looks again tomorrow morning.</p>}
+            ) : <p className="ideas__none">{t.scoutEmpty}</p>}
             {found.length > FOUND_PREVIEW && (
               <button type="button" className="idea-btn found__more" onClick={() => setAllFound(!allFound)}>
-                {allFound ? 'Show fewer' : `Show all ${found.length}`}
+                {allFound ? t.showFewer : t.showAll(found.length)}
               </button>
             )}
           </section>
@@ -102,12 +102,12 @@ export function IdeasView({ ideas, error, onCreate, onSave, onSetStatus, onDelet
           <>
             <section aria-labelledby="ideas-mine">
               <div className="ideas__bar">
-                <h2 id="ideas-mine" className="ideas__h2">Yours <span className="ideas__count">{own.length}</span></h2>
-                <div className="ideas__filter" role="group" aria-label="Filter by status">
-                  <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All</button>
+                <h2 id="ideas-mine" className="ideas__h2">{t.tabYours} <span className="ideas__count">{own.length}</span></h2>
+                <div className="ideas__filter" role="group" aria-label={t.filterByStatus}>
+                  <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>{t.all}</button>
                   {IDEA_STATUSES.map((s) => (
                     <button key={s} type="button" aria-pressed={filter === s} onClick={() => setFilter(s)}>
-                      {STATUS_LABEL[s]} <span>{count(s)}</span>
+                      {t[STATUS_KEY[s]]} <span>{count(s)}</span>
                     </button>
                   ))}
                 </div>
@@ -119,13 +119,13 @@ export function IdeasView({ ideas, error, onCreate, onSave, onSetStatus, onDelet
                   ))}
                 </ol>
               ) : (
-                <p className="ideas__none">{own.length ? 'Nothing in this status.' : 'No ideas yet. Take a startup or write one below.'}</p>
+                <p className="ideas__none">{own.length ? t.nothingInStatus : t.noIdeas}</p>
               )}
             </section>
 
             <section className="ideas__new" aria-labelledby="ideas-new">
-              <h2 id="ideas-new" className="ideas__h2">New idea</h2>
-              <IdeaForm submitLabel="Add idea" onSubmit={(draft) => onCreate(draft)} />
+              <h2 id="ideas-new" className="ideas__h2">{t.newIdea}</h2>
+              <IdeaForm submitLabel={t.addIdea} onSubmit={(draft) => onCreate(draft)} />
             </section>
           </>
         )}

@@ -8,12 +8,14 @@ import { OpportunityView } from '../opportunity/OpportunityView';
 import { Radar } from '../radar/Radar';
 import { useTriageKeys } from '../radar/useTriageKeys';
 import { Timeline } from '../timeline/Timeline';
+import { useT } from '../i18n';
+import { LangSwitch } from '../i18n/LangSwitch';
 
 const NAV = [
-  { hash: '#/', label: 'Board', key: '1' },
-  { hash: '#/radar', label: 'Radar', key: '2' },
-  { hash: '#/timeline', label: 'Timeline', key: '3' },
-  { hash: '#/ideas', label: 'Atlas', key: '4' },
+  { hash: '#/', label: 'navBoard', key: '1' },
+  { hash: '#/radar', label: 'navRadar', key: '2' },
+  { hash: '#/timeline', label: 'navTimeline', key: '3' },
+  { hash: '#/ideas', label: 'navAtlas', key: '4' },
 ] as const;
 
 const subscribeHash = (cb: () => void) => {
@@ -37,10 +39,11 @@ function MissionScreen({ hash }: { hash: string }) {
   const setStatus = useSetTrackStatus();
   const toggle = useToggleMilestone();
   const saveOverride = useSaveOverride();
+  const t = useT();
 
-  if (opps.isPending || milestones.isPending) return <State>Loading the pad.</State>;
+  if (opps.isPending || milestones.isPending) return <State>{t.loadingPad}</State>;
   if (opps.isError || milestones.isError) {
-    return <State>Could not load data: {(opps.error ?? milestones.error)?.message}. Reload to try again.</State>;
+    return <State>{t.loadFailed((opps.error ?? milestones.error)?.message ?? '')}</State>;
   }
 
   const items = opps.data;
@@ -49,7 +52,7 @@ function MissionScreen({ hash }: { hash: string }) {
 
   if (hash.startsWith('#/o/')) {
     const item = items.find((o) => o.id === hash.slice(4));
-    if (!item) return <State>This opportunity is gone. <a href="#/">Back to board.</a></State>;
+    if (!item) return <State>{t.oppGone} <a href="#/">{t.backToBoard}.</a></State>;
     return (
       <OpportunityView
         key={item.id}
@@ -77,6 +80,7 @@ export function Shell() {
   const hash = useHash();
   const opps = useMyOpportunities({ showIneligible: true });
   const waiting = opps.data ? radarCount(opps.data, new Date()) : 0;
+  const t = useT();
   const keys = useMemo(
     () => Object.fromEntries(NAV.map((n) => [n.key, () => { window.location.hash = n.hash; }])),
     [],
@@ -87,15 +91,18 @@ export function Shell() {
     <div className="shell">
       <header className="shell__bar">
         <a className="shell__mark" href="#/">T-minus</a>
-        <nav aria-label="Main">
+        <nav aria-label={t.mainNav}>
           {NAV.map((n) => (
             <a key={n.hash} href={n.hash} aria-current={hash === n.hash || (n.hash === '#/ideas' && hash.startsWith('#/ideas/')) ? 'page' : undefined}>
-              {n.label}
-              {n.hash === '#/radar' && waiting > 0 && <span className="nav__count" aria-label={`${waiting} new`}>{waiting}</span>}
+              {t[n.label]}
+              {n.hash === '#/radar' && waiting > 0 && <span className="nav__count" aria-label={t.navNew(waiting)}>{waiting}</span>}
             </a>
           ))}
         </nav>
-        <button type="button" className="shell__out" onClick={() => supabase.auth.signOut()}>Sign out</button>
+        <div className="shell__end">
+          <LangSwitch />
+          <button type="button" className="shell__out" onClick={() => supabase.auth.signOut()}>{t.signOut}</button>
+        </div>
       </header>
       <main>
         <Screen hash={hash} />

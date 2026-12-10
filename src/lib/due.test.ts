@@ -33,3 +33,15 @@ describe('shortLeft', () => {
     expect(shortLeft(null, now)).toBe('No date');
   });
 });
+
+describe('Russian', () => {
+  it('declines days and uses Russian dates and units', () => {
+    expect(dueText('2026-12-07T06:00:00Z', now, 'ru').text).toBe('просрочено на 3 дня');
+    expect(dueText('2026-12-05T06:00:00Z', now, 'ru').text).toBe('просрочено на 5 дней');
+    expect(dueText('2026-11-09T06:00:00Z', now, 'ru').text).toBe('просрочено на 31 день');
+    expect(dueText('2026-12-14T06:00:00Z', now, 'ru').text).toBe('до 14 дек');
+    expect(dueText('2026-12-10T18:30:00Z', now, 'ru').text).toBe('сегодня');
+    expect(shortLeft('2026-12-16T12:00:00Z', now, 'ru')).toBe('6д 0ч');
+    expect(shortLeft(null, now, 'ru')).toBe('Без срока');
+  });
+});
