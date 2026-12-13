@@ -2,6 +2,7 @@
 export const en = {
   // Shell
   navBoard: 'Board',
+  navHacks: 'Hackathons',
   navRadar: 'Radar',
   navTimeline: 'Timeline',
   navAtlas: 'Atlas',
@@ -31,6 +32,34 @@ export const en = {
   signSendFailed: 'Could not send the code. Try again in a minute.',
   signWrongCode: 'That code did not work. Check it or ask for a new one.',
   signLinkFailed: 'Could not send the link. Check the address and try again.',
+
+  // Hackathons
+  hackEmpty: 'No hackathons picked yet.',
+  hackBuilding: 'building',
+  hackSent: 'submitted',
+  hackProjects: (n: number): string => (n === 1 ? 'project entered' : 'projects entered'),
+  hackSoonest: (title: string, date: string) => `First results: ${title}, ${date}.`,
+  hackSecBuilding: 'Building',
+  hackSecBuildingNote: 'Not submitted yet.',
+  hackSecEditable: 'Submitted, still editable',
+  hackSecEditableNote: 'The deadline has not passed, so the entry can still change on Devpost.',
+  hackSecWaiting: 'Submitted, waiting for results',
+  hackSecWaitingNote: 'Entries are locked. Nothing to do until the results.',
+  hackSecResults: 'Results',
+  hackSecOff: 'Dropped or missed',
+  hackPool: (sum: string) => `${sum} in prizes`,
+  hackEntrants: (n: string) => `${n} registered`,
+  hackEditUntil: (date: string) => `edits until ${date}`,
+  hackResultsOn: (date: string) => `results ${date}`,
+  hackResultsIn: (n: number) => `in ${n} ${n === 1 ? 'day' : 'days'}`,
+  hackResultsToday: 'results today',
+  hackResultsLate: 'results are late',
+  hackResultsUnknown: 'no results date',
+  hackNoProjects: 'No projects listed. Add them with tminus-report.py projects.',
+  hackWon: 'Won',
+  hackLost: 'No prize',
+  hackDropped: 'Dropped',
+  hackMissed: 'Not submitted',
 
   // Board
   boardLabel: 'Mission board',

@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
 import { applyFilter, sortByDeadline } from './opportunities';
 import { supabase } from './supabase';
 import type { Milestone, MyOpportunity, OppFilter, TrackStatus } from './types';
 
-const KEYS = { opps: ['opportunities'] as const, milestones: ['milestones'] as const };
+const KEYS = { opps: ['opportunities'] as const, milestones: ['milestones'] as const, results: ['track-results'] as const };
 
 async function unwrap<T>(query: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
   const { data, error } = await query;
@@ -23,6 +24,28 @@ export function useMilestones() {
   return useQuery({
     queryKey: KEYS.milestones,
     queryFn: () => unwrap<Milestone[]>(supabase.from('milestones').select('id, track_id, title, due_at, done_at, sort, evidence, source').order('sort')),
+  });
+}
+
+const trackResult = z.object({
+  id: z.string(),
+  outcome: z.string().nullable(),
+  results_at: z.string().nullable(),
+  prize_won_usd: z.coerce.number().nullable(),
+  award: z.string().nullable(),
+  projects: z
+    .array(z.object({ name: z.string(), url: z.url({ protocol: /^https?$/ }).nullish().catch(null).transform((u) => u ?? null), summary: z.string().nullish().transform((v) => v ?? null) }))
+    .nullable()
+    .catch([])
+    .transform((p) => p ?? []),
+});
+
+/** What each track sent and how it ended; projects come from jsonb and render as links, so they are parsed. */
+export function useTrackResults() {
+  return useQuery({
+    queryKey: KEYS.results,
+    queryFn: async () =>
+      z.array(trackResult).parse(await unwrap(supabase.from('tracks').select('id, outcome, results_at, prize_won_usd, award, projects'))),
   });
 }
 

@@ -116,7 +116,7 @@ a { color: inherit; }
 
 /* ---------- Milestones ---------- */
 .milestones { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.9rem; }
-.milestones__ticks { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.milestones__ticks { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
 .tick { width: 1.6rem; height: 0.4rem; padding: 0; border: 0; border-radius: 1px; background: var(--line); cursor: pointer; }
 .tick[data-done='true'] { background: var(--ink); }
 .milestones__count { font-family: var(--font-num); font-size: var(--t-sm); color: var(--dim); }

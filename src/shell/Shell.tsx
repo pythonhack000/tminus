@@ -1,8 +1,9 @@
 import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { MissionBoard } from '../board/MissionBoard';
+import { HacksView } from '../hacks/HacksView';
 import { IdeasScreen } from '../ideas/IdeasScreen';
 import { radarCount } from '../lib/opportunities';
-import { useMilestones, useMyOpportunities, useSaveOverride, useSetTrackStatus, useToggleMilestone } from '../lib/queries';
+import { useMilestones, useMyOpportunities, useSaveOverride, useSetTrackStatus, useToggleMilestone, useTrackResults } from '../lib/queries';
 import { supabase } from '../lib/supabase';
 import { OpportunityView } from '../opportunity/OpportunityView';
 import { Radar } from '../radar/Radar';
@@ -13,9 +14,10 @@ import { LangSwitch } from '../i18n/LangSwitch';
 
 const NAV = [
   { hash: '#/', label: 'navBoard', key: '1' },
-  { hash: '#/radar', label: 'navRadar', key: '2' },
-  { hash: '#/timeline', label: 'navTimeline', key: '3' },
-  { hash: '#/ideas', label: 'navAtlas', key: '4' },
+  { hash: '#/hacks', label: 'navHacks', key: '2' },
+  { hash: '#/radar', label: 'navRadar', key: '3' },
+  { hash: '#/timeline', label: 'navTimeline', key: '4' },
+  { hash: '#/ideas', label: 'navAtlas', key: '5' },
 ] as const;
 
 const subscribeHash = (cb: () => void) => {
@@ -30,7 +32,27 @@ function State({ children }: { children: ReactNode }) {
 
 function Screen({ hash }: { hash: string }) {
   if (hash === '#/ideas' || hash.startsWith('#/ideas/')) return <IdeasScreen />;
+  if (hash === '#/hacks') return <HacksScreen />;
   return <MissionScreen hash={hash} />;
+}
+
+function HacksScreen() {
+  const opps = useMyOpportunities({ showIneligible: true });
+  const milestones = useMilestones();
+  const results = useTrackResults();
+  const toggle = useToggleMilestone();
+  const t = useT();
+  const failed = opps.error ?? milestones.error ?? results.error;
+  if (failed) return <State>{t.loadFailed(failed.message)}</State>;
+  if (!opps.data || !milestones.data || !results.data) return <State>{t.loadingPad}</State>;
+  return (
+    <HacksView
+      items={opps.data}
+      milestones={milestones.data}
+      results={results.data}
+      onToggleMilestone={(id, done) => toggle.mutate({ id, done })}
+    />
+  );
 }
 
 function MissionScreen({ hash }: { hash: string }) {
