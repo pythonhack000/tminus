@@ -14,3 +14,4 @@ supabase/.owner-id
 .scout
 supabase/.webhook-secret
 .push-hook.log
+__pycache__/
