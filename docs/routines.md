@@ -38,11 +38,15 @@ funded" that asks an application or registration fee, appears only on scholarshi
 private "Inc." with no track record (One Future, Future Diplomats Forum, World Leaders Convention, Youth Action
 Summit) is a pay-to-apply scheme: never post it.
 
-Part B, finish the scanner's hackathons. The daily scanner adds online hackathons from Devpost and Devfolio with
-empty requirements. Search the web for this week's biggest online hackathons with prizes over $5,000, open each one's
-official rules, and POST them to /ingest with the exact deadline (time and timezone from the rules), prize_usd,
-requirements, and a verdict with a one-line reason (Tajikistan or Russia allowed, solo allowed, payout not PayPal-only).
-Posting a hackathon that already exists only updates it.
+Part B, finish the scanner's hackathons. The daily scanner adds online hackathons from Devpost, Devfolio, CTFtime,
+Kaggle, Starfield Labs (ex lablab.ai) and Cerebral Valley with empty requirements. Search the web for this week's
+biggest online hackathons with prizes over $5,000, open each one's official rules, and POST them to /ingest with the
+exact deadline (time and timezone from the rules), prize_usd, requirements, and a verdict with a one-line reason
+(Tajikistan or Russia allowed, solo allowed, payout not PayPal-only). Posting a hackathon that already exists only
+updates it.
+Big companies often host on their own pages, which the scanner never reads. Each run, open the event and hackathon
+pages of Meta (dev.meta.ai, ai.meta.com, @AIatMeta), Google (developers.google.com/events, Kaggle), OpenAI, Anthropic,
+Microsoft, NVIDIA and AWS, and post any open online hackathon or global challenge the same way.
 
 Part C, what he is already in. Search both Gmail inboxes for the last 14 days: registration confirmations, "you're in",
 submission receipts, interview invites, acceptances and rejections. For each, POST to /ingest-track with

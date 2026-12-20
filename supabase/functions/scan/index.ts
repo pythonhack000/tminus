@@ -1,13 +1,16 @@
 import { checkKey, json, serviceClient } from '../_shared/http.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { brokenSources, prepareItems, scanMessage } from '../_shared/scan.ts';
+import { cerebralvalley } from '../_shared/sources/cerebralvalley.ts';
 import { ctftime } from '../_shared/sources/ctftime.ts';
 import { devfolio } from '../_shared/sources/devfolio.ts';
 import { devpost } from '../_shared/sources/devpost.ts';
+import { kaggle } from '../_shared/sources/kaggle.ts';
+import { starfield } from '../_shared/sources/starfield.ts';
 import type { Source } from '../_shared/sources/types.ts';
 import { sendTelegram } from '../_shared/telegram.ts';
 
-const SOURCES: Source[] = [devpost, devfolio, ctftime];
+const SOURCES: Source[] = [devpost, devfolio, ctftime, kaggle, starfield, cerebralvalley];
 const SOURCE_TIMEOUT_MS = 45_000;
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {

@@ -1,0 +1,294 @@
+{
+ "events": [
+  {
+   "name": "Built with Claude: Japan 2026",
+   "url": "https://cerebralvalley.ai/e/built-with-claude-japan2026",
+   "startDateTime": "2026-11-02 03:00:00",
+   "endDateTime": "2026-11-11 05:00:00",
+   "location": "Remote",
+   "type": "HACKATHON",
+   "descriptionSummary": "Anthropic’s first nationwide online Japan hackathon will challenge up to 250 selected participants to build useful tools with Claude Code in just one week, drawing on personal expertise and tackling shared social challenges. Participants will receive Claude Code and API credits, with winners awarded $50,000 in API credits.",
+   "status": "featured"
+  },
+  {
+   "name": "Meta Global AI Developer Hackathon",
+   "url": "https://cerebralvalley.ai/e/meta-ai-developer-hackathon",
+   "startDateTime": "2026-11-01 17:00:00",
+   "endDateTime": "2026-11-05 02:00:00",
+   "location": "Remote",
+   "type": "HACKATHON",
+   "descriptionSummary": "Selected builders will spend ten days creating with Meta’s latest AI models, supported by live workshops and competing for a $1 million prize pool across indie developer and startup tracks. Projects will address real-world challenges or advance the frontier in software, robotics, science, and manufacturing.",
+   "status": "approved"
+  },
+  {
+   "name": "Vultr: Agent Rush Hackathon",
+   "url": "https://lablab.ai/ai-hackathons/vultr-hackathon",
+   "startDateTime": "2026-11-03 16:00:00",
+   "endDateTime": "2026-11-08 23:00:00",
+   "location": "Remote",
+   "type": "HACKATHON",
+   "descriptionSummary": "Developers and builders will compete in a hybrid hackathon across three continents, with the online phase running through early November and finalists presenting their projects in person on November 8th, 2026.",
+   "status": "approved"
+  },
+  {
+   "name": "Clocked Build Challenge: Online AI Hackathon ($2,000 in prizes)",
+   "url": "https://luma.com/ozq1g6q9",
+   "startDateTime": "2026-11-05 16:00:00",
+   "endDateTime": "2026-11-11 04:59:00",
+   "location": "Online",
+   "type": null,
+   "descriptionSummary": "Clocked’s free, three-week online build challenge will run October 21–November 10, 2026, inviting solo developers and teams to create a working app using at least one Clocked LLM API endpoint. Participants will compete for $2,000 in prizes across app-building, security, verification, and community-choice categories, with up to 20,000 free API credits available.",
+   "status": "approved"
+  },
+  {
+   "name": "goal-cup: The most unique hack",
+   "url": "https://cerebralvalley.ai/events/remote",
+   "startDateTime": "2026-11-07 00:00:00",
+   "endDateTime": "2026-11-08 00:00:00",
+   "location": "Remote",
+   "type": "HACKATHON",
+   "descriptionSummary": "The Goal Cup will bring together creative minds and AI agents for a worldwide championship of prompting on November 7, 2026. Full registration details will be available before the event.",
+   "status": "approved"
+  },
+  {
+   "name": "Lunch & Hack: The Browser Is Becoming an AI Runtime (w/ The AI Collective)",
+   "url": "https://luma.com/aic-gl-11-12",
+   "startDateTime": "2026-11-12 19:00:00",
+   "endDateTime": "2026-11-12 20:00:00",
+   "location": "Remote",
+   "type": "",
+   "descriptionSummary": "Builders will explore how WebAI and HTML-in-Canvas can make the browser an AI runtime, then create and demo hands-on AI-native web experiences. The session will feature Dan Berte, Opera’s Product Advocacy Director with 15+ years in consumer technology and IoT security, and Adelina Martiniuc, CEO of RoryPlans.ai.",
+   "status": "approved"
+  },
+  {
+   "name": "NASA Space Apps Challenge 2026",
+   "url": "https://www.eventbrite.com/e/tickets-1997389842788",
+   "startDateTime": "2026-11-14 15:00:00",
+   "endDateTime": "2026-11-15 22:00:00",
+   "location": "Remote",
+   "type": "HACKATHON",
+   "descriptionSummary": "The NASA Space Apps Challenge will bring together participants for the world’s largest hackathon, where they’ll tackle challenges affecting Earth and space.",
+   "status": "approved"
+  },
+  {
+   "name": "Berkeley x DeepMind Hackathon: Build. Ship. Pitch. Win",
+   "url": "https://luma.com/cqedho6j",
+   "startDateTime": "2026-11-14 18:00:00",
+   "endDateTime": "2026-11-15 02:00:00",
+   "location": "Remote",
+   "type": null,
+   "descriptionSummary": "Teams will build Google Gemini-powered prototypes in a three-hour hackathon, with top projects earning 30-minute pitch meetings with seed-stage investors and a share of Google Cloud credits. Judges will include Google DeepMind researchers and leaders, partners from leading venture funds, and representatives from Berkeley and Stanford.",
+   "status": "approved"
+  },
+  {
+   "name": "How AI Decides What to Cite — Content Systems & AEO From a Production Fleet",
+   "url": "https://tygartmedia.com/aeo-sessions",
+   "startDateTime": "2026-11-17 21:00:00",
+   "endDateTime": "2026-11-17 22:15:00",
+   "location": "Remote",
+   "type": "HACKATHON",
+   "descriptionSummary": "Will Tygart will lead a free series of live sessions on how AI citations can be measured and what they mean for search visibility.",
+   "status": "approved"
+  },
+  {
+   "name": "IBM Z Day 2026",
+   "url": "https://ibmzday.bemyapp.com/?utm_source=cerebralvalley&utm_medium=eventposting",
+   "startDateTime": "2026-11-18 13:00:00",
+   "endDateTime": "2026-11-18 21:30:00",
+   "location": "Remote",
+   "type": "HACKATHON",
+   "descriptionSummary": "IBM Z Day will bring together 250+ global thought leaders for a free virtual conference diving into enterprise computing innovation, with technical deep-dives across AI, Hybrid Cloud, and Quantum-Safe Security, plus the chance to earn up to 5 industry-recognized digital badges.",
+   "status": "approved"
+  },
+  {
+   "name": "The Big Hack Game Demo Day · Stanford vs Berkeley",
+   "url": "https://luma.com/u9hz2z1x",
+   "startDateTime": "2026-11-21 01:00:00",
+   "endDateTime": "2026-11-21 04:00:00",
+   "location": "Remote",
+   "type": null,
+   "descriptionSummary": "The Big Hack Game Demo Day will showcase Stanford–Berkeley teams competing for up to $10,000 in cash prizes and $6,000 in OpenAI credits, with awards for standout builds, customer traction, and impact. Judging will feature professionals from OpenAI, Perplexity, Microsoft, Google Cloud, and AI startups, with winners also eligible for VC office hours, YC mentorship, and legal advice.",
+   "status": "approved"
+  },
+  {
+   "name": "Muse Ember Hackathon",
+   "url": "https://cerebralvalley.ai/e/muse-ember-hackathon",
+   "startDateTime": "2026-11-23 17:00:00",
+   "endDateTime": "2026-11-30 17:00:00",
+   "location": "Remote",
+   "type": null,
+   "descriptionSummary": "Meta and Cerebral Valley’s virtual micro-hackathon will challenge accepted U.S. participants aged 18+ to build with Muse Ember, with $10 in Meta Model API credits and $5,000 in prizes across two tracks. Submissions will close December 2.",
+   "status": "featured"
+  },
+  {
+   "name": "Rokid Glasses Hackathon",
+   "url": "https://luma.com/3a74zfeb",
+   "startDateTime": "2026-11-26 00:00:00",
+   "endDateTime": "2026-11-29 03:00:00",
+   "location": "Remote",
+   "type": null,
+   "descriptionSummary": "U.S.-based developers, designers, and students will build remote prototypes for Rokid Glasses, with technical support and loaner hardware available to accepted teams. The top three teams will earn Rokid devices, and invited finalists will showcase their projects at CES in Las Vegas in January.",
+   "status": "approved"
+  },
+  {
+   "name": "Holiday Hacks",
+   "url": "https://luma.com/holiday-hacks",
+   "startDateTime": "2026-12-01 16:30:00",
+   "endDateTime": "2026-12-08 16:30:00",
+   "location": "Remote",
+   "type": "HACKATHON",
+   "descriptionSummary": "Teams of fewer than three will have one month to build an open-source startup, with Swytchcode offering a $400 first-place prize and Adaption Labs providing credits, Builder tier access, and swag. Top projects will earn admission to the accelerator program, with recognition for teams that make especially strong use of Adaption.",
+   "status": "approved"
+  },
+  {
+   "name": "HackStack",
+   "url": "https://luma.com/z90hwugs",
+   "startDateTime": "2026-12-04 18:30:00",
+   "endDateTime": "2026-12-08 18:30:00",
+   "location": "Remote",
+   "type": null,
+   "descriptionSummary": "HackStack will bring together innovators across India for a two-stage online sprint featuring ₹1,00,000 in prizes, where participants pitch ideas across AI/ML, HealthTech, Blockchain, FinTech, or Open Innovation tracks before building prototypes if selected. With AI tools permitted and judging based on innovation, technical depth, and real-world impact, this sprint offers a streamlined path from concept to prototype in just weeks.",
+   "status": "approved"
+  },
+  {
+   "name": "Merry Shipmas · Online",
+   "url": "https://luma.com/26pn0mh3",
+   "startDateTime": "2026-12-12 18:00:00",
+   "endDateTime": "2026-12-19 18:00:00",
+   "location": "Remote",
+   "type": "HACKATHON",
+   "descriptionSummary": "Merry Shipmas will bring builders together for a seven-day online AI hackathon to ship projects and find real users before Christmas, with $1,500 in prizes and OpenAI API credits for every participant. Backed by OpenAI, Fetch.ai, Lovable, and Nebius, it follows Nerdconf’s previous hackathon, which drew 1,282 builders and produced 109 projects.",
+   "status": "approved"
+  },
+  {
+   "name": "Fireworks Ultra-fast Buildathon",
+   "url": "https://ultra-fast-buildathon.fireworks.ai/?utm_source=cerebralvalley&utm_medium=eventplatform",
+   "startDateTime": "2026-12-14 17:00:00",
+   "endDateTime": "2026-12-21 07:59:00",
+   "location": "Remote",
+   "type": null,
+   "descriptionSummary": "A seven-day buildathon will bring teams of 3–5 together to create projects with their favorite coding agent and Fireworks Nexus, competing in Indie or Startup tracks. Up to $100K in prizes will be awarded.",
+   "status": "featured"
+  },
+  {
+   "name": "Building Local and Serverless LLM Agents: airhacks.live",
+   "url": "https://www.meetup.com/airhacks/events/315455965",
+   "startDateTime": "2026-12-15 09:00:00",
+   "endDateTime": "2026-12-15 16:00:00",
+   "location": "Remote",
+   "type": "HACKATHON",
+   "descriptionSummary": "Adam Bien will lead a hands-on workshop on turning ideas into production-ready Java applications with LLMs and agents. Attendees will explore local and cloud-based agent development, from structured specs and safe tool use to testing, observability, and serverless deployment.",
+   "status": "approved"
+  },
+  {
+   "name": "LLM-Assisted Legacy System Migration to Modern Java: airhacks.live",
+   "url": "https://www.meetup.com/airhacks/events/315526943",
+   "startDateTime": "2026-12-17 09:00:00",
+   "endDateTime": "2026-12-17 16:00:00",
+   "location": "Remote",
+   "type": "HACKATHON",
+   "descriptionSummary": "Adam Bien will lead a hands-on workshop on using LLMs and agents to turn legacy Java applications into maintainable, standards-based code. Attendees will explore extracting specifications and tests, migrating incrementally to modern Java and MicroProfile, and automating repeatable transformations with tools such as OpenRewrite.",
+   "status": "approved"
+  },
+  {
+   "name": "Build Lean, Scale Global: India’s STEM Talent to Fundings from UAE & Singapore (Trading Agents Winterhack Special Session)",
+   "url": "https://luma.com/partnr-hlc7",
+   "startDateTime": "2026-12-18 23:30:00",
+   "endDateTime": "2026-12-19 01:00:00",
+   "location": "Remote",
+   "type": null,
+   "descriptionSummary": "Partnr will show founders how to build lean teams with vetted engineers from its 1.5M+ Indian STEM talent network and test products with students it’s upskilling. The session will also highlight direct access to top submissions and active users to help founders learn what drives adoption.",
+   "status": "approved"
+  },
+  {
+   "name": "NeurIPS Sydney Hackathon Demo Day",
+   "url": "https://www.meetup.com/ailearnersclub/events/317841142",
+   "startDateTime": "2026-12-19 04:30:00",
+   "endDateTime": "2026-12-19 05:30:00",
+   "location": "Remote",
+   "type": "HACKATHON",
+   "descriptionSummary": "The NeurIPS side-event Demo Night will showcase prototypes from a six-day hackathon across AI agents, multimodal field tools, AI safety, and Physical AI storytelling, with builders sharing their design choices and lessons learned. Hosted by NextGenius Tech Venture and Elitico Marketing, the event will be supported by Xinference, 00z.ai, Elitico Marketing, and Physical AI.",
+   "status": "approved"
+  },
+  {
+   "name": "GoodWork Hackathon",
+   "url": "https://cerebralvalley.ai/e/goodwork-hackathon",
+   "startDateTime": "2027-01-05 07:14:00",
+   "endDateTime": "2027-02-06 07:14:00",
+   "location": "Remote",
+   "type": "HACKATHON",
+   "descriptionSummary": "A five-week global hackathon will challenge eligible adults who are current customers of ClickHouse, AWS, or Langfuse to build practical solutions to real-world problems using those platforms and any LLM. Participants will compete solo or in teams of up to four for AWS Summit demos, cash awards, and special prizes.",
+   "status": "featured"
+  },
+  {
+   "name": "Agents, Clouds, Java, Web, LLMs 154th airhacks.tv Q & A #airhacks",
+   "url": "https://www.meetup.com/airhacks/events/317748426",
+   "startDateTime": "2027-01-11 19:00:00",
+   "endDateTime": "2027-01-11 20:00:00",
+   "location": "Remote",
+   "type": "HACKATHON",
+   "descriptionSummary": "Adam Bien, a Java and cloud-native development expert, will host an interactive live Q&A on Java, serverless, web technologies, and architecture. Attendees will get real-time answers and practical guidance on enterprise development trends.",
+   "status": "approved"
+  },
+  {
+   "name": "Build AI Agents with Claude Code & VS Code | PDF Translation & Web Search",
+   "url": "https://www.meetup.com/ailearnersclub/events/317571463",
+   "startDateTime": "2026-12-19 23:00:00",
+   "endDateTime": "2026-12-20 00:00:00",
+   "location": "Remote",
+   "type": "",
+   "descriptionSummary": "Rana Sharma, Deloitte Senior Supply Chain & AI GTM Lead Consultant and former IBM consultant, will demonstrate how to build practical AI agents with Claude Code and VS Code, including workflows for translating PDFs and researching questions online. Attendees will learn to scope agent tasks, choose tools, define useful outputs, and refine results.",
+   "status": "approved"
+  },
+  {
+   "name": "Open-source AI contribution clinic: reproduce, review and improve",
+   "url": "https://www.meetup.com/aumos-london-ai-builders-open-source/events/317480873",
+   "startDateTime": "2026-12-20 11:00:00",
+   "endDateTime": "2026-12-20 12:30:00",
+   "location": "Remote",
+   "type": "",
+   "descriptionSummary": "AumOS, a global community-led initiative focused on democratizing AI, will host a 90-minute interactive session on turning technical questions into reproducible, attributable contribution proposals. Participants will work through an example and leave with a reproduction note or draft contribution, with a guided documentation track available for beginners.",
+   "status": "approved"
+  },
+  {
+   "name": "Attacking and defending AI systems in Azure (Season 2 - Episode 8)",
+   "url": "https://www.meetup.com/azure-ai-cloud-security/events/317799254",
+   "startDateTime": "2026-12-20 15:00:00",
+   "endDateTime": "2026-12-20 16:00:00",
+   "location": "Remote",
+   "type": "",
+   "descriptionSummary": "The next episode of **Azure, AI & Cloud Security** will explore how emerging AI and cloud technologies are reshaping security, with practical approaches to building safer, smarter, and more resilient solutions on Microsoft Azure. Expect fresh insights into evolving cybersecurity challenges.",
+   "status": "approved"
+  },
+  {
+   "name": "Open-source AI contribution clinic: reproduce, review and improve",
+   "url": "https://www.meetup.com/aumos-sf-bay-area-ai-builders-open-source/events/317480915",
+   "startDateTime": "2026-12-20 17:00:00",
+   "endDateTime": "2026-12-20 18:30:00",
+   "location": "Remote",
+   "type": "",
+   "descriptionSummary": "AumOS will host a 90-minute interactive session where participants turn an AI-related technical question into a reproducible note or draft contribution, with a guided track for beginners. The community-led, open-source initiative will provide a worked example, hands-on exercise, discussion, and questions.",
+   "status": "approved"
+  },
+  {
+   "name": "Discussion Forum: How Should we Regulate AI?",
+   "url": "https://www.meetup.com/seattle-philosophy-club/events/317829439",
+   "startDateTime": "2026-12-20 22:00:00",
+   "endDateTime": "2026-12-21 00:00:00",
+   "location": "Remote",
+   "type": "",
+   "descriptionSummary": "This week’s forum will explore whether AI needs a Bill of Rights, connecting philosophical questions about AI governance to real-world impacts on healthcare, education, discrimination, and workers. Host Michael Trestman, PhD, brings two decades of research in consciousness and nearly a decade of experience in software engineering, autonomous systems, cybersecurity, and AI.",
+   "status": "approved"
+  },
+  {
+   "name": "cs329z Agentic AI",
+   "url": "https://www.meetup.com/handsonprogrammingevents/events/317819686",
+   "startDateTime": "2026-12-21 02:30:00",
+   "endDateTime": "2026-12-21 03:30:00",
+   "location": "Remote",
+   "type": "",
+   "descriptionSummary": "The session will explore AI-powered M&A due diligence through DealRoom simulations and research into legal-agent benchmarks, while examining how agentic runtimes and specialized harnesses shape reliable AI systems. Attendees will build on Stanford CS329Z materials and established learning resources to reproduce bugs, fill knowledge gaps, and present a week of hands-on progress.",
+   "status": "approved"
+  }
+ ]
+}
