@@ -295,3 +295,7 @@ begin
 end $$;
 revoke execute on function claim_today(date, jsonb, uuid) from public, anon;
 grant execute on function claim_today(date, jsonb, uuid) to authenticated, service_role;
+
+-- 08:00 in Dushanbe: today's portion and its message. Sunday 19:00: the week's notes sorted into the atlas.
+select cron.schedule('life-morning', '0 3 * * *', $$select public.call_edge('life-daily')$$);
+select cron.schedule('life-week-ideas', '0 14 * * 0', $$select public.call_edge('life-daily?run=week')$$);

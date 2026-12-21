@@ -1,10 +1,10 @@
+import { answerJson } from './gemini.ts';
 import { LINES } from './voice.ts';
 import { z } from 'zod';
 
 /** Voice notes, photos and text sent to the bot become notes in the Ideas tab. Moved here from voice-inbox/bot.py. */
 
 export const GENERAL = 'общее';
-export const MODEL = 'gemini-3.8-flash';
 // Inline data in a Gemini request is capped near 20 MB; voice notes are far below this.
 const MAX_MEDIA_BYTES = 15_000_000;
 const MAX_BODY = 4000;
@@ -120,19 +120,10 @@ export function geminiRequest(inc: Incoming, projects: string[], media: Uint8Arr
 }
 
 const answer = z.object({ project: z.string(), text: z.string() });
-const reply = z.object({ candidates: z.array(z.object({ content: z.object({ parts: z.array(z.object({ text: z.string() })).min(1) }) })).min(1) });
 
 /** Gemini's answer as { project, text }; an unknown project becomes general, anything unreadable null. */
 export function parseUnderstanding(raw: unknown, projects: string[]): { project: string; text: string } | null {
-  const outer = reply.safeParse(raw);
-  if (!outer.success) return null;
-  let inner: unknown;
-  try {
-    inner = JSON.parse(outer.data.candidates[0].content.parts[0].text);
-  } catch {
-    return null;
-  }
-  const parsed = answer.safeParse(inner);
+  const parsed = answer.safeParse(answerJson(raw));
   if (!parsed.success) return null;
   const text = parsed.data.text.trim().slice(0, MAX_BODY);
   if (!text) return null;

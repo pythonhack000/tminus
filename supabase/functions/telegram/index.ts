@@ -2,7 +2,8 @@ import { parseUpdate, radarDetail, radarPage, rankRadar, statusMessage, stepsMes
 import { statsLine, weekLoad, type Stats } from '../_shared/load.ts';
 import { awaiting, awaitingMessage, batchMessage, funnelMessage, RESPONSES, weeklyPicks, type AppTrack, type FunnelRow } from '../_shared/apply.ts';
 import { env, json, safeEqualHeader, serviceClient } from '../_shared/http.ts';
-import { fileNote, MODEL, redactToken, understandNote, type InboxDeps } from '../_shared/inbox.ts';
+import { callGemini } from '../_shared/gemini.ts';
+import { fileNote, redactToken, understandNote, type InboxDeps } from '../_shared/inbox.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { pickOpportunity } from '../_shared/pick.ts';
 
@@ -116,15 +117,7 @@ function inboxDeps(db: ReturnType<typeof serviceClient>, owner: string): InboxDe
       const bytes = new Uint8Array(await file.arrayBuffer());
       return { bytes, size: bytes.length };
     },
-    gemini: async (body) => {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) throw new Error(`gemini ${res.status}: ${await res.text()}`);
-      return res.json();
-    },
+    gemini: callGemini,
   };
 }
 

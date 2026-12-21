@@ -19,7 +19,7 @@ export type Candidate = TierInput & {
   status?: string | null;
 };
 
-export type Pick = { opportunity_id: string; pile: Pile; rank: number; score: number; why: string[] };
+export type DayPick = { opportunity_id: string; pile: Pile; rank: number; score: number; why: string[] };
 
 const DAY = 24 * 3600 * 1000;
 const TAKEN = new Set(['want', 'drafting', 'in_progress', 'submitted', 'accepted', 'rejected']);
@@ -45,7 +45,7 @@ export function canEnter(o: Candidate, now: Date): boolean {
 }
 
 /** Themes of everything he took before, counted, so a theme he keeps picking weighs more. */
-export function takenThemes(items: Candidate[]): Map<string, number> {
+export function takenThemes(items: Pick<Candidate, 'track_status' | 'themes'>[]): Map<string, number> {
   const counts = new Map<string, number>();
   for (const o of items) {
     if (!o.track_status || !TAKEN.has(o.track_status)) continue;
@@ -63,8 +63,7 @@ function likeness(o: Candidate, taken: Map<string, number>): number {
 }
 
 /** Today's portion: up to three per pile, best first. A pile with nothing worth it stays empty. */
-export function pickToday(items: Candidate[], now: Date): Pick[] {
-  const taken = takenThemes(items);
+export function pickToday(items: Candidate[], now: Date, taken: Map<string, number> = takenThemes(items)): DayPick[] {
   const scored = items
     .filter((o) => canEnter(o, now))
     .map((o) => {

@@ -444,6 +444,9 @@ verify_jwt = false
 [functions.ideas-scout]
 verify_jwt = false
 
+[functions.life-daily]
+verify_jwt = false
+
 [functions.og]
 verify_jwt = false
 entrypoint = "./functions/og/index.tsx"

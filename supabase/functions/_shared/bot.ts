@@ -29,7 +29,7 @@ export function categoryOf(kind: string): Exclude<Category, 'all'> {
   return 'grant';
 }
 
-export type Button = { text: string; callback_data?: string; url?: string };
+export type Button = { text: string; callback_data?: string; url?: string; web_app?: { url: string } };
 export type Keyboard = Button[][];
 export type Action =
   | { kind: 'command'; name: (typeof COMMANDS)[number] }
