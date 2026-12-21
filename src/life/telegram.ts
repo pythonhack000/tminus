@@ -1,6 +1,9 @@
 /** The parts of Telegram.WebApp this app uses (core.telegram.org/bots/webapps). */
+type HomeScreenStatus = 'unsupported' | 'unknown' | 'added' | 'missed';
+
 type WebApp = {
   initData: string;
+  platform: string;
   colorScheme: 'light' | 'dark';
   isVersionAtLeast(version: string): boolean;
   ready(): void;
@@ -9,6 +12,9 @@ type WebApp = {
   setBackgroundColor(color: string): void;
   setBottomBarColor(color: string): void;
   disableVerticalSwipes(): void;
+  requestFullscreen(): void;
+  addToHomeScreen(): void;
+  checkHomeScreenStatus(callback: (status: HomeScreenStatus) => void): void;
   openLink(url: string): void;
   showConfirm(message: string, callback: (confirmed: boolean) => void): void;
   onEvent(event: 'themeChanged', handler: () => void): void;
@@ -50,9 +56,14 @@ export function startTelegram(deskColor: string): void {
   app.ready();
   app.expand();
   paintFrame(deskColor);
-  // Lists scroll vertically; without this a scroll down at the top closes the app.
+  // Cards are swiped and lists scroll; without this a downward drag at the top closes the app.
   if (supports('7.7')) app.disableVerticalSwipes();
+  // On a phone the app takes the whole screen. Telegram keeps its own controls on top and reports the
+  // space they take as --tg-safe-area-inset-* and --tg-content-safe-area-inset-* for the layout.
+  if (supports('8.0') && PHONES.has(app.platform)) app.requestFullscreen();
 }
+
+const PHONES = new Set(['ios', 'android', 'android_x']);
 
 export function paintFrame(deskColor: string): void {
   const app = webApp();
@@ -78,6 +89,16 @@ export const haptic = {
   tap: () => { if (supports('6.1')) webApp()?.HapticFeedback.impactOccurred('light'); },
   /** A decision that records a real event. */
   success: () => { if (supports('6.1')) webApp()?.HapticFeedback.notificationOccurred('success'); },
+};
+
+/** The home screen shortcut: whether it can be offered, and the prompt that adds it. */
+export const homeScreen = {
+  status: (): Promise<HomeScreenStatus> => {
+    const app = webApp();
+    if (!app || !supports('8.0')) return Promise.resolve('unsupported');
+    return new Promise((resolve) => app.checkHomeScreenStatus(resolve));
+  },
+  add: () => { if (supports('8.0')) webApp()?.addToHomeScreen(); },
 };
 
 export function openLink(url: string): void {
