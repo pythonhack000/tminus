@@ -1,4 +1,5 @@
 import { fileNote, GENERAL, incomingFrom, parseUnderstanding, redactToken, toBase64, understandNote, type InboxDeps, type Incoming } from './inbox';
+import { LINES } from './voice';
 
 const voiceMsg = { message_id: 41, chat: { id: 1 }, voice: { file_id: 'v1', duration: 42, mime_type: 'audio/ogg', file_size: 9000 } };
 const photoMsg = {
@@ -79,7 +80,7 @@ describe('understandNote', () => {
     const body = calls.geminiBodies[0] as { contents: { parts: { inline_data?: { mime_type: string; data: string } }[] }[] };
     expect(body.contents[0].parts[1].inline_data).toEqual({ mime_type: 'audio/ogg', data: toBase64(new Uint8Array([1, 2, 3])) });
     expect(calls.updated[0]).toEqual({ id: 'n1', body: 'Бот записи к барберу', project: 'Swarm', transcribed: true });
-    expect(calls.replies[0]).toBe('Записала в Swarm: Бот записи к барберу');
+    expect(calls.replies[0]).toBe('Записала в «Swarm»: Бот записи к барберу');
   });
 
   it('keeps his own words for text and only picks the project', async () => {
@@ -99,7 +100,7 @@ describe('understandNote', () => {
     const { deps, calls } = fakeDeps({ gemini: async () => ({ candidates: [] }) });
     await understandNote('n1', incomingFrom(textMsg) as Incoming, deps);
     expect(calls.updated).toHaveLength(0);
-    expect(calls.replies[0]).toBe(`Записала в ${GENERAL}: бот очереди для барберов`);
+    expect(calls.replies[0]).toBe(`Записала в «${GENERAL}»: бот очереди для барберов`);
   });
 
   it('does not send a huge file to Gemini', async () => {
@@ -107,7 +108,7 @@ describe('understandNote', () => {
     const { deps, calls } = fakeDeps();
     await understandNote('n1', incomingFrom(big) as Incoming, deps);
     expect(calls.geminiBodies).toHaveLength(0);
-    expect(calls.replies[0]).toMatch(/большой/);
+    expect(calls.replies[0]).toBe(LINES.bot.tooBig);
   });
 });
 

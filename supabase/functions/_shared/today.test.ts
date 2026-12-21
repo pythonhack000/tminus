@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { canEnter, deadlineScore, pickToday, type Candidate } from './today';
+
+const now = new Date('2026-12-22T04:00:00Z');
+const inDays = (d: number) => new Date(now.getTime() + d * 24 * 3600 * 1000).toISOString();
+
+const opp = (over: Partial<Candidate> & { id: string }): Candidate => ({
+  kind: 'hackathon', title: over.id, prize_usd: 20000, participants: null, verdict: 'yes',
+  apply_deadline: inDays(14), themes: [], funding: 'free', track_status: 'new', status: 'open', ...over,
+});
+
+describe('deadlineScore', () => {
+  it('prefers two to thirty days over a panic or a far horizon', () => {
+    expect(deadlineScore(inDays(10), now)).toBeGreaterThan(deadlineScore(inDays(0.2), now));
+    expect(deadlineScore(inDays(10), now)).toBeGreaterThan(deadlineScore(inDays(200), now));
+    expect(deadlineScore(null, now)).toBe(1);
+  });
+});
+
+describe('canEnter', () => {
+  it('drops what he swiped away, what is closed, paid, ruled out or past the deadline', () => {
+    expect(canEnter(opp({ id: 'a' }), now)).toBe(true);
+    expect(canEnter(opp({ id: 'b', track_status: 'skip' }), now)).toBe(false);
+    expect(canEnter(opp({ id: 'c', status: 'closed' }), now)).toBe(false);
+    expect(canEnter(opp({ id: 'd', funding: 'paid' }), now)).toBe(false);
+    expect(canEnter(opp({ id: 'e', verdict: 'no' }), now)).toBe(false);
+    expect(canEnter(opp({ id: 'f', apply_deadline: inDays(-1) }), now)).toBe(false);
+  });
+});
+
+describe('pickToday', () => {
+  it('gives each pile at most three, best first', () => {
+    const prizes = [0, 2000, 10000, 50000];
+    const items = ['h1', 'h2', 'h3', 'h4'].map((id, i) => opp({ id, prize_usd: prizes[i] }));
+    const picks = pickToday(items, now);
+    expect(picks.map((p) => p.opportunity_id)).toEqual(['h4', 'h3', 'h2']);
+    expect(picks.map((p) => p.rank)).toEqual([1, 2, 3]);
+  });
+
+  it('keeps a pile short rather than padding it with filler', () => {
+    const items = [opp({ id: 'job-good', kind: 'job', prize_usd: null }), opp({ id: 'job-filler', kind: 'job', prize_usd: null, verdict: 'maybe' })];
+    expect(pickToday(items, now).map((p) => p.opportunity_id)).toEqual(['job-good']);
+  });
+
+  it('sorts kinds into the bot piles', () => {
+    const items = [
+      opp({ id: 'i', kind: 'internship', prize_usd: null }),
+      opp({ id: 's', kind: 'summer_school', prize_usd: null, funding: 'fully_funded' }),
+      opp({ id: 'g', kind: 'fellowship', prize_usd: null, funding: 'fully_funded' }),
+    ];
+    expect(Object.fromEntries(pickToday(items, now).map((p) => [p.opportunity_id, p.pile]))).toEqual({ i: 'intern', s: 'school', g: 'grant' });
+  });
+
+  it('lifts what looks like what he took before', () => {
+    const items = [
+      opp({ id: 'taken', themes: ['Security'], track_status: 'submitted' }),
+      opp({ id: 'plain', themes: ['Health'] }),
+      opp({ id: 'alike', themes: ['security'] }),
+    ];
+    const picks = pickToday(items, now);
+    expect(picks[0].opportunity_id).toBe('alike');
+    expect(picks[0].why).toContain('похоже на то, что ты брал');
+  });
+
+  it('lets an item swiped away never come back, while an undecided one competes again', () => {
+    const items = [opp({ id: 'gone', track_status: 'skip' }), opp({ id: 'waiting' })];
+    expect(pickToday(items, now).map((p) => p.opportunity_id)).toEqual(['waiting']);
+  });
+});

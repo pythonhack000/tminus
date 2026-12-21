@@ -1,0 +1,88 @@
+import { categoryOf } from './bot.ts';
+import { reasonLabel, tierOf, type TierInput } from './tier.ts';
+
+export const PILES = ['hack', 'job', 'intern', 'school', 'grant'] as const;
+export type Pile = (typeof PILES)[number];
+
+/** The whole ranking in one place. Change these and nothing else. */
+export const RANK = {
+  perPile: 3,
+  weights: { deadline: 2, value: 1, likeness: 1 },
+  // Below this tier score an item is filler, and a pile stays short rather than padded with it.
+  minValue: 2,
+  likenessCap: 2,
+} as const;
+
+export type Candidate = TierInput & {
+  id: string;
+  track_status: string | null;
+  status?: string | null;
+};
+
+export type Pick = { opportunity_id: string; pile: Pile; rank: number; score: number; why: string[] };
+
+const DAY = 24 * 3600 * 1000;
+const TAKEN = new Set(['want', 'drafting', 'in_progress', 'submitted', 'accepted', 'rejected']);
+
+/** Not tomorrow-morning panic, not half a year away: two to thirty days is the sweet spot. */
+export function deadlineScore(deadline: string | null, now: Date): number {
+  if (!deadline) return 1;
+  const days = (Date.parse(deadline) - now.getTime()) / DAY;
+  if (days <= 1) return 1;
+  if (days <= 3) return 2;
+  if (days <= 30) return 3;
+  if (days <= 60) return 2;
+  if (days <= 180) return 1;
+  return 0;
+}
+
+/** Can he enter at all: open, undecided, not ruled out, not paid, deadline still ahead. */
+export function canEnter(o: Candidate, now: Date): boolean {
+  if (o.kind === 'product' || o.status === 'closed') return false;
+  if (o.track_status && o.track_status !== 'new') return false;
+  if (o.verdict === 'no' || o.funding === 'paid') return false;
+  return !o.apply_deadline || Date.parse(o.apply_deadline) > now.getTime();
+}
+
+/** Themes of everything he took before, counted, so a theme he keeps picking weighs more. */
+export function takenThemes(items: Candidate[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const o of items) {
+    if (!o.track_status || !TAKEN.has(o.track_status)) continue;
+    for (const theme of o.themes ?? []) {
+      const key = theme.toLowerCase();
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+function likeness(o: Candidate, taken: Map<string, number>): number {
+  const shared = (o.themes ?? []).filter((t) => taken.has(t.toLowerCase())).length;
+  return Math.min(shared, RANK.likenessCap);
+}
+
+/** Today's portion: up to three per pile, best first. A pile with nothing worth it stays empty. */
+export function pickToday(items: Candidate[], now: Date): Pick[] {
+  const taken = takenThemes(items);
+  const scored = items
+    .filter((o) => canEnter(o, now))
+    .map((o) => {
+      const tier = tierOf(o, now);
+      const like = likeness(o, taken);
+      const { weights } = RANK;
+      const score = weights.deadline * deadlineScore(o.apply_deadline, now) + weights.value * tier.score + weights.likeness * like;
+      const why = tier.reasons.filter((r) => r.code !== 'crowded').map((r) => reasonLabel(r, 'ru'));
+      return { o, pile: categoryOf(o.kind) as Pile, score, value: tier.score, why: like ? [...why, 'похоже на то, что ты брал'] : why };
+    })
+    .filter((s) => s.value >= RANK.minValue);
+
+  const byDeadline = (d: string | null) => (d ? Date.parse(d) : Number.POSITIVE_INFINITY);
+  return PILES.flatMap((pile) =>
+    scored
+      .filter((s) => s.pile === pile)
+      .sort((a, b) => b.score - a.score || byDeadline(a.o.apply_deadline) - byDeadline(b.o.apply_deadline) || a.o.id.localeCompare(b.o.id))
+      .slice(0, RANK.perPile)
+      .map((s, i) => ({ opportunity_id: s.o.id, pile, rank: i + 1, score: s.score, why: s.why })),
+  );
+}

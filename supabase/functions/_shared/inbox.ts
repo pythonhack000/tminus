@@ -1,3 +1,4 @@
+import { LINES } from './voice.ts';
 import { z } from 'zod';
 
 /** Voice notes, photos and text sent to the bot become notes in the Ideas tab. Moved here from voice-inbox/bot.py. */
@@ -73,8 +74,8 @@ export function incomingFrom(msg: TgMessage): Incoming | null {
 
 function placeholder(inc: Incoming): string {
   if (inc.kind === 'text') return inc.text;
-  if (inc.kind === 'voice') return `Голосовое ${inc.duration ?? 0} с, ещё не расшифровано`;
-  return inc.text || 'Фото без подписи, ещё не разобрано';
+  if (inc.kind === 'voice') return LINES.ideas.voicePending(inc.duration ?? 0);
+  return inc.text || LINES.ideas.photoPending;
 }
 
 /** Step one, before the webhook answers: the note is stored as it came, so nothing is lost if the rest fails. */
@@ -141,7 +142,7 @@ export function parseUnderstanding(raw: unknown, projects: string[]): { project:
 /** Step two, in the background: transcribe or read the note, file it under a project and say where it went. */
 export async function understandNote(id: string, inc: Incoming, deps: InboxDeps): Promise<void> {
   if (inc.size !== null && inc.size > MAX_MEDIA_BYTES) {
-    await deps.reply('Файл большой для расшифровки, сохранила как есть. Он в «Идеях».');
+    await deps.reply(LINES.bot.tooBig);
     return;
   }
   let understood: { project: string; text: string } | null = null;
@@ -153,12 +154,10 @@ export async function understandNote(id: string, inc: Incoming, deps: InboxDeps)
     console.error('inbox: understanding failed', redactToken(e instanceof Error ? e.message : String(e)));
   }
   if (!understood) {
-    await deps.reply(inc.kind === 'text'
-      ? `Записала в ${GENERAL}: ${inc.text}`
-      : 'Сохранила, но разобрать не вышло. Файл цел, заметка в «Идеях».');
+    await deps.reply(inc.kind === 'text' ? LINES.bot.filed(GENERAL, inc.text ?? '') : LINES.bot.notUnderstood);
     return;
   }
   const body = inc.kind === 'text' ? inc.text : understood.text;
   await deps.update(id, { body, project: understood.project, transcribed: true });
-  await deps.reply(`Записала в ${understood.project}: ${body}`);
+  await deps.reply(LINES.bot.filed(understood.project, body));
 }
