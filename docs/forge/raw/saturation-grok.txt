@@ -1,0 +1,90 @@
+I searched the web and X for October–December 2026 material from Awwwards, Godly/Recent, Mobbin, Dribbble, and designer posts. What follows is only what those sources actually show. Hex codes are from Awwwards’ own palette blocks unless noted. Named typefaces are mostly missing from those pages, so I do not invent them.
+
+## Confirmed looks (with dates and sources)
+
+### 1. Two-color, high-contrast palettes
+**What it is.** A near-black or deep base plus one bright or warm accent, or a near-white/near-black pair. Layout is often type-led rather than decorated. Motion, when present, is secondary to the contrast.
+
+Rebel reviewed Awwwards Sites of the Day on **14 December 2026** and reported that in five of six winners opened, Awwwards’ two recorded colors were a very dark shade plus a bright or warm accent. They named Ethiack (12 December) as bright green with deep teal, and Kiss Branding (3 December) as red with black. Casa Momo (Site of the Day **2 December 2026**) was tagged Minimal and Typography, near-black and cream. [[1]](https://www.rebel.com/blog/website-design-styles-8-looks-trending-now-and-who-they-suit/)
+
+Awwwards’ own palette blocks for sites in the window:
+
+| Site | Date | Hex on the Awwwards page |
+|---|---|---|
+| [Ethiack](https://www.awwwards.com/sites/ethiack) | Site of the Day **12 Dec 2026**, score 7.33 | `#5EFF88` and `#112529` [[2]](https://www.awwwards.com/sites/ethiack) |
+| [Autopilot](https://www.awwwards.com/sites/autopilot) (OFF+BRAND) | Site of the Day **21 Dec 2026**, score 7.62 | `#fcfcfc` and `#0d0d0d` [[3]](https://www.awwwards.com/sites/autopilot) |
+| [Heron AI](https://www.awwwards.com/sites/heron-ai) | Site of the Day **12 Oct 2026** | `#F15534` and `#282828` [[4]](https://www.awwwards.com/sites/heron-ai) |
+| [Chande Bootcamp 2026](https://www.awwwards.com/sites/chande-bootcamp-2026) | Site of the Day **30 Nov 2026**, score 7.57 | `#68F12B` and `#236C3C` [[5]](https://www.awwwards.com/sites/chande-bootcamp-2026) |
+| [Brandon Yasin](https://www.awwwards.com/sites/brandon-yasin) | Site of the Day **24 Oct 2026** | `#505B44` and `#2C2922`; page text says palettes shift with time of day [[6]](https://www.awwwards.com/sites/brandon-yasin) |
+
+On **13 December 2026**, designer Andrew Aden (@sensegraphy) described Ethiack as acid-green grotesk on near-black, with IDE-style chrome (file tabs, a Console.log pane) and scanline-filtered night footage. That is one designer’s reading of the live site, not an Awwwards type spec. [[7]](https://x.com/sensegraphy/status/2132009270246011118)
+
+**Typefaces.** Not named on those Awwwards palette pages. Do not treat “grotesk” as a confirmed family.
+
+### 2. Type as the hero, often oversized and tight
+**What it is.** Large headlines carrying the page; decoration cut back. Fratzke, **17 December 2026**, citing its tracker Slug, said **27.6%** of homepages it tracked in Q4 2026 used headlines at 48px or larger with tight letter-spacing, up from 24.3% in Q1. Scroll-driven animation CSS was on **28.6%** in Q4, up from 21.7% in Q1. Those percentages are Slug’s sample, reported by Fratzke, not an Awwwards census. [[8]](https://www.fratzkemedia.com/insights/website-design-trends-2026)
+
+Dribbble’s **15 December 2026** story quotes agencies already designing this way for 2027: UPQODE’s Deva SaaS landing page uses a purple palette and an oversized headline as the hero, on the claim that generated imagery looks interchangeable. IT Monks’ Revolut proposal is described as Ruddy Blue and Rich Black with Light Coral, speed shown by proportion and spacing, not motion lines. Those are named colors on concept/proposal work, not published hex, and not proof the bank shipped them. [[9]](https://dribbble.com/stories/2026/12/15/top-design-trends-2027)
+
+### 3. Scroll-driven film and WebGL/GSAP “wow,” mostly on award sites
+**What it is.** Scroll scrubs a sequence or a 3D scene; GSAP and WebGL show up in the tech tags. Usability scores often lag creativity.
+
+Thanor, **10 November 2026**, tied this to Safari 26.0 CSS scroll-driven animations and to the then-current Awwwards annual list: Scout Motors as E-commerce of the Year (interactive scrolling, animated layouts); Lando Norris by OFF+BRAND as Site of the Year, tagged WebGL, 3D, GSAP, and Webflow; Messenger by abeto as Developer Site of the Year, tagged Three.js, WebGL, and WebSockets. [[10]](https://thanor.ai/blog/web-design-trends-2026)
+
+Rebel, **14 December 2026**: about half the recent winners they opened listed WebGL; several used GSAP. Monet 100 scored 7.67 creativity and 6.81 usability. They called award sites “concept cars.” That judgment is editorial. [[1]](https://www.rebel.com/blog/website-design-styles-8-looks-trending-now-and-who-they-suit/)
+
+November’s Site of the Month, announced by @awwwards on **7 December 2026**, was “Grids” by Obys: an interactive study of grids and composition, not a product UI. [[11]](https://x.com/awwwards/status/2129973656428163471)
+
+**Motion I can confirm from these pages:** scroll-linked sequences and WebGL scenes. I cannot confirm easing curves, durations, or font files.
+
+### 4. Liquid Glass on real mobile UI (platform look, then copies)
+**What it is.** Translucent controls and navigation that refract or blur what is behind them. Content stays off the glass. Motion is continuous: press response, specular highlights, controls morphing into menus. It is not a fixed hex palette.
+
+Confirmed platform history, not a Dribbble mood:
+
+- Announced **9 June 2025**, shipped with iOS 26 in September 2025. iOS 27 (announced WWDC **8 June 2026**) lowered default transparency, darkened edges, and replaced the clear/tinted toggle with a slider from ultra-clear to fully tinted. Wikipedia’s Liquid Glass page, updated **21 December 2026**, and Apple’s adopting guide match that description. [[12]](https://en.wikipedia.org/wiki/Liquid_Glass) [[13]](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass)
+- Wired, **29 October 2026**: after legibility complaints, iOS 27’s slider was the practical fix; one developer said pushing it fully tinted removed most readability problems. [[14]](https://www.wired.com/story/liquid-glass-finally-makes-sense-on-the-iphone-duo/)
+- A web kit, Liquid Glass UI (React/WebGL2 refraction, CSS fallback), was started in late October 2026 and had roughly 6,750 GitHub stars by a **15 December 2026** write-up. Buttons are described as stretching up to about 10px and springing back. That is a clone, not Apple’s material. [[15]](https://www.drweb.de/liquid-glass-ui-react-webgl2/)
+
+On **18 December 2026**, the Keeper wallet Telegram channel said it had moved its iOS UI to a Liquid Glass style (Android rollout in progress): transparent buttons and panels, balances left unobstructed, touch-responsive motion. [[16]](https://www.tg-me.com/tg/us/keeper_cis/msg-482)
+
+Designer Darius Dan, **23 November 2026**, posted a one-line history ending “2026 Liquid Glass” and hoped 2027 would be hand-drawn. That is opinion, and the post was widely liked (1,588 likes). [[17]](https://x.com/dariusdan/status/2124928867840282873)
+
+### 5. Telegram Mini Apps: match the host, do not invent a palette
+This is the repeated shipping rule in Oct–Dec 2026 sources, not a fashion hex.
+
+**Confirmed:**
+
+- Theme must read Telegram `themeParams` (background, text, button, hint) before first paint. A fixed light theme inside dark Telegram reads as a foreign window. ProgGenius, **23 September 2026** (just before the window, still the pattern cited into the fall). [[18]](https://proggenius.com/en/blog/telegram-mini-app-ux-patterns-howto)
+- Use the native Main Button for the primary action and the native Back Button for history. Custom duplicates conflict with the shell. Same source.
+- `telegram-native-ui`, npm page updated **19 December 2026**: themeParams become CSS variables; platform switch for iOS vs Android. iOS: inset grouped lists, radius 11, 44pt rows, hairline separators. Android: full-width sections, sentence-case blue headers, 50dp rows, Material switch. Optional “soft” variant: large radii, pill buttons with a blue gradient taken from the theme button/accent, soft card shadows. [[19]](https://npmjs.com/package/telegram-native-ui)
+- **9–10 November 2026**: Bot API 10.4 widgets. Pavel Durov said a message can be an app. Widgets are HTML/CSS/JS in a QuickJS sandbox, compressed code capped at 4KB, rendered inside the bubble, not as a full Mini App browser. Production access at launch was private user–bot chats. Digital Trends, **10 November 2026**. [[20]](https://www.digitaltrends.com/phones/telegram-is-turning-chat-messages-into-mini-apps-because-apparently-switching-apps-is-so-last-year/)
+- FindMini, **29 November 2026**: summed Mini App audience 160.6 million on that date, up 10.4% in 30 days. That is usage, not a visual style. A person in three apps is counted three times. [[21]](https://www.findmini.app/read/what-are-telegram-mini-apps/)
+
+I did not find a dated Oct–Dec census of Mini App hex palettes or typefaces on Mobbin or Dribbble.
+
+## Editorial consensus, not a measured shipping rate
+
+These show up over and over in late-2026 roundups and on X. They are not counted the way the Awwwards hex pairs and Slug percentages are.
+
+**Handmade, grain, collage, “anti-slop.”** Wix, **19 December 2026**, lists handmade/ugly, freeform collage, expressive ornament, vivid and nature color, immersive worlds, motion as a language, and kinetic type as the year’s eight web trends, and says Pantone named Aqua Splash its 2027 Color of the Year after Cloud Dancer (2026) and Mocha Mousse (2025). [[22]](https://www.wix.com/blog/web-design-trends) Atarim, **18 December 2026**, recommends grain or paper on otherwise clean layouts, and quiet color with one loud accent. [[23]](https://atarim.io/web-design-trends-2027/) GoodBarber’s design lead, article dated **16 December 2026**, describes fall app backgrounds as near-black (not pure black) with one accent that changed by week (yellow, red, acid green), plus handmade marks as a visible answer to AI polish. That color diary is one designer’s reading. [[24]](https://www.goodbarber.com/blog/ui-design-trends-fall-2026-the-screen-folds-the-agent-is-held-to-account-a1701/)
+
+On X, **14 December 2026**, @MomenBuilds posted an “unslop” checklist (Mobbin references, one brand color, native iOS sheets and Liquid Glass, ban purple gradients and glowing blobs). Advice, not a survey. [[25]](https://x.com/MomenBuilds/status/2132516709747642625) **17 December 2026**, @PureRxD argued 2026 product UIs converged (Linear, ChatGPT, and others interchangeable if you swap the logo) and that 2027 would be about brand inside the product. Opinion. [[26]](https://x.com/PureRxD/status/2133617855371550860) **19 December 2026**, @mono__bo predicted pixel/ASCII/halftone as a 2027 move past “sterile glassmorphism.” One low-engagement prediction, not evidence it was already shipping. [[27]](https://x.com/mono__bo/status/2134269171282428174)
+
+**Bento grids** are still recommended as a default feature layout in 2026 roundups and in an X bookmark list on **21 December 2026** (@ymgbuilds). I did not find a Q4 count of how often they appear on Awwwards or Mobbin. [[28]](https://x.com/ymgbuilds/status/2135018058854891683)
+
+## What each gallery actually contributed in this window
+
+**Awwwards.** Daily Sites of the Day through **21 December 2026** (Autopilot that day; Baseline Studio, Dwell, booleanSequence, No Mercy Michel, Monument, Ethiack, Grids as November Site of the Month). Repeated recorded facts: two-color palettes, typography tags, WebGL/GSAP on a large share of winners Rebel checked. [[29]](https://www.awwwards.com/websites/) [[30]](https://x.com/awwwards/status/2134938161356661041)
+
+**Godly.** On **24 October 2026**, godly.website redirected to Recent (recent.design), described as the same curated feed of motion-heavy sites, branding, and app icons. I did not find a Nov–Dec style breakdown with hex or type from Recent itself. [[31]](https://screenrove.com/vs/godly)
+
+**Mobbin.** **12 October 2026**: Jiho Lim said they shipped a new homepage and were indexing marketing sites and animations as well as apps, including for agents. [[32]](https://x.com/jiholimm/status/2109614662366920902) Coolcuration’s November and December 2026 roundups name new apps (Trainline, Doji, Tally, DICE, Meta Muse, Superhuman) and a UX pattern — AI features that show what they changed — not a shared palette or typeface. [[33]](https://coolcuration.com/mobbin-new-november-2026)
+
+**Dribbble.** The **15 December 2026** trends piece is expert opinion aimed at 2027 (agentic UI, bold type, distinctive brand), with linked shots, not a count of what was posted in Oct–Dec. **4 December 2026** agency roundups describe dark security dashboards and high-contrast crypto UIs as selected shots. Treat those as portfolio examples, not production frequency. [[9]](https://dribbble.com/stories/2026/12/15/top-design-trends-2027) [[34]](https://dribbble.com/resources/agencies/ui-ux-agencies-best-shots-of-the-year)
+
+**X.** Useful as opinion and as pointers (Liquid Glass as the 2026 label; anti-slop checklists; resource lists that still send people to Awwwards, Godly, and Mobbin on **21 December 2026**). It did not produce a dated, repeated hex-and-font spec for Oct–Dec.
+
+## What I cannot claim
+
+I did not find, in this search, a single look with a shared typeface, shared motion spec, and shared hex that designers on all five places shipped over and over in Oct–Dec 2026. The repeated **confirmed** patterns are: Awwwards’ two-color contrast pairs, type-led heroes, scroll/WebGL on award sites, Apple Liquid Glass (and imitations) on mobile, and Telegram Mini Apps that inherit `themeParams` and native buttons instead of a house style. Handmade/grain and “brand over system sameness” are the loud opinions of December 2026, not a counted rate.

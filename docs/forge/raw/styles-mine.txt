@@ -1,0 +1,15 @@
+MINE 1. Тетрадь в клетку. Source: the 48-sheet squared school notebook every CIS student carries, blue ballpoint, the pink margin rule.
+bg #f6f7f4 with 5mm grid #dfe4e6 (1px), text #1c2230, muted #6d7480, margin rule #e7b9b9 (decor only), ONE accent ballpoint blue #2347c8. Dark: bg #12151b grid #1e232b text #e6e8ec accent #6f8cff.
+Display: Unbounded 600? no -> "Golos Text" body 16/24; numbers "JetBrains Mono" 14. Display "Ruslan Display"? Use "Rubik Mono"? -> keep Golos 28/32 semibold.
+Spacing 4/8/12/20/32 (grid 20px = one cell). Radius 2.
+Cards: a torn page with perforated top edge; the stack is pages under each other offset by one grid cell.
+Signature: swipe right draws a ballpoint tick across the card (SVG stroke-dashoffset), left draws a strike-through line.
+NEVER: shadows, gradients, illustrations of pencils.
+
+MINE 2. Купюра. Source: somoni banknotes and passport pages: guilloche rosettes, intaglio hairlines, serial numbers.
+bg #0f1a17 (deep banknote green-black), surface #16241f, text #e9efe9, muted #8aa197, ONE accent #d9a441 (gold ink of the 20-somoni). Light: bg #eef2ec text #14201b accent #9a6b12.
+Display "Spectral SC"? no serif cliche -> "Manrope" 700 30/34; numbers "IBM Plex Mono" 15 with serial-number letter spacing.
+Spacing 4/8/16/24/40. Radius 6.
+Cards: each opportunity is a note with a serial number = deadline countdown, guilloche watermark drawn per id (seeded SVG).
+Signature: a win prints a new guilloche rosette into the Money tab (SVG path draw).
+NEVER: coin emoji, green-up/red-down, glossy gold gradients.

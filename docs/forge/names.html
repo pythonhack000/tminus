@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Название приложения: пять выживших</title>
+<style>
+  :root { --bg: #14110c; --ink: #e9dcc2; --muted: #9a8b70; --amber: #ffb000; --line: #2a241a; --red: #ff6b4a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.55 ui-monospace, "SF Mono", Menlo, monospace; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 72px; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; margin-bottom: 36px; }
+  h1 { font-size: 22px; margin: 0; font-weight: 600; }
+  .dead { color: var(--muted); font-size: 13px; }
+  .dead b { color: var(--amber); font-weight: 600; }
+  section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 24px;
+            padding: 28px 0; border-top: 1px solid var(--line); }
+  section.noimg { grid-template-columns: 1fr; }
+  .n { color: var(--amber); font-size: 13px; }
+  h2 { font-size: 21px; margin: 2px 0 6px; letter-spacing: -0.01em; }
+  .pitch { font-size: 16px; margin: 0 0 14px; }
+  dl { display: grid; grid-template-columns: 110px 1fr; gap: 4px 14px; margin: 0 0 12px; font-size: 13px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; }
+  a { color: var(--ink); text-decoration-color: var(--amber); text-underline-offset: 3px; }
+  .risk { font-size: 13px; margin: 10px 0; }
+  .risk b { color: var(--red); font-weight: 600; }
+  .roast { font-size: 13px; color: var(--muted); font-style: italic; }
+  img { width: 100%; border: 1px solid var(--line); display: block; }
+  @media (max-width: 760px) { section { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+<header><h1>Название приложения: пять выживших</h1><div class="dead">умерло: <b>9</b> СРЕДНЕЕ · <b>1</b> ЗАНЯТО · <b>6</b> мусор Venice</div></header>
+<section class="noimg"><div><div class="n">01</div><h2>Зачётка / Zachetka</h2><p class="pitch">Каждый студент СНГ знает, что туда пишут только сданное. Название и стиль говорят одно: достижения только за реальное.</p><dl><dt>Занятость</dt><dd>Приложения или бота с таким именем поиск не нашёл; zachetka.app и zachetka.tj свободны (dig, 21.12.2026)</dd><dt>Риск</dt><dd>Для иностранного жюри слово ничего не значит; для студентов Центральной Азии понятно сразу</dd><dt>Откуда</dt><dd>Моё, совпало с направлением Gemini «Зачётка»</dd></dl></div></section>
+<section class="noimg"><div><div class="n">02</div><h2>Korvon / Корвон</h2><p class="pitch">Караван по-таджикски и главный базар Душанбе: место, где есть всё, и всё куда-то едет.</p><dl><dt>Занятость</dt><dd>Приложения Korvon в Таджикистане поиск не нашёл; korvon.app и korvon.tj свободны, korvon.com занят</dd><dt>Риск</dt><dd>Базар может читаться как «дёшево»; по-русски норма «караван»</dd><dt>Откуда</dt><dd>DeepSeek</dd></dl></div></section>
+<section class="noimg"><div><div class="n">03</div><h2>Zapal / Запал</h2><p class="pitch">Фитиль перед пуском и задор: продолжает T-minus, где каждый дедлайн это запуск.</p><dl><dt>Занятость</dt><dd>Продукта с таким именем поиск не нашёл; zapal.tj свободен, zapal.com и zapal.app заняты, на GitHub есть мелкая студия zapal-tech</dd><dt>Риск</dt><dd>Взрывная ассоциация; «запал прошёл» звучит как сдался</dd><dt>Откуда</dt><dd>DeepSeek</dd></dl></div></section>
+<section class="noimg"><div><div class="n">04</div><h2>Daro / Даро</h2><p class="pitch">По-таджикски «внутри»: частное место, куда влезает вся рабочая жизнь.</p><dl><dt>Занятость</dt><dd>daro.tj свободен, daro.com и daro.app заняты; поиск по приложениям не делала</dd><dt>Риск</dt><dd>Похоже на имя, легко спутать с соседними словами</dd><dt>Откуда</dt><dd>Codex</dd></dl></div></section>
+<section class="noimg"><div><div class="n">05</div><h2>Karman / Карман</h2><p class="pitch">Карман: личное, всегда при себе, не для всех.</p><dl><dt>Занятость</dt><dd>Есть заброшенный таск-трекер Karman (Flutter, GPL) и финансовый Karmon AI: ПОХОЖЕ</dd><dt>Риск</dt><dd>Скучно; линия Кармана в космосе понятна только задротам</dd><dt>Откуда</dt><dd>DeepSeek</dd></dl></div></section>
+</main>
+</body>
+</html>

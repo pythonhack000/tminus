@@ -1,0 +1,198 @@
+===== codex (round 1) =====
+## 1. Deadline board
+
+**Source:** Dushanbe’s bus-station departure boards: routes, times and calls to move. The hard moment is checking an opportunity between classes and knowing whether there’s time to act.
+
+**Colours:** `#F6F4EF` background; `#171A19` text; `#69716D` muted; `#E7E5DE` surface; `#C34D27` accent for due-now deadlines and active decisions only. In Telegram light mode, use these directly. In dark mode, swap background and surface to `#171A19` and `#252927`, text to `#F6F4EF`, muted to `#A6ADA8`; keep the same accent.
+
+**Type:** Display: **Roboto Slab**, Cyrillic, 26px headings / 32px countdown. Body: **Golos Text**, Cyrillic, 16px body / 14px metadata. Numbers: **Martian Mono**, 14px labels / 24px countdown.
+
+**Spacing and shape:** 4, 8, 12, 16, 24, 32px; radius 4px for controls, 0px for rows and opportunity sheets.
+
+**390px layout:** Telegram header stays clear. A compact deadline clock and today’s next action sit above a vertically scrolling opportunity stack. Bottom tabs sit above Telegram’s bottom button. Each opportunity is a full-width paper-like sheet with source and deadline first, title wrapped naturally in Russian, then effort and reward. Take / skip are text-and-arrow controls at the bottom; swiping is a shortcut, not the only way to decide.
+
+**Signature moment:** On take, the sheet folds into a narrow “application in progress” row using the View Transitions API; a split-flap countdown advances the next deadline with `font-variation-settings` on Roboto Slab.
+
+**NEVER:** no simulated airport-board LEDs; no orange outside an urgent deadline or current decision; no swipe-only controls.
+
+## 2. Pocket archive
+
+**Source:** The small paper notebooks and numbered receipts used to keep track of errands and payments. The painful moment is losing a useful voice note in a chat stream before it becomes an idea, application detail or post.
+
+**Colours:** `#E9ECE8` background; `#202624` text; `#65706A` muted; `#FFFFFF` surface; `#A13E2B` accent for due-now items only. In Telegram light mode, use these directly. In dark mode, set background to `#202624`, surface to `#2B332F`, text to `#E9ECE8`, muted to `#AAB3AD`; retain the accent.
+
+**Type:** Display: **Literata**, Cyrillic, 25px headings / 30px section titles. Body: **Golos Text**, Cyrillic, 16px body / 14px metadata. Use **Martian Mono**, 13px for dates, amounts and countdown digits.
+
+**Spacing and shape:** 4, 8, 12, 16, 24, 32px; radius 8px on the active opportunity sheet, 2px on controls, 0px on ledger rows.
+
+**390px layout:** A persistent “capture” field sits directly below the Telegram header; tapping it starts a voice note or opens text entry. Below, the selected tab is a list of dated entries with project labels inline. Opportunities use one tall sheet at a time, with the next sheet peeking 12px below; source, deadline and commitment are visible before the title and details. Decision buttons stay within thumb reach.
+
+**Signature moment:** A voice note becomes a dated entry as its waveform collapses into a transcript. Use the Web Audio API for waveform capture and CSS transforms for the collapse; keep the transcript editable before filing.
+
+**NEVER:** no notebook-paper texture; no decorative serif body copy; no colour-coded project tiles.
+===== gemini (round 1) =====
+**1. The Context Setter: Alisher, Marshrutka Route 8 Driver, Dushanbe**
+I watch students use phones in my van. They hold a top rail with one hand, phone in the other. The vehicle shakes. The sun glares through dusty windows.
+- **Physical Layout (390px):** Telegram's native header and native bottom button handle navigation. Do not build custom bottom tabs. Use a top segmented control, 48px tall, sitting directly under the Telegram header. 
+- **Thumb Reach:** The bottom 50% of the screen is the only safe interaction zone. 
+- **The Stack:** Standard Tinder swipes require too much horizontal screen space and fail when thumbs are constrained. Swipe actions must be linear horizontal drags (like a sliding door), not rotational throws.
+
+**2. Art Direction 1: The Zachetka**
+*Proposed by Rustam, 55, Chief Archivist, National Library of Tajikistan.*
+Source: The physical student record books (zachetka) and the sharp blue/grey ink of the 50 Somoni banknote. Based on paper, official stamps, and ledgers.
+
+- **Colors:**
+  - Background: `#E8EBEF` (Cool paper grey) → Dark theme: `#121418`
+  - Text: `#1C2026` (Stark black ink) → Dark theme: `#E8EBEF`
+  - Surface (Cards): `#FFFFFF` (Bleached sheet) → Dark theme: `#1F2329`
+  - Muted: `#7A8593` (Faded stamp ink) → Dark theme: `#6C7682`
+  - Accent: `#D92525` (Official rubber stamp red)
+- **Typography:**
+  - Display: Golos Text (Excellent Cyrillic legibility), 24px and 20px.
+  - Body: PT Root UI (Utilitarian, sharp), 16px and 14px.
+- **Geometry:** 4px base spacing scale. Card paddings are exactly 16px. Corner radius is strictly 2px (the slight wear of a paper corner). 1px solid borders (`#7A8593` at 20% opacity) on all surfaces.
+- **Layout & Card Stack:** 390px width. Margins are 16px left and right. Opportunities are physical rectangles. They do not float. Top card is full opacity; the card beneath is scaled 0.95, shifted down 8px, overlapping the bottom edge. When dragged right to apply, the card slides cleanly off-axis horizontally.
+- **Signature Moment:** CSS View Transitions and Variable Fonts on swipe. Swiping right triggers a CSS variable-font weight axis shift on the card's title from 400 to 700. A hard 2px `#D92525` border snaps around the container instantly before it leaves the viewport, mirroring a physical ink stamp hitting paper.
+- **NEVER Line:** 
+  1. No soft shadows (only solid 1px borders).
+  2. No floating action buttons without a hard bounding box.
+  3. No empty states without ruling ledger lines.
+
+**3. Art Direction 2: Panel 4**
+*Proposed by Farhod, 42, Shift Engineer, Nurek Hydroelectric Dam.*
+Source: The analog control boards at the Nurek power station. This keeps the DNA of his current "launch control" app but grounds it in physical, oxidized matte metal and distinct indicator lights, breaking the cliché of pure black and acid orange.
+
+- **Colors:**
+  - Background: `#313438` (Oxidized matte iron) → Light theme: `#D5D8DC` (Bleached electrical box)
+  - Text: `#F2F4F7` (Chalk white panel markings) → Light theme: `#1F2226`
+  - Surface: `#24262A` (Recessed display panel) → Light theme: `#EBEDF0`
+  - Muted: `#828891` (Worn dial grey) → Light theme: `#6B727A`
+  - Accent: `#F3A01C` (Amber indicator glass—warm, not blinding)
+- **Typography:**
+  - Display & Numbers: JetBrains Mono, 28px and 18px.
+  - Body: Manrope (Geometric, wide Cyrillic counters), 15px and 13px.
+- **Geometry:** 8px base grid. Corner radius is exactly 0px. Machined right angles.
+- **Layout & Card Stack:** 390px width. Full-bleed rows, 0px margins. The "stack" is a vertical feed of edge-to-edge metallic panels separated by 1px recessed lines (`#24262A`). You do not swipe cards away. You pull a panel right along the X-axis, which reveals a static amber block underneath reading "ENGAGE". Releasing the panel snaps it off-screen.
+- **Signature Moment:** CSS scroll-driven animations (`animation-timeline: scroll()`). The split-flap countdowns from his old app are rebuilt here. As he scrolls down the feed in the Content tab, the month/week headers stick to the top and physically "flip" characters on the Y-axis to match the dates scrolling into view below them, driven entirely by scroll position, zero JavaScript.
+- **NEVER Line:** 
+  1. No pure black (`#000000`).
+  2. No rotational/Tinder-style card physics.
+  3. No rounded corners anywhere on the interface.
+
+===== deepseek (round 1) =====
+## Direction 1: Somoni Counter
+
+**Real-world source:** intaglio printing line, serial block and metal thread on Tajik somoni banknotes; a bazaar receipt ledger.
+
+**Colours**
+- Dark: bg `#0C1B13`, text `#F2EEDA`, muted `#80988A`, surface `#15261D`, accent `#D06A2E`
+- Light: bg `#F0EEE1`, text `#142019`, muted `#627566`, surface `#FFFFFF`, accent `#B9531A`
+
+Adaptation: dark is the intaglio plate, light is printed receipt paper. `#F0EEE1` is green-grey, not cream `#F4F1EA`. The copper accent appears only in countdown digits, the swipe thread and the active tab underline.
+
+**Fonts**
+- Display: Oswald 500, 28px/36px
+- Body: PT Sans 400, 15px/21px
+- Numbers/deadlines: JetBrains Mono 500, 14px/20px
+
+All have Cyrillic.
+
+**Spacing scale:** 4, 8, 12, 20, 32 px  
+**Corner radius:** 2 px
+
+**Layout, 390px screen**
+Top tab row is four stamped text tabs: Возможности, Идеи, Деньги, Контент. Active tab gets a 1px copper underline.
+
+Tab 1 is a stack of full-bleed plates, not floating cards. The top plate is 390x442px. From top: deadline countdown in JetBrains Mono, opportunity name in Oswald, two hairline rows for host and award. The right edge has a vertical copper thread, the only hot zone.
+
+Swipe right: the thread follows the finger; at 40% it snaps and prints `ВЗЯТО` in mono. Swipe left prints `ПРОПУСТИТЬ` in muted ink. Behind plates show as 3px offset sheets only.
+
+**Signature moment**
+The countdown block flips like a banknote serial wheel. Each minute change uses a named `@view-transition` per digit. During right-swipe, the copper thread uses `transform: translateX` tied to the pointer, with a conic-gradient shine moving along it.
+
+**Never**
+- No thick coloured left border; all state lives in the serial block and thread.
+- No shadows or elevation; depth is only 2-3px offset plates.
+- No emoji icons, rounded-2xl cards or gradient text.
+
+## Direction 2: Panjakent Plaster
+
+**Real-world source:** 7th-century Sogdian wall painting fragments in Panjakent; plaster ground, black contour line, lapis lazuli pigment.
+
+**Colours**
+- Dark: bg `#181512`, text `#F0E7D6`, muted `#9C8D76`, surface `#221D17`, accent `#3E6A9C`
+- Light: bg `#EAE3D4`, text `#1E1913`, muted `#877964`, surface `#F5EFE2`, accent `#315C89`
+
+Adaptation: same mineral palette. Dark is the wall at night; light is sun on old plaster. The accent is matte lapis, used only for the active tab block, current countdown patch and unread dot.
+
+**Fonts**
+- Display: Oranienbaum 400, 28px/36px
+- Body: Golos Text 400, 15px/21px
+- Numbers/deadlines: JetBrains Mono 500, 14px/20px
+
+All have Cyrillic.
+
+**Spacing scale:** 6, 10, 14, 22, 34 px  
+**Corner radius:** 0; the countdown patch only is 2 px
+
+**Layout, 390px screen**
+Header is four painted sigils with a lapis block under the active tab, not icon cards.
+
+Tab 1 is a stack of plaster slabs. The top slab is 390x456px. It carries a large painted countdown patch, the title in Oranienbaum, then one row for host and award in Golos Text. Behind slabs show 4px darker underlayers.
+
+Swipe left or right reveals flat underlayers painted `ПРОПУСТИТЬ` or `ПОДАТЬ`. No pink, no red, no green.
+
+**Signature moment**
+When a deadline enters the last 24 hours, the lapis countdown patch splits into four shifting tesserae using a `@view-transition` named `patch-split` with `clip-path` polygons. If overdue, it settles as bare plaster.
+
+**Never**
+- No 135deg gradients, glow or glass; pigment stays matte.
+- No cream `#F4F1EA` + terracotta; light ground is `#EAE3D4` and accent is lapis.
+- No rounded cards and soft shadows; depth is darker underlayers.
+
+===== grok (round 1) =====
+I'll ground the two directions in what people are actually posting about Mini Apps, application hunting, and daily life in Dushanbe, then lock each one to numbers. Let me pull recent posts first.
+
+===== venice (round 1) =====
+1. **Direction: "Dushanbe Bazaar"**
+   - **Source:** The bustling bazaars of Dushanbe, with their vibrant textiles and earthy tones.
+   - **Colours:**
+     - Background: `#F5F5F5` (light theme), `#1A1A1A` (dark theme)
+     - Text: `#333333` (light theme), `#F5F5F5` (dark theme)
+     - Muted: `#A8A8A8`
+     - Surface: `#FFFFFF` (light theme), `#2A2A2A` (dark theme)
+     - Accent: `#D4A59A` (adapts to both themes)
+   - **Fonts:**
+     - Display: "Montserrat" (32px)
+     - Body: "PT Sans" (16px)
+   - **Spacing & Radius:**
+     - Spacing: 8px, 16px, 24px, 32px
+     - Radius: 4px
+   - **Layout:**
+     - A grid layout with cards that have a slight horizontal offset, mimicking the chaotic yet organized stalls of a bazaar. The card stack in tab 1 has a 3D perspective, with cards slightly tilted.
+   - **Signature Moment:**
+     - A "swipe" animation that makes the card flip like a bazaar vendor's sign, revealing the application draft.
+   - **NEVER:**
+     - No pastel colours, no rounded corners, no emoji icons.
+
+2. **Direction: "Somoni Notes"**
+   - **Source:** The intricate patterns and colours of Tajikistani somoni banknotes.
+   - **Colours:**
+     - Background: `#FFFFFF` (light theme), `#121212` (dark theme)
+     - Text: `#000000` (light theme), `#F5F5F5` (dark theme)
+     - Muted: `#7A7A7A`
+     - Surface: `#F5F5F5` (light theme), `#2A2A2A` (dark theme)
+     - Accent: `#4A6B8A` (adapts to both themes)
+   - **Fonts:**
+     - Display: "Playfair Display" (36px)
+     - Body: "Open Sans" (18px)
+   - **Spacing & Radius:**
+     - Spacing: 12px, 24px, 36px, 48px
+     - Radius: 8px
+   - **Layout:**
+     - A vertical scroll layout with cards that have a subtle gradient background, inspired by the banknote patterns. The card stack in tab 1 has a "stack of notes" effect, with cards slightly overlapping.
+   - **Signature Moment:**
+     - A "tap to expand" interaction that animates the card to reveal more details, mimicking the unfolding of a banknote.
+   - **NEVER:**
+     - No neon colours, no glassmorphism, no uppercase text.
+

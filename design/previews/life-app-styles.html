@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Life app styles</title>
+<meta name="claude:search" content="Three style previews for a private phone app that keeps hackathons, jobs and grants as a swipeable card stack, with ideas, money and a weekly feed in other tabs. Each preview is a working phone screen in a horizontal scroller: a student record book with ink stamps, Sogdian wall plaster with lapis, and a black launch-control board with an orange signal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=PT+Mono&family=Oranienbaum&family=Martian+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f3f1,#101113);--ink:light-dark(#16181b,#e9eaec);--dim:light-dark(#62676e,#9298a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Golos Text',system-ui,sans-serif;overflow:hidden}
+.top{display:flex;align-items:center;gap:12px;padding:12px max(16px,env(safe-area-inset-left));height:60px}
+.top h1{font-size:17px;font-weight:600;margin:0;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top span{white-space:nowrap}
+.top span{color:var(--dim);font-size:14px}
+.top button{min-width:44px;min-height:44px;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);background:none;color:inherit;border-radius:8px;font:inherit;cursor:pointer}
+.reel{display:flex;height:calc(100% - 60px);overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.reel::-webkit-scrollbar{display:none}
+.dir{flex:0 0 100%;scroll-snap-align:start;overflow-y:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:clamp(24px,5vw,72px);align-items:start;padding:clamp(16px,3vw,40px) max(16px,5vw)}
+.about{max-width:520px;padding-top:24px}
+.about h2{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 12px;font-weight:600}
+.about p{margin:0 0 16px;max-width:56ch}
+.about dl{display:grid;grid-template-columns:7em 1fr;gap:6px 12px;margin:20px 0;font-size:15px}
+.about dt{color:var(--dim)}.about dd{margin:0}
+.sw{display:flex;gap:6px;flex-wrap:wrap}
+.sw i{display:inline-block;width:28px;height:28px;border-radius:4px;border:1px solid color-mix(in srgb,var(--ink) 20%,transparent)}
+.about .never{color:var(--dim);font-size:15px}
+.phone{width:100%;max-width:400px;height:min(800px,calc(100dvh - 120px));min-height:640px;margin-inline:auto;border-radius:28px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 0 0 10px #1a1b1d,0 30px 60px -30px rgba(0,0,0,.5)}
+.tgbar{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font:500 15px/1 system-ui,sans-serif;flex:none}
+.screen{flex:1;overflow-y:auto;padding:12px 16px 8px}
+.tabs{flex:none;display:grid;grid-template-columns:repeat(4,1fr);height:58px;align-items:center;text-align:center;font-size:12px}
+.tabs b{display:block;font-size:13px}
+.stack{position:relative;height:360px;margin-top:14px;touch-action:pan-y}
+.card{position:absolute;inset:0;user-select:none;cursor:grab;will-change:transform}
+.card.under>*{visibility:hidden}
+.card.go{transition:transform .22s cubic-bezier(.2,.7,.3,1),opacity .22s}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.acts button{min-height:48px;font:inherit;font-weight:600;cursor:pointer}
+.note{margin-top:22px}
+@media (max-width:860px){.dir{grid-template-columns:1fr}.about{padding-top:0;order:2}.phone{height:720px}}
+@media (prefers-reduced-motion:reduce){.card.under>*{visibility:hidden}
+.card.go{transition:none}.stamp{animation:none!important}}
+
+/* ---------- 1. Zachetka ---------- */
+.z{--pg:light-dark(#fdfdfc,#16191d);--pa:light-dark(#e7eaed,#0f1114);--zi:light-dark(#15181d,#e6e9ed);--zd:light-dark(#69727c,#8b949e);--zr:light-dark(#c5cdd5,#2b3138);--zs:light-dark(#c3312b,#f0574c)}
+.z .phone{background:var(--pa);color:var(--zi);font-family:'Golos Text',sans-serif}
+.z .tgbar{background:var(--pa);color:var(--zi)}
+.z .head{display:flex;justify-content:space-between;align-items:baseline}
+.z .head h3{margin:0;font-size:24px;font-weight:600;letter-spacing:-.01em}
+.z .head span{font:14px 'PT Mono',monospace;color:var(--zd)}
+.z .score{display:grid;grid-template-columns:repeat(4,1fr);margin-top:10px;border-top:1px solid var(--zr);border-bottom:1px solid var(--zr)}
+.z .score div{padding:6px 0 7px;border-right:1px solid var(--zr);text-align:center}
+.z .score div:last-child{border-right:0}
+.z .score b{display:block;font:500 20px 'PT Mono',monospace}
+.z .score small{font-size:12px;color:var(--zd)}
+.z .card{background:var(--pg);border:1px solid var(--zr);border-radius:3px;padding:14px 16px;display:flex;flex-direction:column}
+.z .card .row{display:grid;grid-template-columns:6.5em 1fr;border-bottom:1px solid var(--zr);padding:7px 0;font-size:15px}
+.z .card .row span:first-child{color:var(--zd)}
+.z .card h4{font-size:22px;line-height:1.15;margin:4px 0 10px;font-weight:600}
+.z .card .kind{font-size:13px;color:var(--zd)}
+.z .card .due{margin-top:auto;display:flex;justify-content:space-between;align-items:end}
+.z .card .due b{font:400 28px 'PT Mono',monospace;letter-spacing:-.02em}
+.z .card .due small{color:var(--zd);font-size:13px}
+.z .card[data-hot] .due b{color:var(--zs)}
+.z .stamp{position:absolute;top:78px;right:18px;padding:6px 12px;border:3px double var(--zs);color:var(--zs);font:700 22px/1 'Golos Text',sans-serif;letter-spacing:.04em;border-radius:6px;transform:rotate(-9deg);opacity:0;pointer-events:none}
+.z .stamp.skip{border-color:var(--zd);color:var(--zd)}
+.z .card.on .stamp{animation:stamp .18s ease-out forwards}
+@keyframes stamp{from{opacity:0;transform:rotate(-9deg) scale(1.7)}to{opacity:.92;transform:rotate(-9deg) scale(1)}}
+.z .acts button{border:1px solid var(--zr);background:var(--pg);color:var(--zi);border-radius:3px}
+.z .acts button.take{background:var(--zi);color:var(--pg);border-color:var(--zi)}
+.z .tabs{background:var(--pg);border-top:1px solid var(--zr);color:var(--zd)}
+.z .tabs .on{color:var(--zi)}
+.z .tabs .on b{box-shadow:inset 0 -2px var(--zs);display:inline-block;padding-bottom:3px}
+.z .note{background:var(--pg);border:1px solid var(--zr);border-radius:3px}
+.z .note table{width:100%;border-collapse:collapse;font-size:14px}
+.z .note th{font-weight:400;font-size:12px;color:var(--zd);text-align:left;padding:6px 8px;border-bottom:1px solid var(--zr)}
+.z .note td{padding:8px;border-bottom:1px solid var(--zr);vertical-align:top}
+.z .note tr:last-child td{border-bottom:0}
+.z .note td:first-child{font-family:'PT Mono',monospace;white-space:nowrap;color:var(--zd)}
+.z .mini{display:inline-block;border:2px solid var(--zs);color:var(--zs);font:700 11px/1 'Golos Text';padding:3px 5px;border-radius:4px;transform:rotate(-6deg)}
+.z .mini.g{border-color:var(--zd);color:var(--zd)}
+.z .cap{font-size:12px;color:var(--zd);margin:6px 0 0}
+
+/* ---------- 2. Panjakent ---------- */
+.p{--pb:#181512;--ps:#221d17;--pu:#2c251d;--pi:#f0e7d6;--pd:#a39479;--pl:#4b79ad}
+.p .phone{background:var(--pb);color:var(--pi);font-family:'Golos Text',sans-serif}
+.p .tgbar{background:var(--pb);color:var(--pi)}
+.p .head h3{margin:0;font:400 34px/1 'Oranienbaum',serif}
+.p .head span{color:var(--pd);font-size:14px}
+.p .score{margin-top:8px;color:var(--pd);font-size:14px}
+.p .score b{color:var(--pi);font-weight:500}
+.p .card{background:var(--ps);padding:0;box-shadow:0 4px 0 var(--pu),0 8px 0 #120f0c;display:flex;flex-direction:column}
+.p .patch{background:var(--pl);color:#f4efe4;padding:16px 18px 14px;font:500 34px/1 'PT Mono',monospace;display:flex;justify-content:space-between;align-items:end}
+.p .patch small{font:400 13px 'Golos Text';opacity:.85}
+.p .card[data-hot] .patch{clip-path:polygon(0 0,100% 0,100% 88%,96% 100%,0 100%)}
+.p .body{padding:16px 18px;display:flex;flex-direction:column;flex:1}
+.p .card h4{font:400 28px/1.05 'Oranienbaum',serif;margin:0 0 12px}
+.p .card .kind{color:var(--pd);font-size:13px}
+.p .card .row{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #3a3128;font-size:15px}
+.p .card .row span:first-child{color:var(--pd)}
+.p .stamp{position:absolute;inset:auto 0 0 0;padding:12px;text-align:center;font:400 22px 'Oranienbaum',serif;background:var(--pl);color:#f4efe4;opacity:0;pointer-events:none}
+.p .stamp.skip{background:#3a3128;color:var(--pd)}
+.p .card.on .stamp{animation:fade .16s ease-out forwards}
+@keyframes fade{to{opacity:1}}
+.p .acts button{border:0;background:var(--ps);color:var(--pi);border-radius:0}
+.p .acts button.take{background:var(--pl);color:#f4efe4}
+.p .tabs{background:#120f0c;color:var(--pd)}
+.p .tabs .on{color:var(--pi)}
+.p .tabs .on b{background:var(--pl);padding:3px 8px;color:#f4efe4}
+.p .note{background:var(--ps);padding:14px 16px}
+.p .note h5{font:400 20px 'Oranienbaum',serif;margin:0 0 8px}
+.p .note p{margin:0 0 6px;font-size:15px}
+.p .note small{color:var(--pd)}
+
+/* ---------- 3. T-minus as is ---------- */
+.t{--tv:#000;--tf:#121314;--tl:#24262a;--ti:#ecebe6;--td:#85888d;--tg:#ff5a1f}
+.t .phone{background:var(--tv);color:var(--ti);font-family:'Schibsted Grotesk',sans-serif}
+.t .tgbar{background:var(--tv);color:var(--ti)}
+.t .head h3{margin:0;font:600 13px 'Martian Mono',monospace}
+.t .head span{color:var(--td);font:13px 'Martian Mono',monospace}
+.t .score{margin-top:12px;display:flex;gap:18px;color:var(--td);font-size:14px;padding-bottom:10px;border-bottom:1px solid var(--tl)}
+.t .score b{font:500 22px 'Martian Mono',monospace;color:var(--ti);margin-right:4px}
+.t .card{background:var(--tf);border-radius:10px;padding:18px;display:flex;flex-direction:column}
+.t .card .kind{color:var(--td);font-size:14px}
+.t .card h4{font-size:24px;line-height:1.1;margin:6px 0 14px;font-weight:650;letter-spacing:-.02em}
+.t .card .row{display:grid;grid-template-columns:6em 1fr;padding:4px 0;font-size:15px}
+.t .card .row span:first-child{color:var(--td)}
+.t .flaps{margin-top:auto;display:flex;gap:10px;font:500 26px 'Martian Mono',monospace}
+.t .flaps span{display:inline-flex;gap:3px}
+.t .flaps i{font-style:normal;background:var(--tv);border-radius:4px;width:1.2em;height:1.55em;display:inline-grid;place-items:center;position:relative}
+.t .flaps i::after{content:'';position:absolute;inset:50% 0 auto;height:1px;background:#050505}
+.t .card[data-hot] .flaps{color:var(--tg)}
+.t .stamp{position:absolute;top:18px;right:18px;font:600 13px 'Martian Mono',monospace;color:var(--tg);opacity:0}
+.t .stamp.skip{color:var(--td)}
+.t .card.on .stamp{animation:fade .12s forwards}
+.t .acts button{border:1px solid var(--tl);background:none;color:var(--ti);border-radius:8px}
+.t .acts button.take{background:var(--ti);color:var(--tv)}
+.t .tabs{border-top:1px solid var(--tl);color:var(--td)}
+.t .tabs .on{color:var(--ti)}
+.t .note{border-top:1px solid var(--tl);padding-top:12px}
+.t .note p{margin:4px 0;font-size:15px}
+.t .note small{color:var(--td);font-family:'Martian Mono',monospace;font-size:12px}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Направление для приложения</h1>
+  <span id="pos">1 / 3</span>
+  <button type="button" id="prev" aria-label="Предыдущее">←</button>
+  <button type="button" id="next" aria-label="Следующее">→</button>
+</header>
+<main class="reel" id="reel">
+  <section class="dir z" data-name="zachetka">
+    <div class="about">
+      <h2>Зачётка</h2>
+      <p>Зачётная книжка, которая есть у каждого студента в Душанбе: таблица с колонками «что сдал, когда, подпись», и печать, которую не поставишь сам себе. Достижения здесь только за реальное, поэтому печать ставится на «подал», «ответили», «выиграл», а не за то, что ты открыл приложение.</p>
+      <dl>
+        <dt>Цвета</dt><dd><span class="sw"><i style="background:#e7eaed"></i><i style="background:#fdfdfc"></i><i style="background:#15181d"></i><i style="background:#69727c"></i><i style="background:#c3312b"></i></span></dd>
+        <dt>Шрифты</dt><dd>Golos Text 24/16, цифры PT Mono</dd>
+        <dt>Сетка</dt><dd>4 / 8 / 12 / 16 / 24, радиус 3</dd>
+        <dt>Момент</dt><dd>Свайп вправо бьёт штамп «ВЗЯЛ», влево гасит серым «МИМО»</dd>
+      </dl>
+      <p class="never">Никогда: тени-подушки, бумажная текстура, красный где-то кроме штампа и горящего срока.</p>
+    </div>
+    <div class="phone"><div class="tgbar"><span>Закрыть</span><span>Зачётка</span><span>···</span></div>
+      <div class="screen">
+        <div class="head"><h3>Возможности</h3><span data-left></span></div>
+        <div class="score"><div><b>8</b><small>подал</small></div><div><b>0</b><small>ответили</small></div><div><b>0</b><small>выиграл</small></div><div><b>$0</b><small>пришло</small></div></div>
+        <div class="stack" data-stack="z"></div>
+        <div class="acts"><button type="button" data-skip>Мимо</button><button type="button" class="take" data-take>Беру</button></div>
+        <div class="note">
+          <table><tr><th>Дата</th><th>Что</th><th>Итог</th></tr>
+            <tr><td>дек</td><td>Codegeist 2026, Atlassian</td><td><span class="mini">ПОДАНО</span></td></tr>
+            <tr><td>пример</td><td>Голосовое в Swarm: запись к врачу без звонков</td><td><span class="mini g">ИДЕЯ</span></td></tr>
+            <tr><td>дек</td><td>Water hackathon</td><td><span class="mini g">НЕ ПРОШЁЛ</span></td></tr>
+          </table>
+        </div>
+              </div>
+      <nav class="tabs"><span class="on"><b>Возможности</b></span><span><b>Идеи</b></span><span><b>Деньги</b></span><span><b>Контент</b></span></nav>
+    </div>
+  </section>
+
+  <section class="dir p" data-name="panjakent">
+    <div class="about">
+      <h2>Панджакент</h2>
+      <p>Согдийская роспись VII века из древнего Панджикента: глиняная штукатурка, чёрный контур, лазурит с Памира. Тёплая тёмная земля вместо чистого чёрного, а единственный акцент — лазуритовая заплатка со сроком.</p>
+      <dl>
+        <dt>Цвета</dt><dd><span class="sw"><i style="background:#181512"></i><i style="background:#221d17"></i><i style="background:#f0e7d6"></i><i style="background:#a39479"></i><i style="background:#4b79ad"></i></span></dd>
+        <dt>Шрифты</dt><dd>Oranienbaum 34/28, Golos Text 15</dd>
+        <dt>Сетка</dt><dd>6 / 10 / 14 / 22 / 34, радиус 0</dd>
+        <dt>Момент</dt><dd>За сутки до срока лазуритовая заплатка скалывается по углу</dd>
+      </dl>
+      <p class="never">Никогда: стекло и свечение, кремовая бумага с терракотой, скругления.</p>
+    </div>
+    <div class="phone"><div class="tgbar"><span>Закрыть</span><span>Панджакент</span><span>···</span></div>
+      <div class="screen">
+        <div class="head"><h3>Возможности</h3></div>
+        <div class="score">подал <b>8</b> · ответили <b>0</b> · выиграл <b>0</b> · пришло <b>$0</b></div>
+        <div class="stack" data-stack="p"></div>
+        <div class="acts"><button type="button" data-skip>Мимо</button><button type="button" class="take" data-take>Беру</button></div>
+        <div class="note"><h5>Голосовое, 0:42</h5><p>Запись к врачу в Душанбе через Telegram, без звонков в регистратуру.</p><small>Swarm · пример записи</small></div>
+      </div>
+      <nav class="tabs"><span class="on"><b>Возможности</b></span><span><b>Идеи</b></span><span><b>Деньги</b></span><span><b>Контент</b></span></nav>
+    </div>
+  </section>
+
+  <section class="dir t" data-name="tminus">
+    <div class="about">
+      <h2>T-minus как есть</h2>
+      <p>Нынешний центр управления полётом: чёрный, белые цифры, оранжевый сигнал только на горящем, разрезное табло. Для сравнения. Скан сезона показал, что пара «почти чёрный плюс один яркий акцент» сейчас стоит у пяти из шести сайтов дня на Awwwards.</p>
+      <dl>
+        <dt>Цвета</dt><dd><span class="sw"><i style="background:#000"></i><i style="background:#121314"></i><i style="background:#ecebe6"></i><i style="background:#85888d"></i><i style="background:#ff5a1f"></i></span></dd>
+        <dt>Шрифты</dt><dd>Schibsted Grotesk, цифры Martian Mono</dd>
+        <dt>Момент</dt><dd>Разрезное табло T-minus</dd>
+      </dl>
+    </div>
+    <div class="phone"><div class="tgbar"><span>Закрыть</span><span>T-minus</span><span>···</span></div>
+      <div class="screen">
+        <div class="head" style="display:flex;justify-content:space-between"><h3>T-minus</h3><span data-left></span></div>
+        <div class="score"><span><b>8</b>подал</span><span><b>0</b>выиграл</span><span><b>$0</b>призы</span></div>
+        <div class="stack" data-stack="t"></div>
+        <div class="acts"><button type="button" data-skip>Мимо</button><button type="button" class="take" data-take>Беру</button></div>
+        <div class="note"><small>Swarm</small><p>Запись к врачу в Душанбе через Telegram, без звонков в регистратуру.</p><small>пример записи</small></div>
+      </div>
+      <nav class="tabs"><span class="on">Возможности</span><span>Идеи</span><span>Деньги</span><span>Контент</span></nav>
+    </div>
+  </section>
+</main>
+<script>
+{
+const OPPS = [
+  { kind: 'Стажировка', title: 'RC Trust Summer Internship 2027', org: 'RC Trust, Германия', perk: 'полностью оплачено', due: '2026-12-31T23:59:00+01:00' },
+  { kind: 'Хакатон', title: 'Agent Harness on Physical-Engineering\u2019s Last Exam', org: 'Kaggle / Google', perk: '$400 000 призовых', due: '2027-01-05T23:59:00Z' },
+  { kind: 'Стипендия', title: 'MLH Fellowship Spring 2027', org: 'Major League Hacking', perk: 'оплачено, удалённо', due: '2027-01-04T23:59:00Z' },
+  { kind: 'Обмен', title: 'Global UGRAD 2027\u20132028', org: 'Посольство США в Душанбе', perk: 'полностью оплачено', due: '2027-01-11T23:59:00+05:00' },
+  { kind: 'Стажировка', title: 'CERN Summer Student Programme 2027', org: 'CERN', perk: 'полностью оплачено', due: '2027-01-21T23:59:00+01:00' },
+];
+const HOT_H = 72;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const left = (iso) => {
+  const ms = new Date(iso) - Date.now();
+  const h = Math.max(0, Math.floor(ms / 36e5));
+  return { d: Math.floor(h / 24), h: h % 24, hot: h < HOT_H };
+};
+const pad = (n) => String(n).padStart(2, '0');
+const card = {
+  z: (o, t) => `<div class="kind">${esc(o.kind)}</div><h4>${esc(o.title)}</h4>
+    <div class="row"><span>Кто</span><span>${esc(o.org)}</span></div>
+    <div class="row"><span>Что даёт</span><span>${esc(o.perk)}</span></div>
+    <div class="due"><small>до срока</small><b>${t.d}д ${pad(t.h)}ч</b></div>
+    <div class="stamp take">ВЗЯЛ</div><div class="stamp skip">МИМО</div>`,
+  p: (o, t) => `<div class="patch"><span>${t.d}д ${pad(t.h)}ч</span><small>до срока</small></div>
+    <div class="body"><div class="kind">${esc(o.kind)}</div><h4>${esc(o.title)}</h4>
+    <div class="row"><span>Кто</span><span>${esc(o.org)}</span></div>
+    <div class="row"><span>Что даёт</span><span>${esc(o.perk)}</span></div></div>
+    <div class="stamp take">Взято</div><div class="stamp skip">Мимо</div>`,
+  t: (o, t) => `<div class="kind">${esc(o.kind)}</div><h4>${esc(o.title)}</h4>
+    <div class="row"><span>Кто</span><span>${esc(o.org)}</span></div>
+    <div class="row"><span>Что даёт</span><span>${esc(o.perk)}</span></div>
+    <div class="flaps"><span>${[...pad(t.d)].map((c) => `<i>${c}</i>`).join('')}</span><span>${[...pad(t.h)].map((c) => `<i>${c}</i>`).join('')}</span></div>
+    <div class="stamp take">IN</div><div class="stamp skip">SKIP</div>`,
+};
+
+function mount(stackEl) {
+  const style = stackEl.dataset.stack;
+  const section = stackEl.closest('.dir');
+  let queue = OPPS.slice();
+  const render = () => {
+    stackEl.innerHTML = queue.slice(0, 3).map((o, i) => {
+      const t = left(o.due);
+      return `<div class="card${i ? ' under' : ''}" style="transform:translateY(${i * 8}px) scale(${1 - i * 0.04});z-index:${3 - i}" ${t.hot ? 'data-hot' : ''}>${card[style](o, t)}</div>`;
+    }).join('') || '<p>Стопка пустая. Новые находки придут после скана.</p>';
+    const top = stackEl.querySelector('.card');
+    if (top) drag(top);
+  };
+  const decide = (dir) => {
+    const top = stackEl.querySelector('.card');
+    if (!top) return;
+    top.querySelector(dir > 0 ? '.stamp.take' : '.stamp.skip').style.display = 'block';
+    top.querySelectorAll(dir > 0 ? '.stamp.skip' : '.stamp.take').forEach((s) => (s.style.display = 'none'));
+    top.classList.add('on');
+    setTimeout(() => {
+      top.classList.add('go');
+      top.style.transform = `translateX(${dir * 120}%)`;
+      top.style.opacity = '0';
+      setTimeout(() => { queue = queue.slice(1).concat(queue[0]); render(); }, 220);
+    }, 200);
+  };
+  const drag = (el) => {
+    let x0 = null;
+    el.addEventListener('pointerdown', (e) => { x0 = e.clientX; el.setPointerCapture(e.pointerId); el.classList.remove('go'); });
+    el.addEventListener('pointermove', (e) => { if (x0 !== null) el.style.transform = `translateX(${e.clientX - x0}px)`; });
+    el.addEventListener('pointerup', (e) => {
+      const dx = e.clientX - x0;
+      x0 = null;
+      if (Math.abs(dx) > 80) decide(Math.sign(dx));
+      else { el.classList.add('go'); el.style.transform = ''; }
+    });
+  };
+  section.querySelector('[data-take]').addEventListener('click', () => decide(1));
+  section.querySelector('[data-skip]').addEventListener('click', () => decide(-1));
+  render();
+}
+document.querySelectorAll('[data-stack]').forEach(mount);
+document.querySelectorAll('[data-left]').forEach((el) => { el.textContent = `${OPPS.length} в стопке`; });
+
+const reel = document.getElementById('reel');
+const dirs = [...reel.children];
+const pos = document.getElementById('pos');
+const at = () => Math.round(reel.scrollLeft / reel.clientWidth);
+const go = (i) => dirs[Math.max(0, Math.min(dirs.length - 1, i))].scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
+document.getElementById('prev').addEventListener('click', () => go(at() - 1));
+document.getElementById('next').addEventListener('click', () => go(at() + 1));
+addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') go(at() + 1); if (e.key === 'ArrowLeft') go(at() - 1); });
+reel.addEventListener('scroll', () => { pos.textContent = `${at() + 1} / ${dirs.length}`; }, { passive: true });
+}
+</script>
+</body>
+</html>

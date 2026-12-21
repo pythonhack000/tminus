@@ -1,0 +1,23 @@
+Product: a private Telegram Mini App for exactly one person, a 20-year-old student founder in Dushanbe, Tajikistan, who runs a tiny product studio called Swarm, enters international hackathons from a laptop, applies to internships, grants and summer schools, and wants to start a blog and video channel. He opens it on his phone inside Telegram, many times a day, in short bursts: in a marshrutka, between classes, at night.
+
+Four tabs on one database:
+1. Opportunities: hackathons, jobs, internships, grants as a stack of cards. Swipe right = take it, an agent drafts the application; swipe left = skip. Shows deadlines as countdowns, and achievements only for real events (submitted, got a reply, interview, won, money arrived).
+2. Ideas: voice notes, photos and text he sends to the Telegram bot get transcribed and filed by project; weekly the bot says "these three notes are the same idea".
+3. Money: every income in one ledger: the studio's client work, hackathon prizes in USD, salary, investments. Read only, manual entry, somoni (TJS) and USD.
+4. Content: a feed of what happened this week (applied, replied, won, new idea) that later becomes a post or a video script.
+
+His existing tool, which this grows out of, uses a "launch control" look: near-black background, off-white text, grey, ONE orange signal accent used only for things due now, Martian Mono for every number and countdown, Schibsted Grotesk for text, hairline rows, no cards, a split-flap countdown clock as the one signature piece. The new app may keep or replace it.
+
+Constraints: Telegram Mini App webview (iOS and Android), 360-430px wide, Telegram's own header and bottom button exist, thumb reach, one accent colour, readable Russian Cyrillic (long words), AA contrast, must also work in Telegram light theme or define its own. Tabs feed each other: a win becomes a prize in Money and an event in Content.
+
+BANNED (any direction that lands here dies): purple/indigo/violet gradients, 135deg gradients, gradient text, glassmorphism, neon or cyan glow on black, Inter/Roboto/system-ui only, centered badge hero, three identical icon cards, bento grids of icon+text tiles, same radius+shadow everywhere, coloured thick left border as accent, emoji icons, uppercase tracked eyebrow labels everywhere, cream paper #F4F1EA + high-contrast serif + terracotta, near-black + one acid-green/vermilion/orange accent (careful: his current look is close to this, so a direction that keeps it must say what makes it not that), newspaper hairlines + zero radius + mono captions as the whole look, untouched shadcn/Tailwind defaults (indigo-500, slate-900, rounded-2xl, shadow-lg), Tinder pink/red swipe UI, fintech-app green-up red-down dashboards, generic Telegram Wallet look.
+
+Task: give 2 art directions drawn from this person's real world (Dushanbe and Central Asia today, the objects and materials of his day, the trade of entering competitions, Telegram voice notes, somoni banknotes, whatever you find concrete), written as NUMBERS not adjectives, for each:
+- name, and the real-world source it borrows from (an object, a place, a printed thing, a craft)
+- 4-5 hex colours, each with its role (background, text, muted, surface, the ONE accent) and say how it adapts to Telegram light/dark
+- display font and body font (Google Fonts, must have good Cyrillic) with px sizes
+- spacing scale in px, corner radius in px
+- the layout idea for a 390px phone screen and how the card stack in tab 1 looks
+- one signature moment (a motion or interaction, with the tech: CSS scroll-driven animation, view transition, variable-font axis, etc.)
+- NEVER line: 3 things this direction refuses
+Be concrete and short. No prose praise.

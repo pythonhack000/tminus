@@ -1,0 +1,148 @@
+===== codex (round 1) =====
+The hardest moment is realizing that a deadline is getting close while the useful scraps of your week are scattered across chats, notes, and accounts. I’d name the app for a signal, a place, or a thing you can hold: something that gathers those scraps and points toward the next launch.
+
+| Name | Latin / Cyrillic | Meaning and fit | Risk |
+|---|---|---|---|
+| **Daro** | Daro / Даро | Tajik *daro* means “inside.” A private place for the whole working life: ideas, money, opportunities, and the week’s raw material. | Check spelling and pronunciation with Tajik speakers; it may sound like a personal name or be confused with nearby words. |
+| **Ovoz** | Ovoz / Овоз | Tajik for “voice.” Directly fits sending ideas to a bot, and gives the app an audible, personal feel. | May be pronounced “ovoz” or “avoz” by English speakers; verify no unwanted local associations. |
+| **Rohi** | Rohi / Роҳи | From Tajik *roh*, “road” or “way.” The app keeps a founder’s many small tracks pointed somewhere. | The final *i* may make the word look like a possessive or grammatical form; check natural usage with Tajik speakers. |
+| **Choy** | Choy / Чой | Tea: the everyday table where plans, introductions, and work get discussed. Short, familiar, and easy to say in both languages. | English speakers may read it as “joy”; it can feel more like a tea brand than a work tool. |
+| **Tosh** | Tosh / Тош | Tajik and Uzbek for “stone.” A solid, compact home for the pieces of a working life; also evokes the region’s mountain landscape. | English pronunciation is uncertain; *tosh* has no obvious launch or voice connection. |
+| **Dushan** | Dushan / Душанбе | A short pull from Dushanbe, grounding the app in the founder’s city. It can travel with him as the studio grows. | Could be mistaken for the city itself or sound like a geographic product; “Dushanbe” is the more recognizable spelling. |
+| **Hisob** | Hisob / Ҳисоб | Tajik for “account,” “calculation,” or “count.” Fits money tracking and the T-minus countdown lineage. | The *h* and final consonant may be hard for English speakers; the accounting sense can make it sound finance-only. |
+| **Navbat** | Navbat / Навбат | Tajik and Russian *navbat* / *навбат* relates to a turn or one’s place in sequence. A cue to what needs attention next. | Russian speakers may hear it as “queue”; English pronunciation is less obvious. |
+| **T-minus** | T-minus / Т-минус | Keeps the existing tool’s clearest idea: every deadline is a launch countdown. | Hyphenated spelling and pronunciation vary; it may sound like a countdown widget rather than the founder’s whole operating space. |
+| **Kis** | Kis / Кис | A clipped, pocket-sized name with the feel of a private stash: ideas, receipts, and opportunities kept close. | Meaning is not clear across the target languages. Check carefully with Tajik, Russian, and Uzbek speakers before using it; short forms can pick up slang meanings. |
+
+**Strongest candidates:** **Ovoz** if voice capture is the app’s signature, **Hisob** if T-minus and money are central, or **Daro** if the goal is to hold the whole working life in one private place.
+
+These are naming directions, not locally vetted claims. I’m least certain about slang and unintended meanings; have native Tajik and Uzbek speakers check the finalists in everyday speech before committing.
+===== gemini (round 1) =====
+I am certain about the 1-to-1 Latin and Cyrillic spelling match for these ten words. I confirmed the primary Tajik and Russian meanings. I did not check every regional Uzbek slang dialect for unexpected secondary meanings.
+
+**Rustam, 55, marshrutka driver in Dushanbe**
+He knows the street hustle. He drives fast and tracks his cash quotas. 
+
+1. **Plan**
+Latin: Plan. Cyrillic: План.
+Meaning and fit: The daily cash quota a driver hands to the boss. For a founder, it is the daily roadmap and revenue goal.
+Risk: "Kurit plan" is Russian slang for smoking marijuana.
+
+2. **Rost**
+Latin: Rost. Cyrillic: Рост.
+Meaning and fit: Tajik for "straight". Russian for "growth". Drive straight to the goal to grow the revenue.
+Risk: Sounds like English "roast".
+
+3. **Bort**
+Latin: Bort. Cyrillic: Борт.
+Meaning and fit: Russian for "on board" a vehicle or spacecraft. Fits the launch theme. Russian slang "dat bort" means to reject someone. This fits swiping left on the opportunities tab.
+Risk: Sounds close to English "abort".
+
+4. **Sum**
+Latin: Sum. Cyrillic: Сум.
+Meaning and fit: Central Asian street slang for money, derived from the Somoni. It covers the money tab.
+Risk: English "sum" implies math. This is acceptable for a finance tab.
+
+**Davlat, 60, Pamiri jeweler**
+He casts metals. He knows local stones and works with his hands.
+
+5. **Kor**
+Latin: Kor. Cyrillic: Кор.
+Meaning and fit: Tajik for "work". Spoken aloud, it is "Core" in English. The app is the core of his work.
+Risk: Sounds like English "corps" or "gore" if misspoken.
+
+6. **Zar**
+Latin: Zar. Cyrillic: Зар.
+Meaning and fit: Tajik for "gold". The polished result of raw ideas. The final prize money.
+Risk: Sounds like "Czar" in English.
+
+7. **Mum**
+Latin: Mum. Cyrillic: Мум.
+Meaning and fit: Tajik for "wax". Jewelers cast metal in lost-wax molds. Bees make wax, anchoring the name to his studio "Swarm". It holds the shape of raw content.
+Risk: British English for mother.
+
+**Gennady, 70, retired Soviet aerospace engineer**
+He built hardware for Baikonur. He runs T-minus countdowns and tracks telemetry.
+
+8. **Pusk**
+Latin: Pusk. Cyrillic: Пуск.
+Meaning and fit: Russian for "launch". The exact action at the end of a T-minus countdown.
+Risk: Unfamiliar phonetics in English. It sounds similar to "pus" or "musk".
+
+9. **Zond**
+Latin: Zond. Cyrillic: Зонд.
+Meaning and fit: Russian for "probe". A tool sent out to gather data. The bot acts as a probe to collect voice notes and weekly logs.
+Risk: Medical probe association in Russian and English.
+
+10. **Tok**
+Latin: Tok. Cyrillic: Ток.
+Meaning and fit: Russian for "electric current". The energy powering the launch and the flow of the swipe stack.
+Risk: Association with the app TikTok.
+
+===== deepseek (round 1) =====
+1. **Bom / Бом**  
+   Tajik for “roof”; from “Bomi Jahon”, the “roof of the world” name for the Pamirs. Fits a private roof over the four tabs.  
+   Risk: spoken English may hear “bomb”, alarming but not rude.
+
+2. **Kadr / Кадр**  
+   Russian for a film/video frame or shot; also a capable person. Fits the content tab as raw material for blog and video.  
+   Risk: minimal; English “cadre” is unrelated but not rude.
+
+3. **Navo / Наво**  
+   Tajik for melody, tune, voice. Fits voice notes sorted by project, like arranging a melody.  
+   Risk: none found in Tajik, Russian, Uzbek, English.
+
+4. **Pul / Пул**  
+   Tajik and Uzbek for money. Fits the money tab directly.  
+   Risk: English homophone “pool”; no rude sense.
+
+5. **Vakt / Вакт**  
+   Simplified from Tajik “вақт”: time. Fits the T-minus countdown and deadline-driven life.  
+   Risk: none found.
+
+6. **Korvon / Корвон**  
+   Tajik for caravan. Fits the opportunities swipe stack as a moving caravan of jobs, hackathons, grants.  
+   Risk: Russian standard is “караван”, so it may read as Tajik-specific; no rude sense.
+
+7. **Somon / Сомон**  
+   Tajik currency, from Ismoil Somoni. Fits the money tab and Central Asian identity.  
+   Risk: none found.
+
+8. **Zapal / Запал**  
+   Russian for fuse, ignition, also drive or enthusiasm. Fits launch countdowns and founder hustle.  
+   Risk: explosive association in Russian, but also means energy; not rude.
+
+9. **Karman / Карман**  
+   Russian for pocket. Fits a private phone app that holds his whole working life.  
+   Risk: none found.
+
+10. **Gap / Гап**  
+    Tajik and Uzbek for talk, word, matter. Fits voice notes to the bot and idea capture.  
+    Risk: English “gap” can imply absence; not rude.
+
+Checked against common Tajik, Russian, Uzbek, and English meanings; regional Uzbek/Tajik slang variants may differ.
+
+===== grok (round 1) =====
+I'll look at what people have actually been saying lately about Telegram Mini Apps, student side-hustles, and the Dushanbe/Central Asia scene, then build names from that rather than from generic startup vocabulary.
+
+===== venice (round 1) =====
+1. **Zar** (Зар) - Means "seed" in Tajik. Fits as it represents the beginning of opportunities and ideas. Risk: None.
+
+2. **Kor** (Кор) - Means "core" in Russian. Represents the central part of his work. Risk: None.
+
+3. **Pul** (Пул) - Means "money" in Tajik. Directly relates to the money tab. Risk: None.
+
+4. **Voz** (Воз) - Means "voice" in Russian. Fits the voice notes feature. Risk: None.
+
+5. **Zav** (Зав) - Means "morning" in Tajik. Represents the start of the day and new opportunities. Risk: None.
+
+6. **Kak** (Как) - Means "how" in Tajik. Represents the process of hustling and figuring things out. Risk: None.
+
+7. **Piz** (Пиз) - Slang for "to hustle" in Russian. Fits the entrepreneurial spirit. Risk: Slightly rude in Russian.
+
+8. **Zol** (Зол) - Means "gold" in Tajik. Represents valuable opportunities and ideas. Risk: None.
+
+9. **Kor** (Кор) - Means "corner" in Tajik. Represents the niche market or specific focus. Risk: None.
+
+10. **Pul** (Пул) - Means "pool" in Russian. Represents the collection of opportunities and ideas. Risk: None.
+
