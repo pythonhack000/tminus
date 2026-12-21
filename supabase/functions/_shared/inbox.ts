@@ -92,7 +92,8 @@ export function fileNote(inc: Incoming, deps: InboxDeps): Promise<{ id: string }
 }
 
 /** Telegram file URLs carry the bot token, and fetch errors quote the URL. */
-export const redactToken = (text: string) => text.replace(/bot\d+:[\w-]+/g, 'bot<token>');
+/** Strips the Telegram bot token and Google API keys from text bound for logs or a response. */
+export const redactToken = (text: string) => text.replace(/bot\d+:[\w-]+/g, 'bot<token>').replace(/AIza[\w-]{35}/g, '<key>');
 
 export function toBase64(bytes: Uint8Array): string {
   const CHUNK = 0x8000;

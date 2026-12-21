@@ -59,7 +59,11 @@ async function weekIdeas(db: Db, owner: string, now: Date) {
       .insert({ user_id: owner, origin: 'owner', status: 'spark', title: idea.title, pitch: idea.pitch }).select('id').single();
     if (error) throw error;
     const linked = await db.from('inbox_notes').update({ idea_id: data.id }).in('id', idea.note_ids).eq('user_id', owner);
-    if (linked.error) throw linked.error;
+    if (linked.error) {
+      // An idea with none of its notes is noise in the atlas; the notes stay loose for next week's run.
+      await db.from('ideas').delete().eq('id', data.id);
+      throw linked.error;
+    }
   }
   for (const { note_id, idea_id } of plan.attach) {
     const linked = await db.from('inbox_notes').update({ idea_id }).eq('id', note_id).eq('user_id', owner);
@@ -80,7 +84,7 @@ Deno.serve(async (req) => {
     const run = new URL(req.url).searchParams.get('run');
     return json(ok(run === 'week' ? await weekIdeas(db, owner, now) : await morning(db, owner, now)));
   } catch (e) {
-    const message = redactToken(e instanceof Error ? e.message : String(e));
+    const message = redactToken(e instanceof Error ? e.message : JSON.stringify(e));
     console.error('life-daily failed', message);
     return json(fail(message.slice(0, 500)), 502);
   }
