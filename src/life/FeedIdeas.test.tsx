@@ -33,7 +33,7 @@ describe('Feed', () => {
 });
 
 const note = (id: string, project: string, extra: Partial<Note> = {}): Note => ({
-  id, kind: 'text', body: `заметка ${id}`, project, transcribed: true, duration_s: null, created_at: '2026-12-21T05:00:00Z', ...extra,
+  id, kind: 'text', body: `заметка ${id}`, project, transcribed: true, duration_s: null, idea_id: null, created_at: '2026-12-21T05:00:00Z', ...extra,
 });
 
 describe('Ideas', () => {

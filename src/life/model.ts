@@ -25,6 +25,7 @@ export type Note = {
   project: string;
   transcribed: boolean;
   duration_s: number | null;
+  idea_id: string | null;
   created_at: string;
 };
 

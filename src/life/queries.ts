@@ -1,18 +1,27 @@
+import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { KEYS, TRACK_WRITES, unwrap } from '../lib/queries';
+import { z } from 'zod';
+import { useIdeas } from '../lib/ideas';
+import { KEYS, TRACK_WRITES, unwrap, useMyOpportunities } from '../lib/queries';
 import { supabase } from '../lib/supabase';
 import type { MyOpportunity } from '../lib/types';
-import { weekAgo, type Currency, type Income, type IncomeKind, type LifeEvent, type Note } from './model';
+import { buildIdeas } from './atlas';
+import { CURRENCIES, INCOME_KINDS, todayInDushanbe, weekAgo, type Currency, type Income, type IncomeKind, type LifeEvent, type Note } from './model';
+import { buildMoney, type LinkedIncome, type PlayTrack, type Settings } from './moneyModel';
+import { buildToday, proposePicks, type StoredPick } from './today';
+import type { Score } from './voice';
 
 const LIFE = {
   score: ['life', 'score'] as const,
   notes: ['life', 'notes'] as const,
   incomes: ['life', 'incomes'] as const,
   week: ['life', 'week'] as const,
+  today: ['life', 'today'] as const,
+  money: ['life', 'money'] as const,
 };
 const NOTES_SHOWN = 200;
 
-export type Score = { submitted: number; replied: number; won: number };
+export type { Score };
 
 export function useLifeScore() {
   return useQuery({
@@ -25,7 +34,7 @@ export function useNotes() {
   return useQuery({
     queryKey: LIFE.notes,
     queryFn: () => unwrap<Note[]>(
-      supabase.from('inbox_notes').select('id, kind, body, project, transcribed, duration_s, created_at')
+      supabase.from('inbox_notes').select('id, kind, body, project, transcribed, duration_s, idea_id, created_at')
         .order('created_at', { ascending: false }).limit(NOTES_SHOWN),
     ),
   });
@@ -63,7 +72,7 @@ export function useAddIncome() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (income: NewIncome) => unwrap(supabase.from('incomes').insert(income)),
-    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: LIFE.incomes }), qc.invalidateQueries({ queryKey: LIFE.week })]),
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: LIFE.incomes }), qc.invalidateQueries({ queryKey: LIFE.week }), qc.invalidateQueries({ queryKey: LIFE.money })]),
   });
 }
 
@@ -71,7 +80,7 @@ export function useDeleteIncome() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => unwrap(supabase.from('incomes').delete().eq('id', id)),
-    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: LIFE.incomes }), qc.invalidateQueries({ queryKey: LIFE.week })]),
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: LIFE.incomes }), qc.invalidateQueries({ queryKey: LIFE.week }), qc.invalidateQueries({ queryKey: LIFE.money })]),
   });
 }
 
@@ -105,3 +114,102 @@ export function useRefreshAfterDecision() {
   const qc = useQueryClient();
   return () => Promise.all([qc.invalidateQueries({ queryKey: LIFE.score }), qc.invalidateQueries({ queryKey: LIFE.week })]);
 }
+
+/**
+ * Today's portion. The first open of the day (or the morning message) fixes it on the server; every later
+ * open reads the same cards, so swiping three jobs does not pull three more in.
+ */
+export function useToday(now: Date) {
+  const day = todayInDushanbe(now);
+  const opps = useMyOpportunities({ showIneligible: true });
+  const score = useLifeScore();
+  const picks = useQuery({
+    queryKey: [...LIFE.today, day],
+    enabled: Boolean(opps.data),
+    staleTime: Infinity,
+    queryFn: () => unwrap<StoredPick[]>(supabase.rpc('claim_today', { p_day: day, p_picks: proposePicks(opps.data ?? [], now) })),
+  });
+  const data = useMemo(
+    () => (opps.data && picks.data && score.data ? buildToday(day, picks.data, opps.data, score.data, now) : undefined),
+    [day, opps.data, picks.data, score.data, now],
+  );
+  return { data, isLoading: opps.isLoading || picks.isLoading || score.isLoading, error: opps.error ?? picks.error ?? score.error };
+}
+
+const incomeRow = z.object({
+  id: z.string(), kind: z.enum(INCOME_KINDS), title: z.string(), amount: z.number(), currency: z.enum(CURRENCIES),
+  received_on: z.string(), track_id: z.string().nullable(),
+  tracks: z.object({ opportunity_id: z.string(), opportunities: z.object({ title: z.string() }).nullable() }).nullable(),
+});
+const playRow = z.object({
+  id: z.string(), response: z.string().nullable(), results_at: z.string().nullable(), opportunity_id: z.string(),
+  opportunities: z.object({ title: z.string(), kind: z.string(), prize_usd: z.number().nullable() }).nullable(),
+});
+
+/** The money tab with its links: an income knows its opportunity and idea, a pending application knows its prize. */
+export function useMoney(now: Date) {
+  const q = useQuery({
+    queryKey: LIFE.money,
+    queryFn: async () => {
+      const [incomes, settings, play, ideas] = await Promise.all([
+        unwrap(supabase.from('incomes')
+          .select('id, kind, title, amount, currency, received_on, track_id, tracks(opportunity_id, opportunities(title))')
+          .order('received_on', { ascending: false }).order('created_at', { ascending: false }))
+          .then((rows) => z.array(incomeRow).parse(rows)),
+        unwrap<Settings | null>(supabase.from('life_settings').select('usd_rate, goal_title, goal_amount, goal_currency').maybeSingle()),
+        unwrap(supabase.from('tracks').select('id, response, results_at, opportunity_id, opportunities(title, kind, prize_usd)').eq('status', 'submitted'))
+          .then((rows) => z.array(playRow).parse(rows)),
+        unwrap<{ id: string; title: string; opportunity_id: string }[]>(
+          supabase.from('ideas').select('id, title, opportunity_id').not('opportunity_id', 'is', null).not('user_id', 'is', null),
+        ),
+      ]);
+      return { incomes, settings, play, ideas };
+    },
+  });
+  const data = useMemo(() => {
+    if (!q.data) return undefined;
+    const { incomes, settings, play, ideas } = q.data;
+    const ideaByOpp = new Map(ideas.map((i) => [i.opportunity_id, i]));
+    const linked: LinkedIncome[] = incomes.map(({ tracks, ...income }) => ({
+      ...income,
+      trackTitle: tracks?.opportunities?.title ?? null,
+      ideaTitle: (tracks && ideaByOpp.get(tracks.opportunity_id)?.title) ?? null,
+    }));
+    const playTracks: PlayTrack[] = play.flatMap(({ opportunities: o, ...t }) => (o ? [{ ...t, ...o }] : []));
+    return buildMoney(linked, settings, playTracks, new Map(ideas.map((i) => [i.opportunity_id, i.id])), now);
+  }, [q.data, now]);
+  return { data, isLoading: q.isLoading, error: q.error };
+}
+
+export type SettingsChange = Partial<Settings>;
+
+/** The rate and the goal: one row per user, written on first change. */
+export function useSaveSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (change: SettingsChange) => unwrap(supabase.from('life_settings').upsert(change, { onConflict: 'user_id' })),
+    onSettled: () => qc.invalidateQueries({ queryKey: LIFE.money }),
+  });
+}
+
+/** The ideas tab: the inbox of raw notes over his atlas. */
+export function useIdeasScreen(now: Date) {
+  const notes = useNotes();
+  const ideas = useIdeas();
+  const data = useMemo(
+    () => (notes.data && ideas.data ? buildIdeas(notes.data, ideas.data, now) : undefined),
+    [notes.data, ideas.data, now],
+  );
+  return { data, isLoading: notes.isLoading || ideas.isLoading, error: notes.error ?? ideas.error };
+}
+
+/** Moves a note into an idea of the atlas, or back to the inbox with null. */
+export function useAttachNote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ noteId, ideaId }: { noteId: string; ideaId: string | null }) =>
+      unwrap(supabase.from('inbox_notes').update({ idea_id: ideaId }).eq('id', noteId)),
+    onSettled: () => qc.invalidateQueries({ queryKey: LIFE.notes }),
+  });
+}
+

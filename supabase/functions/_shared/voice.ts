@@ -65,7 +65,7 @@ export const LILITH = {
   card: {
     prize: 'Приз', format: 'Формат', themes: 'Темы', crowd: 'Участников', company: 'Компания', stack: 'Стек',
     where: 'Где', when: 'Когда', needs: 'Нужно', funding: 'Оплата', who: 'Кто может', type: 'Тип',
-    online: 'онлайн', offline: 'офлайн', hybrid: 'гибрид', remote: 'удалёнка',
+    online: 'онлайн', onsite: 'офлайн', hybrid: 'гибрид', remote: 'удалёнка',
     fullyFunded: 'всё оплачено', partFunded: 'частично оплачено', free: 'бесплатно', noPrize: 'без приза',
     noDeadline: 'без даты', closed: 'закрыто',
   },
