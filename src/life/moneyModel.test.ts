@@ -4,13 +4,25 @@ import { LINES } from './voice';
 
 const now = new Date('2026-12-22T06:00:00Z');
 const income = (id: string, over: Partial<LinkedIncome>): LinkedIncome => ({
-  id, kind: 'swarm', title: id, amount: 100, currency: 'TJS', received_on: '2026-12-01', track_id: null, trackTitle: null, ideaTitle: null, ...over,
+  id, kind: 'swarm', title: id, amount: 100, currency: 'TJS', received_on: '2026-12-01', track_id: null, arrived: true, trackTitle: null, ideaTitle: null, ...over,
 });
 const play = (id: string, over: Partial<PlayTrack>): PlayTrack => ({
   id, response: null, results_at: null, opportunity_id: `o-${id}`, title: id, kind: 'hackathon', prize_usd: null, ...over,
 });
 
 describe('buildMoney', () => {
+  it('counts a won prize only once the money has arrived', () => {
+    const incomes = [
+      income('cash', { amount: 1000 }),
+      income('Hack prize', { amount: 500, currency: 'USD', kind: 'prize', track_id: 't', arrived: false }),
+    ];
+    const money = buildMoney(incomes, { usd_rate: 10, goal_title: 'Ноутбук', goal_amount: 10000, goal_currency: 'TJS' }, [], new Map(), now);
+    expect(money).toMatchObject({ inTjs: 1000, totals: [{ currency: 'TJS', amount: 1000 }], goal: { reached: 0.1 } });
+    expect(money.waiting).toEqual([{ id: 'Hack prize', title: 'Hack prize', amount: 500, currency: 'USD', days: 21 }]);
+    expect(money.waitingLine).toBe(LINES.money.waiting('Hack prize', 21));
+    expect(money.incomes).toHaveLength(2);
+  });
+
   it('adds dollars into somoni only when the rate is known', () => {
     const incomes = [income('a', { amount: 1000 }), income('b', { amount: 100, currency: 'USD', kind: 'prize' })];
     expect(buildMoney(incomes, null, [], new Map(), now)).toMatchObject({ inTjs: null, line: LINES.money.noRate });

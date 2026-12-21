@@ -5,8 +5,8 @@ import { Money, parseAmount } from './Money';
 
 const NOW = new Date('2026-12-21T12:00:00Z');
 const incomes: Income[] = [
-  { id: 'p1', kind: 'prize', title: 'Agent Harness', amount: 500, currency: 'USD', received_on: '2026-12-20', track_id: 't1' },
-  { id: 'm1', kind: 'swarm', title: 'Сайт для кофейни', amount: 1500, currency: 'TJS', received_on: '2026-12-18', track_id: null },
+  { id: 'p1', kind: 'prize', title: 'Agent Harness', amount: 500, currency: 'USD', received_on: '2026-12-20', track_id: 't1', arrived: true },
+  { id: 'm1', kind: 'swarm', title: 'Сайт для кофейни', amount: 1500, currency: 'TJS', received_on: '2026-12-18', track_id: null, arrived: true },
 ];
 
 function setup(list = incomes) {

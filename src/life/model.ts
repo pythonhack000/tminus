@@ -4,7 +4,7 @@ export const CURRENCIES = ['TJS', 'USD', 'RUB', 'EUR'] as const;
 export type Currency = (typeof CURRENCIES)[number];
 export const INCOME_KINDS = ['swarm', 'prize', 'job', 'investment', 'other'] as const;
 export type IncomeKind = (typeof INCOME_KINDS)[number];
-export type EventKind = 'took' | 'submitted' | 'replied' | 'interview' | 'offer' | 'won' | 'lost' | 'money' | 'idea';
+export type EventKind = 'took' | 'submitted' | 'replied' | 'interview' | 'offer' | 'won' | 'lost' | 'money' | 'idea' | 'invested';
 
 export type Income = {
   id: string;
@@ -14,6 +14,8 @@ export type Income = {
   currency: Currency;
   received_on: string;
   track_id: string | null;
+  /** False for a won prize that has not come in yet; it stays out of every total. */
+  arrived: boolean;
 };
 
 export type LifeEvent = { id: number; kind: EventKind; at: string; title: string; amount: number | null; currency: Currency | null };
@@ -82,6 +84,7 @@ export const EVENT_STAMP: Record<EventKind, { stamp: string; line: string; red: 
   lost: { stamp: 'МИМО', line: 'Не прошёл', red: false },
   money: { stamp: 'ДЕНЬГИ', line: 'Деньги', red: true },
   idea: { stamp: 'ИДЕЯ', line: 'Идея', red: false },
+  invested: { stamp: 'ВЛОЖИЛ', line: 'Вложил', red: true },
 };
 
 /** The week as plain text for a Telegram post, oldest first, the way a week is told. */

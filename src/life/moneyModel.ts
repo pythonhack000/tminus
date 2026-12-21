@@ -29,6 +29,9 @@ export type InPlay = {
   ideaId: string | null;
 };
 
+/** A prize that was won and has not come in yet, oldest first. */
+export type Waiting = { id: string; title: string; amount: number; currency: Currency; days: number };
+
 export type Money = {
   totals: Totals;
   rate: number | null;
@@ -38,8 +41,10 @@ export type Money = {
   goal: { title: string; amount: number; currency: 'TJS' | 'USD'; reached: number | null } | null;
   inPlay: InPlay[];
   incomes: LinkedIncome[];
+  waiting: Waiting[];
   line: string;
   inPlayLine: string;
+  waitingLine: string | null;
 };
 
 const DAY = 24 * 3600 * 1000;
@@ -51,8 +56,8 @@ const totals = (incomes: Income[]): Totals =>
   totalsByCurrency(incomes).map(({ currency, total }) => ({ currency, amount: total }));
 
 /** Somoni and dollars in somoni; null when dollars have no rate. Roubles and euros stay in their own totals. */
-function inSomoni(incomes: Income[], rate: number | null): number | null {
-  const counted = incomes.filter((i) => i.currency === 'TJS' || i.currency === 'USD');
+export function inSomoni(rows: Pick<Income, 'amount' | 'currency'>[], rate: number | null): number | null {
+  const counted = rows.filter((i) => i.currency === 'TJS' || i.currency === 'USD');
   if (!counted.length || (!rate && counted.some((i) => i.currency === 'USD'))) return null;
   const sum = counted.reduce((s, i) => s + (i.currency === 'TJS' ? i.amount : i.amount * (rate ?? 0)), 0);
   return Math.round(sum * 100) / 100;
@@ -79,8 +84,17 @@ function inPlayOf(play: PlayTrack[], ideaByOpp: Map<string, string>): InPlay[] {
     .sort((a, b) => (a.resultsAt ? Date.parse(a.resultsAt) : Infinity) - (b.resultsAt ? Date.parse(b.resultsAt) : Infinity));
 }
 
-/** The money tab: what came in, from where, toward which goal, and what is still in play. */
-export function buildMoney(incomes: LinkedIncome[], settings: Settings | null, play: PlayTrack[], ideaByOpp: Map<string, string>, now: Date): Money {
+function waitingOf(incomes: LinkedIncome[], now: Date): Waiting[] {
+  const today = Date.parse(todayInDushanbe(now));
+  return incomes
+    .filter((i) => !i.arrived)
+    .map((i) => ({ id: i.id, title: i.title, amount: i.amount, currency: i.currency, days: Math.round((today - Date.parse(i.received_on)) / DAY) }))
+    .sort((a, b) => b.days - a.days);
+}
+
+/** The money tab: what came in, from where, toward which goal, what was won and not paid, and what is in play. */
+export function buildMoney(all: LinkedIncome[], settings: Settings | null, play: PlayTrack[], ideaByOpp: Map<string, string>, now: Date): Money {
+  const incomes = all.filter((i) => i.arrived);
   const rate = settings?.usd_rate ?? null;
   const inTjs = incomes.length ? inSomoni(incomes, rate) : null;
   const year = todayInDushanbe(now).slice(0, 4);
@@ -113,5 +127,10 @@ export function buildMoney(incomes: LinkedIncome[], settings: Settings | null, p
     ? LINES.money.resultsSoon(soon.title, Math.max(1, Math.ceil((Date.parse(soon.resultsAt ?? '') - now.getTime()) / DAY)))
     : inPlay.length ? LINES.money.inPlay(inPlay.length, atStake) : LINES.money.inPlayNone;
 
-  return { totals: totals(incomes), rate, inTjs, inUsd: incomes.length ? inDollars(incomes, rate) : null, streams, goal, inPlay, incomes, line, inPlayLine };
+  const waiting = waitingOf(all, now);
+  return {
+    totals: totals(incomes), rate, inTjs, inUsd: incomes.length ? inDollars(incomes, rate) : null, streams, goal, inPlay,
+    incomes: all, waiting, line, inPlayLine,
+    waitingLine: waiting.length ? LINES.money.waiting(waiting[0].title, waiting[0].days) : null,
+  };
 }
