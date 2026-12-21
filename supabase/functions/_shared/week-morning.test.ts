@@ -27,6 +27,11 @@ describe('parseWeekPlan', () => {
     expect(plan).toEqual({ attach: [{ note_id: 'n3', idea_id: 'i1' }], create: [] });
   });
 
+  it('cleans emoji out, since the atlas refuses them', () => {
+    const plan = parseWeekPlan(gemini({ create: [{ title: '\u{1F488} Барберы', pitch: 'Очередь \u{1F525}', note_ids: ['n1', 'n2'] }] }), notes, ideas);
+    expect(plan.create).toEqual([{ title: 'Барберы', pitch: 'Очередь', note_ids: ['n1', 'n2'] }]);
+  });
+
   it('changes nothing when the reply is not the asked JSON', () => {
     expect(parseWeekPlan({ candidates: [{ content: { parts: [{ text: 'не JSON' }] } }] }, notes, ideas)).toEqual({ attach: [], create: [] });
   });

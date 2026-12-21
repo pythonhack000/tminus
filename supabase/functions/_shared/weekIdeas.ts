@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { answerJson } from './gemini.ts';
+import { stripEmoji } from './ideas/text.ts';
 
 /** Notes about one new thing that turn it into an idea in the atlas. */
 export const NEW_IDEA_AT = 2;
@@ -37,11 +38,11 @@ export function parseWeekPlan(raw: unknown, notes: WeekNote[], ideas: AtlasRef[]
 
   const attach = parsed.data.attach.filter((a) => ideaIds.has(a.idea_id) && take(a.note_id));
   const create = parsed.data.create.flatMap((c) => {
-    const title = c.title.trim().slice(0, TITLE_MAX);
+    const title = stripEmoji(c.title).slice(0, TITLE_MAX).trim();
     const own = [...new Set(c.note_ids)].filter((id) => noteIds.has(id) && !used.has(id));
     if (!title || own.length < NEW_IDEA_AT) return [];
     own.forEach((id) => used.add(id));
-    return [{ title, pitch: c.pitch.trim().slice(0, PITCH_MAX), note_ids: own }];
+    return [{ title, pitch: stripEmoji(c.pitch).slice(0, PITCH_MAX), note_ids: own }];
   });
   return { attach, create };
 }

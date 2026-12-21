@@ -84,7 +84,9 @@ Deno.serve(async (req) => {
     const run = new URL(req.url).searchParams.get('run');
     return json(ok(run === 'week' ? await weekIdeas(db, owner, now) : await morning(db, owner, now)));
   } catch (e) {
-    const message = redactToken(e instanceof Error ? e.message : JSON.stringify(e));
+    // Database errors carry details and hints with row values; only the code and message leave the function.
+    const { code, message: text } = (e ?? {}) as { code?: string; message?: string };
+    const message = redactToken(e instanceof Error ? e.message : [code, text].filter(Boolean).join(' ') || 'unknown error');
     console.error('life-daily failed', message);
     return json(fail(message.slice(0, 500)), 502);
   }
