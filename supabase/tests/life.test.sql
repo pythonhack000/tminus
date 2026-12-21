@@ -1,5 +1,5 @@
 begin;
-select plan(26);
+select plan(29);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000e1', 'e1@test.local'),
@@ -58,6 +58,9 @@ select is((select amount from life_events where kind = 'won'), 500.00::numeric(1
 select results_eq($$select kind, amount, currency, received_on from incomes$$,
   $$values ('prize'::text, 500.00::numeric(14, 2), 'USD'::text, '2026-12-20'::date)$$, 'the prize lands in incomes by itself');
 select is((select count(*) from life_events where kind = 'money'), 0::bigint, 'a prize is not counted twice as money');
+insert into incomes (kind, title, amount, currency) values ('prize', 'Local jam', 50, 'USD');
+select is((select count(*) from life_events where kind = 'money' and title = 'Local jam'), 1::bigint, 'a prize typed in by hand shows in the week');
+delete from incomes where title = 'Local jam';
 
 reset role;
 update tracks set prize_won_usd = 750 where opportunity_id = '95000000-0000-0000-0000-000000000001';
@@ -88,6 +91,14 @@ select is((select count(*) from life_events where title = 'Skipped hack'), 0::bi
 
 insert into ideas (user_id, title) values ('00000000-0000-0000-0000-0000000000e1', 'Barber queue');
 select is((select count(*) from life_events where kind = 'idea' and title = 'Barber queue'), 1::bigint, 'a new idea is an event');
+
+reset role;
+set local role service_role;
+insert into miniapp_logins (hash) values ('launch-1');
+select throws_ok($$insert into miniapp_logins (hash) values ('launch-1')$$, '23505', null, 'a launch signs in only once');
+reset role;
+set local role authenticated;
+select throws_ok($$select * from miniapp_logins$$, '42501', null, 'the app cannot read used launches');
 
 select * from finish();
 rollback;

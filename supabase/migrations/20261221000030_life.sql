@@ -41,6 +41,7 @@ create table miniapp_logins (
 );
 alter table miniapp_logins enable row level security;
 revoke all on miniapp_logins from anon, authenticated;
+grant select, insert, delete on miniapp_logins to service_role;
 
 -- One row per real event. The content feed and the score read it; only triggers write it.
 create table life_events (
@@ -145,7 +146,8 @@ begin
     delete from life_events where kind = 'money' and ref = old.id and user_id = old.user_id;
     return null;
   end if;
-  if new.kind = 'prize' then
+  -- A prize that came from a track is already the track's win; one typed in by hand is money like any other.
+  if new.kind = 'prize' and new.track_id is not null then
     delete from life_events where kind = 'money' and ref = new.id and user_id = new.user_id;
     return null;
   end if;
