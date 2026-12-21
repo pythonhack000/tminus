@@ -2,7 +2,7 @@ import { DUSHANBE_TZ, tMinus } from '../lib/countdown';
 
 export const CURRENCIES = ['TJS', 'USD', 'RUB', 'EUR'] as const;
 export type Currency = (typeof CURRENCIES)[number];
-export const INCOME_KINDS = ['business', 'prize', 'job', 'investment', 'other'] as const;
+export const INCOME_KINDS = ['swarm', 'prize', 'job', 'investment', 'other'] as const;
 export type IncomeKind = (typeof INCOME_KINDS)[number];
 export type EventKind = 'took' | 'submitted' | 'replied' | 'interview' | 'offer' | 'won' | 'lost' | 'money' | 'idea';
 
@@ -30,7 +30,7 @@ export type Note = {
 
 export const CURRENCY_SIGN: Record<Currency, string> = { TJS: 'смн', USD: '$', RUB: '₽', EUR: '€' };
 export const INCOME_LABEL: Record<IncomeKind, string> = {
-  business: 'бизнес', prize: 'приз', job: 'работа', investment: 'инвестиции', other: 'другое',
+  swarm: 'Swarm', prize: 'приз', job: 'работа', investment: 'инвестиции', other: 'другое',
 };
 
 const whole = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });

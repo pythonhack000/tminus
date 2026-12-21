@@ -124,7 +124,7 @@ function IncomeForm({ now, onAdd, onClose }: { now: Date; onAdd: Props['onAdd'];
       <div className="income__amount">
         <label>
           <span>Откуда</span>
-          <select name="kind" defaultValue="business">
+          <select name="kind" defaultValue="swarm">
             {INCOME_KINDS.map((k) => <option key={k} value={k}>{INCOME_LABEL[k]}</option>)}
           </select>
         </label>

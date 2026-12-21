@@ -7,6 +7,8 @@ create table inbox_notes (
   kind text not null check (kind in ('voice', 'photo', 'text')),
   body text not null check (char_length(btrim(body)) between 1 and 4000),
   project text not null default 'общее' check (char_length(btrim(project)) between 1 and 80),
+  -- The atlas idea this note feeds; null while it sits in the inbox.
+  idea_id uuid references ideas on delete set null,
   -- False when transcription failed: body is a placeholder and the file id lets it be retried.
   transcribed boolean not null default true,
   tg_message_id bigint not null,
@@ -17,12 +19,13 @@ create table inbox_notes (
   unique (user_id, tg_message_id)
 );
 create index inbox_notes_user_idx on inbox_notes (user_id, created_at desc);
+create index inbox_notes_idea_idx on inbox_notes (idea_id) where idea_id is not null;
 
 -- Every income in its own currency. Prize rows come from won tracks through the trigger below.
 create table incomes (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users on delete cascade,
-  kind text not null check (kind in ('business', 'prize', 'job', 'investment', 'other')),
+  kind text not null check (kind in ('swarm', 'prize', 'job', 'investment', 'other')),
   title text not null check (char_length(btrim(title)) between 1 and 120),
   amount numeric(14, 2) not null check (amount > 0),
   currency text not null check (currency in ('TJS', 'USD', 'RUB', 'EUR')),
@@ -70,6 +73,11 @@ grant all on inbox_notes, incomes, life_events to service_role;
 
 create policy inbox_notes_own on inbox_notes for select to authenticated using (user_id = (select auth.uid()));
 create policy inbox_notes_delete on inbox_notes for delete to authenticated using (user_id = (select auth.uid()));
+grant update (idea_id) on inbox_notes to authenticated;
+create policy inbox_notes_attach on inbox_notes for update to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid())
+              and (idea_id is null or exists (select 1 from ideas i where i.id = idea_id and i.user_id = (select auth.uid()))));
 create policy incomes_own on incomes for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy life_events_own on life_events for select to authenticated using (user_id = (select auth.uid()));
@@ -221,3 +229,69 @@ on conflict (track_id) where track_id is not null do nothing;
 insert into life_events (user_id, kind, at, title, ref)
 select i.user_id, 'idea', i.created_at, i.title, i.id from ideas i where i.user_id is not null
 on conflict (kind, ref) do nothing;
+
+-- His money settings: somoni per dollar (typed by him, no feed) and one goal.
+create table life_settings (
+  user_id uuid primary key default auth.uid() references auth.users on delete cascade,
+  usd_rate numeric(10, 4) check (usd_rate > 0 and usd_rate < 1000),
+  goal_title text check (char_length(btrim(goal_title)) between 1 and 80),
+  goal_amount numeric(14, 2) check (goal_amount > 0),
+  goal_currency text check (goal_currency in ('TJS', 'USD')),
+  updated_at timestamptz not null default now(),
+  check ((goal_amount is null) = (goal_currency is null))
+);
+create trigger life_settings_touch before update on life_settings for each row execute function touch_updated_at();
+alter table life_settings enable row level security;
+revoke all on life_settings from anon;
+grant select, insert, update on life_settings to authenticated;
+grant all on life_settings to service_role;
+create policy life_settings_own on life_settings for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+-- The day's portion: up to three opportunities per pile. Ranking lives in _shared/today.ts; the first
+-- caller of the day (the morning message or the first open) fixes the portion and everyone else reads it.
+create table life_days (
+  user_id uuid not null references auth.users on delete cascade,
+  day date not null,
+  made_at timestamptz not null default now(),
+  primary key (user_id, day)
+);
+create table daily_picks (
+  user_id uuid not null,
+  day date not null,
+  opportunity_id uuid not null references opportunities on delete cascade,
+  pile text not null check (pile in ('hack', 'job', 'intern', 'school', 'grant')),
+  rank int not null check (rank between 1 and 3),
+  primary key (user_id, day, opportunity_id),
+  unique (user_id, day, pile, rank),
+  foreign key (user_id, day) references life_days on delete cascade
+);
+alter table life_days enable row level security;
+alter table daily_picks enable row level security;
+revoke all on life_days, daily_picks from anon;
+grant select, insert on life_days, daily_picks to authenticated;
+grant all on life_days, daily_picks to service_role;
+create policy life_days_own on life_days for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy daily_picks_own on daily_picks for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+-- Runs as the caller: the app can only claim its own day, the bot passes the owner as the service role.
+create function claim_today(p_day date, p_picks jsonb, p_user uuid default null)
+returns setof daily_picks
+language plpgsql set search_path = public as $$
+declare
+  who uuid := coalesce((select auth.uid()), p_user);
+begin
+  if who is null then raise exception 'no user'; end if;
+  if p_day not between current_date - 1 and current_date + 1 then raise exception 'day % is not today', p_day; end if;
+  insert into life_days (user_id, day) values (who, p_day) on conflict do nothing;
+  if found then
+    insert into daily_picks (user_id, day, opportunity_id, pile, rank)
+    select who, p_day, (r ->> 'opportunity_id')::uuid, r ->> 'pile', (r ->> 'rank')::int
+      from jsonb_array_elements(p_picks) r;
+  end if;
+  return query select * from daily_picks d where d.user_id = who and d.day = p_day order by d.pile, d.rank;
+end $$;
+revoke execute on function claim_today(date, jsonb, uuid) from public, anon;
+grant execute on function claim_today(date, jsonb, uuid) to authenticated, service_role;

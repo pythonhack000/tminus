@@ -6,7 +6,7 @@ import { Money, parseAmount } from './Money';
 const NOW = new Date('2026-12-21T12:00:00Z');
 const incomes: Income[] = [
   { id: 'p1', kind: 'prize', title: 'Agent Harness', amount: 500, currency: 'USD', received_on: '2026-12-20', track_id: 't1' },
-  { id: 'm1', kind: 'business', title: 'Сайт для кофейни', amount: 1500, currency: 'TJS', received_on: '2026-12-18', track_id: null },
+  { id: 'm1', kind: 'swarm', title: 'Сайт для кофейни', amount: 1500, currency: 'TJS', received_on: '2026-12-18', track_id: null },
 ];
 
 function setup(list = incomes) {
@@ -42,7 +42,7 @@ describe('Money', () => {
     await user.type(screen.getByLabelText('За что'), ' Бот для барбершопа ');
     await user.click(screen.getByRole('button', { name: 'Записать' }));
     expect(onAdd).toHaveBeenCalledWith({
-      amount: 2000.5, title: 'Бот для барбершопа', currency: 'TJS', kind: 'business', received_on: '2026-12-21',
+      amount: 2000.5, title: 'Бот для барбершопа', currency: 'TJS', kind: 'swarm', received_on: '2026-12-21',
     });
     expect(screen.queryByLabelText('Сумма')).not.toBeInTheDocument();
   });

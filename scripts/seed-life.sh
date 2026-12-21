@@ -18,7 +18,7 @@ insert into inbox_notes (user_id, kind, body, project, transcribed, tg_message_i
   ('$OWNER', 'voice', 'Голосовое 51 с, ещё не расшифровано', 'общее', false, 900004, 'seed-voice-2', 51, now() - interval '3 days');
 
 insert into incomes (user_id, kind, title, amount, currency, received_on) values
-  ('$OWNER', 'business', 'Пример: сайт для кофейни', 1500, 'TJS', current_date - 3),
+  ('$OWNER', 'swarm', 'Пример: сайт для кофейни', 1500, 'TJS', current_date - 3),
   ('$OWNER', 'prize', 'Пример: приз городского джема', 300, 'USD', current_date - 6);
 SQL
 echo "seeded life app samples for $OWNER"

@@ -1,5 +1,5 @@
 begin;
-select plan(29);
+select plan(37);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000e1', 'e1@test.local'),
@@ -25,7 +25,7 @@ select throws_ok($$insert into inbox_notes (user_id, kind, body, tg_message_id) 
 select throws_ok($$insert into life_events (user_id, kind, title, ref) values ('00000000-0000-0000-0000-0000000000e1', 'won', 'Fake win', gen_random_uuid())$$,
   '42501', null, 'events cannot be written by hand');
 
-select lives_ok($$insert into incomes (kind, title, amount, currency) values ('business', 'Swarm landing for a cafe', 1500, 'TJS')$$,
+select lives_ok($$insert into incomes (kind, title, amount, currency) values ('swarm', 'Swarm landing for a cafe', 1500, 'TJS')$$,
   'can add an income');
 select is((select user_id from incomes where title = 'Swarm landing for a cafe'), '00000000-0000-0000-0000-0000000000e1'::uuid,
   'a new income belongs to whoever added it');
@@ -99,6 +99,32 @@ select throws_ok($$insert into miniapp_logins (hash) values ('launch-1')$$, '235
 reset role;
 set local role authenticated;
 select throws_ok($$select * from miniapp_logins$$, '42501', null, 'the app cannot read used launches');
+
+-- Notes join the atlas: his own ideas only.
+reset role;
+insert into ideas (id, user_id, title) values
+  ('96000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000e1', 'Own atlas idea'),
+  ('96000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-0000000000e2', 'Someone else''s idea');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000e1","role":"authenticated"}';
+select lives_ok($$update inbox_notes set idea_id = '96000000-0000-0000-0000-000000000001' where body = 'Queue bot for barbers'$$,
+  'a note attaches to his own idea');
+select throws_ok($$update inbox_notes set idea_id = '96000000-0000-0000-0000-000000000002' where body = 'Queue bot for barbers'$$,
+  '42501', null, 'a note cannot attach to another user''s idea');
+select throws_ok($$update inbox_notes set body = 'rewritten' where body = 'Queue bot for barbers'$$,
+  '42501', null, 'the app cannot rewrite what the bot heard');
+
+-- The day's portion is fixed by the first caller.
+select is((select count(*) from claim_today(current_date, '[{"opportunity_id":"95000000-0000-0000-0000-000000000001","pile":"hack","rank":1}]'::jsonb)),
+  1::bigint, 'the first open of the day stores its portion');
+select is((select array_agg(opportunity_id::text) from claim_today(current_date, '[{"opportunity_id":"95000000-0000-0000-0000-000000000002","pile":"job","rank":1}]'::jsonb)),
+  array['95000000-0000-0000-0000-000000000001'], 'a later call reads the stored portion instead of a new one');
+select throws_ok($$select * from claim_today(current_date + 5, '[]'::jsonb)$$, 'P0001', null, 'only today can be claimed');
+
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000e2","role":"authenticated"}';
+select is((select count(*) from daily_picks), 0::bigint, 'another user sees none of his portion');
+select throws_ok($$insert into life_settings (user_id, usd_rate) values ('00000000-0000-0000-0000-0000000000e1', 10.9)$$,
+  '42501', null, 'settings are written only for oneself');
 
 select * from finish();
 rollback;
