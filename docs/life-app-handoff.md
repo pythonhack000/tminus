@@ -12,3 +12,93 @@ New scope from the owner, not started yet. Order: backend and logic first, then 
 6. Telegram layer: fullscreen, vertical swipes off, add to home screen; check Context7 first. Keep everything Telegram in src/life/telegram.ts. No new bot token: the T-minus bot is reused.
 7. Look: the current style is rejected (red accent and anything copied from T-minus DESIGN.md). Run forge style mode from scratch, starting from the material in /private/tmp/claude-501/s/534694498666/scratchpad/forge-style/ (brief, two directions, Venice lines; write Lilith's lines by hand). Live previews of all four tabs with a real swipe on motion, render loop, Slop Cop. Logo, bot name and avatar from the same direction.
 8. Report: hard stops (live database, live bots, deploy, push to main, keys) and BotFather steps with ready texts for name, about and description.
+
+## Data the screens get (for the layout)
+
+Split since 22 Dec: the look (life.css, markup, motion, gestures, logo) belongs to the design session; data, queries, schema, bot and the line dictionary belong to the logic session. Types land in `src/life/model.ts`, hooks in `src/life/queries.ts`. Every visible string comes from `src/life/voice.ts` (`LINES`), never typed into a component.
+
+Facts found in T-minus that decide the shapes:
+- Categories are the bot's five (`categoryOf` in `_shared/bot.ts`): hack, job, intern, school (summer schools and courses), grant (fellowships, conferences, other). App, bot and Radar use the same split.
+- A right swipe is status `want`. T-minus routes it by kind already: a hackathon goes to the plan (`tminus-report.py plan`), anything else without `applied_at` lands in the application queue (`tminus-report.py batch`).
+- Idea to opportunity is `ideas.opportunity_id`; money to opportunity is `incomes.track_id`. Notes get `inbox_notes.idea_id`.
+- Prize amounts exist only for hackathons (`prize_usd`); jobs and internships have no salary field, so their amount in play is null.
+
+```ts
+type Pile = 'hack' | 'job' | 'intern' | 'school' | 'grant';
+
+// One card of today's portion. The face differs by pile: `headline` is the main figure,
+// `facts` the 2 to 4 lines under it, already worded for that type.
+type TodayCard = {
+  id: string;                    // opportunity id
+  pile: Pile;
+  kind: string;                  // hackathon, job, internship, summer_school, course, fellowship, conference, other
+  title: string;
+  org: string | null;
+  url: string | null;            // http(s) only
+  deadline: string | null;       // ISO
+  headline: string | null;       // "$50 000", "всё оплачено", "онлайн" ...
+  facts: { label: string; value: string }[];
+  tier: 'S' | 'A' | 'B' | 'C';
+  why: string[];                 // short reasons from the ranking
+  hot: boolean;                  // deadline under 72 hours
+  decision: 'new' | 'want' | 'skip';
+  route: 'plan' | 'queue';       // where a right swipe sends it
+};
+
+type TodayPile = {
+  pile: Pile;
+  cards: TodayCard[];            // up to 3, never padded
+  left: number;                  // cards still undecided today
+  line: string;                  // Lilith's line for this pile (empty pile, done, burning deadline)
+};
+
+type Today = {
+  day: string;                   // YYYY-MM-DD in Dushanbe
+  piles: TodayPile[];            // always five, in the order above
+  done: boolean;                 // every card decided
+  line: string;                  // headline line for the home screen
+  score: { submitted: number; replied: number; won: number };
+};
+
+type Stream = 'swarm' | 'prize' | 'job' | 'investment' | 'other';
+
+type Money = {
+  totals: { currency: 'TJS' | 'USD' | 'RUB' | 'EUR'; amount: number }[];
+  rate: number | null;           // somoni per dollar, typed by him; null until set
+  inTjs: number | null;          // everything in somoni when the rate is known
+  inUsd: number | null;
+  streams: { stream: Stream; totals: Money['totals']; share: number | null }[]; // share of inTjs, 0..1
+  goal: { title: string; amount: number; currency: 'TJS' | 'USD'; reached: number | null } | null; // reached 0..1
+  inPlay: {
+    trackId: string;
+    title: string;
+    pile: Pile;
+    stage: 'submitted' | 'replied' | 'interview' | 'offer';
+    amountUsd: number | null;    // hackathon prize pool; null for jobs
+    resultsAt: string | null;    // when the answer is due
+    ideaId: string | null;
+  }[];
+  incomes: (Income & { trackTitle: string | null; ideaTitle: string | null })[];
+  line: string;
+};
+
+type AtlasIdea = {
+  id: string;
+  title: string;
+  pitch: string;
+  status: 'new' | 'spark' | 'research' | 'building' | 'launched' | 'shelved';
+  origin: 'owner' | 'starter' | 'auto';
+  notes: number;                 // inbox notes attached
+  lastNoteAt: string | null;
+  ownersAsked: number;
+  ownersYes: number;
+  opportunityId: string | null;
+};
+
+type IdeasScreen = {
+  inbox: Note[];                 // notes not yet attached to an idea
+  ideas: AtlasIdea[];            // his atlas, newest activity first
+  found: AtlasIdea[];            // scout finds waiting for a yes or no (status new, origin auto)
+  line: string;
+};
+```
