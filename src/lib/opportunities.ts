@@ -1,4 +1,5 @@
 import { tMinus } from './countdown';
+import { tierOf } from './tier';
 import type { MyOpportunity, OppFilter } from './types';
 
 /** Closed by date or by the source saying so. */
@@ -28,4 +29,18 @@ export function applyFilter(items: MyOpportunity[], filter: OppFilter): MyOpport
 /** How many finds wait on Radar: untriaged, not ineligible, not closed. */
 export function radarCount(items: MyOpportunity[], now: Date): number {
   return items.filter((o) => o.track_status === 'new' && o.verdict !== 'no' && !isClosed(o, now)).length;
+}
+
+const TIER_ORDER = { S: 0, A: 1, B: 2, C: 3 } as const;
+
+/** The Radar queue: untriaged open items, best tier first, nearest deadline first inside a tier. */
+export function radarQueue(
+  items: MyOpportunity[],
+  now: Date,
+  { showIneligible = false, skip }: { showIneligible?: boolean; skip?: ReadonlySet<string> } = {},
+): MyOpportunity[] {
+  const fresh = items.filter((o) => o.track_status === 'new' && !skip?.has(o.id) && !isClosed(o, now));
+  const rank = (o: MyOpportunity) => TIER_ORDER[tierOf({ ...o, participants: o.participants ?? null, themes: o.themes ?? null }, now).tier];
+  // sortByDeadline first, then a stable sort by tier keeps the nearest deadline first inside each tier.
+  return sortByDeadline(applyFilter(fresh, { showIneligible }), now).sort((a, b) => rank(a) - rank(b));
 }

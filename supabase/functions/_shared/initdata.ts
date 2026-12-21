@@ -10,7 +10,7 @@ export type InitCheck = { ok: true; userId: number } | { ok: false; reason: 'mal
 
 const encoder = new TextEncoder();
 
-async function hmac(key: Uint8Array, data: string): Promise<Uint8Array> {
+async function hmac(key: Uint8Array<ArrayBuffer>, data: string): Promise<Uint8Array<ArrayBuffer>> {
   const cryptoKey = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, encoder.encode(data)));
 }

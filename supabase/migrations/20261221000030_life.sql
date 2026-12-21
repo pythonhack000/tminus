@@ -97,6 +97,10 @@ begin
       when new.status = 'accepted' and new.response is distinct from 'offer' then 'won'
       when new.status = 'rejected' then 'lost'
     end;
+    -- Back to new only happens when a swipe is undone, so the swipe never happened.
+    if new.status = 'new' then
+      delete from life_events where kind = 'took' and ref = new.id and user_id = new.user_id;
+    end if;
     if happened is not null then
       insert into life_events (user_id, kind, title, amount, currency, ref)
       values (new.user_id, happened, label,

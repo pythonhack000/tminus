@@ -1,24 +1,17 @@
 // @vitest-environment node
-import { createHmac } from 'node:crypto';
 import { checkInitData } from './initdata';
 
 const TOKEN = '123456:test-token-for-unit-tests';
 const SIGNED_AT = 1_766_300_000;
 const minutesLater = (m: number) => new Date((SIGNED_AT + m * 60) * 1000);
 
-/** Signs launch data with node:crypto, a separate implementation from the Web Crypto code under test. */
-function signed(fields: Record<string, string>, token = TOKEN): string {
-  const checkString = Object.entries(fields).map(([k, v]) => `${k}=${v}`).sort().join('\n');
-  const secret = createHmac('sha256', 'WebAppData').update(token).digest();
-  const hash = createHmac('sha256', secret).update(checkString).digest('hex');
-  return new URLSearchParams({ ...fields, hash }).toString();
-}
-
-const LAUNCH = signed({
+// Hash computed with Python's hmac module, a separate implementation from the Web Crypto code under test.
+const LAUNCH = new URLSearchParams({
   query_id: 'AAHdF6IQAAAAAN0XohDhrOrc',
   user: JSON.stringify({ id: 279058397, first_name: 'Test', language_code: 'ru' }),
   auth_date: String(SIGNED_AT),
-});
+  hash: '704efcfe6e47e590abcbcdc68f8968f4fe6a74ba42a1fa86eb17953bb75594fd',
+}).toString();
 
 describe('checkInitData', () => {
   it('accepts launch data signed with the bot token and returns the user id', async () => {
@@ -45,6 +38,6 @@ describe('checkInitData', () => {
   it('rejects missing pieces', async () => {
     expect(await checkInitData('', TOKEN, minutesLater(1))).toEqual({ ok: false, reason: 'malformed' });
     expect(await checkInitData(LAUNCH.replace(/&hash=.*/, ''), TOKEN, minutesLater(1))).toEqual({ ok: false, reason: 'malformed' });
-    expect(await checkInitData(signed({ auth_date: String(SIGNED_AT) }), TOKEN, minutesLater(1))).toEqual({ ok: false, reason: 'malformed' });
+    expect(await checkInitData(`auth_date=${SIGNED_AT}&hash=00`, TOKEN, minutesLater(1))).toEqual({ ok: false, reason: 'malformed' });
   });
 });

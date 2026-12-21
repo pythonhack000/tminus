@@ -1,8 +1,7 @@
 import { useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useT } from '../i18n';
 import { CATEGORIES, categoryOf, type Category } from '../lib/category';
-import { applyFilter, isClosed, sortByDeadline } from '../lib/opportunities';
-import { tierOf } from '../lib/tier';
+import { radarQueue } from '../lib/opportunities';
 import type { MyOpportunity, TrackStatus } from '../lib/types';
 import { OpportunityCard } from './OpportunityCard';
 import { useTriageKeys } from './useTriageKeys';
@@ -24,16 +23,10 @@ export function Radar({ items, now, onSetStatus }: Props) {
   const swipeStart = useRef<number | null>(null);
   const t = useT();
 
-  const ranked = useMemo(() => {
-    const at = now ?? new Date();
-    const fresh = items.filter(
-      (o) => o.track_status === 'new' && !decided.has(o.id) && !isClosed(o, at),
-    );
-    const order = { S: 0, A: 1, B: 2, C: 3 } as const;
-    const rank = (o: MyOpportunity) => order[tierOf({ ...o, participants: o.participants ?? null, themes: o.themes ?? null }, at).tier];
-    // sortByDeadline first, then a stable sort by tier keeps the nearest deadline first inside each tier.
-    return sortByDeadline(applyFilter(fresh, { showIneligible }), at).sort((a, b) => rank(a) - rank(b));
-  }, [items, decided, showIneligible, now]);
+  const ranked = useMemo(
+    () => radarQueue(items, now ?? new Date(), { showIneligible, skip: decided }),
+    [items, decided, showIneligible, now],
+  );
   const queue = useMemo(() => (cat === 'all' ? ranked : ranked.filter((o) => categoryOf(o.kind) === cat)), [ranked, cat]);
   const countOf = (c: Category) => (c === 'all' ? ranked.length : ranked.filter((o) => categoryOf(o.kind) === c).length);
 

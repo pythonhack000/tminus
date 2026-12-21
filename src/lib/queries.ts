@@ -4,9 +4,10 @@ import { applyFilter, sortByDeadline } from './opportunities';
 import { supabase } from './supabase';
 import type { Milestone, MyOpportunity, OppFilter, TrackStatus } from './types';
 
-const KEYS = { opps: ['opportunities'] as const, milestones: ['milestones'] as const, results: ['track-results'] as const };
+export const TRACK_WRITES = 'tracks';
+export const KEYS = { opps: ['opportunities'] as const, milestones: ['milestones'] as const, results: ['track-results'] as const };
 
-async function unwrap<T>(query: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
+export async function unwrap<T>(query: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
   const { data, error } = await query;
   if (error) throw new Error(error.message);
   return data as T;
@@ -54,6 +55,10 @@ const SEEDS_STEPS: ReadonlySet<TrackStatus> = new Set(['want', 'in_progress', 'd
 export function useSetTrackStatus() {
   const qc = useQueryClient();
   return useMutation({
+    // A decision made on a bus with one bar of signal is retried; the upsert and seed_steps are safe to repeat.
+    retry: 3,
+    // One queue for every write to tracks, so an undo never lands before the swipe it takes back.
+    scope: { id: TRACK_WRITES },
     mutationFn: async ({ opportunityId, status }: { opportunityId: string; status: TrackStatus }) => {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('not signed in');

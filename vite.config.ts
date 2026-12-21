@@ -5,6 +5,12 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   base: '/tminus/',
+  build: {
+    // The Telegram Mini App is a second page on the same base and the same Supabase session.
+    rolldownOptions: {
+      input: { main: 'index.html', life: 'life.html' },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -23,7 +29,7 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
         ],
       },
-      workbox: { navigateFallbackDenylist: [/^\/auth/, /^\/tminus\/record\//] },
+      workbox: { navigateFallbackDenylist: [/^\/auth/, /^\/tminus\/record\//, /^\/tminus\/life/] },
     }),
   ],
   test: {

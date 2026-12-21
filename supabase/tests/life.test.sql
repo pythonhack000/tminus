@@ -1,5 +1,5 @@
 begin;
-select plan(25);
+select plan(26);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000e1', 'e1@test.local'),
@@ -79,6 +79,12 @@ insert into tracks (user_id, opportunity_id, status) values
   ('00000000-0000-0000-0000-0000000000e1', '95000000-0000-0000-0000-000000000003', 'want');
 delete from tracks where opportunity_id = '95000000-0000-0000-0000-000000000003';
 select is((select count(*) from life_events where title = 'Skipped hack'), 0::bigint, 'undoing a swipe removes its event');
+
+insert into tracks (user_id, opportunity_id, status) values
+  ('00000000-0000-0000-0000-0000000000e1', '95000000-0000-0000-0000-000000000003', 'new');
+update tracks set status = 'want' where opportunity_id = '95000000-0000-0000-0000-000000000003';
+update tracks set status = 'new' where opportunity_id = '95000000-0000-0000-0000-000000000003';
+select is((select count(*) from life_events where title = 'Skipped hack'), 0::bigint, 'undoing a swipe on a kept track removes its event');
 
 insert into ideas (user_id, title) values ('00000000-0000-0000-0000-0000000000e1', 'Barber queue');
 select is((select count(*) from life_events where kind = 'idea' and title = 'Barber queue'), 1::bigint, 'a new idea is an event');
