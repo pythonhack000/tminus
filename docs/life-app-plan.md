@@ -41,6 +41,20 @@ taken for them are reversible.
 4. Local seed `scripts/seed-life.sh`: open items from `student-opportunities/data/opportunities.json`, a few notes,
    one test prize. Refuses to run against anything but 127.0.0.1.
 
+## Changed after the killer run (`docs/forge/killer.md`) and the security review
+
+- The bot stores a note before it answers Telegram and transcribes it afterwards in `EdgeRuntime.waitUntil`,
+  so a slow Gemini call never makes Telegram resend the update. If storing fails the bot answers 503 and
+  Telegram delivers the update again.
+- Swipes and undos go through one mutation queue (`scope: tracks`) with three retries, so a bad signal on a
+  bus neither loses a decision nor lets an undo overtake the swipe it takes back.
+- Undo: a track the swipe created is deleted, a track that already existed goes back to `new`; the trigger
+  removes the `took` event in both cases.
+- Launch data signs in once: `miniapp_logins` keeps the hash of every launch traded for a session for a day,
+  and launch data older than five minutes is refused.
+- Telegram file URLs carry the bot token, so errors are logged with the token cut out.
+- Marking a hackathon result from the phone is the next step after this milestone (question 6).
+
 ## Order
 
 Migration and pgTAP first, then the shared function modules with tests, then the page, then the seed and a
