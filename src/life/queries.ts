@@ -103,6 +103,7 @@ export function useUndoDecision() {
     },
     onSettled: () => Promise.all([
       qc.invalidateQueries({ queryKey: KEYS.opps }),
+      qc.invalidateQueries({ queryKey: LIFE.money }),
       qc.invalidateQueries({ queryKey: LIFE.score }),
       qc.invalidateQueries({ queryKey: LIFE.week }),
     ]),
@@ -112,7 +113,7 @@ export function useUndoDecision() {
 /** After a swipe lands, the score and the week change on the server through triggers. */
 export function useRefreshAfterDecision() {
   const qc = useQueryClient();
-  return () => Promise.all([qc.invalidateQueries({ queryKey: LIFE.score }), qc.invalidateQueries({ queryKey: LIFE.week })]);
+  return () => Promise.all([LIFE.score, LIFE.week, LIFE.money].map((queryKey) => qc.invalidateQueries({ queryKey })));
 }
 
 /**
@@ -123,11 +124,13 @@ export function useToday(now: Date) {
   const day = todayInDushanbe(now);
   const opps = useMyOpportunities({ showIneligible: true });
   const score = useLifeScore();
+  const proposal = useMemo(() => (opps.data ? proposePicks(opps.data, now) : undefined), [opps.data, now]);
+  // The key flips once the radar has something to propose, so an early empty answer is asked again.
   const picks = useQuery({
-    queryKey: [...LIFE.today, day],
-    enabled: Boolean(opps.data),
+    queryKey: [...LIFE.today, day, Boolean(proposal?.length)],
+    enabled: Boolean(proposal),
     staleTime: Infinity,
-    queryFn: () => unwrap<StoredPick[]>(supabase.rpc('claim_today', { p_day: day, p_picks: proposePicks(opps.data ?? [], now) })),
+    queryFn: () => unwrap<StoredPick[]>(supabase.rpc('claim_today', { p_day: day, p_picks: proposal ?? [] })),
   });
   const data = useMemo(
     () => (opps.data && picks.data && score.data ? buildToday(day, picks.data, opps.data, score.data, now) : undefined),

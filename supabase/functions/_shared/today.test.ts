@@ -37,6 +37,11 @@ describe('pickToday', () => {
     expect(picks.map((p) => p.rank)).toEqual([1, 2, 3]);
   });
 
+  it('keeps a job that closes in two days', () => {
+    const job = opp({ id: 'j', kind: 'job', prize_usd: null, themes: ['typescript'], apply_deadline: inDays(2) });
+    expect(pickToday([job], now).map((p) => p.opportunity_id)).toEqual(['j']);
+  });
+
   it('keeps a pile short rather than padding it with filler', () => {
     const items = [opp({ id: 'job-good', kind: 'job', prize_usd: null }), opp({ id: 'job-filler', kind: 'job', prize_usd: null, verdict: 'maybe' })];
     expect(pickToday(items, now).map((p) => p.opportunity_id)).toEqual(['job-good']);

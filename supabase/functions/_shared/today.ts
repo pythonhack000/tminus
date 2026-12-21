@@ -67,7 +67,8 @@ export function pickToday(items: Candidate[], now: Date, taken: Map<string, numb
   const scored = items
     .filter((o) => canEnter(o, now))
     .map((o) => {
-      const tier = tierOf(o, now);
+      // Worth without the time penalty: urgency is the deadline term's job, not a reason to drop a card.
+      const tier = tierOf({ ...o, apply_deadline: null }, now);
       const like = likeness(o, taken);
       const { weights } = RANK;
       const score = weights.deadline * deadlineScore(o.apply_deadline, now) + weights.value * tier.score + weights.likeness * like;

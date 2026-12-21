@@ -285,11 +285,14 @@ declare
 begin
   if who is null then raise exception 'no user'; end if;
   if p_day not between current_date - 1 and current_date + 1 then raise exception 'day % is not today', p_day; end if;
-  insert into life_days (user_id, day) values (who, p_day) on conflict do nothing;
-  if found then
-    insert into daily_picks (user_id, day, opportunity_id, pile, rank)
-    select who, p_day, (r ->> 'opportunity_id')::uuid, r ->> 'pile', (r ->> 'rank')::int
-      from jsonb_array_elements(p_picks) r;
+  -- An empty proposal (radar not loaded yet, or nothing worth it) leaves the day open for a later call.
+  if jsonb_array_length(coalesce(p_picks, '[]')) > 0 then
+    insert into life_days (user_id, day) values (who, p_day) on conflict do nothing;
+    if found then
+      insert into daily_picks (user_id, day, opportunity_id, pile, rank)
+      select who, p_day, (r ->> 'opportunity_id')::uuid, r ->> 'pile', (r ->> 'rank')::int
+        from jsonb_array_elements(p_picks) r;
+    end if;
   end if;
   return query select * from daily_picks d where d.user_id = who and d.day = p_day order by d.pile, d.rank;
 end $$;

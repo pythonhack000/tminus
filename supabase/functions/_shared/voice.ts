@@ -128,9 +128,11 @@ export const LILITH = {
       return `Утро. Сегодня: ${parts.join(', ')}.` + (burning ? ` И «${burning}» горит, не проспи, как в прошлый раз.` : '');
     },
     open: 'Разгрести',
-    weekIdeas: (fresh: number, attached: number) =>
-      `За неделю из твоих голосовых вылупилось ${fresh} ${plural(fresh, 'новая идея', 'новые идеи', 'новых идей')}, `
-      + `ещё ${attached} ${plural(attached, 'заметка прилипла', 'заметки прилипли', 'заметок прилипло')} к старым. Глянь атлас.`,
+    weekIdeas: (fresh: number, attached: number) => {
+      const born = fresh ? `из твоих голосовых вылупилось ${fresh} ${plural(fresh, 'новая идея', 'новые идеи', 'новых идей')}` : '';
+      const stuck = attached ? `${attached} ${plural(attached, 'заметка прилипла', 'заметки прилипли', 'заметок прилипло')} к старым идеям` : '';
+      return `За неделю ${[born, stuck].filter(Boolean).join(', а ещё ')}. Глянь атлас, пока не забыл, о чём бубнил.`;
+    },
   },
 };
 

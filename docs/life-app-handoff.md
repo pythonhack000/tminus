@@ -27,7 +27,9 @@ Hooks for the screens (each returns `{ data, isLoading, error }` with `data` und
 | `useIdeasScreen(now)` | `IdeasScreen` | |
 | `useAttachNote()` | mutation | `mutate({ noteId, ideaId })`; `ideaId: null` sends the note back to the inbox. |
 
-Pass `now` from one `useMemo(() => new Date(), [])` per screen, or the memoised shapes rebuild on every render.
+Pass `now` from `useNow()` (`src/life/useNow.ts`): it ticks once a minute and on return to the screen, so the portion rolls over at midnight in Dushanbe while the app stays open. `LifeApp.tsx:58` still freezes `now` with `useState`; swap it when you are in that file. A fresh `new Date()` on every render would rebuild every shape each time.
+
+Known limit: `useNotes` reads the latest 200 notes, so per-idea note counts and the inbox cover roughly the last month of voice notes.
 
 Telegram layer (`src/life/telegram.ts`, logic only): `startTelegram` now also calls `requestFullscreen` on iOS and Android (Bot API 8.0+). In full screen Telegram draws its close and menu buttons over the page; the layout should pad with `var(--tg-safe-area-inset-top)` plus `var(--tg-content-safe-area-inset-top)` (and the same for bottom). `homeScreen.status()` resolves to `unsupported | unknown | added | missed`; offer `homeScreen.add()` only on `missed`.
 

@@ -1,5 +1,5 @@
 begin;
-select plan(37);
+select plan(38);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000e1', 'e1@test.local'),
@@ -114,7 +114,8 @@ select throws_ok($$update inbox_notes set idea_id = '96000000-0000-0000-0000-000
 select throws_ok($$update inbox_notes set body = 'rewritten' where body = 'Queue bot for barbers'$$,
   '42501', null, 'the app cannot rewrite what the bot heard');
 
--- The day's portion is fixed by the first caller.
+-- The day's portion is fixed by the first caller with something to propose.
+select is((select count(*) from claim_today(current_date, '[]'::jsonb)), 0::bigint, 'an empty proposal leaves the day open');
 select is((select count(*) from claim_today(current_date, '[{"opportunity_id":"95000000-0000-0000-0000-000000000001","pile":"hack","rank":1}]'::jsonb)),
   1::bigint, 'the first open of the day stores its portion');
 select is((select array_agg(opportunity_id::text) from claim_today(current_date, '[{"opportunity_id":"95000000-0000-0000-0000-000000000002","pile":"job","rank":1}]'::jsonb)),

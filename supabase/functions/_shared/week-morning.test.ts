@@ -39,13 +39,13 @@ describe('parseWeekPlan', () => {
 
 describe('morningMessage', () => {
   const now = new Date('2026-12-22T03:00:00Z');
-  it('counts the piles, names what burns and opens the Mini App', () => {
+  it('counts undecided cards per pile, names what burns and opens the Mini App', () => {
     const msg = morningMessage(
       [{ opportunity_id: 'a', pile: 'hack' }, { opportunity_id: 'b', pile: 'job' }, { opportunity_id: 'c', pile: 'job' }],
       [{ id: 'a', title: 'Prize hack', apply_deadline: '2026-12-23T00:00:00Z' }, { id: 'b', title: 'Go job', apply_deadline: null }],
       'https://app.test/life.html', now,
     );
-    expect(msg.text).toBe(LINES.bot.morning([{ pile: 'hack', n: 1 }, { pile: 'job', n: 2 }, { pile: 'intern', n: 0 }, { pile: 'school', n: 0 }, { pile: 'grant', n: 0 }], 'Prize hack'));
+    expect(msg.text).toBe(LINES.bot.morning([{ pile: 'hack', n: 1 }, { pile: 'job', n: 1 }, { pile: 'intern', n: 0 }, { pile: 'school', n: 0 }, { pile: 'grant', n: 0 }], 'Prize hack'));
     expect(msg.keyboard).toEqual([[{ text: LINES.bot.open, web_app: { url: 'https://app.test/life.html' } }]]);
   });
 

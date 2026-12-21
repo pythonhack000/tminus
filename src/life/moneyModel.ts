@@ -50,14 +50,11 @@ const STAGES = new Set(['replied', 'interview', 'offer']);
 const totals = (incomes: Income[]): Totals =>
   totalsByCurrency(incomes).map(({ currency, total }) => ({ currency, amount: total }));
 
-/** Everything in somoni: needs the rate for dollars, and cannot take roubles or euros at all. */
+/** Somoni and dollars in somoni; null when dollars have no rate. Roubles and euros stay in their own totals. */
 function inSomoni(incomes: Income[], rate: number | null): number | null {
-  let sum = 0;
-  for (const i of incomes) {
-    if (i.currency === 'TJS') sum += i.amount;
-    else if (i.currency === 'USD' && rate) sum += i.amount * rate;
-    else return null;
-  }
+  const counted = incomes.filter((i) => i.currency === 'TJS' || i.currency === 'USD');
+  if (!counted.length || (!rate && counted.some((i) => i.currency === 'USD'))) return null;
+  const sum = counted.reduce((s, i) => s + (i.currency === 'TJS' ? i.amount : i.amount * (rate ?? 0)), 0);
   return Math.round(sum * 100) / 100;
 }
 
@@ -99,15 +96,15 @@ export function buildMoney(incomes: LinkedIncome[], settings: Settings | null, p
   const streams = STREAMS.flatMap((stream) => {
     const own = incomes.filter((i) => i.kind === stream);
     if (!own.length) return [];
-    const own_tjs = inSomoni(own, rate);
-    return [{ stream, totals: totals(own), share: inTjs && own_tjs !== null ? own_tjs / inTjs : null }];
+    const ownTjs = inSomoni(own, rate);
+    return [{ stream, totals: totals(own), share: inTjs && ownTjs !== null ? ownTjs / inTjs : null }];
   });
 
   const inPlay = inPlayOf(play, ideaByOpp);
   const soon = inPlay.find((p) => p.resultsAt && Date.parse(p.resultsAt) > now.getTime() && Date.parse(p.resultsAt) - now.getTime() < SOON_DAYS * DAY);
-  const mixed = new Set(incomes.map((i) => i.currency)).size > 1;
+  const needsRate = incomes.some((i) => i.currency === 'USD') && incomes.some((i) => i.currency !== 'USD');
   const line = !incomes.length ? LINES.money.empty
-    : mixed && !rate ? LINES.money.noRate
+    : needsRate && !rate ? LINES.money.noRate
     : !goal ? LINES.money.noGoal
     : goal.reached === null ? LINES.money.noRate
     : LINES.money.goal(Math.floor(goal.reached * 100));

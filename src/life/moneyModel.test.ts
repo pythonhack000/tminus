@@ -19,6 +19,13 @@ describe('buildMoney', () => {
     expect(withRate.streams.map((s) => [s.stream, s.share])).toEqual([['swarm', 0.5], ['prize', 0.5]]);
   });
 
+  it('keeps roubles out of the somoni total without erasing it', () => {
+    const incomes = [income('a', { amount: 1000 }), income('r', { amount: 5000, currency: 'RUB', kind: 'job' })];
+    const money = buildMoney(incomes, { usd_rate: 10, goal_title: null, goal_amount: null, goal_currency: null }, [], new Map(), now);
+    expect(money).toMatchObject({ inTjs: 1000, line: LINES.money.noGoal });
+    expect(money.streams.map((s) => [s.stream, s.share])).toEqual([['swarm', 1], ['job', null]]);
+  });
+
   it('counts this year toward the goal', () => {
     const incomes = [income('now', { amount: 2500 }), income('old', { amount: 9000, received_on: '2025-06-01' })];
     const money = buildMoney(incomes, { usd_rate: null, goal_title: 'Ноутбук', goal_amount: 10000, goal_currency: 'TJS' }, [], new Map(), now);

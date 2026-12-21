@@ -17,7 +17,7 @@ export async function callGemini(body: unknown): Promise<unknown> {
 const reply = z.object({ candidates: z.array(z.object({ content: z.object({ parts: z.array(z.object({ text: z.string() })).min(1) }) })).min(1) });
 
 /** The JSON a model was asked to answer with, or null when the reply is not that. */
-export function answerJson(raw: unknown): unknown | null {
+export function answerJson(raw: unknown): unknown {
   const outer = reply.safeParse(raw);
   if (!outer.success) return null;
   try {
