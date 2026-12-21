@@ -52,7 +52,7 @@ export function Money({ incomes, now, onAdd, onDelete }: Props) {
       ) : (
         <table className="sheet ledger">
           <thead>
-            <tr><th scope="col">Дата</th><th scope="col">За что</th><th scope="col">Сумма</th><th><span className="sr-only">Убрать</span></th></tr>
+            <tr><th scope="col">Дата</th><th scope="col">За что</th><th scope="col" className="num">Сумма</th><th><span className="sr-only">Убрать</span></th></tr>
           </thead>
           <tbody>
             {incomes.map((i) => (

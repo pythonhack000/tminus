@@ -33,8 +33,10 @@ export const INCOME_LABEL: Record<IncomeKind, string> = {
   business: 'бизнес', prize: 'приз', job: 'работа', investment: 'инвестиции', other: 'другое',
 };
 
-const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
-export const formatMoney = (amount: number, currency: Currency) => `${number.format(amount)} ${CURRENCY_SIGN[currency]}`;
+const whole = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
+const cents = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const formatMoney = (amount: number, currency: Currency) =>
+  `${(Number.isInteger(amount) ? whole : cents).format(amount)} ${CURRENCY_SIGN[currency]}`;
 
 /** Sums per currency, in a fixed order; there is no honest rate to convert them into one number. */
 export function totalsByCurrency(incomes: Pick<Income, 'amount' | 'currency'>[]): { currency: Currency; total: number }[] {

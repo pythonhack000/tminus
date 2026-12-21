@@ -119,7 +119,7 @@ export function Stack({ items, now, score, onDecide, onUndo }: Props) {
     <section className="tab" aria-labelledby="stack-title">
       <header className="tab__head">
         <h1 id="stack-title">Возможности</h1>
-        {left > 0 && <span className="mono faded">{left} в стопке</span>}
+        {left > 0 && <span className="faded"><span className="mono">{left}</span> в стопке</span>}
       </header>
       {score && (
         <p className="score">
@@ -178,7 +178,7 @@ type PageProps = {
 
 function Page({ item, now, under, leaving, dx = 0, dragging, ...pointer }: PageProps) {
   const tier = tierOf({ ...item, participants: item.participants ?? null, themes: item.themes ?? null }, now);
-  const where = [item.mode === 'online' ? t.online : item.location_country, item.org].filter(Boolean).join(', ');
+  const where = [item.mode === 'online' ? t.online.toLowerCase() : item.location_country, item.org].filter(Boolean).join(', ');
   const money = moneyLine(item, t);
   const needs = requirementLines(item.requirements, 'ru').join(', ');
   const why = tier.reasons.map((r) => reasonLabel(r, 'ru')).join(', ');
@@ -213,7 +213,7 @@ function Page({ item, now, under, leaving, dx = 0, dragging, ...pointer }: PageP
         {why && <div><dt>Почему</dt><dd>{why}</dd></div>}
       </dl>
       <p className="page__due">
-        <b className="mono">{due.text}</b>
+        <span className="page__left">{due.text.split(' ').map((word, i) => (/^\d+$/.test(word) ? <b key={i}>{word}</b> : <span key={i}>{word}</span>))}</span>
         {item.apply_deadline && <small>до {new Date(item.apply_deadline).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'Asia/Dushanbe' })}</small>}
       </p>
       {leaving && <span className="stamp" data-verdict={leaving} aria-hidden="true">{STAMP[leaving]}</span>}

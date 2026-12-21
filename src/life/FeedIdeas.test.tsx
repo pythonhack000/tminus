@@ -12,7 +12,7 @@ const events: LifeEvent[] = [
 describe('Feed', () => {
   it('shows the week as rows with stamps, results in red and decisions faded', () => {
     render(<Feed events={events} voiceNotes={4} />);
-    expect(screen.getByText('голосовых 4')).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === 'голосовых 4')).toBeInTheDocument();
     expect(screen.getByText('ПОБЕДА')).toHaveAttribute('data-red');
     expect(screen.getByText('ВЗЯЛ')).not.toHaveAttribute('data-red');
   });

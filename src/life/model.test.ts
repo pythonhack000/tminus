@@ -17,6 +17,7 @@ describe('formatMoney', () => {
   it('groups thousands the Russian way and names the currency', () => {
     expect(formatMoney(4500, 'TJS').replace(/\s/g, ' ')).toBe('4 500 смн');
     expect(formatMoney(400000, 'USD').replace(/\s/g, ' ')).toBe('400 000 $');
+    expect(formatMoney(2000.5, 'TJS').replace(/\s/g, ' ')).toBe('2 000,50 смн');
   });
 });
 

@@ -19,7 +19,7 @@ export function Feed({ events, voiceNotes }: Props) {
     <section className="tab" aria-labelledby="feed-title">
       <header className="tab__head">
         <h1 id="feed-title">Неделя</h1>
-        <span className="mono faded">голосовых {voiceNotes}</span>
+        <span className="faded">голосовых <span className="mono">{voiceNotes}</span></span>
       </header>
 
       {events.length === 0 ? (

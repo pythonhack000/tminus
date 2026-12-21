@@ -16,6 +16,8 @@ function setup(list = items) {
   return { onDecide, onUndo, user: userEvent.setup() };
 }
 
+/** Text split across spans, read as one line the way it shows. */
+const line = (text: string) => (_: string, el: Element | null) => el?.tagName === 'SPAN' && el.textContent === text;
 const topTitle = () => screen.getAllByRole('heading', { level: 2 }).at(-1)?.textContent;
 
 describe('Stack', () => {
@@ -23,7 +25,7 @@ describe('Stack', () => {
     setup();
     expect(screen.getByText(/подал/).textContent).toBe('подал 8 · ответили 1 · побед 0');
     expect(topTitle()).toBe('Launch a');
-    expect(screen.getByText('2 в стопке')).toBeInTheDocument();
+    expect(screen.getByText(line('2 в стопке'))).toBeInTheDocument();
   });
 
   it('stamps the page, moves to the next card and offers to take it back', async () => {
@@ -31,7 +33,7 @@ describe('Stack', () => {
     await user.click(screen.getByRole('button', { name: 'Беру' }));
     expect(onDecide).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), 'want');
     expect(screen.getByText('БЕРУ')).toBeInTheDocument();
-    expect(await screen.findByText('1 в стопке')).toBeInTheDocument();
+    expect(await screen.findByText(line('1 в стопке'))).toBeInTheDocument();
     expect(topTitle()).toBe('Launch b');
     expect(screen.getByRole('status')).toHaveTextContent('Беру: Launch a');
   });

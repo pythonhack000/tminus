@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { plural } from '../i18n';
 import { formatDayTime, type Note } from './model';
 
 const ALL = '';
@@ -24,7 +25,7 @@ export function Ideas({ notes }: { notes: Note[] }) {
     <section className="tab" aria-labelledby="ideas-title">
       <header className="tab__head">
         <h1 id="ideas-title">Идеи</h1>
-        {notes.length > 0 && <span className="mono faded">{notes.length}</span>}
+        {notes.length > 0 && <span className="faded"><span className="mono">{notes.length}</span> {plural(notes.length, 'ru', { one: 'заметка', few: 'заметки', many: 'заметок', other: 'заметки' })}</span>}
       </header>
 
       {notes.length === 0 ? (
