@@ -1,0 +1,24 @@
+===== codex (round 1) =====
+1. **He still has to return to the Mac to capture ideas.** The voice inbox polls from the Mac, so with the lid closed it won’t fetch a Telegram voice note. A deadline idea could sit in chat until it’s forgotten.  
+   **Fix:** In a few days, make the existing voice-inbox bot webhook-based and point it at the inbox handler. Telegram can’t run `getUpdates` while a webhook is set, so switch that bot deliberately and test voice capture with the Mac offline.
+
+2. **The app may fail exactly when he needs it: on weak mobile internet.** The opportunity stack and notes depend on Supabase and a live Mini App session. At a venue or while commuting in Dushanbe, a failed request could mean a missed swipe or lost note.  
+   **Fix:** Add a small local queue for swipes and typed notes, with a visible “saved on phone / synced” state and retry when the connection returns.
+
+3. **The first milestone risks becoming setup work during a hackathon crunch.** It needs a migration, two function deployments, a Gemini secret, a BotFather menu change, and a Pages deploy. A student founder juggling deadlines may not finish that chain; if Gemini access hits Claude subscription limits or needs separate setup, voice capture can stall.  
+   **Fix:** Ship text-to-inbox first: deploy the app and bot path with no transcription dependency, then add Gemini voice transcription after the core capture flow works.
+===== gemini (round 1) =====
+I am highly confident in these three failures. I build Telegram integrations and Supabase architectures regularly. The plan contradicts the physical constraints of his hardware (closed Mac), his network (Tajikistan mobile data), and Telegram's API rules. 
+
+**1. The Mac is required to finish the loop**
+The plan states he wants to do everything from his phone. However, the `life_events` and `incomes` tables rely on Postgres triggers watching `tracks`, and the plan states `tracks` is updated by `tminus-report.py close <track> won <usd>`. If his Mac is closed in a backpack, he cannot log hackathon outcomes or claim prizes. The financial and content tracking halts.
+*   **Fix:** Add commands like `/won <track_id> <usd>` and `/lost <track_id>` directly to `telegram/index.ts`. The Edge Function updates `tracks.prize_won_usd` and `status` via the Supabase client. The existing Postgres triggers handle the rest. He never opens the laptop.
+
+**2. Mini App auth waterfall over slow internet**
+Mobile internet in Dushanbe drops frequently. The Mini App requires downloading the Vite HTML/JS bundle, running crypto checks on `initData`, and waiting for a Supabase `verifyOtp` network call before showing the first UI. A busy student will not stare at a white screen for 8 seconds just to swipe an opportunity.
+*   **Fix:** Delete the Mini App swipe UI. Build the stack natively in the chat. The bot sends the top opportunity as a text message with an inline keyboard: `[ W ] [ S ]`. Tapping a button triggers a `callback_query` to the Edge Function, which updates Postgres and edits the message to show the next opportunity. Telegram's native UI handles the loading states.
+
+**3. Webhook timeouts on Gemini transcription**
+`_shared/inbox.ts` processes voice notes synchronously. Telegram requires a 200 OK response within seconds. Downloading an `.oga` voice note from Telegram, sending it to Gemini Flash, waiting for generation, and running DB inserts will exceed Telegram's webhook timeout. Telegram retries the payload, causing duplicate rows and wasted API calls.
+*   **Fix:** Acknowledge Telegram instantly. `telegram/index.ts` saves the `file_id` to `inbox_notes` with `status = 'pending'` and returns HTTP 200. Create a Postgres `AFTER INSERT` trigger on `inbox_notes` that uses the `pg_net` extension to call a separate Edge Function in the background. That second function downloads the audio, calls Gemini, and updates the row.
+

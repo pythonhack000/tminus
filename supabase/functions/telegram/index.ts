@@ -2,15 +2,20 @@ import { parseUpdate, radarDetail, radarPage, rankRadar, statusMessage, stepsMes
 import { statsLine, weekLoad, type Stats } from '../_shared/load.ts';
 import { awaiting, awaitingMessage, batchMessage, funnelMessage, RESPONSES, weeklyPicks, type AppTrack, type FunnelRow } from '../_shared/apply.ts';
 import { env, json, safeEqualHeader, serviceClient } from '../_shared/http.ts';
+import { fileNote, MODEL, redactToken, understandNote, type InboxDeps } from '../_shared/inbox.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { pickOpportunity } from '../_shared/pick.ts';
 
 const API = () => `https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}`;
-const HELP = 'T-minus\n/radar — все находки по тирам, листай и открывай\n/status — что сделано и что осталось по каждому проекту\n/week — что горит на этой неделе и не взял ли ты лишнего\n/stats — сколько подал, выиграл и заработал\n/batch — пачка недели: работы, стажировки, школы, гранты\n/funnel — отклики: сколько ушло, ответили, позвали';
+const HELP = 'T-minus\nГолосовое, фото или текст без слэша — запишу в идеи\n/radar — все находки по тирам, листай и открывай\n/status — что сделано и что осталось по каждому проекту\n/week — что горит на этой неделе и не взял ли ты лишнего\n/stats — сколько подал, выиграл и заработал\n/batch — пачка недели: работы, стажировки, школы, гранты\n/funnel — отклики: сколько ушло, ответили, позвали';
 const MAX_AWAITING = 5;
 const RADAR_FETCH = 200;
 // Undated jobs sort last in bot_radar, so the batch reads further than the Radar does.
 const BATCH_FETCH = 2000;
+// Ideas offered to Gemini as projects a note can belong to, newest first.
+const PROJECTS_MAX = 40;
+
+declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void };
 async function tg(method: string, body: Record<string, unknown>): Promise<void> {
   const res = await fetch(`${API()}/${method}`, {
     method: 'POST',
@@ -80,6 +85,49 @@ async function sendBatch(db: ReturnType<typeof serviceClient>, owner: string, no
   await sendAwaiting(db, owner, now);
 }
 
+/** The bot's side of the idea inbox: Telegram files, Gemini, and the notes table. */
+function inboxDeps(db: ReturnType<typeof serviceClient>, owner: string): InboxDeps {
+  return {
+    projects: async () => {
+      const { data, error } = await db.from('ideas').select('title').eq('user_id', owner).neq('status', 'shelved')
+        .order('updated_at', { ascending: false }).limit(PROJECTS_MAX);
+      if (error) throw error;
+      return ['Swarm', ...(data ?? []).map((r: { title: string }) => r.title)];
+    },
+    save: async (row) => {
+      const { data, error } = await db.from('inbox_notes')
+        .upsert({ user_id: owner, ...row }, { onConflict: 'user_id,tg_message_id', ignoreDuplicates: true })
+        .select('id').maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    update: async (id, patch) => {
+      const { error } = await db.from('inbox_notes').update(patch).eq('id', id).eq('user_id', owner);
+      if (error) throw error;
+    },
+    reply: (text) => send({ text, keyboard: [] }),
+    fileBytes: async (fileId) => {
+      const info = await fetch(`${API()}/getFile`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ file_id: fileId }),
+      }).then((r) => r.json());
+      if (!info.ok) throw new Error(`getFile: ${info.description}`);
+      const file = await fetch(`https://api.telegram.org/file/bot${env('TELEGRAM_BOT_TOKEN')}/${info.result.file_path}`);
+      if (!file.ok) throw new Error(`file download ${file.status}`);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      return { bytes, size: bytes.length };
+    },
+    gemini: async (body) => {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`gemini ${res.status}: ${await res.text()}`);
+      return res.json();
+    },
+  };
+}
+
 /** One-time setup, called with the cron key: point the bot at this function and publish its commands. */
 async function setup(): Promise<Response> {
   const url = `${env('SUPABASE_URL')}/functions/v1/telegram`;
@@ -129,6 +177,23 @@ Deno.serve(async (req) => {
   const db = serviceClient();
   const owner = env('OWNER_USER_ID');
   const now = new Date();
+
+  if (action.kind === 'note') {
+    // Stored before the answer and understood after it, so a slow transcription never makes Telegram resend.
+    const deps = inboxDeps(db, owner);
+    try {
+      const saved = await fileNote(action.incoming, deps);
+      if (saved) {
+        EdgeRuntime.waitUntil(understandNote(saved.id, action.incoming, deps)
+          .catch((e) => console.error('telegram: note follow-up failed', redactToken(e instanceof Error ? e.message : String(e)))));
+      }
+      return json(ok({ handled: 'note', duplicate: !saved }));
+    } catch (e) {
+      console.error('telegram: note not saved', redactToken(e instanceof Error ? e.message : JSON.stringify(e)));
+      // Not a 200: Telegram delivers the update again, and the note is not lost.
+      return json(fail('note not saved'), 503);
+    }
+  }
 
   try {
     if (action.kind === 'command') {

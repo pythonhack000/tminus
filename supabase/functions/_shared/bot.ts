@@ -1,3 +1,4 @@
+import { incomingFrom, type Incoming, type TgMessage } from './inbox.ts';
 import { reasonLabel, requirementLines, tierOf, type Tier } from './tier.ts';
 import { formatDushanbe, tMinus } from './time.ts';
 
@@ -33,10 +34,11 @@ export type Keyboard = Button[][];
 export type Action =
   | { kind: 'command'; name: (typeof COMMANDS)[number] }
   | { kind: 'callback'; op: (typeof OPS)[number]; id: string; page: number; cat: Category; callbackId: string; messageId: number }
+  | { kind: 'note'; incoming: Incoming }
   | { kind: 'ignore' };
 
 type Update = {
-  message?: { chat: { id: number }; text?: string };
+  message?: TgMessage;
   callback_query?: { id: string; data?: string; message?: { chat: { id: number }; message_id: number } };
 };
 
@@ -44,6 +46,9 @@ type Update = {
 export function parseUpdate(update: Update, ownerChatId: number): Action {
   if (update.message) {
     if (update.message.chat.id !== ownerChatId) return { kind: 'ignore' };
+    // Voice notes, photos and plain text are ideas; only slash commands are commands.
+    const incoming = incomingFrom(update.message);
+    if (incoming) return { kind: 'note', incoming };
     const word = (update.message.text ?? '').trim().split(/\s+/)[0].replace(/^\//, '').split('@')[0].toLowerCase();
     const name = (COMMANDS as readonly string[]).includes(word) ? (word as (typeof COMMANDS)[number]) : 'help';
     return { kind: 'command', name };

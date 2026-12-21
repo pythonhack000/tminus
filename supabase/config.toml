@@ -450,3 +450,6 @@ entrypoint = "./functions/og/index.tsx"
 
 [functions.login-code]
 verify_jwt = false
+
+[functions.miniapp-auth]
+verify_jwt = false

@@ -1,4 +1,4 @@
-import { env, json, serviceClient } from '../_shared/http.ts';
+import { CORS, env, json, serviceClient, withCors } from '../_shared/http.ts';
 import { loginBody, loginKey, loginMessage, sameEmail } from '../_shared/login.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { sendTelegram } from '../_shared/telegram.ts';
@@ -38,16 +38,4 @@ async function sendCode(email: string, now: Date): Promise<void> {
   const { data: link, error: linkError } = await db.auth.admin.generateLink({ type: 'magiclink', email: found.user.email });
   if (linkError || !link.properties?.email_otp) throw new Error(`generate: ${linkError?.message ?? 'no code'}`);
   await sendTelegram(loginMessage(link.properties.email_otp), [], true);
-}
-
-const CORS = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'authorization, x-client-info, apikey, content-type',
-  'access-control-allow-methods': 'POST, OPTIONS',
-};
-
-function withCors(res: Response): Response {
-  const headers = new Headers(res.headers);
-  for (const [k, v] of Object.entries(CORS)) headers.set(k, v);
-  return new Response(res.body, { status: res.status, headers });
 }

@@ -34,6 +34,14 @@ create table incomes (
 create index incomes_user_idx on incomes (user_id, received_on desc);
 create unique index incomes_track_idx on incomes (track_id) where track_id is not null;
 
+-- Telegram launch data already exchanged for a session. A launch signs in once; a copied one is refused.
+create table miniapp_logins (
+  hash text primary key,
+  at timestamptz not null default now()
+);
+alter table miniapp_logins enable row level security;
+revoke all on miniapp_logins from anon, authenticated;
+
 -- One row per real event. The content feed and the score read it; only triggers write it.
 create table life_events (
   id bigint generated always as identity primary key,
@@ -110,7 +118,7 @@ begin
     do update set amount = excluded.amount, title = excluded.title;
     update life_events set amount = new.prize_won_usd, currency = 'USD' where kind = 'won' and ref = new.id;
   elsif tg_op = 'UPDATE' then
-    delete from incomes where track_id = new.id and kind = 'prize';
+    delete from incomes where track_id = new.id and kind = 'prize' and user_id = new.user_id;
   end if;
   return null;
 end $$;
@@ -119,7 +127,9 @@ end $$;
 create function life_on_track_delete()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  delete from life_events where ref = old.id;
+  delete from life_events
+   where ref = old.id and user_id = old.user_id
+     and kind in ('took', 'submitted', 'replied', 'interview', 'offer', 'won', 'lost');
   return null;
 end $$;
 
@@ -128,11 +138,11 @@ create function life_on_income()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if tg_op = 'DELETE' then
-    delete from life_events where kind = 'money' and ref = old.id;
+    delete from life_events where kind = 'money' and ref = old.id and user_id = old.user_id;
     return null;
   end if;
   if new.kind = 'prize' then
-    delete from life_events where kind = 'money' and ref = new.id;
+    delete from life_events where kind = 'money' and ref = new.id and user_id = new.user_id;
     return null;
   end if;
   insert into life_events (user_id, kind, at, title, amount, currency, ref)
@@ -146,7 +156,7 @@ create function life_on_idea()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if tg_op = 'DELETE' then
-    delete from life_events where kind = 'idea' and ref = old.id;
+    delete from life_events where kind = 'idea' and ref = old.id and user_id = old.user_id;
   elsif new.user_id is not null then
     insert into life_events (user_id, kind, at, title, ref) values (new.user_id, 'idea', new.created_at, new.title, new.id)
     on conflict (kind, ref) do update set title = excluded.title;

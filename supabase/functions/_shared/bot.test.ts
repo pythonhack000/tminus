@@ -7,12 +7,21 @@ const cb = (data: string, chat = OWNER) => ({ callback_query: { id: 'cb1', data,
 
 describe('parseUpdate', () => {
   it('reads commands from the owner', () => {
-    expect(parseUpdate({ message: { chat: { id: OWNER }, text: '/radar' } }, OWNER)).toEqual({ kind: 'command', name: 'radar' });
-    expect(parseUpdate({ message: { chat: { id: OWNER }, text: '/status@hackbekha_bot' } }, OWNER)).toEqual({ kind: 'command', name: 'status' });
+    expect(parseUpdate({ message: { message_id: 1, chat: { id: OWNER }, text: '/radar' } }, OWNER)).toEqual({ kind: 'command', name: 'radar' });
+    expect(parseUpdate({ message: { message_id: 1, chat: { id: OWNER }, text: '/status@hackbekha_bot' } }, OWNER)).toEqual({ kind: 'command', name: 'status' });
   });
 
-  it('treats unknown text as help', () => {
-    expect(parseUpdate({ message: { chat: { id: OWNER }, text: 'привет' } }, OWNER)).toEqual({ kind: 'command', name: 'help' });
+  it('treats unknown commands as help', () => {
+    expect(parseUpdate({ message: { message_id: 1, chat: { id: OWNER }, text: '/привет' } }, OWNER)).toEqual({ kind: 'command', name: 'help' });
+  });
+
+  it('files plain text, voice notes and photos as notes', () => {
+    expect(parseUpdate({ message: { message_id: 2, chat: { id: OWNER }, text: 'бот для барберов' } }, OWNER))
+      .toMatchObject({ kind: 'note', incoming: { kind: 'text', text: 'бот для барберов' } });
+    expect(parseUpdate({ message: { message_id: 3, chat: { id: OWNER }, voice: { file_id: 'v', duration: 5 } } }, OWNER))
+      .toMatchObject({ kind: 'note', incoming: { kind: 'voice', fileId: 'v' } });
+    expect(parseUpdate({ message: { message_id: 4, chat: { id: 999 }, voice: { file_id: 'v', duration: 5 } } }, OWNER))
+      .toEqual({ kind: 'ignore' });
   });
 
   it('reads button presses with the page they came from', () => {
@@ -24,7 +33,7 @@ describe('parseUpdate', () => {
   });
 
   it('ignores everyone except the owner', () => {
-    expect(parseUpdate({ message: { chat: { id: 999 }, text: '/radar' } }, OWNER)).toEqual({ kind: 'ignore' });
+    expect(parseUpdate({ message: { message_id: 1, chat: { id: 999 }, text: '/radar' } }, OWNER)).toEqual({ kind: 'ignore' });
     expect(parseUpdate(cb('in:abc:0', 999), OWNER)).toEqual({ kind: 'ignore' });
   });
 

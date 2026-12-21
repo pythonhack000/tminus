@@ -27,3 +27,16 @@ export function checkKey(req: Request, header: string, secretName: string): Resp
 export function safeEqualHeader(req: Request, header: string, secretName: string): boolean {
   return safeEqual(req.headers.get(header) ?? '', env(secretName));
 }
+
+/** Headers for functions the browser calls directly (sign-in code, Mini App sign-in). */
+export const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'authorization, x-client-info, apikey, content-type',
+  'access-control-allow-methods': 'POST, OPTIONS',
+};
+
+export function withCors(res: Response): Response {
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(CORS)) headers.set(k, v);
+  return new Response(res.body, { status: res.status, headers });
+}
