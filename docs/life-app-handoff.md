@@ -15,7 +15,21 @@ New scope from the owner, not started yet. Order: backend and logic first, then 
 
 ## Data the screens get (for the layout)
 
-Split since 22 Dec: the look (life.css, markup, motion, gestures, logo) belongs to the design session; data, queries, schema, bot and the line dictionary belong to the logic session. Types land in `src/life/model.ts`, hooks in `src/life/queries.ts`. Every visible string comes from `src/life/voice.ts` (`LINES`), never typed into a component.
+Split since 22 Dec: the look (life.css, markup, motion, gestures, logo) belongs to the design session; data, queries, schema, bot and the line dictionary belong to the logic session. The shapes below are built by plain functions with tests: `src/life/today.ts` (`buildToday`), `src/life/moneyModel.ts` (`buildMoney`), `src/life/atlas.ts` (`buildIdeas`). Screens get them from hooks in `src/life/queries.ts`. Every visible string comes from `src/life/voice.ts` (`LINES`), never typed into a component.
+
+Hooks for the screens (each returns `{ data, isLoading, error }` with `data` undefined until everything is loaded):
+
+| Hook | Gives | Notes |
+|---|---|---|
+| `useToday(now)` | `Today` | The first call of the day fixes the portion on the server (`claim_today`); later calls and the morning message read the same cards. Swipes keep using `useSetTrackStatus` and `useUndoDecision`. |
+| `useMoney(now)` | `Money` | Incomes with their opportunity and idea, settings, submitted tracks. |
+| `useSaveSettings()` | mutation | `mutate({ usd_rate })`, `mutate({ goal_title, goal_amount, goal_currency })`. Goal amount and currency go together or both null. |
+| `useIdeasScreen(now)` | `IdeasScreen` | |
+| `useAttachNote()` | mutation | `mutate({ noteId, ideaId })`; `ideaId: null` sends the note back to the inbox. |
+
+Pass `now` from one `useMemo(() => new Date(), [])` per screen, or the memoised shapes rebuild on every render.
+
+Telegram layer (`src/life/telegram.ts`, logic only): `startTelegram` now also calls `requestFullscreen` on iOS and Android (Bot API 8.0+). In full screen Telegram draws its close and menu buttons over the page; the layout should pad with `var(--tg-safe-area-inset-top)` plus `var(--tg-content-safe-area-inset-top)` (and the same for bottom). `homeScreen.status()` resolves to `unsupported | unknown | added | missed`; offer `homeScreen.add()` only on `missed`.
 
 Facts found in T-minus that decide the shapes:
 - Categories are the bot's five (`categoryOf` in `_shared/bot.ts`): hack, job, intern, school (summer schools and courses), grant (fellowships, conferences, other). App, bot and Radar use the same split.
@@ -79,7 +93,8 @@ type Money = {
     ideaId: string | null;
   }[];
   incomes: (Income & { trackTitle: string | null; ideaTitle: string | null })[];
-  line: string;
+  line: string;                  // goal progress, or what is missing (no rate, no goal, nothing yet)
+  inPlayLine: string;            // results due within a week, or how much is in play
 };
 
 type AtlasIdea = {
