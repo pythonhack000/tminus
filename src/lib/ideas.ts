@@ -4,7 +4,7 @@ import { supabase } from './supabase';
 
 const KEYS = { ideas: ['ideas'] as const };
 const IDEA_COLUMNS =
-  'id, user_id, title, pitch, niche, edge, next_step, status, from_starter, sort, updated_at, origin, source_name, source_url, signal, score, fit, adaptation, donor_url, design_url, reviewed_at, owners_asked, owners_yes, yes_prices, opportunity_id, ru';
+  'id, user_id, title, pitch, niche, edge, next_step, status, from_starter, sort, updated_at, origin, source_name, source_url, signal, score, fit, adaptation, donor_url, design_url, reviewed_at, owners_asked, owners_yes, yes_prices, opportunity_id, ru, next_due, words';
 
 async function unwrap<T>(query: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
   const { data, error } = await query;

@@ -1,4 +1,8 @@
-import { fileNote, GENERAL, incomingFrom, parseUnderstanding, redactToken, toBase64, understandNote, type InboxDeps, type Incoming } from './inbox';
+import {
+  fileByReaction, fileNote, GENERAL, incomingFrom, moveByReply, parseUnderstanding, redactToken, toBase64, understandNote,
+  type InboxDeps, type Incoming,
+} from './inbox';
+import type { IdeaWords } from './route';
 import { LINES } from './voice';
 
 const voiceMsg = { message_id: 41, chat: { id: 1 }, voice: { file_id: 'v1', duration: 42, mime_type: 'audio/ogg', file_size: 9000 } };
@@ -6,19 +10,31 @@ const photoMsg = {
   message_id: 42, chat: { id: 1 }, caption: 'вывеска',
   photo: [{ file_id: 'small', width: 90, height: 90 }, { file_id: 'big', width: 1280, height: 960, file_size: 120000 }],
 };
-const textMsg = { message_id: 43, chat: { id: 1 }, text: 'бот очереди для барберов' };
+const textMsg = { message_id: 43, chat: { id: 1 }, date: 1_766_400_000, text: 'бот очереди для барберов' };
+const BARBER: IdeaWords = { id: 'i1', title: 'Барберы', words: [] };
+const LILITH: IdeaWords = { id: 'i2', title: 'Лилит', words: [] };
+const SENT = new Date(1_766_400_000_000);
 
 const geminiSays = (json: unknown) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(json) }] } }] });
 
 function fakeDeps(over: Partial<InboxDeps> = {}) {
-  const calls = { saved: [] as unknown[], updated: [] as unknown[], replies: [] as string[], geminiBodies: [] as unknown[] };
+  const calls = {
+    saved: [] as unknown[], updated: [] as Record<string, unknown>[], replies: [] as string[], geminiBodies: [] as unknown[],
+    moved: [] as { messageId: number; idea: string }[], priorAsked: [] as number[], routed: [] as Record<string, unknown>[],
+    slept: [] as number[],
+  };
   const deps: InboxDeps = {
-    projects: async () => ['Swarm', 'T-minus'],
+    ideas: async () => [BARBER, LILITH],
     save: async (row) => { calls.saved.push(row); return { id: 'n1' }; },
-    update: async (id, patch) => { calls.updated.push({ id, ...patch }); },
+    update: async (id, patch) => { calls.updated.push({ id, ...patch }); return true; },
+    route: async (id, route) => { calls.routed.push({ id, ...route }); return true; },
+    prior: async (messageId) => { calls.priorAsked.push(messageId); return null; },
+    lastFiled: async () => null,
+    sleep: async (ms) => { calls.slept.push(ms); },
+    fileByMessage: async (messageId, idea) => { calls.moved.push({ messageId, idea: idea.id }); return true; },
     reply: async (text) => { calls.replies.push(text); },
     fileBytes: async () => ({ bytes: new Uint8Array([1, 2, 3]), size: 3 }),
-    gemini: async (body) => { calls.geminiBodies.push(body); return geminiSays({ project: 'Swarm', text: 'Бот записи к барберу' }); },
+    gemini: async (body) => { calls.geminiBodies.push(body); return geminiSays({ text: 'Бот записи к барберу' }); },
     ...over,
   };
   return { deps, calls };
@@ -26,7 +42,7 @@ function fakeDeps(over: Partial<InboxDeps> = {}) {
 
 describe('incomingFrom', () => {
   it('reads a voice note with its length', () => {
-    expect(incomingFrom(voiceMsg)).toEqual({ kind: 'voice', messageId: 41, fileId: 'v1', mime: 'audio/ogg', text: '', duration: 42, size: 9000 });
+    expect(incomingFrom(voiceMsg)).toMatchObject({ kind: 'voice', messageId: 41, fileId: 'v1', mime: 'audio/ogg', text: '', duration: 42, size: 9000, replyTo: null });
   });
 
   it('takes the largest photo and keeps the caption', () => {
@@ -42,18 +58,14 @@ describe('incomingFrom', () => {
 });
 
 describe('parseUnderstanding', () => {
-  it('keeps a known project and trims the text', () => {
-    expect(parseUnderstanding(geminiSays({ project: 'Swarm', text: '  идея  ' }), ['Swarm'])).toEqual({ project: 'Swarm', text: 'идея' });
-  });
-
-  it('files an unknown project under general', () => {
-    expect(parseUnderstanding(geminiSays({ project: 'Марс', text: 'идея' }), ['Swarm'])).toEqual({ project: GENERAL, text: 'идея' });
+  it('trims what Gemini heard', () => {
+    expect(parseUnderstanding(geminiSays({ text: '  идея  ' }))).toBe('идея');
   });
 
   it('returns null for garbage', () => {
-    expect(parseUnderstanding({ candidates: [] }, ['Swarm'])).toBeNull();
-    expect(parseUnderstanding({ candidates: [{ content: { parts: [{ text: 'not json' }] } }] }, ['Swarm'])).toBeNull();
-    expect(parseUnderstanding(geminiSays({ project: 'Swarm', text: '' }), ['Swarm'])).toBeNull();
+    expect(parseUnderstanding({ candidates: [] })).toBeNull();
+    expect(parseUnderstanding({ candidates: [{ content: { parts: [{ text: 'not json' }] } }] })).toBeNull();
+    expect(parseUnderstanding(geminiSays({ text: '' }))).toBeNull();
   });
 });
 
@@ -74,33 +86,94 @@ describe('fileNote', () => {
 });
 
 describe('understandNote', () => {
-  it('transcribes a voice note, files it under the project and says where', async () => {
+  it('transcribes a voice note, files it by the word it shares with an idea and says which word', async () => {
     const { deps, calls } = fakeDeps();
     await understandNote('n1', incomingFrom(voiceMsg) as Incoming, deps);
-    const body = calls.geminiBodies[0] as { contents: { parts: { inline_data?: { mime_type: string; data: string } }[] }[] };
+    const body = calls.geminiBodies[0] as { contents: { parts: { text?: string; inline_data?: { mime_type: string; data: string } }[] }[] };
+    expect(body.contents[0].parts[0].text).toContain('Барберы, Лилит');
     expect(body.contents[0].parts[1].inline_data).toEqual({ mime_type: 'audio/ogg', data: toBase64(new Uint8Array([1, 2, 3])) });
-    expect(calls.updated[0]).toEqual({ id: 'n1', body: 'Бот записи к барберу', project: 'Swarm', transcribed: true });
-    expect(calls.replies[0]).toBe('Записала в «Swarm»: Бот записи к барберу');
+    expect(calls.updated[0]).toEqual({ id: 'n1', body: 'Бот записи к барберу', transcribed: true, words: ['бот', 'запис', 'барбе'] });
+    expect(calls.routed[0]).toEqual({ id: 'n1', project: 'Барберы', idea_id: 'i1', routed_by: 'word', routed_word: 'барберу' });
+    expect(calls.replies[0]).toBe(LINES.bot.byWord('Барберы', 'барберу', 'Бот записи к барберу'));
   });
 
-  it('keeps his own words for text and only picks the project', async () => {
+  it('keeps his own words for text, without asking Gemini', async () => {
     const { deps, calls } = fakeDeps();
     await understandNote('n1', incomingFrom(textMsg) as Incoming, deps);
-    expect(calls.updated[0]).toMatchObject({ body: 'бот очереди для барберов', project: 'Swarm' });
+    expect(calls.geminiBodies).toHaveLength(0);
+    expect(calls.updated[0]).toMatchObject({ body: 'бот очереди для барберов' });
+    expect(calls.routed[0]).toMatchObject({ idea_id: 'i1', routed_by: 'word' });
   });
 
-  it('keeps the note and says so when Gemini fails', async () => {
+  it('asks for the note sent just before this one', async () => {
+    const { deps, calls } = fakeDeps();
+    await understandNote('n1', incomingFrom({ ...textMsg, text: 'ну да' }) as Incoming, deps);
+    expect(calls.priorAsked).toEqual([43]);
+  });
+
+  it('waits for a voice note still being heard, then follows it', async () => {
+    const now = new Date();
+    const answers = [{ ideaId: null, at: now, transcribed: false }, { ideaId: 'i1', at: now, transcribed: true }];
+    const { deps, calls } = fakeDeps({ prior: async () => answers.shift() ?? null });
+    await understandNote('n1', incomingFrom({ ...textMsg, date: Math.floor(now.getTime() / 1000), text: 'и ещё одно' }) as Incoming, deps);
+    expect(calls.slept).toHaveLength(1);
+    expect(calls.routed[0]).toMatchObject({ idea_id: 'i1', routed_by: 'thread' });
+  });
+
+  it('stops waiting for a note Gemini never finished, and files nothing after it', async () => {
+    const now = new Date();
+    const { deps, calls } = fakeDeps({ prior: async () => ({ ideaId: null, at: now, transcribed: false }) });
+    await understandNote('n1', incomingFrom({ ...textMsg, date: Math.floor(now.getTime() / 1000), text: 'и ещё одно' }) as Incoming, deps);
+    expect(calls.slept).toHaveLength(12);
+    expect(calls.routed).toHaveLength(0);
+  });
+
+  it('leaves alone a note he moved by hand while Gemini listened', async () => {
+    const { deps, calls } = fakeDeps({ update: async () => false });
+    await understandNote('n1', incomingFrom(voiceMsg) as Incoming, deps);
+    expect(calls.routed).toHaveLength(0);
+    expect(calls.replies).toHaveLength(0);
+  });
+
+  it('says nothing when his hand got there between the words and the folder', async () => {
+    const { deps, calls } = fakeDeps({ route: async () => false });
+    await understandNote('n1', incomingFrom(voiceMsg) as Incoming, deps);
+    expect(calls.replies).toHaveLength(0);
+  });
+
+  it('cuts a long idea name to fit the note', async () => {
+    const long: IdeaWords = { id: 'i3', title: `Барберы ${'и ещё '.repeat(20)}`, words: [] };
+    const { deps, calls } = fakeDeps({ ideas: async () => [long] });
+    await understandNote('n1', incomingFrom(textMsg) as Incoming, deps);
+    expect(calls.routed[0]).toMatchObject({ idea_id: 'i3', project: long.title.slice(0, 80) });
+  });
+
+  it('sends a voice note it could not read to the idea he was just on', async () => {
+    const recent = new Date(SENT.getTime() - 60_000);
+    const { deps, calls } = fakeDeps({
+      gemini: async () => { throw new Error('503'); },
+      prior: async () => ({ ideaId: 'i2', at: recent, transcribed: true }),
+    });
+    await understandNote('n1', incomingFrom({ ...voiceMsg, date: 1_766_400_000 }) as Incoming, deps);
+    expect(calls.updated[0]).toEqual({ id: 'n1', words: [] });
+    expect(calls.routed[0]).toEqual({ id: 'n1', project: 'Лилит', idea_id: 'i2', routed_by: 'thread', routed_word: null });
+    expect(calls.replies[0]).toBe(LINES.bot.notUnderstoodFiled('Лилит'));
+  });
+
+  it('keeps the placeholder and says so when Gemini fails and there is no thread', async () => {
     const { deps, calls } = fakeDeps({ gemini: async () => { throw new Error('503'); } });
     await understandNote('n1', incomingFrom(voiceMsg) as Incoming, deps);
-    expect(calls.updated).toHaveLength(0);
-    expect(calls.replies[0]).toMatch(/сохранила.*не вышло/i);
+    expect(calls.updated[0]).not.toHaveProperty('body');
+    expect(calls.routed).toHaveLength(0);
+    expect(calls.replies[0]).toBe(LINES.bot.notUnderstood);
   });
 
-  it('files text under general when Gemini fails, without losing it', async () => {
-    const { deps, calls } = fakeDeps({ gemini: async () => ({ candidates: [] }) });
-    await understandNote('n1', incomingFrom(textMsg) as Incoming, deps);
-    expect(calls.updated).toHaveLength(0);
-    expect(calls.replies[0]).toBe(`Записала в «${GENERAL}»: бот очереди для барберов`);
+  it('leaves a note about nothing he has without a folder and tells him how to move it', async () => {
+    const { deps, calls } = fakeDeps();
+    await understandNote('n1', incomingFrom({ ...textMsg, text: 'купить хлеба' }) as Incoming, deps);
+    expect(calls.updated[0]).toMatchObject({ words: ['купит', 'хлеб'] });
+    expect(calls.routed).toHaveLength(0);
+    expect(calls.replies[0]).toBe(LINES.bot.unfiled('купить хлеба'));
   });
 
   it('does not send a huge file to Gemini', async () => {
@@ -109,6 +182,47 @@ describe('understandNote', () => {
     await understandNote('n1', incomingFrom(big) as Incoming, deps);
     expect(calls.geminiBodies).toHaveLength(0);
     expect(calls.replies[0]).toBe(LINES.bot.tooBig);
+  });
+});
+
+describe('moveByReply', () => {
+  const reply = (text: string, to: number | null = 41) => incomingFrom({ ...textMsg, text, reply_to_message: to ? { message_id: to } : undefined }) as Incoming;
+
+  it('moves the note he answered with an idea name, and files no new note', async () => {
+    const { deps, calls } = fakeDeps();
+    expect(await moveByReply(reply('лилит'), deps)).toBe(true);
+    expect(calls.moved).toEqual([{ messageId: 41, idea: 'i2' }]);
+    expect(calls.replies[0]).toBe(LINES.bot.moved('Лилит'));
+  });
+
+  it('lets a reply that names no idea, or answers no note, be a note of its own', async () => {
+    const { deps, calls } = fakeDeps({ fileByMessage: async () => false });
+    expect(await moveByReply(reply('и ещё мысль про это'), deps)).toBe(false);
+    expect(await moveByReply(reply('лилит'), deps)).toBe(false);
+    expect(await moveByReply(reply('лилит', null), deps)).toBe(false);
+    expect(calls.replies).toHaveLength(0);
+  });
+});
+
+describe('fileByReaction', () => {
+  it('sends the note to the idea of the newest filed note', async () => {
+    const { deps, calls } = fakeDeps({ lastFiled: async () => ({ ideaId: 'i2', at: SENT }) });
+    await fileByReaction(41, deps);
+    expect(calls.moved).toEqual([{ messageId: 41, idea: 'i2' }]);
+    expect(calls.replies[0]).toBe(LINES.bot.reacted('Лилит'));
+  });
+
+  it('stays quiet about a reaction on a message that is not a note', async () => {
+    const { deps, calls } = fakeDeps({ lastFiled: async () => ({ ideaId: 'i2', at: SENT }), fileByMessage: async () => false });
+    await fileByReaction(41, deps);
+    expect(calls.replies).toHaveLength(0);
+  });
+
+  it('says there is nowhere to put it before any note has an idea', async () => {
+    const { deps, calls } = fakeDeps();
+    await fileByReaction(41, deps);
+    expect(calls.moved).toHaveLength(0);
+    expect(calls.replies[0]).toBe(LINES.bot.noActive);
   });
 });
 

@@ -74,14 +74,14 @@ select throws_ok($$select life_track_move('98000000-0000-0000-0000-000000000003'
 select is(life_track_move('98000000-0000-0000-0000-000000000003', 'won', 0.004), 'accepted', 'a prize that rounds to nothing still wins');
 select is((select count(*) from incomes where track_id = '98000000-0000-0000-0000-000000000003'), 0::bigint, 'and brings no money');
 
--- Investments: his own, in their own currency, with a value he types when he checks it.
-select lives_ok($$insert into investments (title, amount, currency, invested_on) values ('Index fund', 200, 'USD', '2026-12-01')$$,
+-- Investments: his own, in their own currency, each of a kind.
+select lives_ok($$insert into investments (title, kind, amount, currency, invested_on) values ('Index fund', 'business', 200, 'USD', '2026-12-01')$$,
   'can add an investment');
 select results_eq($$select kind, amount, currency, at::date from life_events where kind = 'invested'$$,
   $$values ('invested'::text, 200.00::numeric(14, 2), 'USD'::text, '2026-12-01'::date)$$, 'an investment is an event');
-select throws_ok($$insert into investments (title, amount, currency, value_now) values ('Half typed', 10, 'USD', 12)$$,
-  '23514', null, 'a value comes with the day it was checked');
-select throws_ok($$insert into investments (title, amount, currency) values ('Nothing', 0, 'TJS')$$,
+select throws_ok($$insert into investments (title, kind, amount, currency) values ('Coins', 'crypto', 10, 'USD')$$,
+  '23514', null, 'coins need a quantity');
+select throws_ok($$insert into investments (title, kind, amount, currency) values ('Nothing', 'business', 0, 'TJS')$$,
   '23514', null, 'amount must be positive');
 
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000f2","role":"authenticated"}';

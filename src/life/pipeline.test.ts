@@ -5,7 +5,7 @@ import { buildPipeline, type PipeTrack } from './pipeline';
 import { LINES } from './voice';
 
 const track = (id: string, over: Partial<PipeTrack> = {}): PipeTrack => ({
-  id, results_at: null, prize_won_usd: null, response: null, applied_at: null, closed_at: null, draft: null, ...over,
+  id, results_at: null, prize_won_usd: null, response: null, applied_at: null, closed_at: null, draft: null, loss_reason: null, ...over,
 });
 const step = (id: string, trackId: string, over: Partial<Milestone> = {}): Milestone => ({
   id, track_id: trackId, title: id, due_at: null, done_at: null, sort: 0, ...over,
@@ -67,14 +67,14 @@ describe('buildPipeline', () => {
       track('s1', { results_at: '2026-12-15T00:00:00Z' }),
       track('s2', { results_at: '2026-12-02T00:00:00Z' }),
       track('w', { prize_won_usd: 750, closed_at: '2026-11-28T00:00:00Z' }),
-      track('l', { closed_at: '2026-11-25T00:00:00Z' }),
+      track('l', { closed_at: '2026-11-25T00:00:00Z', loss_reason: 'demo crashed on stage' }),
       track('o', { closed_at: '2026-09-01T00:00:00Z' }),
     ];
     const p = buildPipeline(opps, [], tracks, NOW);
     expect(stageOf(p, 'submitted').cards.map((c) => c.opportunityId)).toEqual(['s2', 's1']);
     const result = stageOf(p, 'result');
     expect(result.cards.map((c) => [c.opportunityId, c.outcome])).toEqual([
-      ['won', { won: true, prizeUsd: 750 }], ['lost', { won: false, prizeUsd: null }],
+      ['won', { won: true, prizeUsd: 750, why: null }], ['lost', { won: false, prizeUsd: null, why: 'demo crashed on stage' }],
     ]);
     expect(result.line).toBe(LINES.pipeline.header.result(1, 1));
   });

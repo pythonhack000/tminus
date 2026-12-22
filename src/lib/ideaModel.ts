@@ -37,6 +37,10 @@ export type Idea = {
   opportunity_id: string | null;
   /** Russian copy of the text fields; a missing key shows the English one. */
   ru?: IdeaRu;
+  /** When the next step is due, for the life app's week. */
+  next_due?: string | null;
+  /** Stems of the notes filed under it: what the bot catches it by. */
+  words?: string[];
 };
 
 export const IDEA_TEXT_FIELDS = ['title', 'pitch', 'niche', 'edge', 'next_step', 'signal', 'adaptation', 'fit'] as const;

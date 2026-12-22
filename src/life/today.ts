@@ -3,8 +3,14 @@ import { requirementLines, tierOf, reasonLabel, type Tier } from '../lib/tier';
 import { pickToday, PILES, type Pile } from '../../supabase/functions/_shared/today';
 import { LINES, pickBy, type Score } from './voice';
 import { safeHref } from '../lib/ideaModel';
+import { todayInDushanbe } from './model';
 
 export type StoredPick = { opportunity_id: string; pile: Pile; rank: number };
+/** Cards he put off: opportunity id to the day it comes back. */
+export type Snoozes = ReadonlyMap<string, string>;
+
+const NO_SNOOZES: Snoozes = new Map();
+const asleep = (snoozes: Snoozes, id: string, day: string) => (snoozes.get(id) ?? '') > day;
 
 export type TodayCard = {
   id: string;
@@ -81,13 +87,16 @@ const burningLine = (card: TodayCard, now: Date) =>
   LINES.today.burning(card.title, Math.max(1, Math.floor((Date.parse(card.deadline ?? '') - now.getTime()) / HOUR)));
 
 /** What to propose when the day has no stored portion yet. */
-export function proposePicks(items: MyOpportunity[], now: Date): StoredPick[] {
-  return pickToday(items.map(asCandidate), now).map(({ opportunity_id, pile, rank }) => ({ opportunity_id, pile, rank }));
+export function proposePicks(items: MyOpportunity[], now: Date, snoozes: Snoozes = NO_SNOOZES): StoredPick[] {
+  const day = todayInDushanbe(now);
+  return pickToday(items.filter((o) => !asleep(snoozes, o.id, day)).map(asCandidate), now).map(({ opportunity_id, pile, rank }) => ({ opportunity_id, pile, rank }));
 }
 
 /** Today's five piles from the stored portion, with Lilith's line for each and for the day. */
-export function buildToday(day: string, picks: StoredPick[], items: MyOpportunity[], score: Score, now: Date): Today {
-  const byId = new Map(items.map((o) => [o.id, o]));
+export function buildToday(
+  day: string, picks: StoredPick[], items: MyOpportunity[], score: Score, now: Date, snoozes: Snoozes = NO_SNOOZES,
+): Today {
+  const byId = new Map(items.filter((o) => !asleep(snoozes, o.id, day)).map((o) => [o.id, o]));
   const piles = PILES.map((pile): TodayPile => {
     const cards = picks
       .filter((p) => p.pile === pile)

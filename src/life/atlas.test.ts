@@ -12,7 +12,7 @@ const idea = (id: string, over: Partial<Idea> = {}): Idea => ({
   opportunity_id: null, ...over,
 });
 const note = (id: string, over: Partial<Note> = {}): Note => ({
-  id, kind: 'voice', body: id, project: 'общее', transcribed: true, duration_s: 20, idea_id: null, created_at: '2026-12-21T09:00:00Z', ...over,
+  id, kind: 'voice', body: id, project: 'общее', transcribed: true, duration_s: 20, idea_id: null, routed_by: null, routed_word: null, created_at: '2026-12-21T09:00:00Z', ...over,
 });
 
 describe('buildIdeas', () => {

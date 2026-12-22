@@ -25,6 +25,7 @@ export type PipeTrack = {
   applied_at: string | null;
   closed_at: string | null;
   draft: string | null;
+  loss_reason: string | null;
 };
 
 export type PipelineCard = {
@@ -39,7 +40,7 @@ export type PipelineCard = {
   steps: { done: number; total: number; next: { id: string; title: string; overdueDays: number } | null };
   draft: string;
   resultsAt: string | null;
-  outcome: { won: boolean; prizeUsd: number | null } | null;
+  outcome: { won: boolean; prizeUsd: number | null; why: string | null } | null;
   next: Move | null;
 };
 
@@ -92,7 +93,7 @@ export function buildPipeline(opps: MyOpportunity[], milestones: Milestone[], tr
       steps: stepsOf(milestones.filter((m) => m.track_id === t.id), now),
       draft: t.draft ?? '',
       resultsAt: t.results_at,
-      outcome: stage === 'result' ? { won: o.track_status === 'accepted', prizeUsd: t.prize_won_usd } : null,
+      outcome: stage === 'result' ? { won: o.track_status === 'accepted', prizeUsd: t.prize_won_usd, why: t.loss_reason } : null,
       next: NEXT[stage],
     }];
   });

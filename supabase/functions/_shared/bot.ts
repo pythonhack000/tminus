@@ -35,11 +35,13 @@ export type Action =
   | { kind: 'command'; name: (typeof COMMANDS)[number] }
   | { kind: 'callback'; op: (typeof OPS)[number]; id: string; page: number; cat: Category; callbackId: string; messageId: number }
   | { kind: 'note'; incoming: Incoming }
+  | { kind: 'reaction'; messageId: number }
   | { kind: 'ignore' };
 
 type Update = {
   message?: TgMessage;
   callback_query?: { id: string; data?: string; message?: { chat: { id: number }; message_id: number } };
+  message_reaction?: { chat: { id: number }; message_id: number; new_reaction: unknown[] };
 };
 
 /** Only the owner's chat is answered; everything else is ignored. */
@@ -52,6 +54,12 @@ export function parseUpdate(update: Update, ownerChatId: number): Action {
     const word = (update.message.text ?? '').trim().split(/\s+/)[0].replace(/^\//, '').split('@')[0].toLowerCase();
     const name = (COMMANDS as readonly string[]).includes(word) ? (word as (typeof COMMANDS)[number]) : 'help';
     return { kind: 'command', name };
+  }
+  const reaction = update.message_reaction;
+  if (reaction) {
+    // Taking a reaction back is not an order to move the note back.
+    const added = reaction.chat.id === ownerChatId && reaction.new_reaction.length > 0;
+    return added ? { kind: 'reaction', messageId: reaction.message_id } : { kind: 'ignore' };
   }
   const cb = update.callback_query;
   if (cb?.message && cb.message.chat.id === ownerChatId) {

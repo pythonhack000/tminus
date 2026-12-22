@@ -14,8 +14,12 @@ export type Income = {
   currency: Currency;
   received_on: string;
   track_id: string | null;
-  /** False for a won prize that has not come in yet; it stays out of every total. */
+  /** False for a won prize that has not fully come in; only its paid part counts in totals. */
   arrived: boolean;
+  /** What came in so far of a prize still on its way. */
+  paid: number;
+  /** When the organisers promised to pay. */
+  due_on: string | null;
 };
 
 export type LifeEvent = { id: number; kind: EventKind; at: string; title: string; amount: number | null; currency: Currency | null };
@@ -28,6 +32,9 @@ export type Note = {
   transcribed: boolean;
   duration_s: number | null;
   idea_id: string | null;
+  /** How it got its idea: a shared word, the note before it, his own move, or the Sunday sort. */
+  routed_by: 'word' | 'thread' | 'manual' | 'week' | null;
+  routed_word: string | null;
   created_at: string;
 };
 

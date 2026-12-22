@@ -11,6 +11,20 @@ describe('parseUpdate', () => {
     expect(parseUpdate({ message: { message_id: 1, chat: { id: OWNER }, text: '/status@hackbekha_bot' } }, OWNER)).toEqual({ kind: 'command', name: 'status' });
   });
 
+  it('keeps the message a note answers and when it was sent', () => {
+    const reply = { message_id: 9, chat: { id: OWNER }, date: 1_766_400_000, text: 'Лилит', reply_to_message: { message_id: 5 } };
+    expect(parseUpdate({ message: reply }, OWNER)).toMatchObject({
+      kind: 'note', incoming: { text: 'Лилит', replyTo: 5, at: new Date(1_766_400_000_000) },
+    });
+  });
+
+  it('turns a reaction he puts on a message into a move, and ignores one taken back or from elsewhere', () => {
+    const react = (chat: number, reactions: unknown[]) => ({ message_reaction: { chat: { id: chat }, message_id: 12, new_reaction: reactions } });
+    expect(parseUpdate(react(OWNER, [{ type: 'emoji', emoji: '👍' }]), OWNER)).toEqual({ kind: 'reaction', messageId: 12 });
+    expect(parseUpdate(react(OWNER, []), OWNER)).toEqual({ kind: 'ignore' });
+    expect(parseUpdate(react(999, [{ type: 'emoji', emoji: '👍' }]), OWNER)).toEqual({ kind: 'ignore' });
+  });
+
   it('treats unknown commands as help', () => {
     expect(parseUpdate({ message: { message_id: 1, chat: { id: OWNER }, text: '/привет' } }, OWNER)).toEqual({ kind: 'command', name: 'help' });
   });

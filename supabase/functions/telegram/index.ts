@@ -3,7 +3,10 @@ import { statsLine, weekLoad, type Stats } from '../_shared/load.ts';
 import { awaiting, awaitingMessage, batchMessage, funnelMessage, RESPONSES, weeklyPicks, type AppTrack, type FunnelRow } from '../_shared/apply.ts';
 import { env, json, safeEqualHeader, serviceClient } from '../_shared/http.ts';
 import { callGemini } from '../_shared/gemini.ts';
-import { fileNote, redactToken, understandNote, type InboxDeps } from '../_shared/inbox.ts';
+import {
+  fileByReaction, fileNote, moveByReply, projectName, redactToken, understandNote, type InboxDeps,
+} from '../_shared/inbox.ts';
+import type { IdeaWords } from '../_shared/route.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { pickOpportunity } from '../_shared/pick.ts';
 
@@ -14,7 +17,7 @@ const RADAR_FETCH = 200;
 // Undated jobs sort last in bot_radar, so the batch reads further than the Radar does.
 const BATCH_FETCH = 2000;
 // Ideas offered to Gemini as projects a note can belong to, newest first.
-const PROJECTS_MAX = 40;
+const IDEAS_MAX = 40;
 
 declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void };
 async function tg(method: string, body: Record<string, unknown>): Promise<void> {
@@ -89,11 +92,11 @@ async function sendBatch(db: ReturnType<typeof serviceClient>, owner: string, no
 /** The bot's side of the idea inbox: Telegram files, Gemini, and the notes table. */
 function inboxDeps(db: ReturnType<typeof serviceClient>, owner: string): InboxDeps {
   return {
-    projects: async () => {
-      const { data, error } = await db.from('ideas').select('title').eq('user_id', owner).neq('status', 'shelved')
-        .order('updated_at', { ascending: false }).limit(PROJECTS_MAX);
+    ideas: async () => {
+      const { data, error } = await db.from('ideas').select('id, title, words').eq('user_id', owner).neq('status', 'shelved')
+        .order('updated_at', { ascending: false }).limit(IDEAS_MAX);
       if (error) throw error;
-      return ['Swarm', ...(data ?? []).map((r: { title: string }) => r.title)];
+      return (data ?? []) as IdeaWords[];
     },
     save: async (row) => {
       const { data, error } = await db.from('inbox_notes')
@@ -103,8 +106,36 @@ function inboxDeps(db: ReturnType<typeof serviceClient>, owner: string): InboxDe
       return data;
     },
     update: async (id, patch) => {
-      const { error } = await db.from('inbox_notes').update(patch).eq('id', id).eq('user_id', owner);
+      const { data, error } = await db.from('inbox_notes').update(patch).eq('id', id).eq('user_id', owner)
+        .select('routed_by').maybeSingle();
       if (error) throw error;
+      return data !== null && data.routed_by === null;
+    },
+    route: async (id, route) => {
+      const { data, error } = await db.from('inbox_notes').update(route).eq('id', id).eq('user_id', owner)
+        .is('routed_by', null).select('id');
+      if (error) throw error;
+      return (data ?? []).length > 0;
+    },
+    prior: async (messageId) => {
+      const { data, error } = await db.from('inbox_notes').select('idea_id, created_at, transcribed').eq('user_id', owner)
+        .lt('tg_message_id', messageId).order('tg_message_id', { ascending: false }).limit(1).maybeSingle();
+      if (error) throw error;
+      return data ? { ideaId: data.idea_id, at: new Date(data.created_at), transcribed: data.transcribed } : null;
+    },
+    lastFiled: async () => {
+      const { data, error } = await db.from('inbox_notes').select('idea_id, created_at').eq('user_id', owner)
+        .not('idea_id', 'is', null).order('tg_message_id', { ascending: false }).limit(1).maybeSingle();
+      if (error) throw error;
+      return data ? { ideaId: data.idea_id, at: new Date(data.created_at) } : null;
+    },
+    sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+    fileByMessage: async (messageId, idea) => {
+      const { data, error } = await db.from('inbox_notes')
+        .update({ idea_id: idea.id, routed_by: 'manual', routed_word: null, project: projectName(idea.title) })
+        .eq('user_id', owner).eq('tg_message_id', messageId).select('id');
+      if (error) throw error;
+      return (data ?? []).length > 0;
     },
     reply: (text) => send({ text, keyboard: [] }),
     fileBytes: async (fileId) => {
@@ -127,7 +158,7 @@ async function setup(): Promise<Response> {
   const hook = await fetch(`${API()}/setWebhook`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ url, secret_token: env('TELEGRAM_WEBHOOK_SECRET'), allowed_updates: ['message', 'callback_query'] }),
+    body: JSON.stringify({ url, secret_token: env('TELEGRAM_WEBHOOK_SECRET'), allowed_updates: ['message', 'callback_query', 'message_reaction'] }),
   }).then((r) => r.json());
   await tg('setMyCommands', {
     commands: [
@@ -171,10 +202,21 @@ Deno.serve(async (req) => {
   const owner = env('OWNER_USER_ID');
   const now = new Date();
 
+  if (action.kind === 'reaction') {
+    try {
+      await fileByReaction(action.messageId, inboxDeps(db, owner));
+      return json(ok({ handled: 'reaction' }));
+    } catch (e) {
+      console.error('telegram: reaction not filed', redactToken(e instanceof Error ? e.message : JSON.stringify(e)));
+      return json(fail('reaction not filed'), 503);
+    }
+  }
+
   if (action.kind === 'note') {
     // Stored before the answer and understood after it, so a slow transcription never makes Telegram resend.
     const deps = inboxDeps(db, owner);
     try {
+      if (await moveByReply(action.incoming, deps)) return json(ok({ handled: 'moved' }));
       const saved = await fileNote(action.incoming, deps);
       if (saved) {
         EdgeRuntime.waitUntil(understandNote(saved.id, action.incoming, deps)

@@ -29,8 +29,10 @@ export type InPlay = {
   ideaId: string | null;
 };
 
-/** A prize that was won and has not come in yet, oldest first. */
-export type Waiting = { id: string; title: string; amount: number; currency: Currency; days: number };
+/** A prize that was won and has not fully come in, oldest first. Amount is what is still owed. */
+export type Waiting = {
+  id: string; title: string; amount: number; total: number; currency: Currency; days: number; dueOn: string | null; lateDays: number | null;
+};
 
 export type Money = {
   totals: Totals;
@@ -85,16 +87,35 @@ function inPlayOf(play: PlayTrack[], ideaByOpp: Map<string, string>): InPlay[] {
 }
 
 function waitingOf(incomes: LinkedIncome[], now: Date): Waiting[] {
-  const today = Date.parse(todayInDushanbe(now));
+  const day = todayInDushanbe(now);
+  const today = Date.parse(day);
   return incomes
     .filter((i) => !i.arrived)
-    .map((i) => ({ id: i.id, title: i.title, amount: i.amount, currency: i.currency, days: Math.round((today - Date.parse(i.received_on)) / DAY) }))
+    .map((i) => ({
+      id: i.id, title: i.title, amount: Math.round((i.amount - i.paid) * 100) / 100, total: i.amount, currency: i.currency,
+      days: Math.round((today - Date.parse(i.received_on)) / DAY),
+      dueOn: i.due_on,
+      lateDays: i.due_on && i.due_on < day ? Math.round((today - Date.parse(i.due_on)) / DAY) : null,
+    }))
     .sort((a, b) => b.days - a.days);
 }
 
+/** A broken promise first, then the next promised date, then the prize that waits longest. */
+function waitingLineOf(waiting: Waiting[]): string | null {
+  const late = [...waiting].sort((a, b) => (b.lateDays ?? -1) - (a.lateDays ?? -1))[0];
+  if (late?.lateDays) return LINES.money.late(late.title, late.lateDays);
+  const promised = waiting.filter((w) => w.dueOn).sort((a, b) => (a.dueOn ?? '').localeCompare(b.dueOn ?? ''))[0];
+  if (promised?.dueOn) return LINES.money.promised(promised.title, promised.dueOn);
+  return waiting.length ? LINES.money.waiting(waiting[0].title, waiting[0].days) : null;
+}
+
+/** What counts as money he has: whatever arrived, plus the part of a prize that came in. */
+const counted = (all: LinkedIncome[]): LinkedIncome[] =>
+  all.flatMap((i) => (i.arrived ? [i] : i.paid > 0 ? [{ ...i, amount: i.paid }] : []));
+
 /** The money tab: what came in, from where, toward which goal, what was won and not paid, and what is in play. */
 export function buildMoney(all: LinkedIncome[], settings: Settings | null, play: PlayTrack[], ideaByOpp: Map<string, string>, now: Date): Money {
-  const incomes = all.filter((i) => i.arrived);
+  const incomes = counted(all);
   const rate = settings?.usd_rate ?? null;
   const inTjs = incomes.length ? inSomoni(incomes, rate) : null;
   const year = todayInDushanbe(now).slice(0, 4);
@@ -130,7 +151,6 @@ export function buildMoney(all: LinkedIncome[], settings: Settings | null, play:
   const waiting = waitingOf(all, now);
   return {
     totals: totals(incomes), rate, inTjs, inUsd: incomes.length ? inDollars(incomes, rate) : null, streams, goal, inPlay,
-    incomes: all, waiting, line, inPlayLine,
-    waitingLine: waiting.length ? LINES.money.waiting(waiting[0].title, waiting[0].days) : null,
+    incomes: all, waiting, line, inPlayLine, waitingLine: waitingLineOf(waiting),
   };
 }

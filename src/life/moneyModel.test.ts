@@ -4,7 +4,7 @@ import { LINES } from './voice';
 
 const now = new Date('2026-12-22T06:00:00Z');
 const income = (id: string, over: Partial<LinkedIncome>): LinkedIncome => ({
-  id, kind: 'swarm', title: id, amount: 100, currency: 'TJS', received_on: '2026-12-01', track_id: null, arrived: true, trackTitle: null, ideaTitle: null, ...over,
+  id, kind: 'swarm', title: id, amount: 100, currency: 'TJS', received_on: '2026-12-01', track_id: null, arrived: true, paid: 0, due_on: null, trackTitle: null, ideaTitle: null, ...over,
 });
 const play = (id: string, over: Partial<PlayTrack>): PlayTrack => ({
   id, response: null, results_at: null, opportunity_id: `o-${id}`, title: id, kind: 'hackathon', prize_usd: null, ...over,
@@ -18,9 +18,24 @@ describe('buildMoney', () => {
     ];
     const money = buildMoney(incomes, { usd_rate: 10, goal_title: 'Ноутбук', goal_amount: 10000, goal_currency: 'TJS' }, [], new Map(), now);
     expect(money).toMatchObject({ inTjs: 1000, totals: [{ currency: 'TJS', amount: 1000 }], goal: { reached: 0.1 } });
-    expect(money.waiting).toEqual([{ id: 'Hack prize', title: 'Hack prize', amount: 500, currency: 'USD', days: 21 }]);
+    expect(money.waiting).toEqual([{ id: 'Hack prize', title: 'Hack prize', amount: 500, total: 500, currency: 'USD', days: 21, dueOn: null, lateDays: null }]);
     expect(money.waitingLine).toBe(LINES.money.waiting('Hack prize', 21));
     expect(money.incomes).toHaveLength(2);
+  });
+
+  it('counts the part of a prize that came in and waits for the rest by the promised date', () => {
+    const prize = income('Hack prize', { amount: 500, currency: 'USD', kind: 'prize', track_id: 't', arrived: false, paid: 200, due_on: '2026-12-15' });
+    const money = buildMoney([prize], { usd_rate: 10, goal_title: null, goal_amount: null, goal_currency: null }, [], new Map(), now);
+    expect(money.totals).toEqual([{ currency: 'USD', amount: 200 }]);
+    expect(money.waiting).toEqual([{ id: 'Hack prize', title: 'Hack prize', amount: 300, total: 500, currency: 'USD', days: 21, dueOn: '2026-12-15', lateDays: 7 }]);
+    expect(money.waitingLine).toBe(LINES.money.late('Hack prize', 7));
+  });
+
+  it('waits quietly for a payout promised for later', () => {
+    const prize = income('Hack prize', { amount: 500, currency: 'USD', kind: 'prize', track_id: 't', arrived: false, due_on: '2027-01-10' });
+    const money = buildMoney([prize], null, [], new Map(), now);
+    expect(money.waiting[0]).toMatchObject({ dueOn: '2027-01-10', lateDays: null });
+    expect(money.waitingLine).toBe(LINES.money.promised('Hack prize', '2027-01-10'));
   });
 
   it('adds dollars into somoni only when the rate is known', () => {

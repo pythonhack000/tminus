@@ -58,7 +58,7 @@ async function weekIdeas(db: Db, owner: string, now: Date) {
     const { data, error } = await db.from('ideas')
       .insert({ user_id: owner, origin: 'owner', status: 'spark', title: idea.title, pitch: idea.pitch }).select('id').single();
     if (error) throw error;
-    const linked = await db.from('inbox_notes').update({ idea_id: data.id }).in('id', idea.note_ids).eq('user_id', owner);
+    const linked = await db.from('inbox_notes').update({ idea_id: data.id, routed_by: 'week' }).in('id', idea.note_ids).eq('user_id', owner);
     if (linked.error) {
       // An idea with none of its notes is noise in the atlas; the notes stay loose for next week's run.
       await db.from('ideas').delete().eq('id', data.id);
@@ -66,7 +66,7 @@ async function weekIdeas(db: Db, owner: string, now: Date) {
     }
   }
   for (const { note_id, idea_id } of plan.attach) {
-    const linked = await db.from('inbox_notes').update({ idea_id }).eq('id', note_id).eq('user_id', owner);
+    const linked = await db.from('inbox_notes').update({ idea_id, routed_by: 'week' }).eq('id', note_id).eq('user_id', owner);
     if (linked.error) throw linked.error;
   }
   if (plan.create.length || plan.attach.length) await sendTelegram(LINES.bot.weekIdeas(plan.create.length, plan.attach.length));

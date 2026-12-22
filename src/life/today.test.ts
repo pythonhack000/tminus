@@ -54,11 +54,23 @@ describe('buildToday', () => {
     const decided = items.map((o) => ({ ...o, track_status: 'skip' as const }));
     expect(buildToday('2026-11-29', picks, decided, score, NOW)).toMatchObject({ done: true, line: LINES.today.done });
   });
+
+  it('hides a card he put off until its day comes', () => {
+    const later = buildToday('2026-11-29', picks, items, score, NOW, new Map([['j1', '2026-12-05']]));
+    expect(later.piles[1].cards).toEqual([]);
+    const back = buildToday('2026-12-05', picks, items, score, NOW, new Map([['j1', '2026-12-05']]));
+    expect(back.piles[1].cards.map((k) => k.id)).toEqual(['j1']);
+  });
 });
 
 describe('proposePicks', () => {
   it('proposes only what he can still enter', () => {
     const items = [makeOpp('ok', { prize_usd: 20000 }), makeOpp('gone', { prize_usd: 20000, track_status: 'skip' })];
     expect(proposePicks(items, NOW)).toEqual([{ opportunity_id: 'ok', pile: 'hack', rank: 1 }]);
+  });
+
+  it('skips a card put off to a later day', () => {
+    const items = [makeOpp('ok', { prize_usd: 20000 }), makeOpp('later', { prize_usd: 30000 })];
+    expect(proposePicks(items, NOW, new Map([['later', '2026-12-10']])).map((p) => p.opportunity_id)).toEqual(['ok']);
   });
 });

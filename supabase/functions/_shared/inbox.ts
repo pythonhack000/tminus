@@ -1,4 +1,5 @@
 import { answerJson } from './gemini.ts';
+import { matchTitle, routeNote, stems, type IdeaWords, type Prior } from './route.ts';
 import { LINES } from './voice.ts';
 import { z } from 'zod';
 
@@ -8,11 +9,19 @@ export const GENERAL = 'общее';
 // Inline data in a Gemini request is capped near 20 MB; voice notes are far below this.
 const MAX_MEDIA_BYTES = 15_000_000;
 const MAX_BODY = 4000;
+const PROJECT_MAX = 80;
+// A voice note sent just before may still be with Gemini; this one waits for its folder, but not forever.
+const PRIOR_TRIES = 12;
+const PRIOR_WAIT_MS = 1500;
+const PRIOR_HEARD_WITHIN_MS = 2 * 60_000;
 
 type TgFile = { file_id: string; file_size?: number };
 export type TgMessage = {
   message_id: number;
   chat: { id: number };
+  /** Unix seconds when he sent it. */
+  date?: number;
+  reply_to_message?: { message_id: number };
   text?: string;
   caption?: string;
   voice?: TgFile & { duration: number; mime_type?: string };
@@ -28,6 +37,9 @@ export type Incoming = {
   text: string;
   duration: number | null;
   size: number | null;
+  at: Date;
+  /** The message this one answers, when he replied to one. */
+  replyTo: number | null;
 };
 
 export type NoteRow = {
@@ -40,11 +52,26 @@ export type NoteRow = {
   duration_s: number | null;
 };
 
+export type NotePatch = { body?: string; transcribed?: boolean; words: string[] };
+
+export type NoteRoute = { project: string; idea_id: string; routed_by: 'word' | 'thread'; routed_word: string | null };
+
 export type InboxDeps = {
-  projects(): Promise<string[]>;
+  /** His ideas a note can go to, with the words each has learned. */
+  ideas(): Promise<IdeaWords[]>;
   /** Inserts the note; null when this Telegram message was already filed. */
   save(row: NoteRow): Promise<{ id: string } | null>;
-  update(id: string, patch: { body: string; project: string; transcribed: boolean }): Promise<void>;
+  /** Writes what was heard; false when the note is gone or already has a folder, so the bot leaves it alone. */
+  update(id: string, patch: NotePatch): Promise<boolean>;
+  /** Files the note unless he gave it a folder by hand meanwhile; false then. */
+  route(id: string, route: NoteRoute): Promise<boolean>;
+  /** The note sent just before this message, filed or not. */
+  prior(messageId: number): Promise<(Prior & { transcribed: boolean }) | null>;
+  /** The newest note that has an idea. */
+  lastFiled(): Promise<Prior | null>;
+  sleep(ms: number): Promise<void>;
+  /** Puts the note sent as this message under the idea by hand; false when that message is not a note. */
+  fileByMessage(messageId: number, idea: IdeaWords): Promise<boolean>;
   reply(text: string): Promise<void>;
   fileBytes(fileId: string): Promise<{ bytes: Uint8Array; size: number }>;
   gemini(body: unknown): Promise<unknown>;
@@ -53,23 +80,24 @@ export type InboxDeps = {
 /** What a message carries, or null when it is a command or empty. */
 export function incomingFrom(msg: TgMessage): Incoming | null {
   const caption = (msg.caption ?? '').trim();
+  const sent = { at: msg.date ? new Date(msg.date * 1000) : new Date(), replyTo: msg.reply_to_message?.message_id ?? null };
   const sound = msg.voice ?? msg.audio;
   if (sound) {
     return {
       kind: 'voice', messageId: msg.message_id, fileId: sound.file_id, mime: sound.mime_type ?? 'audio/ogg',
-      text: caption, duration: sound.duration, size: sound.file_size ?? null,
+      text: caption, duration: sound.duration, size: sound.file_size ?? null, ...sent,
     };
   }
   if (msg.photo?.length) {
     const largest = msg.photo[msg.photo.length - 1];
     return {
       kind: 'photo', messageId: msg.message_id, fileId: largest.file_id, mime: 'image/jpeg',
-      text: caption, duration: null, size: largest.file_size ?? null,
+      text: caption, duration: null, size: largest.file_size ?? null, ...sent,
     };
   }
   const text = (msg.text ?? '').trim();
   if (!text || text.startsWith('/')) return null;
-  return { kind: 'text', messageId: msg.message_id, fileId: null, mime: null, text, duration: null, size: null };
+  return { kind: 'text', messageId: msg.message_id, fileId: null, mime: null, text, duration: null, size: null, ...sent };
 }
 
 function placeholder(inc: Incoming): string {
@@ -102,54 +130,106 @@ export function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function prompt(inc: Incoming, projects: string[]): string {
+// Idea names go in as spelling: a voice note that says "Лилит" must come back as the word the idea is caught by.
+function prompt(inc: Incoming, titles: string[]): string {
   const task = {
     voice: 'Расшифруй голосовую заметку и запиши её суть одной-двумя фразами по-русски, без воды.',
     photo: 'Посмотри на фото и подпись. Запиши одной-двумя фразами по-русски, какая тут идея или дело.',
     text: 'Перескажи заметку одной фразой по-русски.',
   }[inc.kind];
-  return `Это заметка основателя маленькой студии для себя. Проекты: ${projects.join(', ') || 'нет'}. `
-    + `${task} Определи проект: точное имя из списка или '${GENERAL}'. `
-    + 'Ответ строго JSON: {"project": "...", "text": "..."}';
+  return `Это заметка основателя маленькой студии для себя. ${task} `
+    + (titles.length ? `Если речь о его проектах, пиши их названия так: ${titles.join(', ')}. ` : '')
+    + 'Ответ строго JSON: {"text": "..."}';
 }
 
-export function geminiRequest(inc: Incoming, projects: string[], media: Uint8Array | null): unknown {
-  const parts: unknown[] = [{ text: prompt(inc, projects) }];
+export function geminiRequest(inc: Incoming, titles: string[], media: Uint8Array | null): unknown {
+  const parts: unknown[] = [{ text: prompt(inc, titles) }];
   if (media && inc.mime) parts.push({ inline_data: { mime_type: inc.mime, data: toBase64(media) } });
   if (inc.text) parts.push({ text: `${inc.kind === 'text' ? 'Заметка' : 'Подпись'}: ${inc.text}` });
   return { contents: [{ parts }], generationConfig: { responseMimeType: 'application/json' } };
 }
 
-const answer = z.object({ project: z.string(), text: z.string() });
+const answer = z.object({ text: z.string() });
 
-/** Gemini's answer as { project, text }; an unknown project becomes general, anything unreadable null. */
-export function parseUnderstanding(raw: unknown, projects: string[]): { project: string; text: string } | null {
+/** What Gemini heard, trimmed; null when the answer is unreadable or empty. */
+export function parseUnderstanding(raw: unknown): string | null {
   const parsed = answer.safeParse(answerJson(raw));
   if (!parsed.success) return null;
-  const text = parsed.data.text.trim().slice(0, MAX_BODY);
-  if (!text) return null;
-  return { project: projects.includes(parsed.data.project) ? parsed.data.project : GENERAL, text };
+  return parsed.data.text.trim().slice(0, MAX_BODY) || null;
 }
 
-/** Step two, in the background: transcribe or read the note, file it under a project and say where it went. */
+/** Notes keep the idea's name for the inbox list, in a shorter column than idea titles. */
+export const projectName = (title: string) => title.slice(0, PROJECT_MAX);
+
+/** The note before this one, once Gemini is done with it: a wordless note follows where that one went. */
+async function settledPrior(messageId: number, deps: InboxDeps): Promise<Prior | null> {
+  for (let tries = 0; ; tries++) {
+    const prior = await deps.prior(messageId);
+    const hearing = prior !== null && prior.ideaId === null && !prior.transcribed
+      && Date.now() - prior.at.getTime() < PRIOR_HEARD_WITHIN_MS;
+    if (!hearing || tries >= PRIOR_TRIES) return prior;
+    await deps.sleep(PRIOR_WAIT_MS);
+  }
+}
+
+/** Voice and photos go to Gemini; text is already what he meant. Null when there is nothing readable. */
+async function hear(inc: Incoming, ideas: IdeaWords[], deps: InboxDeps): Promise<string | null> {
+  if (inc.kind === 'text') return inc.text;
+  try {
+    const media = inc.fileId ? (await deps.fileBytes(inc.fileId)).bytes : null;
+    return parseUnderstanding(await deps.gemini(geminiRequest(inc, ideas.map((i) => i.title), media)));
+  } catch (e) {
+    console.error('inbox: understanding failed', redactToken(e instanceof Error ? e.message : String(e)));
+    return null;
+  }
+}
+
+/** The words a note is filed by: what he said in a voice note, the caption of a photo, the text itself. */
+const wordsOf = (inc: Incoming, heard: string | null) => (inc.kind === 'voice' ? `${inc.text} ${heard ?? ''}` : inc.text);
+
+/** Step two, in the background: transcribe or read the note, file it under its idea and say where it went. */
 export async function understandNote(id: string, inc: Incoming, deps: InboxDeps): Promise<void> {
   if (inc.size !== null && inc.size > MAX_MEDIA_BYTES) {
     await deps.reply(LINES.bot.tooBig);
     return;
   }
-  let understood: { project: string; text: string } | null = null;
-  try {
-    const projects = await deps.projects();
-    const media = inc.fileId ? (await deps.fileBytes(inc.fileId)).bytes : null;
-    understood = parseUnderstanding(await deps.gemini(geminiRequest(inc, projects, media)), projects);
-  } catch (e) {
-    console.error('inbox: understanding failed', redactToken(e instanceof Error ? e.message : String(e)));
-  }
-  if (!understood) {
-    await deps.reply(inc.kind === 'text' ? LINES.bot.filed(GENERAL, inc.text ?? '') : LINES.bot.notUnderstood);
+  const ideas = await deps.ideas();
+  const heard = await hear(inc, ideas, deps);
+  const said = wordsOf(inc, heard);
+  const words = stems(said).map((s) => s.stem);
+  // He moved or deleted it while Gemini listened: his choice stands, and he already got a reply.
+  if (!(await deps.update(id, { ...(heard === null ? {} : { body: heard, transcribed: true }), words }))) return;
+  const route = routeNote(said, inc.at, ideas, await settledPrior(inc.messageId, deps));
+  const idea = ideas.find((i) => i.id === route?.ideaId);
+  const filed = idea && route ? { title: idea.title, ...route } : null;
+  if (filed && !(await deps.route(id, {
+    project: projectName(filed.title), idea_id: filed.ideaId, routed_by: filed.by, routed_word: filed.word,
+  }))) return;
+  await deps.reply(replyFor(heard, filed));
+}
+
+function replyFor(heard: string | null, filed: { title: string; by: 'word' | 'thread'; word: string | null } | null): string {
+  if (heard === null) return filed ? LINES.bot.notUnderstoodFiled(filed.title) : LINES.bot.notUnderstood;
+  if (!filed) return LINES.bot.unfiled(heard);
+  return filed.by === 'word' && filed.word ? LINES.bot.byWord(filed.title, filed.word, heard) : LINES.bot.byThread(filed.title, heard);
+}
+
+/** A short reply with an idea's name moves the message he answered; true when it did, and no new note is made. */
+export async function moveByReply(inc: Incoming, deps: InboxDeps): Promise<boolean> {
+  if (inc.kind !== 'text' || inc.replyTo === null) return false;
+  const idea = matchTitle(inc.text, await deps.ideas());
+  if (!idea || !(await deps.fileByMessage(inc.replyTo, idea))) return false;
+  await deps.reply(LINES.bot.moved(idea.title));
+  return true;
+}
+
+/** A reaction on a note sends it to the idea he was on last: the one of the newest filed note. */
+export async function fileByReaction(messageId: number, deps: InboxDeps): Promise<void> {
+  const last = await deps.lastFiled();
+  const idea = last ? (await deps.ideas()).find((i) => i.id === last.ideaId) : undefined;
+  if (!idea) {
+    await deps.reply(LINES.bot.noActive);
     return;
   }
-  const body = inc.kind === 'text' ? inc.text : understood.text;
-  await deps.update(id, { body, project: understood.project, transcribed: true });
-  await deps.reply(LINES.bot.filed(understood.project, body));
+  if (await deps.fileByMessage(messageId, idea)) await deps.reply(LINES.bot.reacted(idea.title));
 }
