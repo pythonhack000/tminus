@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from 'react-dom';
 import { AnimatePresence, animate, motion, useDragControls, useMotionTemplate, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 import { swear } from './lines.js';
+import { mouth } from './creature.js';
 
 export const SPRING = { type: 'spring', stiffness: 520, damping: 40, mass: 0.6 };
 export const SOFT = { type: 'spring', stiffness: 300, damping: 32 };
@@ -91,6 +92,7 @@ export function LilitProvider({ muted, quiet = false, scope, children }) {
     clearTimeout(timer.current);
     const said = swear(text);
     setLine({ text: said, level, scope, id: Date.now() });
+    mouth(said, level);
     timer.current = setTimeout(() => setLine(null), 2400 + said.length * 40);
   }, [scope]);
   const shown = line?.scope === scope ? line : null;

@@ -359,3 +359,8 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .sample{font-size:12px;color:var(--mute);margin-top:8px}
 
 @media (prefers-reduced-motion:reduce){*{transition-duration:0s!important}}
+
+/* Лилит без тела ползает поверх всего, даже поверх шторок. Жать на неё можно только там, где под ней нет кнопки. */
+.goo{position:absolute;left:0;top:0;z-index:55;pointer-events:none}
+.goopalm{position:absolute;left:0;top:0;z-index:56;width:50px;height:50px;border-radius:50%;touch-action:none;cursor:grab}
+.goopalm[hidden]{display:none}

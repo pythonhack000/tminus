@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useAnimate, useMotionTemplate, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
 import { CATS, SAY, STEPS, fmtDl, hoursLeft, left, num } from './data.js';
 import { I, LilitLine, Overlay, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useLineShown, useOpener, useSay } from './ui.jsx';
+import { tease } from './creature.js';
 import { opener, rot, swear } from './lines.js';
 import { ARM, FitBars, Verdict } from './Verdict.jsx';
 import { Pipeline, Stats, TrackSheet, isLive, missTally, mkTrack } from './Track.jsx';
@@ -76,6 +77,7 @@ function TopCard({ item, now, x, cmd, onDecide, onOpen, reveal }) {
   const go = async dir => {
     if (busy.current) return;
     busy.current = true;
+    tease(dir);
     const el = scope.current;
     setInv(true);
     animate(reveal, 1, { duration: 0.2 });

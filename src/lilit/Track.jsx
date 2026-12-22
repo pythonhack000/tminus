@@ -4,6 +4,7 @@ import { EST, SAY, STAGES, STEPS, ago, fmtDl, left, num } from './data.js';
 import { rot, swear } from './lines.js';
 import { I, Num, SOFT, SPRING, haptic, useFly, useSay } from './ui.jsx';
 import { SlideConfirm } from './controls.jsx';
+import { tease } from './creature.js';
 
 const WHY = ['Слабая идея', 'Сырое демо', 'Плохое видео', 'Текст не дотянул', 'Соперники сильнее', 'Хуй знает'];
 const DUE = [['2 недели', 14], ['месяц', 30], ['3 месяца', 90]];
@@ -147,6 +148,7 @@ export function TrackSheet({ track, tracks, onClose, update, onSubmitted, onResu
   };
   const won = (usd, due, el) => {
     fly(el, '[data-tab=money]', `+$${num(usd)}`);
+    tease('money');
     update(t.id, x => ({ ...x, stage: 4, result: { won: true, usd }, next: `Приз $${num(usd)}` }));
     onResult(t, usd, due);
     say(SAY.won(`$${num(usd)}`), 3);

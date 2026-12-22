@@ -7,6 +7,8 @@ import { GOAL, RATE, STEPS, TZ, configure } from './data.js';
 import { Settings } from './Settings.jsx';
 import { FlyHost, I, LilitProvider, OverlayCtx, SPRING, Sheet, haptic, useSay } from './ui.jsx';
 import { rot } from './lines.js';
+import { Goo } from './Goo.jsx';
+import { tease } from './creature.js';
 import { useLifeSession } from '../life/session';
 import { paintFrame } from '../life/telegram';
 import { useLive } from './useLive';
@@ -147,7 +149,7 @@ function Screens({ st, set, act, sayRef }) {
                   const on = tab === v;
                   return (
                     <motion.button key={v} layout data-tab={v} className={on ? 'on' : ''} aria-label={l} aria-current={on ? 'page' : undefined}
-                      transition={SPRING} onClick={() => { if (!on) { haptic('select'); setTab(v); } }}>
+                      transition={SPRING} onClick={() => { if (!on) { haptic('select'); tease('tab'); setTab(v); } }}>
                       {on && <motion.span layoutId="tab-pill" className="tpill" transition={SPRING} />}
                       <Icon />
                       {on && <motion.span initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} transition={{ ...SPRING, delay: 0.05 }}>{bar}</motion.span>}
@@ -159,6 +161,7 @@ function Screens({ st, set, act, sayRef }) {
               <Sheet open={settingsOpen} onClose={closeSettings} label="Настройки">
                 <Settings settings={settings} onChange={change} />
               </Sheet>
+              <Goo rootRef={rootRef} muted={settings.voice === 'mute'} tracks={st.tracks} />
             </FlyHost>
           </LilitProvider>
         </OverlayCtx.Provider>

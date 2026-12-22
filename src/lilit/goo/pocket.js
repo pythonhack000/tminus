@@ -1,0 +1,359 @@
+/* Its life in the app: the cards are its windows, your finger is its pointer, the phone is the world it hangs in. */
+const { Stage } = window.LilitStage,
+  { U } = window.LilitDesk,
+  { sound } = window.LilitTongue,
+  { STAY } = window.LilitTricks;
+const { TALL, pick, any, clamp } = window.LilitKit;
+
+// What it can sit on, by layer from the front. An open sheet takes the place of everything under it.
+const SHELVES = [
+  ['.tabs,.rec', '.slab', '.card.top,.seg,.search,.cluster,.track,.day,.mix,.playrow,.empty'],
+  ['.slab', '.box2', '.sheet'],
+];
+const CONTROLS = 'button,a,input,textarea,select,label,[role=slider],.slide';
+const LEAST = [56, 26]; // points; a smaller thing is no place to sit on
+const PALM = 1.5; // the part of it you can take hold of, in its own size
+const FEEL = [
+  [0, 0],
+  [0.7, 0],
+  [-0.7, 0],
+  [0, 0.7],
+  [0, -0.7],
+]; // where it feels what it lies on
+const DEAR = { control: 0.34, words: 0.26 }; // what it costs to lie on a button and on words, at each of those points
+const HASTE = 0.35; // you look in for a minute, so it does not sit about as long as on the desk
+const STIR = 0.7,
+  LOOK = 3,
+  CHECK = 0.2; // seconds things keep moving after a touch; otherwise it looks at them every third frame; seconds between two checks of what is under it
+const CALL = 0.45,
+  STILL = 12; // a finger held still that long, in seconds and within so many points, calls it over
+const GONE = 2.5; // seconds it needs to slip out over the side
+const LATE = 1 / 40,
+  SMOOTH = 0.04,
+  PATIENCE = 2.5,
+  SHARP = [2, 1.5, 1.15]; // a frame longer than this is late; after so many seconds of late frames the picture gets coarser
+const SENSE = 60,
+  FLAT = 3,
+  SETTLE = 0.12,
+  JOLT = 9,
+  SHAKES = 4,
+  SPAN = 1.2; // ms between two readings of the sensor; a phone lying on a table has no down on its screen; m/s² that count as a shake, and so many of them within so many seconds tear it apart
+
+/** What it does about the things you do. */
+const DEEDS = {
+  right: { mood: 'charge', acts: ['gulp', 'swagger', 'laugh'], kick: 0.5 },
+  left: { acts: ['splat', 'shake', 'bird', 'laugh'], kick: 0.25 },
+  later: { acts: ['yawn', 'peek', 'dangle'], kick: 0.15 },
+  money: { mood: 'charge', acts: ['swagger', 'laugh', 'knead'], kick: 0.7 },
+  tab: { go: true, kick: 0.12 },
+};
+const WISH = 4; // seconds a deed is worth doing
+
+const readable = el => [...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.data.trim());
+
+export class Pocket {
+  /** onPoke(twice) and onShake() are told what you did to it. */
+  constructor({ glass, palm, root, onPoke, onShake }) {
+    this.stage = new Stage(glass);
+    this.desk = this.stage.desk;
+    Object.assign(this, { glass, palm, root, onPoke, onShake });
+    Object.assign(this, {
+      ids: new WeakMap(),
+      count: 0,
+      touch: null,
+      down: false,
+      finger: true,
+      held: null,
+      stirred: -9,
+      typed: -99,
+      seen: performance.now(),
+      beat: 0,
+      checked: 0,
+      speech: [],
+      next: 0,
+      wish: null,
+      muted: false,
+      slow: 0,
+      gap: 1 / 60,
+      jolts: [],
+      force: null,
+    });
+    this.desk.haste = HASTE;
+    this.desk.dear = at => this.dear(at);
+    this.stage.also = dt => this.live(dt);
+    this.off = new AbortController();
+    this.listen();
+    this.weigh();
+    this.look();
+    this.stage.run();
+  }
+
+  listen() {
+    const { signal } = this.off,
+      passive = { signal, passive: true },
+      { stage, glass, palm } = this;
+    const onTouch = e => {
+      const [t] = e.touches;
+      this.finger = true;
+      this.at(t ? [t.clientX, t.clientY] : null);
+      if (e.type === 'touchstart') this.press(e.target);
+      if (!t) this.down = false;
+    };
+    const onMouse = e => {
+      if (e.pointerType !== 'mouse') return;
+      this.finger = false;
+      this.at([e.clientX, e.clientY]);
+      if (e.type === 'pointerdown') this.press(e.target);
+      if (e.type === 'pointerup') this.down = false;
+    };
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) window.addEventListener(type, onTouch, passive);
+    for (const type of ['pointerdown', 'pointermove', 'pointerup']) window.addEventListener(type, onMouse, passive);
+    window.addEventListener(
+      'scroll',
+      () => {
+        this.stirred = this.desk.t;
+      },
+      { ...passive, capture: true },
+    );
+    window.addEventListener(
+      'input',
+      () => {
+        this.typed = this.desk.t;
+      },
+      passive,
+    );
+    palm.addEventListener('contextmenu', e => e.preventDefault(), { signal });
+    glass.addEventListener(
+      'webglcontextlost',
+      e => {
+        e.preventDefault();
+        stage.hold = true;
+      },
+      { signal },
+    );
+    glass.addEventListener(
+      'webglcontextrestored',
+      () => {
+        stage.painter = new window.LilitInk.Painter(stage.gl, window.LilitGoo);
+        stage.hold = false;
+      },
+      { signal },
+    );
+  }
+
+  at(point) {
+    const { t } = this.desk;
+    this.touch = point;
+    this.stirred = t;
+    this.seen = performance.now();
+    if (!point) this.held = null;
+    else if (!this.held || Math.hypot(point[0] - this.held.from[0], point[1] - this.held.from[1]) > STILL)
+      this.held = { from: point, since: t };
+  }
+
+  /** A press on it takes hold of it. A press on a button it happens to lie on is meant for the button: it pulls itself out of the way. */
+  press(target) {
+    this.down = target === this.palm;
+    if (this.down) return;
+    const { desk } = this,
+      { left, top } = this.root.getBoundingClientRect(),
+      at = [(this.touch[0] - left) * U, (this.touch[1] - top) * U];
+    if (desk.body.depth(at) < 0 && desk.stage === 'sit') {
+      desk.body.kick(0.5, at);
+      desk.next = 0;
+    }
+  }
+
+  /** Telegram lends its accelerometer without asking: tilt the phone and what hangs swings, shake it and it comes apart. */
+  weigh() {
+    const tg = window.Telegram?.WebApp,
+      sensor = tg?.isVersionAtLeast?.('8.0') && tg.Accelerometer;
+    if (!sensor) return;
+    const feel = () => this.feel([sensor.x, sensor.y, sensor.z]);
+    tg.onEvent('accelerometerChanged', feel);
+    sensor.start({ refresh_rate: SENSE });
+    this.off.signal.addEventListener('abort', () => {
+      tg.offEvent('accelerometerChanged', feel);
+      sensor.stop();
+    });
+  }
+  feel(now) {
+    const { desk } = this,
+      { t } = desk,
+      was = this.force ?? now;
+    this.force = was.map((v, i) => v + (now[i] - v) * SETTLE);
+    // Which sign means "down" differs between iOS and Android; held upright, down is whichever way y pulls.
+    const [x, y] = this.force,
+      flat = Math.hypot(x, y) < FLAT;
+    desk.tilt = flat ? 0 : clamp(Math.atan2(-x * Math.sign(y || 1), Math.abs(y)), -1.1, 1.1);
+    if (Math.hypot(...now.map((v, i) => v - was[i])) < JOLT || this.muted) return;
+    desk.body.kick(0.4);
+    this.jolts = [...this.jolts.filter(at => t - at < SPAN), t];
+    if (this.jolts.length < SHAKES || desk.body.pieces.length) return;
+    this.jolts = [];
+    desk.feels('anger');
+    desk.body.act('tear');
+    this.onShake();
+  }
+
+  shelves() {
+    const over = this.root.querySelector('.overlay .sheet, .overlay .detail');
+    return SHELVES[+!!over].flatMap(layer => [...(over?.parentElement ?? this.root).querySelectorAll(layer)]);
+  }
+  id(el) {
+    if (!this.ids.has(el)) this.ids.set(el, (this.count += 1));
+    return this.ids.get(el);
+  }
+  look() {
+    const { desk } = this,
+      { left, top, width, height } = this.root.getBoundingClientRect(),
+      w = [];
+    for (const el of this.shelves()) {
+      const r = el.getBoundingClientRect(),
+        y = r.top - top;
+      if (r.width < LEAST[0] || r.height < LEAST[1] || y > height || y + r.height < 0) continue;
+      w.push([this.id(el), r.left - left, y, r.width, r.height]);
+      if (el.matches('.slab')) this.plate = this.id(el);
+    }
+    desk.feed({
+      s: [Math.round(width), Math.round(height)],
+      top: 0,
+      w,
+      full: this.muted,
+      finger: this.finger,
+      b: +this.down,
+      p: this.touch && [this.touch[0] - left, this.touch[1] - top],
+      i: (performance.now() - this.seen) / 1000,
+      k: desk.t - this.typed,
+    });
+  }
+
+  /** Words can be read and buttons pressed only where it is not. */
+  dear([x, y]) {
+    const { left, top } = this.root.getBoundingClientRect();
+    return FEEL.reduce((sum, [u, v]) => {
+      const el = document.elementsFromPoint(x / U + u * TALL + left, y / U + v * TALL + top).find(q => q !== this.palm);
+      if (!el) return sum;
+      return sum + (el.closest(CONTROLS) ? DEAR.control : readable(el) ? DEAR.words : 0);
+    }, 0);
+  }
+
+  live(dt) {
+    const { desk, stage, held } = this,
+      { t } = desk;
+    this.beat += 1;
+    if (this.beat % LOOK === 0 || t - this.stirred < STIR) this.look();
+    if (desk.gone) {
+      this.palm.hidden = true;
+      if (t - this.left > GONE) {
+        stage.hold = true;
+        this.glass.hidden = true;
+      }
+      return;
+    }
+    if (
+      held &&
+      !held.heard &&
+      !this.down &&
+      !this.muted &&
+      t - held.since > CALL &&
+      ['sit', 'crawl'].includes(desk.stage) &&
+      !desk.body.pieces.length
+    ) {
+      held.heard = true;
+      desk.hunt();
+    }
+    if (desk.called || desk.touched) {
+      this.onPoke(desk.called);
+      desk.called = desk.touched = false;
+    }
+    this.offer();
+    this.talk();
+    this.act();
+    this.pace(dt);
+  }
+  /** The place you can take hold of it by goes with it, except where a button lies under it. */
+  offer() {
+    const { desk, palm } = this,
+      [x, y] = desk.x.map(v => v / U),
+      half = (PALM * TALL) / 2;
+    palm.style.transform = `translate(${(x - half).toFixed(1)}px,${(y - half).toFixed(1)}px)`;
+    if (desk.t < this.checked) return;
+    this.checked = desk.t + CHECK;
+    const { left, top } = this.root.getBoundingClientRect(),
+      under = document.elementsFromPoint(x + left, y + top).find(el => el !== palm);
+    palm.hidden = !this.down && !!under?.closest(CONTROLS);
+  }
+
+  /** A line of hers has come up: it goes to the plate the line stands on, and every word runs through it. */
+  say(text, level) {
+    if (this.muted) return;
+    this.speech = text.split(/\s+/);
+    this.next = this.desk.t + 0.3;
+    this.plate = undefined;
+    if (level > 2) this.desk.feels('anger');
+  }
+  talk() {
+    const { desk, stage, plate } = this;
+    if (!this.speech.length) {
+      if (this.speaking) this.speaking = desk.busy = false;
+      return;
+    }
+    this.speaking = desk.busy = true;
+    if (plate !== undefined && desk.stage === 'sit' && desk.perch.id !== plate && !desk.body.pieces.length)
+      desk.go(desk.choose({ only: plate }));
+    if (desk.t > this.next) this.next = desk.t + sound(this.speech.shift(), stage.voice, desk.body);
+  }
+
+  /** You did something, and it has an opinion on that. If it is busy it does it right after, unless that takes too long. */
+  tease(what) {
+    const { desk } = this,
+      deed = DEEDS[what];
+    if (this.muted) return;
+    this.stirred = desk.t;
+    desk.body.kick(deed.kick);
+    if (deed.mood) desk.feels(deed.mood);
+    this.wish = { ...deed, till: desk.t + WISH, next: 0 };
+  }
+  act() {
+    const { desk, wish } = this,
+      { t } = desk;
+    if (!wish) return;
+    if (t > wish.till) {
+      this.wish = null;
+      return;
+    }
+    if (desk.stage !== 'sit' || desk.body.pieces.length || desk.grabbed || t < wish.next) return;
+    wish.next = t + CHECK;
+    if (wish.go) desk.go();
+    else if (desk.tricks.play({ name: pick(wish.acts.filter(name => STAY[name])) })) {
+      desk.hands.drop();
+      desk.turn('trick');
+    } else return;
+    this.wish = null;
+    desk.trickAt = Math.max(desk.trickAt, t + any(3, 6));
+  }
+
+  /** Muted it takes offence and leaves over the side; nothing is painted until it is called back. */
+  mute(on) {
+    if (on === this.muted) return;
+    Object.assign(this, { muted: on, left: this.desk.t, speech: [], wish: null });
+    this.stage.hold = this.glass.hidden = false;
+    this.look();
+  }
+  /** A weak phone gets a coarser picture before it gets a jerky one. */
+  pace(dt) {
+    const { stage } = this,
+      at = SHARP.indexOf(stage.sharp);
+    this.gap += (dt - this.gap) * SMOOTH;
+    this.slow = this.gap > LATE ? this.slow + dt : 0;
+    if (this.slow < PATIENCE || at === SHARP.length - 1) return;
+    stage.sharp = SHARP[at + 1];
+    this.slow = 0;
+    this.gap = 1 / 60;
+  }
+  leave() {
+    this.off.abort();
+    this.stage.over = true;
+  }
+}

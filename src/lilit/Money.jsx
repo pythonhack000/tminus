@@ -6,6 +6,7 @@ import { SwipeRow } from './controls.jsx';
 import { thisMonth } from './live';
 import { HoldingSheet, Invest, ValueSheet, isStuck, toTjs, valueOf } from './Invest.jsx';
 import { lossLine, opener, rot } from './lines.js';
+import { tease } from './creature.js';
 
 const WEEK_MS = 6048e5;
 const STREAM_ICON = { Swarm: 'code', 'Призы': 'cup', 'Работа': 'briefcase', 'Вложения': 'growth' };
@@ -141,6 +142,7 @@ export function Money({ st, set, act }) {
     setSheet(null);
     setTimeout(() => {
       fly(el, '[data-total]', label);
+      tease('money');
       set.incomes(xs => [{ id: `i${Date.now()}`, date: dayKey(Date.now()), ...entry }, ...xs]);
       if (prize) {
         set.play(ps => (rest >= 1
