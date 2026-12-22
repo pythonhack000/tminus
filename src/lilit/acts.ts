@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import type { Take } from './mic';
 import {
   dayOf, kindOfHolding, kindOfStream, postKindOf, postStatusOf, statusOfWord,
-  type Draft, type Holding, type Opp, type Play, type ServerKey, type Track,
+  type Draft, type Holding, type Opp, type Play, type ServerKey, type SettingsRow, type Track,
 } from './live';
 
 export const LIVE = {
@@ -23,6 +23,7 @@ const REFRESH = {
   idea: [LIVE.ideas, LIVE.events],
   money: [LIVE.money, LIVE.events, LIVE.investments],
   post: [LIVE.posts],
+  settings: [LIVE.money],
 } satisfies Record<string, QueryKey[]>;
 
 export type Writer = {
@@ -85,6 +86,8 @@ const into = (entry: Entry, currency: string, rate: number) => {
  */
 export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, before: Map<string, string | null>) {
   const trackOf = (oppId: string | undefined) => st().tracks.find((t) => t.id === oppId)?.trackId ?? null;
+  // Settings changed in a row (typing a rate, then the theme) go out as one write once the screen is quiet.
+  let unsaved: Partial<SettingsRow> = {};
   const decide = (item: Opp, status: 'want' | 'skip', then?: (trackId: string, owner: string) => Promise<unknown>) => {
     if (!before.has(item.id)) before.set(item.id, item.trackId);
     return w.run(['decided', 'tracks'], REFRESH.track, async () => {
@@ -141,6 +144,17 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
           await unwrap(supabase.from('tracks').update({ draft: now.draft, updated_at: stamp() }).eq('id', trackId));
         });
       }
+    },
+    /** Writes what set.settings changed; the first write makes his row, later ones touch only the columns they name. */
+    settings: (row: Partial<SettingsRow>) => {
+      unsaved = { ...unsaved, ...row };
+      w.soon('settings', ['settings'], REFRESH.settings, () => {
+        const change = unsaved;
+        unsaved = {};
+        // An earlier job may already have taken this change with its own.
+        if (!Object.keys(change).length) return Promise.resolve();
+        return unwrap(supabase.from('life_settings').upsert(change, { onConflict: 'user_id' }));
+      });
     },
     /** A submitted track won: the prize becomes a waiting income with the day they promised to pay. */
     win: (t: Track, usd: number, due: number) => w.run(['tracks', 'stats', 'play'], REFRESH.track, async () => {

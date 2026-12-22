@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { categoryOf } from '../lib/category';
 import { safeHref } from '../lib/ideaModel';
 import type { Milestone, MyOpportunity, OppKind, TrackStatus } from '../lib/types';
@@ -17,7 +18,9 @@ export const dayOf = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone
 export const msOfDay = (day: string) => Date.parse(`${day}T00:00:00+05:00`);
 
 /** The store keys that come from the server; greeted and history stay on the phone. */
-export const SERVER_KEYS = ['opps', 'decided', 'later', 'tracks', 'stats', 'notes', 'ideas', 'incomes', 'play', 'holdings', 'drafts', 'week'] as const;
+export const SERVER_KEYS = [
+  'opps', 'decided', 'later', 'tracks', 'stats', 'notes', 'ideas', 'incomes', 'play', 'holdings', 'drafts', 'week', 'settings',
+] as const;
 export type ServerKey = (typeof SERVER_KEYS)[number];
 
 export type Cat = 'hack' | 'job' | 'intern' | 'grant';
@@ -45,15 +48,25 @@ export function toOpp(card: TodayCard, o: MyOpportunity, rate: number): Opp {
   };
 }
 
-export type Step = [string, boolean];
+/**
+ * A closed step says when and by whom: `ai` is a report from a Claude session or the nightly check, `hand` a tick
+ * in the app. `note` is the step's evidence: what proves it for a closed step, what to do or what is missing for an open one.
+ */
+export type StepMark = { at?: number; by?: 'ai' | 'hand'; note?: string };
+export type Step = [string, boolean, StepMark?];
+export type LogLine = { at: number; t: string; note?: string };
 export type Result = { won: true; usd: number } | { won: false; why?: string };
+/** `now`, `nowAt` and `log` are the AI's own progress reports, newest first; hand ticks are not in them. */
 export type Track = {
   id: string; trackId: string; t: string; o: string; u: string; dl: string | null; cat?: Cat; stage: number;
   steps: Step[]; stepIds: string[]; draft: string; next?: string; result?: Result; submittedAt?: number;
+  now?: string; nowAt?: number; log: LogLine[];
 };
 export type PipeRow = {
-  id: string; draft: string | null; loss_reason: string | null; prize_won_usd: number | null; applied_at: string | null;
+  id: string; status: TrackStatus; draft: string | null; loss_reason: string | null; stalled_step: string | null;
+  prize_won_usd: number | null; applied_at: string | null;
 };
+const LOG_LINES = 5;
 
 const STAGE: Partial<Record<TrackStatus, number>> = { want: 0, in_progress: 1, drafting: 2, ready: 2, submitted: 3, accepted: 4, rejected: 4 };
 
@@ -67,6 +80,13 @@ const nextOf = (stage: number, result: Result | undefined) =>
   : result ? (result.why ? `Мимо: ${result.why.toLowerCase()}` : undefined)
   : stage === 3 ? 'Ждём итог' : undefined;
 
+const noteOf = (m: Milestone) => (m.evidence?.trim() ? { note: m.evidence.trim() } : {});
+
+function stepOf(m: Milestone): Step {
+  if (m.done_at) return [m.title, true, { at: Date.parse(m.done_at), by: m.source === 'manual' ? 'hand' : 'ai', ...noteOf(m) }];
+  return m.evidence?.trim() ? [m.title, false, noteOf(m)] : [m.title, false];
+}
+
 /**
  * A taken opportunity on its stage. Its kind's hour estimates apply only when its steps are the app's own
  * template for that kind; steps seeded elsewhere show without hours.
@@ -79,14 +99,132 @@ export function toTrack(o: MyOpportunity, row: PipeRow, milestones: Milestone[],
   const template = templates[cat];
   const ours = own.length === template.length && own.every((m, i) => m.title === template[i]);
   const result = resultOf(o.track_status, row);
+  const log = own.filter((m) => m.done_at && m.source !== 'manual')
+    .map((m): LogLine => ({ at: Date.parse(m.done_at!), t: m.title, ...noteOf(m) }))
+    .sort((a, b) => b.at - a.at).slice(0, LOG_LINES);
   return {
     id: o.id, trackId: o.track_id, t: o.title, o: o.org ?? '', u: safeHref(o.url) ?? '', dl: o.apply_deadline,
     ...(ours ? { cat } : {}),
-    stage, steps: own.map((m): Step => [m.title, Boolean(m.done_at)]), stepIds: own.map((m) => m.id),
+    stage, steps: own.map(stepOf), stepIds: own.map((m) => m.id),
     draft: row.draft ?? '', next: nextOf(stage, result), result,
     ...(row.applied_at && stage >= 3 ? { submittedAt: Date.parse(row.applied_at) } : {}),
+    ...(log[0] ? { now: log[0].t, nowAt: log[0].at } : {}), log,
   };
 }
+
+export type Stats = {
+  taken: number; submitted: number; waiting: number; won: number; lost: number; dropped: number;
+  prizesUsd: number; paidUsd: number; misses: [string, number][]; stalls: [string, number][];
+};
+
+const tally = (words: (string | null)[]): [string, number][] => {
+  const counts = new Map<string, number>();
+  for (const w of words.map((x) => x?.trim()).filter(Boolean) as string[]) counts.set(w, (counts.get(w) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru'));
+};
+
+/** Dollars of an amount. A currency with no rate adds zero: there is nothing to convert it with. */
+const usdOf = (amount: number, currency: string, rates: Rates) => {
+  if (currency === 'USD') return amount;
+  const tjs = currency === 'TJS' ? 1 : rates[currency];
+  return tjs && rates.USD ? (amount * tjs) / rates.USD : 0;
+};
+
+/**
+ * The record from the tracks themselves, counted as the bot's track_stats counts it: submitted is everything
+ * that reached the jury, won is accepted (a job offer included). Misses are the reasons he gave, stalls the step
+ * a dropped track stopped at. Paid is what has come in of the prizes so far.
+ */
+export function toStats(rows: PipeRow[], incomes: IncomeRow[], rates: Rates): Stats {
+  const with_ = (...status: TrackStatus[]) => rows.filter((r) => status.includes(r.status));
+  return {
+    taken: rows.filter((r) => r.status !== 'new' && r.status !== 'skip').length,
+    submitted: with_('submitted', 'accepted', 'rejected').length,
+    waiting: with_('submitted').length,
+    won: with_('accepted').length,
+    lost: with_('rejected').length,
+    dropped: with_('dropped').length,
+    prizesUsd: with_('accepted').reduce((a, r) => a + (r.prize_won_usd ?? 0), 0),
+    paidUsd: incomes.filter((r) => r.kind === 'prize').reduce((a, r) => a + usdOf(r.arrived ? r.amount : r.paid, r.currency, rates), 0),
+    misses: tally(rows.map((r) => r.loss_reason)),
+    stalls: tally(with_('dropped').map((r) => r.stalled_step)),
+  };
+}
+
+export type Theme = 'auto' | 'light' | 'dark';
+export type Accent = 'none' | 'nude';
+export type Voice = 'loud' | 'quiet' | 'mute';
+/**
+ * Rates are somoni for one unit. `usd` always has a value (the app's own estimate until he sets one); `rub` and
+ * `eur` stay null until he sets them, and money in those currencies is shown apart as having no rate.
+ */
+export type Settings = {
+  theme: Theme; accent: Accent; voice: Voice; goalTjs: number; goalBy: string;
+  rates: { usd: number; rub: number | null; eur: number | null };
+};
+export type SettingsRow = {
+  theme: Theme; accent: Accent; voice: Voice; usd_rate: number | null; rub_rate: number | null; eur_rate: number | null;
+  goal_amount: number | null; goal_currency: 'TJS' | 'USD' | null; goal_by: string | null;
+};
+/** What the app shows before he sets anything: its rate estimate and the cushion the screens were drawn with. */
+export type SettingsDefaults = { rate: number; goal: { tjs: number; by: string } };
+
+export function toSettings(row: SettingsRow | null, base: SettingsDefaults): Settings {
+  const usd = row?.usd_rate ?? base.rate;
+  const amount = row?.goal_amount ?? null;
+  return {
+    theme: row?.theme ?? 'auto', accent: row?.accent ?? 'none', voice: row?.voice ?? 'loud',
+    // A goal kept in dollars (the old screens allowed it) shows in somoni.
+    goalTjs: amount === null ? base.goal.tjs : row?.goal_currency === 'USD' ? amount * usd : amount,
+    goalBy: row?.goal_by ?? dayOf(Date.parse(base.goal.by)),
+    rates: { usd, rub: row?.rub_rate ?? null, eur: row?.eur_rate ?? null },
+  };
+}
+
+// Inside the life_settings checks even after numeric(10, 4) rounding, so the database never refuses what the phone let through.
+const rateIn = z.number().min(0.0001).max(999);
+const isDay = (d: string) => {
+  const t = Date.parse(`${d}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().startsWith(d);
+};
+
+/** A change from the settings screen. Keys left out stay as they are; `rub` or `eur` set to null forgets that rate. */
+export const settingsPatch = z.object({
+  theme: z.enum(['auto', 'light', 'dark']),
+  accent: z.enum(['none', 'nude']),
+  voice: z.enum(['loud', 'quiet', 'mute']),
+  goalTjs: z.number().positive().lt(1e12),
+  goalBy: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isDay, 'no such day'),
+  rates: z.object({ usd: rateIn, rub: rateIn.nullable(), eur: rateIn.nullable() }).partial().strict(),
+}).partial().strict();
+export type SettingsPatch = z.infer<typeof settingsPatch>;
+
+export function rowOfPatch(p: SettingsPatch): Partial<SettingsRow> {
+  return {
+    ...(p.theme ? { theme: p.theme } : {}),
+    ...(p.accent ? { accent: p.accent } : {}),
+    ...(p.voice ? { voice: p.voice } : {}),
+    ...(p.goalTjs === undefined ? {} : { goal_amount: p.goalTjs, goal_currency: 'TJS' as const }),
+    ...(p.goalBy ? { goal_by: p.goalBy } : {}),
+    ...(p.rates?.usd === undefined ? {} : { usd_rate: p.rates.usd }),
+    ...(p.rates?.rub === undefined ? {} : { rub_rate: p.rates.rub }),
+    ...(p.rates?.eur === undefined ? {} : { eur_rate: p.rates.eur }),
+  };
+}
+
+/** What the screen shows at once, before the server confirms it: a shallow merge, rates merged on their own. */
+export const mergeSettings = (s: Settings, p: SettingsPatch): Settings => ({
+  theme: p.theme ?? s.theme,
+  accent: p.accent ?? s.accent,
+  voice: p.voice ?? s.voice,
+  goalTjs: p.goalTjs ?? s.goalTjs,
+  goalBy: p.goalBy ?? s.goalBy,
+  rates: {
+    usd: p.rates?.usd ?? s.rates.usd,
+    rub: p.rates?.rub === undefined ? s.rates.rub : p.rates.rub,
+    eur: p.rates?.eur === undefined ? s.rates.eur : p.rates.eur,
+  },
+});
 
 export type Note = { id: string; type: NoteRow['kind']; dur: number; at: number; t: string; idea?: string; by?: string; word?: string; pending: boolean };
 

@@ -1,8 +1,8 @@
 import type { Milestone, MyOpportunity } from '../lib/types';
 import type { TodayCard } from '../life/today';
 import {
-  thisMonth, toDraft, toHolding, toIdea, toIncomes, toNote, toOpp, toPlay, toTrack, toWeek, weekStart,
-  type IncomeRow, type PipeRow,
+  mergeSettings, rowOfPatch, settingsPatch, thisMonth, toDraft, toHolding, toIdea, toIncomes, toNote, toOpp, toPlay, toSettings,
+  toStats, toTrack, toWeek, weekStart, type IncomeRow, type PipeRow, type SettingsRow,
 } from './live';
 
 const RATE = 10;
@@ -21,7 +21,8 @@ const card = (over: Partial<TodayCard> = {}): TodayCard => ({
 } as TodayCard);
 const step = (id: string, title: string, sort: number, done = false): Milestone =>
   ({ id, track_id: 't1', title, sort, due_at: null, done_at: done ? '2026-12-20T00:00:00Z' : null, evidence: null, source: 'manual' } as Milestone);
-const row = (over: Partial<PipeRow> = {}): PipeRow => ({ id: 't1', draft: null, loss_reason: null, prize_won_usd: null, applied_at: null, ...over });
+const row = (over: Partial<PipeRow> = {}): PipeRow =>
+  ({ id: 't1', status: 'in_progress', draft: null, loss_reason: null, stalled_step: null, prize_won_usd: null, applied_at: null, ...over });
 const income = (over: Partial<IncomeRow> = {}): IncomeRow => ({
   id: 'i1', kind: 'swarm', title: 'сайт', amount: 100, currency: 'TJS', received_on: '2026-12-20', arrived: true, paid: 0, due_on: null, tracks: null, ...over,
 });
@@ -51,7 +52,38 @@ describe('toTrack', () => {
   it('puts a track on its stage with its steps', () => {
     const t = toTrack(taken, row({ draft: 'черновик' }), [step('m2', 'Отправить', 1), step('m1', 'Правила', 0, true)], TEMPLATES);
     expect(t).toMatchObject({ id: 'o1', trackId: 't1', stage: 1, cat: 'hack', draft: 'черновик', stepIds: ['m1', 'm2'] });
-    expect(t?.steps).toEqual([['Правила', true], ['Отправить', false]]);
+    expect(t?.steps).toEqual([['Правила', true, { at: Date.parse('2026-12-20T00:00:00Z'), by: 'hand' }], ['Отправить', false]]);
+  });
+
+  it('shows what the AI reported last and who closed each step', () => {
+    const ai = (id: string, title: string, sort: number, at: string, evidence: string): Milestone =>
+      ({ ...step(id, title, sort), done_at: at, evidence, source: 'check' });
+    const t = toTrack(taken, row(), [
+      ai('m1', 'Rules read', 0, '2026-12-18T10:00:00Z', 'rules: 3 min video'),
+      ai('m2', 'Working MVP', 1, '2026-12-21T09:00:00Z', 'commit 83cf243'),
+      { ...step('m3', 'Demo video', 2, true), done_at: '2026-12-22T08:00:00Z' },
+      { ...step('m4', 'Submitted', 3), source: 'check', evidence: 'Devpost form, video link' },
+    ], TEMPLATES);
+    const mvp = Date.parse('2026-12-21T09:00:00Z');
+    const rules = Date.parse('2026-12-18T10:00:00Z');
+    expect(t).toMatchObject({ now: 'Working MVP', nowAt: mvp });
+    expect(t?.log).toEqual([{ at: mvp, t: 'Working MVP', note: 'commit 83cf243' }, { at: rules, t: 'Rules read', note: 'rules: 3 min video' }]);
+    expect(t?.steps).toEqual([
+      ['Rules read', true, { at: rules, by: 'ai', note: 'rules: 3 min video' }],
+      ['Working MVP', true, { at: mvp, by: 'ai', note: 'commit 83cf243' }],
+      ['Demo video', true, { at: Date.parse('2026-12-22T08:00:00Z'), by: 'hand' }],
+      ['Submitted', false, { note: 'Devpost form, video link' }],
+    ]);
+  });
+
+  it('keeps the five latest AI lines and claims nothing without them', () => {
+    const many = Array.from({ length: 7 }, (_, i): Milestone =>
+      ({ ...step(`m${i}`, `Step ${i}`, i), done_at: `2026-12-1${i}T00:00:00Z`, source: 'check' }));
+    expect(toTrack(taken, row(), many, TEMPLATES)?.log.map((l) => l.t)).toEqual(['Step 6', 'Step 5', 'Step 4', 'Step 3', 'Step 2']);
+    const quiet = toTrack(taken, row(), [step('m1', 'Правила', 0, true)], TEMPLATES);
+    expect(quiet).toMatchObject({ log: [] });
+    expect(quiet).not.toHaveProperty('now');
+    expect(quiet).not.toHaveProperty('nowAt');
   });
 
   it('gives hour estimates only to steps from the app template', () => {
@@ -67,6 +99,63 @@ describe('toTrack', () => {
 
   it('leaves out what is not a submission', () => {
     expect(toTrack(opp({ track_id: 't1', track_status: 'skip' }), row(), [], TEMPLATES)).toBeNull();
+  });
+});
+
+describe('results', () => {
+  it('counts the record from the tracks the way the bot does', () => {
+    const rows = [
+      row({ id: 'a', status: 'want' }), row({ id: 'b', status: 'new' }), row({ id: 'c', status: 'skip' }),
+      row({ id: 'd', status: 'submitted' }), row({ id: 'e', status: 'accepted', prize_won_usd: 500 }),
+      row({ id: 'f', status: 'rejected', loss_reason: 'Сырое демо' }), row({ id: 'g', status: 'rejected', loss_reason: 'Сырое демо' }),
+      row({ id: 'h', status: 'dropped', loss_reason: 'Не успел', stalled_step: 'Demo video' }),
+      row({ id: 'i', status: 'dropped', stalled_step: 'Demo video' }),
+    ];
+    const prizes = [
+      income({ id: 'p1', kind: 'prize', amount: 500, currency: 'USD', arrived: false, paid: 200 }),
+      income({ id: 'p2', kind: 'prize', amount: 930, currency: 'TJS' }),
+      income({ id: 'p3', kind: 'prize', amount: 50, currency: 'EUR' }),
+    ];
+    expect(toStats(rows, [...prizes, income()], { USD: RATE })).toEqual({
+      taken: 7, submitted: 4, waiting: 1, won: 1, lost: 2, dropped: 2, prizesUsd: 500, paidUsd: 293,
+      misses: [['Сырое демо', 2], ['Не успел', 1]], stalls: [['Demo video', 2]],
+    });
+  });
+});
+
+describe('settings', () => {
+  const BASE = { rate: RATE, goal: { tjs: 20000, by: '2027-03-01T00:00:00+05:00' } };
+  const saved: SettingsRow = {
+    theme: 'dark', accent: 'nude', voice: 'quiet', usd_rate: 9.25, rub_rate: null, eur_rate: 11,
+    goal_amount: 100, goal_currency: 'USD', goal_by: '2027-04-01',
+  };
+
+  it('reads his row, a dollar goal in somoni, and the app defaults where he set nothing', () => {
+    expect(toSettings(saved, BASE)).toEqual({
+      theme: 'dark', accent: 'nude', voice: 'quiet', goalTjs: 925, goalBy: '2027-04-01', rates: { usd: 9.25, rub: null, eur: 11 },
+    });
+    expect(toSettings(null, BASE)).toEqual({
+      theme: 'auto', accent: 'none', voice: 'loud', goalTjs: 20000, goalBy: '2027-03-01', rates: { usd: RATE, rub: null, eur: null },
+    });
+  });
+
+  it('writes only the columns a change names and merges rates on their own', () => {
+    const change = settingsPatch.parse({ goalTjs: 30000, rates: { rub: 0.12 } });
+    expect(rowOfPatch(change)).toEqual({ goal_amount: 30000, goal_currency: 'TJS', rub_rate: 0.12 });
+    expect(mergeSettings(toSettings(saved, BASE), change)).toEqual({
+      theme: 'dark', accent: 'nude', voice: 'quiet', goalTjs: 30000, goalBy: '2027-04-01', rates: { usd: 9.25, rub: 0.12, eur: 11 },
+    });
+    expect(rowOfPatch(settingsPatch.parse({ goalBy: '2027-05-15', accent: 'none', rates: { eur: null } })))
+      .toEqual({ accent: 'none', goal_by: '2027-05-15', eur_rate: null });
+    expect(rowOfPatch(settingsPatch.parse({}))).toEqual({});
+  });
+
+  it('refuses what the database would refuse, a day that does not exist, and a number that is not one', () => {
+    const bad = [
+      { rates: { usd: Number.NaN } }, { rates: { rub: 0 } }, { rates: { usd: 999.99996 } }, { rates: { usd: null } }, { theme: 'blue' },
+      { voice: 'loud', extra: 1 }, { goalTjs: -5 }, { goalBy: '2027-02-30' }, { goalBy: '1 марта' }, { goalBy: '2027-03-01T10:00:00' },
+    ];
+    for (const b of bad) expect(settingsPatch.safeParse(b).success, JSON.stringify(b)).toBe(false);
   });
 });
 

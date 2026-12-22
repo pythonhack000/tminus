@@ -4,21 +4,23 @@ import { z } from 'zod';
 import { categoryOf } from '../lib/category';
 import { unwrap, useMilestones, useMyOpportunities } from '../lib/queries';
 import { supabase } from '../lib/supabase';
-import { useLifeScore, useNotes, useSnoozes, useToday } from '../life/queries';
+import { useNotes, useSnoozes, useToday } from '../life/queries';
 import { toCard } from '../life/today';
 import { useNow } from '../life/useNow';
 import {
-  dayOf, msOfDay, SERVER_KEYS, toDraft, toHolding, toIdea, toIncomes, toNote, toOpp, toPlay, toTrack, toWeek, weekStart,
-  type Cat, type IdeaRow, type IncomeRow, type InvestmentRow, type LifeEvent, type PipeRow, type PostRow, type ServerKey,
+  dayOf, mergeSettings, msOfDay, rowOfPatch, SERVER_KEYS, settingsPatch, toDraft, toHolding, toIdea, toIncomes, toNote,
+  toOpp, toPlay, toSettings, toStats, toTrack, toWeek, weekStart,
+  type Cat, type IdeaRow, type IncomeRow, type InvestmentRow, type LifeEvent, type PipeRow, type PostRow, type Rates, type ServerKey,
+  type Settings,
 } from './live';
 import { LIVE, makeActs, type Acts, type Writer } from './acts';
 
 export type Config = { steps: Record<Cat, string[]>; rate: number; goal: { n: string; tjs: number; by: string } };
 
 const settingsRow = z.object({
+  theme: z.enum(['auto', 'light', 'dark']), accent: z.enum(['none', 'nude']), voice: z.enum(['loud', 'quiet', 'mute']),
   usd_rate: z.coerce.number().nullable(), rub_rate: z.coerce.number().nullable(), eur_rate: z.coerce.number().nullable(),
-  goal_title: z.string().nullable(),
-  goal_amount: z.coerce.number().nullable(), goal_currency: z.enum(['TJS', 'USD']).nullable(),
+  goal_amount: z.coerce.number().nullable(), goal_currency: z.enum(['TJS', 'USD']).nullable(), goal_by: z.string().nullable(),
 });
 const incomeRow = z.object({
   id: z.string(), kind: z.enum(['swarm', 'prize', 'job', 'investment', 'other']), title: z.string(), amount: z.coerce.number(),
@@ -32,7 +34,8 @@ const investmentRow = z.object({
   rate: z.coerce.number().nullable(), till: z.string().nullable(),
 });
 const pipeRow = z.object({
-  id: z.string(), draft: z.string().nullable(), loss_reason: z.string().nullable(),
+  id: z.string(), status: z.enum(['new', 'want', 'skip', 'drafting', 'ready', 'submitted', 'in_progress', 'accepted', 'rejected', 'done', 'dropped']),
+  draft: z.string().nullable(), loss_reason: z.string().nullable(), stalled_step: z.string().nullable(),
   prize_won_usd: z.coerce.number().nullable(), applied_at: z.string().nullable(),
 });
 
@@ -41,12 +44,12 @@ function useServer(now: Date) {
   const milestones = useMilestones();
   const today = useToday(now);
   const snoozes = useSnoozes();
-  const score = useLifeScore();
   const notes = useNotes();
   const pipe = useQuery({
     queryKey: LIVE.pipe,
     queryFn: async (): Promise<PipeRow[]> =>
-      z.array(pipeRow).parse(await unwrap(supabase.from('tracks').select('id, draft, loss_reason, prize_won_usd, applied_at'))),
+      z.array(pipeRow).parse(await unwrap(supabase.from('tracks')
+        .select('id, status, draft, loss_reason, stalled_step, prize_won_usd, applied_at'))),
   });
   const ideas = useQuery({
     queryKey: LIVE.ideas,
@@ -61,7 +64,8 @@ function useServer(now: Date) {
           .select('id, kind, title, amount, currency, received_on, arrived, paid, due_on, tracks(opportunities(title))')
           .order('received_on', { ascending: false }).order('created_at', { ascending: false }))
           .then((rows): IncomeRow[] => z.array(incomeRow).parse(rows)),
-        unwrap(supabase.from('life_settings').select('usd_rate, rub_rate, eur_rate, goal_title, goal_amount, goal_currency').maybeSingle())
+        unwrap(supabase.from('life_settings')
+          .select('theme, accent, voice, usd_rate, rub_rate, eur_rate, goal_amount, goal_currency, goal_by').maybeSingle())
           .then((row) => (row ? settingsRow.parse(row) : null)),
       ]);
       return { incomes, settings };
@@ -85,9 +89,9 @@ function useServer(now: Date) {
     queryFn: () => unwrap<LifeEvent[]>(supabase.from('life_events').select('kind, at, title, amount, currency')
       .gte('at', new Date(msOfDay(monday)).toISOString()).lt('at', new Date(msOfDay(monday) + 7 * 864e5).toISOString()).order('at')),
   });
-  const all = [opps, milestones, today, snoozes, score, notes, pipe, ideas, money, investments, posts, events];
+  const all = [opps, milestones, today, snoozes, notes, pipe, ideas, money, investments, posts, events];
   return {
-    opps: opps.data, milestones: milestones.data, today: today.data, snoozes: snoozes.data, score: score.data, notes: notes.data,
+    opps: opps.data, milestones: milestones.data, today: today.data, snoozes: snoozes.data, notes: notes.data,
     pipe: pipe.data, ideas: ideas.data, money: money.data, investments: investments.data, posts: posts.data, events: events.data,
     error: all.find((q) => q.error)?.error ?? null,
   };
@@ -97,12 +101,12 @@ type Store = Record<ServerKey | 'greeted' | 'history', unknown>;
 
 function useMapped(cfg: Config, now: Date) {
   const s = useServer(now);
-  const rate = s.money?.settings?.usd_rate ?? cfg.rate;
-  const goal = useMemo(() => {
-    const set = s.money?.settings;
-    if (!set?.goal_amount) return cfg.goal;
-    return { ...cfg.goal, n: set.goal_title ?? cfg.goal.n, tjs: set.goal_currency === 'USD' ? set.goal_amount * rate : set.goal_amount };
-  }, [s.money, cfg.goal, rate]);
+  const saved = s.money?.settings;
+  const rate = saved?.usd_rate ?? cfg.rate;
+  const rates = useMemo(
+    (): Rates => ({ USD: rate, RUB: saved?.rub_rate ?? undefined, EUR: saved?.eur_rate ?? undefined }),
+    [saved, rate],
+  );
   const day = dayOf(now.getTime());
 
   const opps = useMemo(() => {
@@ -129,14 +133,10 @@ function useMapped(cfg: Config, now: Date) {
       return t ? [t] : [];
     });
   }, [s.opps, s.pipe, s.milestones, cfg.steps]);
-  const stats = useMemo(() => (s.score ? { submitted: s.score.submitted, won: s.score.won } : undefined), [s.score]);
+  const stats = useMemo(() => (s.pipe && s.money ? toStats(s.pipe, s.money.incomes, rates) : undefined), [s.pipe, s.money, rates]);
   const notes = useMemo(() => s.notes?.map(toNote), [s.notes]);
   const ideas = useMemo(() => s.ideas?.map(toIdea), [s.ideas]);
-  const incomes = useMemo(() => {
-    if (!s.money) return undefined;
-    const set = s.money.settings;
-    return toIncomes(s.money.incomes, { USD: rate, RUB: set?.rub_rate ?? undefined, EUR: set?.eur_rate ?? undefined });
-  }, [s.money, rate]);
+  const incomes = useMemo(() => (s.money ? toIncomes(s.money.incomes, rates) : undefined), [s.money, rates]);
   const play = useMemo(() => (s.money ? toPlay(s.money.incomes, rate) : undefined), [s.money, rate]);
   const holdings = useMemo(() => s.investments?.map(toHolding), [s.investments]);
   const drafts = useMemo(() => {
@@ -145,12 +145,13 @@ function useMapped(cfg: Config, now: Date) {
     return s.posts.map((p) => toDraft(p, oppOfTrack));
   }, [s.posts, s.opps]);
   const week = useMemo(() => (s.events ? toWeek(s.events, now.getTime()) : undefined), [s.events, now]);
+  const settings = useMemo(() => (s.money ? toSettings(saved ?? null, cfg) : undefined), [s.money, saved, cfg]);
 
   const server = useMemo(
-    () => ({ opps, decided, later, tracks, stats, notes, ideas, incomes, play, holdings, drafts, week }),
-    [opps, decided, later, tracks, stats, notes, ideas, incomes, play, holdings, drafts, week],
+    () => ({ opps, decided, later, tracks, stats, notes, ideas, incomes, play, holdings, drafts, week, settings }),
+    [opps, decided, later, tracks, stats, notes, ideas, incomes, play, holdings, drafts, week, settings],
   );
-  return { server, rate, goal, error: s.error, opps: s.opps };
+  return { server, error: s.error, opps: s.opps };
 }
 
 const UNDO_MS = 5300;
@@ -191,16 +192,39 @@ export function useLive(cfg: Config, onError: (e: unknown) => void) {
   const writer = useWriter(qc, holds, onRelease, onWriteError);
   const stRef = useRef(st);
   stRef.current = st;
-  const rateRef = useRef(mapped.rate);
-  rateRef.current = mapped.rate;
+  // Rate and goal follow the settings on the phone, so a change shows before the server has it.
+  const mine = st.settings as Settings | undefined;
+  const rate = mine?.rates.usd ?? cfg.rate;
+  const goal = useMemo(
+    () => (mine ? { ...cfg.goal, tjs: mine.goalTjs, by: new Date(msOfDay(mine.goalBy)).toISOString() } : cfg.goal),
+    [mine?.goalTjs, mine?.goalBy, cfg.goal],
+  );
+  const rateRef = useRef(rate);
+  rateRef.current = rate;
   const before = useRef(new Map<string, string | null>());
   const acts: Acts = useMemo(
     () => makeActs(writer, () => stRef.current as never, () => rateRef.current, before.current),
     [writer],
   );
 
+  // set.settings(patch) is the one setter that also writes: the settings screen has no act of its own.
+  const setAll = useMemo(() => ({
+    ...set,
+    settings: (patch: unknown) => {
+      const change = settingsPatch.safeParse(patch);
+      if (!change.success) {
+        errorRef.current(change.error);
+        return;
+      }
+      const row = rowOfPatch(change.data);
+      if (!Object.keys(row).length) return;
+      setSt((s) => ({ ...s, settings: mergeSettings((s.settings as Settings | undefined) ?? toSettings(null, cfg), change.data) }));
+      acts.settings(row);
+    },
+  }), [set, acts, cfg]);
+
   const ready = SERVER_KEYS.every((k) => st[k] !== undefined);
-  return { st, set, acts, ready, error: mapped.error, rate: mapped.rate, goal: mapped.goal };
+  return { st, set: setAll, acts, ready, error: mapped.error, rate, goal };
 }
 
 type Timer = { timer: ReturnType<typeof setTimeout>; release: () => void; job: () => Promise<unknown>; keys: ServerKey[]; refresh: QueryKey[] };
