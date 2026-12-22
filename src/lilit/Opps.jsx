@@ -243,7 +243,8 @@ export function Opps({ st, set, act }) {
 
   const decide = (item, dir) => {
     setCmd(null);
-    const against = DIR[verdict(item, now).v] !== dir;
+    const pick = verdict(item, now).v;
+    const against = Boolean(pick) && DIR[pick] !== dir;
     if (dir === 'later') {
       const back = backAt(item, now);
       set.later(m => ({ ...m, [item.id]: back }));

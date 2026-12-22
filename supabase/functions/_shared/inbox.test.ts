@@ -1,5 +1,5 @@
 import {
-  fileByReaction, fileNote, GENERAL, incomingFrom, moveByReply, parseUnderstanding, redactToken, toBase64, understandNote,
+  audioMime, fileByReaction, fileNote, GENERAL, incomingFrom, moveByReply, parseUnderstanding, redactToken, toBase64, understandNote,
   type InboxDeps, type Incoming,
 } from './inbox';
 import type { IdeaWords } from './route';
@@ -74,8 +74,17 @@ describe('fileNote', () => {
     const { deps, calls } = fakeDeps();
     const saved = await fileNote(incomingFrom(voiceMsg) as Incoming, deps);
     expect(saved).toEqual({ id: 'n1' });
-    expect(calls.saved[0]).toMatchObject({ kind: 'voice', tg_message_id: 41, tg_file_id: 'v1', duration_s: 42, transcribed: false, project: GENERAL });
+    expect(calls.saved[0]).toMatchObject({ kind: 'voice', tg_message_id: 41, tg_file_id: 'v1', audio_path: null, duration_s: 42, transcribed: false, project: GENERAL });
     expect(calls.geminiBodies).toHaveLength(0);
+  });
+
+  it('keeps where a voice note recorded in the app lies in Storage, not as a Telegram file', async () => {
+    const { deps, calls } = fakeDeps();
+    const recorded: Incoming = {
+      kind: 'voice', messageId: null, fileId: 'owner/rec.webm', mime: 'audio/webm', text: '', duration: 7, size: null, at: SENT, replyTo: null,
+    };
+    await fileNote(recorded, deps);
+    expect(calls.saved[0]).toMatchObject({ tg_message_id: null, tg_file_id: null, audio_path: 'owner/rec.webm', duration_s: 7, transcribed: false });
   });
 
   it('saves text as he wrote it', async () => {
@@ -236,6 +245,19 @@ describe('fileByReaction', () => {
     await fileByReaction(41, deps);
     expect(calls.moved).toHaveLength(0);
     expect(calls.replies[0]).toBe(LINES.bot.noActive);
+  });
+});
+
+describe('audioMime', () => {
+  it('passes what Gemini hears and names the iPhone recording as m4a', () => {
+    expect(audioMime('audio/webm;codecs=opus')).toBe('audio/webm');
+    expect(audioMime('audio/mp4')).toBe('audio/m4a');
+    expect(audioMime('audio/ogg')).toBe('audio/ogg');
+  });
+
+  it('refuses anything that is not sound', () => {
+    expect(audioMime('video/mp4')).toBeNull();
+    expect(audioMime('text/html')).toBeNull();
   });
 });
 

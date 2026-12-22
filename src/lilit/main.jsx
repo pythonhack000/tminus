@@ -114,7 +114,7 @@ function Screens({ st, set, act, sayRef }) {
   const [loud, setLoud] = useState(true);
   const [settings, setSettings] = useState(false);
   useEffect(() => paintFrame(FRAME[theme]), [theme]);
-  const prizesUsd = st.incomes.filter(i => i.stream === 'Призы').reduce((a, i) => a + i.tjs, 0) / RATE;
+  const prizesUsd = st.incomes.filter(i => i.stream === 'Призы').reduce((a, i) => a + (i.tjs ?? 0), 0) / RATE;
 
   const switchTheme = (next, e) => {
     if (next === theme) return;

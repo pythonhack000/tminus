@@ -1,6 +1,7 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { KEYS, unwrap } from '../lib/queries';
 import { supabase } from '../lib/supabase';
+import type { Take } from './mic';
 import {
   dayOf, kindOfHolding, kindOfStream, postKindOf, postStatusOf, statusOfWord,
   type Draft, type Holding, type Opp, type Play, type ServerKey, type Track,
@@ -54,6 +55,14 @@ async function idsOf(t: Track): Promise<{ trackId: string; stepIds: string[] }> 
   const row = await unwrap<{ id: string; milestones: { id: string; sort: number }[] }>(supabase.from('tracks')
     .select('id, milestones(id, sort)').eq('opportunity_id', t.id).single());
   return { trackId: row.id, stepIds: [...row.milestones].sort((a, b) => a.sort - b.sort).map((m) => m.id) };
+}
+
+const EXT: Record<string, string> = { 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3' };
+
+async function toInbox(body: { text: string } | { voice: { path: string; duration: number; mime: string } }): Promise<void> {
+  const { data, error } = await supabase.functions.invoke<{ success: boolean; error: string | null }>('life-note', { body });
+  if (error) throw error;
+  if (!data?.success) throw new Error(data?.error ?? 'note not saved');
 }
 
 async function ownerId(): Promise<string> {
@@ -140,10 +149,14 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
     }),
 
     /** A note typed in the app is filed by the server, the same way as one sent to the bot. */
-    addNote: (text: string) => w.run(['notes', 'ideas'], REFRESH.note, async () => {
-      const { data, error } = await supabase.functions.invoke<{ success: boolean; error: string | null }>('life-note', { body: { text } });
+    addNote: (text: string) => w.run(['notes', 'ideas'], REFRESH.note, () => toInbox({ text })),
+    /** A voice note recorded in the app: the sound goes to Storage, then the server hears and files it like a bot one. */
+    addVoice: (take: Take, duration: number) => w.run(['notes', 'ideas'], REFRESH.note, async () => {
+      const mime = take.mime.split(';')[0];
+      const path = `${await ownerId()}/${crypto.randomUUID()}.${EXT[mime] ?? 'webm'}`;
+      const { error } = await supabase.storage.from('voice').upload(path, take.blob, { contentType: mime });
       if (error) throw error;
-      if (!data?.success) throw new Error(data?.error ?? 'note not saved');
+      await toInbox({ voice: { path, duration, mime } });
     }),
     fileNote: (noteId: string, ideaId: string) => {
       if (!isUuid(noteId) || !isUuid(ideaId)) return undefined;

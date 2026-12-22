@@ -90,12 +90,12 @@ export function toTrack(o: MyOpportunity, row: PipeRow, milestones: Milestone[],
 
 export type Note = { id: string; type: NoteRow['kind']; dur: number; at: number; t: string; idea?: string; by?: string; word?: string; pending: boolean };
 
-const UNHEARD = 'Расшифровка ещё в пути.';
+const HEARING = 'Расшифрую…';
 
 export function toNote(n: NoteRow): Note {
   const pending = n.kind === 'voice' && !n.transcribed;
   return {
-    id: n.id, type: n.kind, dur: n.duration_s ?? 0, at: Date.parse(n.created_at), t: n.body || (pending ? UNHEARD : ''), pending,
+    id: n.id, type: n.kind, dur: n.duration_s ?? 0, at: Date.parse(n.created_at), t: pending ? HEARING : n.body, pending,
     ...(n.idea_id ? { idea: n.idea_id } : {}),
     ...(n.routed_by ? { by: n.routed_by } : {}),
     ...(n.routed_word ? { word: n.routed_word } : {}),
@@ -126,19 +126,31 @@ export type IncomeRow = {
   id: string; kind: IncomeKind; title: string; amount: number; currency: string; received_on: string; arrived: boolean;
   paid: number; due_on: string | null; tracks: { opportunities: { title: string } | null } | null;
 };
-export type Income = { id: string; stream: string; tjs: number; date: string; note: string };
+/** Somoni for one unit of a currency. A currency with no rate gives `tjs: null` and its own sum in `raw`. */
+export type Rates = Partial<Record<string, number>>;
+export type Income = { id: string; stream: string; tjs: number | null; date: string; note: string; raw?: string };
 /** `left` is what is still owed in the prize's own currency, unrounded, so the last payment can close it exactly. */
 export type Play = { id: string; n: string; what: string; usd: number; left: number; due?: number; currency: string };
 
-const inTjs = (amount: number, currency: string, rate: number) => (currency === 'USD' ? amount * rate : amount);
+const SIGN: Record<string, string> = { RUB: '₽', EUR: '€', USD: '$' };
 const inUsd = (amount: number, currency: string, rate: number) => (currency === 'USD' ? amount : amount / rate);
 
 /** What came in: arrived incomes whole, a prize that is coming in parts by what was paid so far. */
-export function toIncomes(rows: IncomeRow[], rate: number): Income[] {
+export function toIncomes(rows: IncomeRow[], rates: Rates): Income[] {
   return rows.flatMap((r) => {
     const got = r.arrived ? r.amount : r.paid;
-    return got > 0 ? [{ id: r.id, stream: STREAM[r.kind], tjs: inTjs(got, r.currency, rate), date: r.received_on, note: r.title }] : [];
+    if (got <= 0) return [];
+    const rate = r.currency === 'TJS' ? 1 : rates[r.currency];
+    const base = { id: r.id, stream: STREAM[r.kind], date: r.received_on, note: r.title };
+    return [rate ? { ...base, tjs: got * rate } : { ...base, tjs: null, raw: `${num(got)} ${SIGN[r.currency] ?? r.currency}` }];
   });
+}
+
+/** This month by the Dushanbe calendar, split into what adds up in somoni and what has no rate yet. */
+export function thisMonth(incomes: Income[], now: number): { rated: (Income & { tjs: number })[]; unrated: Income[] } {
+  const month = dayOf(now).slice(0, 7);
+  const mine = incomes.filter((i) => i.date.startsWith(month));
+  return { rated: mine.filter((i): i is Income & { tjs: number } => i.tjs !== null), unrated: mine.filter((i) => i.tjs === null) };
 }
 
 /** Prizes won and not paid yet, each with what is still owed in dollars. */

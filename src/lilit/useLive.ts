@@ -16,7 +16,8 @@ import { LIVE, makeActs, type Acts, type Writer } from './acts';
 export type Config = { steps: Record<Cat, string[]>; rate: number; goal: { n: string; tjs: number; by: string } };
 
 const settingsRow = z.object({
-  usd_rate: z.coerce.number().nullable(), goal_title: z.string().nullable(),
+  usd_rate: z.coerce.number().nullable(), rub_rate: z.coerce.number().nullable(), eur_rate: z.coerce.number().nullable(),
+  goal_title: z.string().nullable(),
   goal_amount: z.coerce.number().nullable(), goal_currency: z.enum(['TJS', 'USD']).nullable(),
 });
 const incomeRow = z.object({
@@ -60,7 +61,7 @@ function useServer(now: Date) {
           .select('id, kind, title, amount, currency, received_on, arrived, paid, due_on, tracks(opportunities(title))')
           .order('received_on', { ascending: false }).order('created_at', { ascending: false }))
           .then((rows): IncomeRow[] => z.array(incomeRow).parse(rows)),
-        unwrap(supabase.from('life_settings').select('usd_rate, goal_title, goal_amount, goal_currency').maybeSingle())
+        unwrap(supabase.from('life_settings').select('usd_rate, rub_rate, eur_rate, goal_title, goal_amount, goal_currency').maybeSingle())
           .then((row) => (row ? settingsRow.parse(row) : null)),
       ]);
       return { incomes, settings };
@@ -131,7 +132,11 @@ function useMapped(cfg: Config, now: Date) {
   const stats = useMemo(() => (s.score ? { submitted: s.score.submitted, won: s.score.won } : undefined), [s.score]);
   const notes = useMemo(() => s.notes?.map(toNote), [s.notes]);
   const ideas = useMemo(() => s.ideas?.map(toIdea), [s.ideas]);
-  const incomes = useMemo(() => (s.money ? toIncomes(s.money.incomes, rate) : undefined), [s.money, rate]);
+  const incomes = useMemo(() => {
+    if (!s.money) return undefined;
+    const set = s.money.settings;
+    return toIncomes(s.money.incomes, { USD: rate, RUB: set?.rub_rate ?? undefined, EUR: set?.eur_rate ?? undefined });
+  }, [s.money, rate]);
   const play = useMemo(() => (s.money ? toPlay(s.money.incomes, rate) : undefined), [s.money, rate]);
   const holdings = useMemo(() => s.investments?.map(toHolding), [s.investments]);
   const drafts = useMemo(() => {

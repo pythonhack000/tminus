@@ -3,6 +3,7 @@ import { AnimatePresence, animate, motion, useMotionValue, useTransform } from '
 import { GOAL, RATE, SAY, STREAMS, TZ, dayKey, fmtDate, num } from './data.js';
 import { I, LilitLine, Num, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
 import { SwipeRow } from './controls.jsx';
+import { thisMonth } from './live';
 import { HoldingSheet, Invest, ValueSheet, isStuck, toTjs, valueOf } from './Invest.jsx';
 import { lossLine, opener, rot } from './lines.js';
 
@@ -18,6 +19,11 @@ const ADD_LINES = {
 const DAY_MS = 864e5;
 const UNDO_MS = 5000;
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '⌫'];
+const monthTitle = ms => {
+  const m = new Intl.DateTimeFormat('ru-RU', { month: 'long', timeZone: TZ }).format(new Date(ms));
+  return m[0].toUpperCase() + m.slice(1);
+};
+const plus = i => (i.tjs === null ? `+${i.raw} без курса` : `+${num(i.tjs)}`);
 const fmtDay = ms => new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: TZ }).format(new Date(ms));
 const spaced = d => (d ? Number(d).toLocaleString('ru-RU') : '0');
 
@@ -116,11 +122,14 @@ export function Money({ st, set, act }) {
   const [gone, setGone] = useState(null);
   const goneTimer = useRef(0);
 
-  const total = st.incomes.reduce((a, i) => a + i.tjs, 0);
+  const month = thisMonth(st.incomes, Date.now());
+  const total = month.rated.reduce((a, i) => a + i.tjs, 0);
   const shown = cur === 'tjs' ? num(total) : `$${num(total / RATE)}`;
-  const byStream = STREAMS.map((s, i) => ({ k: s, pat: i, v: st.incomes.filter(x => x.stream === s).reduce((a, x) => a + x.tjs, 0) }));
-  const pct = Math.min(100, (total / GOAL.tjs) * 100);
-  const rest = Math.max(0, GOAL.tjs - total);
+  const byStream = STREAMS.map((s, i) => ({ k: s, pat: i, v: month.rated.filter(x => x.stream === s).reduce((a, x) => a + x.tjs, 0) }));
+  // The cushion fills from every month, the header counts only this one.
+  const saved = st.incomes.reduce((a, i) => a + (i.tjs ?? 0), 0);
+  const pct = Math.min(100, (saved / GOAL.tjs) * 100);
+  const rest = Math.max(0, GOAL.tjs - saved);
   const sample = st.incomes.some(i => i.id === 'i1' || i.id === 'i2');
   const overdue = st.play.filter(p => p.due && p.due < Date.now());
 
@@ -173,13 +182,14 @@ export function Money({ st, set, act }) {
           <>
             <div className="total">
               <div className="row2" style={{ marginBottom: 10 }}>
-                <span>Декабрь, всего</span>
+                <span>{monthTitle(Date.now())}, всего</span>
                 <button className="cur" onClick={() => { haptic('select'); setCur(c => (c === 'tjs' ? 'usd' : 'tjs')); }}>
                   {cur === 'tjs' ? 'сомони' : 'доллары'} <I.swap />
                 </button>
               </div>
               <div data-total><Num value={shown} /></div>
               <div className="sample">{cur === 'tjs' ? `≈ $${num(total / RATE)}` : `≈ ${num(total)} сомони`} · курс {String(RATE).replace('.', ',')}{sample ? ' · Swarm и приз джема для примера' : ''}</div>
+              {month.unrated.length > 0 && <div className="sample">+ {month.unrated.map(i => i.raw).join(', ')} без курса</div>}
             </div>
             <Mix parts={byStream} />
             {byStream.map(s => (
@@ -212,7 +222,7 @@ export function Money({ st, set, act }) {
             <AnimatePresence initial={false}>
               {gone && (
                 <motion.div key="gone" className="line gone" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={SOFT}>
-                  <span className="grow">Удалила: {gone.stream} +{num(gone.tjs)}</span>
+                  <span className="grow">Удалила: {gone.stream} {plus(gone)}</span>
                   <button className="btn sm" onClick={restore}>Вернуть</button>
                 </motion.div>
               )}
@@ -220,7 +230,7 @@ export function Money({ st, set, act }) {
                 <SwipeRow key={i.id} onDelete={() => remove(i)}>
                   <div className="line">
                     <div className="grow"><div>{i.stream}{i.note ? `, ${i.note}` : ''}</div><div className="mute" style={{ fontSize: 13 }}>{fmtDate(i.date)}</div></div>
-                    <span className="amt">+{num(i.tjs)}</span>
+                    <span className="amt">{plus(i)}</span>
                   </div>
                 </SwipeRow>
               ))}

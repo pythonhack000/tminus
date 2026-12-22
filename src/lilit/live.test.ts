@@ -1,7 +1,7 @@
 import type { Milestone, MyOpportunity } from '../lib/types';
 import type { TodayCard } from '../life/today';
 import {
-  toDraft, toHolding, toIdea, toIncomes, toNote, toOpp, toPlay, toTrack, toWeek, weekStart,
+  thisMonth, toDraft, toHolding, toIdea, toIncomes, toNote, toOpp, toPlay, toTrack, toWeek, weekStart,
   type IncomeRow, type PipeRow,
 } from './live';
 
@@ -72,7 +72,7 @@ describe('toTrack', () => {
 
 describe('money', () => {
   it('counts arrived incomes whole, dollars in somoni', () => {
-    expect(toIncomes([income(), income({ id: 'i2', kind: 'prize', amount: 50, currency: 'USD' })], RATE))
+    expect(toIncomes([income(), income({ id: 'i2', kind: 'prize', amount: 50, currency: 'USD' })], { USD: RATE }))
       .toEqual([
         { id: 'i1', stream: 'Swarm', tjs: 100, date: '2026-12-20', note: 'сайт' },
         { id: 'i2', stream: 'Призы', tjs: 500, date: '2026-12-20', note: 'сайт' },
@@ -81,17 +81,34 @@ describe('money', () => {
 
   it('counts a prize paid in part by the part, and keeps the rest in play', () => {
     const prize = income({ kind: 'prize', amount: 300, paid: 100, currency: 'USD', arrived: false, due_on: '2027-01-10', tracks: { opportunities: { title: 'Jam' } } });
-    expect(toIncomes([prize], RATE)).toEqual([{ id: 'i1', stream: 'Призы', tjs: 1000, date: '2026-12-20', note: 'сайт' }]);
+    expect(toIncomes([prize], { USD: RATE })).toEqual([{ id: 'i1', stream: 'Призы', tjs: 1000, date: '2026-12-20', note: 'сайт' }]);
     expect(toPlay([prize], RATE)).toEqual([{
       id: 'i1', n: 'Jam', usd: 200, left: 200, currency: 'USD', what: 'Пришло $100, ждём ещё $200', due: Date.parse('2027-01-10T00:00:00+05:00'),
     }]);
   });
 
   it('shows nothing for a prize not paid at all, only in play', () => {
-    expect(toIncomes([income({ kind: 'prize', arrived: false })], RATE)).toEqual([]);
+    expect(toIncomes([income({ kind: 'prize', arrived: false })], { USD: RATE })).toEqual([]);
   });
 
-  it('reads an investment in the shape of its kind', () => {
+  it('converts roubles and euros at their rate, and keeps a currency with no rate out of somoni', () => {
+    const [rub, eur] = toIncomes([income({ id: 'r', amount: 1000, currency: 'RUB' }), income({ id: 'e', amount: 100, currency: 'EUR' })], { USD: RATE, RUB: 0.12 });
+    expect(rub.tjs).toBeCloseTo(120);
+    expect(eur).toMatchObject({ tjs: null, raw: '100 €' });
+  });
+
+  it('counts this month by the Dushanbe calendar and keeps unrated money apart', () => {
+    const rows = toIncomes([
+      income({ id: 'dec', received_on: '2026-12-01' }), income({ id: 'nov', received_on: '2026-11-30' }),
+      income({ id: 'eur', received_on: '2026-12-05', currency: 'EUR' }),
+    ], { USD: RATE });
+    const month = thisMonth(rows, Date.parse('2026-12-31T22:00:00+05:00'));
+    expect(month.rated.map((i) => i.id)).toEqual(['dec']);
+    expect(month.unrated.map((i) => i.id)).toEqual(['eur']);
+    expect(thisMonth(rows, Date.parse('2026-12-31T20:00:00Z')).rated).toEqual([]);
+  });
+
+    it('reads an investment in the shape of its kind', () => {
     expect(toHolding({
       id: 'h1', title: 'BTC', kind: 'crypto', amount: 900, currency: 'USD', invested_on: '2026-12-01', qty: 0.01, price: 95000,
       marks: [{ at: '2026-12-01', price: 90000 }, { at: '2026-12-20', price: 95000 }], rate: null, till: null,
@@ -104,7 +121,7 @@ describe('notes, ideas and posts', () => {
     expect(toNote({
       id: 'n1', kind: 'voice', body: '', project: '', transcribed: false, duration_s: 12, idea_id: null, routed_by: null, routed_word: null,
       created_at: '2026-12-22T05:00:00Z',
-    })).toMatchObject({ type: 'voice', dur: 12, pending: true, t: 'Расшифровка ещё в пути.' });
+    })).toMatchObject({ type: 'voice', dur: 12, pending: true, t: 'Расшифрую…' });
   });
 
   it('carries why a note landed in its idea', () => {

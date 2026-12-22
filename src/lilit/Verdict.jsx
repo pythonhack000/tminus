@@ -47,13 +47,17 @@ export function Verdict({ id, item, now, dragX, onPick, undo }) {
 
 export function FitBars({ item, now }) {
   const f = fit(item, now);
-  const top = Math.max(f.need, f.avail, 1);
+  const top = Math.max(f.need, item.dl ? f.avail : 0, 1);
   return (
     <div className="fit">
       <div className="fr"><span>Работы по шагам</span><b>~{Math.round(f.need)} ч</b></div>
       <div className="fb"><motion.i className="pat0" initial={{ scaleX: 0 }} animate={{ scaleX: f.need / top }} transition={{ ...SOFT, delay: 0.15 }} /></div>
-      <div className="fr"><span>Влезет до дедлайна, по {WORK_H} ч в день</span><b>~{Math.round(f.avail)} ч</b></div>
-      <div className="fb"><motion.i className="pat1" initial={{ scaleX: 0 }} animate={{ scaleX: f.avail / top }} transition={{ ...SOFT, delay: 0.3 }} /></div>
+      {item.dl ? (
+        <>
+          <div className="fr"><span>Влезет до дедлайна, по {WORK_H} ч в день</span><b>~{Math.round(f.avail)} ч</b></div>
+          <div className="fb"><motion.i className="pat1" initial={{ scaleX: 0 }} animate={{ scaleX: f.avail / top }} transition={{ ...SOFT, delay: 0.3 }} /></div>
+        </>
+      ) : <div className="fr"><span>Срока нет</span></div>}
       {f.wait > 0 && <div className="fr"><span>И ещё {f.wait} дн ждать, пока люди напишут рекомендации</span></div>}
     </div>
   );

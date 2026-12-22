@@ -234,6 +234,9 @@ on conflict (kind, ref) do nothing;
 create table life_settings (
   user_id uuid primary key default auth.uid() references auth.users on delete cascade,
   usd_rate numeric(10, 4) check (usd_rate > 0 and usd_rate < 1000),
+  -- Somoni for one rouble and one euro. Without a rate, money in that currency stays out of the somoni sums.
+  rub_rate numeric(10, 4) check (rub_rate > 0 and rub_rate < 1000),
+  eur_rate numeric(10, 4) check (eur_rate > 0 and eur_rate < 1000),
   goal_title text check (char_length(btrim(goal_title)) between 1 and 80),
   goal_amount numeric(14, 2) check (goal_amount > 0),
   goal_currency text check (goal_currency in ('TJS', 'USD')),

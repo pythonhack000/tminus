@@ -4,6 +4,7 @@ import { GAME_IDEA, SAY, dayKey, fmtDate, plural, shortTitle as short, whenOf } 
 import { I, LilitLine, Overlay, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
 import { bounced, digest, phrase, postFrom, route } from './route.js';
 import { opener, rot } from './lines.js';
+import { openMic } from './mic';
 
 const BARS = 34;
 const DAY_MS = 864e5;
@@ -146,6 +147,10 @@ function Recorder({ onDone, onCancel, onTap }) {
   const start = useRef({ x: 0, t: 0 });
   const recRef = useRef(false);
   const armed = useRef(false);
+  const mic = useRef(null);
+
+  // Closing the tab mid-recording must not leave the microphone on.
+  useEffect(() => () => { mic.current?.then(m => m?.cancel()); }, []);
 
   useEffect(() => {
     if (!rec) return undefined;
@@ -160,6 +165,7 @@ function Recorder({ onDone, onCancel, onTap }) {
     hold.current = setTimeout(() => {
       recRef.current = true;
       armed.current = false;
+      mic.current = openMic().catch(() => null);
       start.current.t = Date.now();
       setSecs(0);
       setRec(true);
@@ -180,7 +186,12 @@ function Recorder({ onDone, onCancel, onTap }) {
     const dur = Math.max(1, Math.round((Date.now() - start.current.t) / 1000));
     setRec(false);
     animate(x, 0, SPRING);
-    if (armed.current) onCancel(); else onDone(dur);
+    const recording = mic.current;
+    mic.current = null;
+    if (armed.current) {
+      recording?.then(m => m?.cancel());
+      onCancel();
+    } else onDone(dur, recording ? recording.then(m => (m ? m.stop() : null)) : Promise.resolve(null));
   };
 
   return (
@@ -322,8 +333,15 @@ export function Ideas({ st, set, act }) {
           : rot('route.word', [`В «${name}», по слову «${r.word}». Хоть где-то ты последователен.`, `Узнала: «${r.word}». Это в «${name}», ясен хуй.`, `«${name}» пухнет. Ещё запись туда, блядь.`]);
     say(line, 1);
   };
-  // Звук из приложения пока не уходит на сервер, поэтому записи-пустышки не будет: голос идёт через бота.
-  const addVoice = () => say('Тут я голос пока не слышу, блядь. Кинь гс боту в чат, там расшифрую и разложу сама.', 2);
+  const addVoice = async (dur, recording) => {
+    const take = await recording;
+    if (!take) {
+      say('Микрофон молчит. Дай Телеграму доступ к нему или кинь гс боту, блядь.', 2);
+      return;
+    }
+    addNote({ type: 'voice', dur, pending: true, t: 'Расшифрую…' }, document.querySelector('.rec'));
+    act.addVoice(take, dur);
+  };
   const addText = () => {
     if (!text.trim()) return;
     setWriting(false);

@@ -31,8 +31,9 @@ export type TgMessage = {
 
 export type Incoming = {
   kind: 'voice' | 'photo' | 'text';
-  /** The Telegram message; null for a note typed in the app. */
+  /** The Telegram message; null for a note made in the app. */
   messageId: number | null;
+  /** A Telegram file id, or the Storage path of a sound recorded in the app. */
   fileId: string | null;
   mime: string | null;
   text: string;
@@ -50,6 +51,7 @@ export type NoteRow = {
   transcribed: boolean;
   tg_message_id: number | null;
   tg_file_id: string | null;
+  audio_path: string | null;
   duration_s: number | null;
 };
 
@@ -115,10 +117,20 @@ export function fileNote(inc: Incoming, deps: InboxDeps): Promise<{ id: string }
     project: GENERAL,
     transcribed: inc.kind === 'text',
     tg_message_id: inc.messageId,
-    tg_file_id: inc.fileId,
+    tg_file_id: inc.messageId === null ? null : inc.fileId,
+    audio_path: inc.messageId === null ? inc.fileId : null,
     duration_s: inc.duration,
   });
 }
+
+// What MediaRecorder writes, in the names Gemini takes: Safari records AAC in an mp4 box, which Gemini calls m4a.
+const HEARD_MIME: Record<string, string> = {
+  'audio/webm': 'audio/webm', 'audio/ogg': 'audio/ogg', 'audio/mp4': 'audio/m4a', 'audio/m4a': 'audio/m4a',
+  'audio/aac': 'audio/aac', 'audio/mpeg': 'audio/mpeg',
+};
+
+/** The type to send a recording to Gemini as; null when it is not a sound Gemini hears. */
+export const audioMime = (mime: string): string | null => HEARD_MIME[mime.split(';')[0].trim().toLowerCase()] ?? null;
 
 /** Telegram file URLs carry the bot token, and fetch errors quote the URL. */
 /** Strips the Telegram bot token and Google API keys from text bound for logs or a response. */
