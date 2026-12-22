@@ -10,11 +10,64 @@ export function plural(n: number, one: string, few: string, many: string): strin
   return form === 'one' ? one : form === 'few' ? few : many;
 }
 
-/** Same line all day, a different one tomorrow: picked by the day, not by chance on every render. */
+/** Same line all day, a different one tomorrow: picked by the day. Swear words inside it still change every time. */
 export function pickBy(seed: string, variants: readonly string[]): string {
   let h = 0;
   for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) | 0;
   return variants[Math.abs(h) % variants.length];
+}
+
+// Swear words rotate apart from the lines: the jab stays tied to his numbers, the word is new on every message.
+// {бля} goes where she exhales, {ты} where she calls him something; {Бля} and {Ты} open a sentence.
+// The same pools as MAT in src/lilit/lines.js, copied because Deno cannot import from src.
+export const MAT = {
+  бля: [
+    'блядь', 'сука', 'ёпта', 'нахуй', 'ёб твою мать', 'ёбаный в рот', 'ёкарный бабай', 'мать твою', 'хуле',
+    'ёшкин кот', 'ёперный театр', 'ебать-колотить', 'мля', 'ёпрст', 'пиздец', 'ёбушки-воробушки', 'ебучий случай',
+    'сука-бля', 'твою ж мать', 'ебать-копать', 'ёбаный насос', 'ёб твою дивизию', 'мать-перемать', 'ёб твою налево',
+    'едрить твою налево', 'ебать мои старые костыли', 'ну нахуй', 'ёбаный стыд', 'японский городовой', 'ёб же ж',
+    'чтоб тебя', 'бляха-муха', 'пиздец нахуй', 'ёклмн', 'ебать его в сраку', 'хуй тебе в ухо', 'ёбаный ты ж ёж',
+    'бля', 'сука, бля', 'ёбаный шашлык',
+  ],
+  ты: [
+    'засранец', 'долбоёб', 'мудак', 'пиздабол', 'распиздяй', 'хуеплёт', 'мудозвон', 'долбоящер', 'ебанат', 'пиздюк',
+    'говнюк', 'мудила', 'ушлёпок', 'раздолбай', 'хер моржовый', 'чмо болотное', 'олень ебучий', 'гений хуев',
+    'стартапер ёбаный', 'золотце моё ебучее', 'солнышко ебанутое', 'ленивая жопа', 'жопа с ручкой', 'сучонок',
+    'пиздёныш', 'мудачок', 'хитрожопый', 'ебанько', 'шеф ебучий', 'начальник хуев', 'босс мой ебанутый', 'долбоклюй',
+    'ебалай', 'щегол ебучий', 'котик мой драный', 'миллионер хуев', 'кожаный мешок', 'хуйлан', 'пельмень ебучий',
+    'гондон штопаный', 'ёжик мой хуёвый', 'красавчик недоёбанный',
+  ],
+};
+type Pool = keyof typeof MAT;
+const SLOT = /\{(бля|Бля|ты|Ты)\}/g;
+/** How many words of a pool stay out of the recent list, so each pick still has a choice. */
+const LEFT_OPEN = 2;
+
+// The bot has one owner, so the memory of this isolate is his. A cold isolate starts with none: a word can come
+// back across a cold start, never within one warm run.
+let recent: Record<Pool, number[]> = { бля: [], ты: [] };
+
+function nextWord(pool: Pool): string {
+  const words = MAT[pool];
+  const open = words.map((_, i) => i).filter((i) => !recent[pool].includes(i));
+  const i = open[Math.floor(Math.random() * open.length)];
+  recent = { ...recent, [pool]: [...recent[pool], i].slice(-(words.length - LEFT_OPEN)) };
+  return words[i];
+}
+
+/** Fills every slot with a word he has not heard lately. */
+export function swear(text: string): string {
+  return text.replace(SLOT, (_, slot: string) => {
+    const pool = slot.toLowerCase() as Pool;
+    const word = nextWord(pool);
+    return slot === pool ? word : word[0].toUpperCase() + word.slice(1);
+  });
+}
+
+/** What a raw line looks like once filled, whatever words went into its slots. */
+export function heardAs(raw: string): RegExp {
+  const escaped = raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^${escaped.replace(/\\\{(?:бля|Бля|ты|Ты)\\\}/g, '.+')}$`);
 }
 
 export type Score = { submitted: number; replied: number; won: number };
@@ -25,7 +78,7 @@ export const LILITH = {
     empty: {
       hack: 'Хакатонов, куда тебя реально пустят, сегодня нет. Не реви, завтра подвезут.',
       job: 'Годной работы нет. Фронтенд-хуйню я выкинула сама, не благодари.',
-      intern: 'Стажировок нет. Все хотят опыт, никто не хочет его давать, классика, блядь.',
+      intern: 'Стажировок нет. Все хотят опыт, никто не хочет его давать, классика, {бля}.',
       school: 'Школ и курсов нет. Учись пока на своих ошибках, их у тебя дохуя.',
       grant: 'Грантов нет. Деньги сегодня раздают кому-то другому, пидорасы.',
     } as Record<Pile, string>,
@@ -38,7 +91,7 @@ export const LILITH = {
     count: (n: number) =>
       `${n} ${plural(n, 'штука', 'штуки', 'штук')} на сегодня. Разгреби утром, а не как обычно, в полночь с красными глазами.`,
     burning: (title: string, hours: number) =>
-      `«${title}» сгорает через ${hours} ч. Ты, конечно, опять всё сделаешь в последний момент, но хоть глянь, блядь.`,
+      `«${title}» сгорает через ${hours} ч. Ты, конечно, опять всё сделаешь в последний момент, но хоть глянь, {бля}.`,
     done: 'Всё разобрал. Охуеть. Запишу в календарь как чудо.',
   },
 
@@ -56,7 +109,7 @@ export const LILITH = {
             queue: (t: string) => `«${t}» в очередь заявок. В воскресенье спрошу, отправил или опять «завтра».` },
     skipped: ['Нахуй.', 'Мимо, и правильно.', 'Выкинула. Не вернётся, даже не проси.', 'В пизду, следующая.',
               'Слила. Туда ей и дорога.', 'Хуйня на постном масле, мимо.'],
-    undone: (t: string) => `Ладно, «${t}» вернула. Определись уже, сука.`,
+    undone: (t: string) => `Ладно, «${t}» вернула. Определись уже, {бля}.`,
     later: (t: string, until: string) =>
       `«${t}» отложила до ${new Date(until).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' })}. Вернётся, никуда ты от неё не денешься.`,
     undo: 'Вернуть',
@@ -73,13 +126,13 @@ export const LILITH = {
       error: ['Порция не загрузилась. Интернет сдох или база легла, тяни вниз и молись.', 'Радар отвалился нахуй. Обнови, я тут ни при чём.'],
     },
     pipeline: {
-      empty: 'Подавать нечего. Ты ничего не взял, а теперь удивляешься, что побед ноль. Иди свайпай, блядь.',
+      empty: 'Подавать нечего. Ты ничего не взял, а теперь удивляешься, что побед ноль. Иди свайпай, {бля}.',
       loading: ['Достаю твои заявки. Их немного, справлюсь быстро.', 'Секунду, считаю, сколько ты опять отложил на потом.'],
       error: ['Заявки не загрузились. База тупит, обнови.', 'Подача не открылась, какая-то хуйня со связью. Ещё раз.'],
     },
     money: {
       loading: ['Пересчитываю твои миллионы. Шучу, это быстро.', 'Секунду, сверяю бабки.'],
-      error: ['Деньги не загрузились. Сами они от этого не пропали, обнови.', 'Таблица с баблом не открылась, сука. Ещё раз.'],
+      error: ['Деньги не загрузились. Сами они от этого не пропали, обнови.', 'Таблица с баблом не открылась, {бля}. Ещё раз.'],
     },
     invest: {
       empty: 'Вложений ноль. Всё, что заработал, проёбано или лежит под матрасом. Запиши хоть что-то.',
@@ -124,7 +177,7 @@ export const LILITH = {
     ],
     won: (t: string, usd: number | null) =>
       usd ? `«${t}»: победа, $${usd.toLocaleString('ru-RU')}. Охуеть! Деньги запишу, когда реально дойдут, знаю я эти призы.`
-        : `«${t}»: победа. Без денег, зато в резюме. Тоже, блядь, неплохо.`,
+        : `«${t}»: победа. Без денег, зато в резюме. Тоже, {бля}, неплохо.`,
     lost: [
       (t: string) => `«${t}» мимо. Да и хуй с ними. Следующая.`,
       (t: string) => `«${t}» не взяли. Их проёб, не твой. Ну, может, немного твой.`,
@@ -133,7 +186,7 @@ export const LILITH = {
     prizeAsk: 'Сколько поднял? В долларах, без округлений в свою пользу.',
     noPrize: 'Без денег',
     buttons: { won: 'Выиграл', lost: 'Не прошёл' },
-    tooEarly: 'Сначала отправь, потом побеждай. Порядок такой, сука.',
+    tooEarly: 'Сначала отправь, потом побеждай. Порядок такой, {бля}.',
     whyAsk: 'Почему не взяли? Одной фразой, честно. Из этого потом выйдет пост, а не нытьё.',
     moveFailed: 'Не сдвинулось. Связь говно, жми ещё раз.',
     prizeLocked: 'Приз уже пришёл, итог не трогаю. Сумму правь в деньгах, если я где-то наврала.',
@@ -184,7 +237,7 @@ export const LILITH = {
     added: [
       (t: string, sum: string) => `${sum} за «${t}» записала. Видишь, можешь, когда хочешь.`,
       (t: string, sum: string) => `+${sum}. «${t}» кормит, не проеби всё за неделю.`,
-      (t: string, sum: string) => `Записала: «${t}», ${sum}. Маленькими шажками к нормальной жизни, блядь.`,
+      (t: string, sum: string) => `Записала: «${t}», ${sum}. Маленькими шажками к нормальной жизни, {бля}.`,
     ],
     waiting: (t: string, days: number) =>
       days < 14 ? `Приз за «${t}» ещё не дошёл, ${days} ${plural(days, 'день', 'дня', 'дней')}. Нормально, они все тянут.`
@@ -216,7 +269,7 @@ export const LILITH = {
     cashOutAsk: 'Сколько реально дошло? Payoneer и банк своё откусят, впиши после комиссий.',
     cashedOut: (t: string, sum: string) => `${sum} из «${t}» наконец у тебя. Записала в доход.`,
     up: (pct: number) => `В плюсе на ${pct}%. Только не возомни себя Баффетом.`,
-    down: (pct: number) => `В минусе на ${pct}%. Не продавай на панике, долбоёб, это так не работает.`,
+    down: (pct: number) => `В минусе на ${pct}%. Не продавай на панике, {ты}, это так не работает.`,
     flat: 'Ноль в ноль. Деньги просто полежали, тоже результат.',
     stale: (t: string, days: number) =>
       `«${t}»: цену не проверял ${days} ${plural(days, 'день', 'дня', 'дней')}. Там уже что угодно может быть.`,
@@ -242,12 +295,12 @@ export const LILITH = {
     detached: 'Вернула заметку в инбокс. Определишься потом.',
     deleted: ['Удалила. Не каждая мысль в три ночи гениальна.', 'Нахуй эту заметку. Правильно.'],
     voiceSaved: (sec: number) =>
-      sec > 120 ? `Голосовое на ${Math.round(sec / 60)} мин записала. Подкаст, блядь, запустил?`
+      sec > 120 ? `Голосовое на ${Math.round(sec / 60)} мин записала. Подкаст, {бля}, запустил?`
         : 'Голосовое записала. Сейчас расшифрую и скажу, в какую идею легло.',
     statusChanged: {
       spark: 'Искра. Посмотрим, не потухнет ли через неделю.',
       research: 'На проверке. Сходи к людям и спроси, а не гугли до утра.',
-      building: 'Строишь. Ну наконец-то, блядь.',
+      building: 'Строишь. Ну наконец-то, {бля}.',
       launched: 'Запущено! Ебать, ты реально что-то довёл до конца.',
       shelved: 'На полку. Не всё должно жить, отпусти.',
     },
@@ -294,4 +347,23 @@ export const LILITH = {
 };
 
 export type Voice = typeof LILITH;
-export const LINES: Voice = LILITH;
+
+/** A line read through it comes out with its slots filled at that moment, so no brace ever reaches Telegram. */
+function swore<T extends object>(node: T): T {
+  return new Proxy(node, {
+    get(target, key) {
+      const value: unknown = Reflect.get(target, key);
+      if (!Object.prototype.hasOwnProperty.call(target, key)) return value;
+      if (typeof value === 'string') return swear(value);
+      if (typeof value === 'function') {
+        return (...args: unknown[]) => {
+          const out: unknown = (value as (...a: unknown[]) => unknown)(...args);
+          return typeof out === 'string' ? swear(out) : out;
+        };
+      }
+      return value !== null && typeof value === 'object' ? swore(value) : value;
+    },
+  });
+}
+
+export const LINES: Voice = swore(LILITH);

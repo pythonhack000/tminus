@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Milestone } from '../lib/types';
 import { makeOpp, NOW } from '../test/fixtures';
 import { buildPipeline, type PipeTrack } from './pipeline';
-import { LINES } from './voice';
+import { heardAs, LILITH, LINES } from './voice';
 
 const track = (id: string, over: Partial<PipeTrack> = {}): PipeTrack => ({
   id, results_at: null, prize_won_usd: null, response: null, applied_at: null, closed_at: null, draft: null, loss_reason: null, ...over,
@@ -82,6 +82,6 @@ describe('buildPipeline', () => {
   it('says so when nothing was taken', () => {
     const p = buildPipeline([makeOpp('n')], [], [], NOW);
     expect(p.stages.every((s) => s.cards.length === 0)).toBe(true);
-    expect(p.line).toBe(LINES.screens.pipeline.empty);
+    expect(p.line).toMatch(heardAs(LILITH.screens.pipeline.empty));
   });
 });

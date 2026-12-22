@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPortfolio, type Investment } from './invest';
-import { LINES } from './voice';
+import { heardAs, LILITH, LINES } from './voice';
 
 const now = new Date('2026-12-22T06:00:00Z');
 const inv = (id: string, over: Partial<Investment> = {}): Investment => ({
@@ -51,7 +51,7 @@ describe('buildPortfolio', () => {
     const p = buildPortfolio([gold], null, now);
     expect(p.gain).toEqual([{ currency: 'TJS', amount: -100 }]);
     expect(p.inTjs).toEqual({ invested: 1000, worth: 900 });
-    expect(p.line).toBe(LINES.invest.down(10));
+    expect(p.line).toMatch(heardAs(LILITH.invest.down(10)));
   });
 
   it('needs the rate to add dollars and somoni together', () => {

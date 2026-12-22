@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeOpp, NOW } from '../test/fixtures';
 import { buildToday, cardFace, proposePicks } from './today';
-import { LINES } from './voice';
+import { heardAs, LILITH, LINES } from './voice';
 
 const score = { submitted: 8, replied: 0, won: 0 };
 
@@ -45,7 +45,7 @@ describe('buildToday', () => {
 
   it('calls out the burning deadline and counts what is still undecided', () => {
     expect(today.piles[1].cards[0].hot).toBe(true);
-    expect(today.line).toBe(LINES.today.burning('Launch j1', 32));
+    expect(today.line).toMatch(heardAs(LILITH.today.burning('Launch j1', 32)));
     expect(today.piles[2]).toMatchObject({ left: 0 });
     expect(today.done).toBe(false);
   });
