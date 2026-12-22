@@ -1,6 +1,8 @@
 import { largestUsd } from './prize.ts';
 import type { ScannedItem, Source } from './types.ts';
 
+declare const Deno: { env: { get(name: string): string | undefined } };
+
 // Kaggle answers anonymous requests with 401 (API) or a reCAPTCHA page (site), so this source needs a token:
 // KAGGLE_API_TOKEN from kaggle.com/settings, or the legacy KAGGLE_USERNAME + KAGGLE_KEY pair.
 const ENDPOINT = 'https://api.kaggle.com/v1/competitions.CompetitionApiService/ListCompetitions';

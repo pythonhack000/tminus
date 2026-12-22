@@ -20,7 +20,7 @@ const geminiSays = (json: unknown) => ({ candidates: [{ content: { parts: [{ tex
 function fakeDeps(over: Partial<InboxDeps> = {}) {
   const calls = {
     saved: [] as unknown[], updated: [] as Record<string, unknown>[], replies: [] as string[], geminiBodies: [] as unknown[],
-    moved: [] as { messageId: number; idea: string }[], priorAsked: [] as number[], routed: [] as Record<string, unknown>[],
+    moved: [] as { messageId: number; idea: string }[], priorAsked: [] as string[], routed: [] as Record<string, unknown>[],
     slept: [] as number[],
   };
   const deps: InboxDeps = {
@@ -28,7 +28,7 @@ function fakeDeps(over: Partial<InboxDeps> = {}) {
     save: async (row) => { calls.saved.push(row); return { id: 'n1' }; },
     update: async (id, patch) => { calls.updated.push({ id, ...patch }); return true; },
     route: async (id, route) => { calls.routed.push({ id, ...route }); return true; },
-    prior: async (messageId) => { calls.priorAsked.push(messageId); return null; },
+    prior: async (noteId) => { calls.priorAsked.push(noteId); return null; },
     lastFiled: async () => null,
     sleep: async (ms) => { calls.slept.push(ms); },
     fileByMessage: async (messageId, idea) => { calls.moved.push({ messageId, idea: idea.id }); return true; },
@@ -105,10 +105,23 @@ describe('understandNote', () => {
     expect(calls.routed[0]).toMatchObject({ idea_id: 'i1', routed_by: 'word' });
   });
 
-  it('asks for the note sent just before this one', async () => {
+  it('asks for the note saved just before this one', async () => {
     const { deps, calls } = fakeDeps();
     await understandNote('n1', incomingFrom({ ...textMsg, text: 'ну да' }) as Incoming, deps);
-    expect(calls.priorAsked).toEqual([43]);
+    expect(calls.priorAsked).toEqual(['n1']);
+  });
+
+  it('tells the caller where the note went', async () => {
+    const { deps } = fakeDeps();
+    expect(await understandNote('n1', incomingFrom(textMsg) as Incoming, deps))
+      .toEqual({ ideaId: 'i1', title: 'Барберы', by: 'word', word: 'барберов' });
+  });
+
+  it('files a note typed in the app, which has no Telegram message', async () => {
+    const { deps, calls } = fakeDeps();
+    const typed: Incoming = { kind: 'text', messageId: null, fileId: null, mime: null, text: 'Лилит ругается', duration: null, size: null, at: SENT, replyTo: null };
+    await fileNote(typed, deps);
+    expect(calls.saved[0]).toMatchObject({ tg_message_id: null, transcribed: true, body: 'Лилит ругается' });
   });
 
   it('waits for a voice note still being heard, then follows it', async () => {

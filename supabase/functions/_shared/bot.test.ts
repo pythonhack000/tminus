@@ -27,6 +27,7 @@ describe('parseUpdate', () => {
 
   it('treats unknown commands as help', () => {
     expect(parseUpdate({ message: { message_id: 1, chat: { id: OWNER }, text: '/привет' } }, OWNER)).toEqual({ kind: 'command', name: 'help' });
+    expect(parseUpdate({ message: { message_id: 2, chat: { id: OWNER }, text: '/lilit' } }, OWNER)).toEqual({ kind: 'command', name: 'lilit' });
   });
 
   it('files plain text, voice notes and photos as notes', () => {

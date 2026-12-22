@@ -3,21 +3,18 @@ import { statsLine, weekLoad, type Stats } from '../_shared/load.ts';
 import { awaiting, awaitingMessage, batchMessage, funnelMessage, RESPONSES, weeklyPicks, type AppTrack, type FunnelRow } from '../_shared/apply.ts';
 import { env, json, safeEqualHeader, serviceClient } from '../_shared/http.ts';
 import { callGemini } from '../_shared/gemini.ts';
-import {
-  fileByReaction, fileNote, moveByReply, projectName, redactToken, understandNote, type InboxDeps,
-} from '../_shared/inbox.ts';
-import type { IdeaWords } from '../_shared/route.ts';
+import { fileByReaction, fileNote, moveByReply, redactToken, understandNote } from '../_shared/inbox.ts';
+import { inboxDb } from '../_shared/inboxDb.ts';
+import { LINES } from '../_shared/voice.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { pickOpportunity } from '../_shared/pick.ts';
 
 const API = () => `https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}`;
-const HELP = 'T-minus\nГолосовое, фото или текст без слэша — запишу в идеи\n/radar — все находки по тирам, листай и открывай\n/status — что сделано и что осталось по каждому проекту\n/week — что горит на этой неделе и не взял ли ты лишнего\n/stats — сколько подал, выиграл и заработал\n/batch — пачка недели: работы, стажировки, школы, гранты\n/funnel — отклики: сколько ушло, ответили, позвали';
+const HELP = 'T-minus\nГолосовое, фото или текст без слэша — запишу в идеи\n/radar — все находки по тирам, листай и открывай\n/status — что сделано и что осталось по каждому проекту\n/week — что горит на этой неделе и не взял ли ты лишнего\n/stats — сколько подал, выиграл и заработал\n/batch — пачка недели: работы, стажировки, школы, гранты\n/funnel — отклики: сколько ушло, ответили, позвали\n/lilit — открыть Лилит';
 const MAX_AWAITING = 5;
 const RADAR_FETCH = 200;
 // Undated jobs sort last in bot_radar, so the batch reads further than the Radar does.
 const BATCH_FETCH = 2000;
-// Ideas offered to Gemini as projects a note can belong to, newest first.
-const IDEAS_MAX = 40;
 
 declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void };
 async function tg(method: string, body: Record<string, unknown>): Promise<void> {
@@ -89,68 +86,20 @@ async function sendBatch(db: ReturnType<typeof serviceClient>, owner: string, no
   await sendAwaiting(db, owner, now);
 }
 
-/** The bot's side of the idea inbox: Telegram files, Gemini, and the notes table. */
-function inboxDeps(db: ReturnType<typeof serviceClient>, owner: string): InboxDeps {
-  return {
-    ideas: async () => {
-      const { data, error } = await db.from('ideas').select('id, title, words').eq('user_id', owner).neq('status', 'shelved')
-        .order('updated_at', { ascending: false }).limit(IDEAS_MAX);
-      if (error) throw error;
-      return (data ?? []) as IdeaWords[];
-    },
-    save: async (row) => {
-      const { data, error } = await db.from('inbox_notes')
-        .upsert({ user_id: owner, ...row }, { onConflict: 'user_id,tg_message_id', ignoreDuplicates: true })
-        .select('id').maybeSingle();
-      if (error) throw error;
-      return data;
-    },
-    update: async (id, patch) => {
-      const { data, error } = await db.from('inbox_notes').update(patch).eq('id', id).eq('user_id', owner)
-        .select('routed_by').maybeSingle();
-      if (error) throw error;
-      return data !== null && data.routed_by === null;
-    },
-    route: async (id, route) => {
-      const { data, error } = await db.from('inbox_notes').update(route).eq('id', id).eq('user_id', owner)
-        .is('routed_by', null).select('id');
-      if (error) throw error;
-      return (data ?? []).length > 0;
-    },
-    prior: async (messageId) => {
-      const { data, error } = await db.from('inbox_notes').select('idea_id, created_at, transcribed').eq('user_id', owner)
-        .lt('tg_message_id', messageId).order('tg_message_id', { ascending: false }).limit(1).maybeSingle();
-      if (error) throw error;
-      return data ? { ideaId: data.idea_id, at: new Date(data.created_at), transcribed: data.transcribed } : null;
-    },
-    lastFiled: async () => {
-      const { data, error } = await db.from('inbox_notes').select('idea_id, created_at').eq('user_id', owner)
-        .not('idea_id', 'is', null).order('tg_message_id', { ascending: false }).limit(1).maybeSingle();
-      if (error) throw error;
-      return data ? { ideaId: data.idea_id, at: new Date(data.created_at) } : null;
-    },
-    sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
-    fileByMessage: async (messageId, idea) => {
-      const { data, error } = await db.from('inbox_notes')
-        .update({ idea_id: idea.id, routed_by: 'manual', routed_word: null, project: projectName(idea.title) })
-        .eq('user_id', owner).eq('tg_message_id', messageId).select('id');
-      if (error) throw error;
-      return (data ?? []).length > 0;
-    },
-    reply: (text) => send({ text, keyboard: [] }),
-    fileBytes: async (fileId) => {
-      const info = await fetch(`${API()}/getFile`, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ file_id: fileId }),
-      }).then((r) => r.json());
-      if (!info.ok) throw new Error(`getFile: ${info.description}`);
-      const file = await fetch(`https://api.telegram.org/file/bot${env('TELEGRAM_BOT_TOKEN')}/${info.result.file_path}`);
-      if (!file.ok) throw new Error(`file download ${file.status}`);
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      return { bytes, size: bytes.length };
-    },
-    gemini: callGemini,
-  };
+/** A file he sent, fetched through the Bot API; the URL carries the token, so errors are redacted upstream. */
+async function telegramFile(fileId: string): Promise<{ bytes: Uint8Array; size: number }> {
+  const info = await fetch(`${API()}/getFile`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ file_id: fileId }),
+  }).then((r) => r.json());
+  if (!info.ok) throw new Error(`getFile: ${info.description}`);
+  const file = await fetch(`https://api.telegram.org/file/bot${env('TELEGRAM_BOT_TOKEN')}/${info.result.file_path}`);
+  if (!file.ok) throw new Error(`file download ${file.status}`);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return { bytes, size: bytes.length };
 }
+
+const inboxDeps = (db: ReturnType<typeof serviceClient>, owner: string) =>
+  inboxDb(db, owner, { reply: (text) => send({ text, keyboard: [] }), fileBytes: telegramFile, gemini: callGemini });
 
 /** One-time setup, called with the cron key: point the bot at this function and publish its commands. */
 async function setup(): Promise<Response> {
@@ -168,6 +117,7 @@ async function setup(): Promise<Response> {
       { command: 'stats', description: 'Счёт: подал, выиграл, призы' },
       { command: 'batch', description: 'Пачка недели без хакатонов' },
       { command: 'funnel', description: 'Отклики и ответы' },
+      { command: 'lilit', description: 'Открыть Лилит' },
     ],
   });
   return hook.ok ? json(ok({ webhook: url })) : json(fail(`setWebhook failed: ${hook.description}`), 502);
@@ -253,6 +203,8 @@ Deno.serve(async (req) => {
         if (error) throw error;
         await send({ text: funnelMessage((data ?? []) as FunnelRow[]), keyboard: [] });
         await sendAwaiting(db, owner, now);
+      } else if (action.name === 'lilit') {
+        await send({ text: LINES.bot.lilit, keyboard: [[{ text: LINES.bot.open, web_app: { url: env('LIFE_APP_URL') } }]] });
       } else if (action.name === 'stats') {
         const { data, error } = await db.rpc('track_stats', { p_user: owner });
         if (error) throw error;

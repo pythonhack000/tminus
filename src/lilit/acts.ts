@@ -1,0 +1,208 @@
+import type { QueryKey } from '@tanstack/react-query';
+import { KEYS, unwrap } from '../lib/queries';
+import { supabase } from '../lib/supabase';
+import {
+  dayOf, kindOfHolding, kindOfStream, postKindOf, postStatusOf, statusOfWord,
+  type Draft, type Holding, type Opp, type Play, type ServerKey, type Track,
+} from './live';
+
+export const LIVE = {
+  pipe: ['life', 'pipeline'] as const,
+  ideas: ['life', 'own-ideas'] as const,
+  money: ['life', 'lilit-money'] as const,
+  investments: ['life', 'investments'] as const,
+  posts: ['life', 'posts'] as const,
+  events: ['life', 'week'] as const,
+};
+/** What each kind of write changes on the server, to be read again once it lands. */
+const REFRESH = {
+  track: [KEYS.opps, KEYS.milestones, LIVE.pipe, ['life', 'score'], LIVE.events, LIVE.money, ['life', 'today']],
+  snooze: [['life', 'snoozes']],
+  note: [['life', 'notes'], LIVE.ideas],
+  idea: [LIVE.ideas, LIVE.events],
+  money: [LIVE.money, LIVE.events, LIVE.investments],
+  post: [LIVE.posts],
+} satisfies Record<string, QueryKey[]>;
+
+export type Writer = {
+  run(keys: ServerKey[], refresh: QueryKey[], job: () => Promise<unknown>): Promise<unknown>;
+  soon(id: string, keys: ServerKey[], refresh: QueryKey[], job: () => Promise<unknown>, ms?: number): void;
+  cancel(id: string): void;
+  undoMs: number;
+};
+
+type Snapshot = { tracks: Track[]; play: Play[]; holdings: Holding[] };
+type Entry = { stream: string; note: string; amount: number; cur: 'tjs' | 'usd' };
+type Plan = { steps: [string, boolean][]; draft: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Rows made on the phone a moment ago have a temporary id until the server answers; those are not written. */
+const isUuid = (id: string | undefined): id is string => Boolean(id && UUID.test(id));
+const stamp = () => new Date().toISOString();
+const today = () => dayOf(Date.now());
+const MOVE: Record<number, string> = { 1: 'steps', 2: 'draft', 3: 'submitted' };
+const TITLE_MAX = 120;
+const POST_MAX = 8000;
+const NEXT_MAX = 300;
+
+async function ownerId(): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  const id = data.session?.user.id;
+  if (!id) throw new Error('not signed in');
+  return id;
+}
+
+/** An amount typed in one currency, in the currency of the row it pays into. */
+const into = (entry: Entry, currency: string, rate: number) => {
+  const from = entry.cur.toUpperCase();
+  const sum = from === currency ? entry.amount : currency === 'USD' ? entry.amount / rate : entry.amount * rate;
+  return Math.round(sum * 100) / 100;
+};
+
+/**
+ * Server writes behind the screens' handlers. Each one is called next to the local change the screen already
+ * made, holds the keys it touches until it lands, and leaves the truth to the server.
+ */
+export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, before: Map<string, string | null>) {
+  const trackOf = (oppId: string | undefined) => st().tracks.find((t) => t.id === oppId)?.trackId ?? null;
+  const decide = (item: Opp, status: 'want' | 'skip', then?: (trackId: string, owner: string) => Promise<unknown>) => {
+    if (!before.has(item.id)) before.set(item.id, item.trackId);
+    return w.run(['decided', 'tracks'], REFRESH.track, async () => {
+      const owner = await ownerId();
+      const row = await unwrap<{ id: string }>(supabase.from('tracks')
+        .upsert({ user_id: owner, opportunity_id: item.id, status, updated_at: stamp() }, { onConflict: 'user_id,opportunity_id' })
+        .select('id').single());
+      await then?.(row.id, owner);
+    });
+  };
+
+  return {
+    /** Swiped right: the track with the app's steps for its kind and the draft template, unless it had its own. */
+    take: (item: Opp, plan: Plan) => decide(item, 'want', async (trackId, owner) => {
+      await unwrap(supabase.from('tracks').update({ draft: plan.draft }).eq('id', trackId).is('draft', null));
+      const { count, error } = await supabase.from('milestones').select('id', { count: 'exact', head: true }).eq('track_id', trackId);
+      if (error) throw new Error(error.message);
+      if (!count) {
+        await unwrap(supabase.from('milestones').insert(plan.steps.map(([title], sort) => ({ user_id: owner, track_id: trackId, title, sort, source: 'manual' }))));
+      }
+    }),
+    skip: (item: Opp) => decide(item, 'skip'),
+    snooze: (item: Opp, until: number) => w.run(['later'], REFRESH.snooze, () =>
+      unwrap(supabase.from('card_snoozes').upsert({ opportunity_id: item.id, until: dayOf(until) }, { onConflict: 'user_id,opportunity_id' }))),
+    /** Takes the last swipe back: a snooze is lifted, a track the swipe made is deleted, one that was there goes back to new. */
+    undo: ({ id, dir }: { id: string; dir: string }) => {
+      if (dir === 'later') return w.run(['later'], REFRESH.snooze, () => unwrap(supabase.from('card_snoozes').delete().eq('opportunity_id', id)));
+      if (!before.has(id)) return undefined;
+      const prior = before.get(id);
+      before.delete(id);
+      return w.run(['decided', 'tracks'], REFRESH.track, () => unwrap(prior
+        ? supabase.from('tracks').update({ status: 'new', updated_at: stamp() }).eq('id', prior)
+        : supabase.from('tracks').delete().eq('opportunity_id', id)));
+    },
+    /** One change to a track as the sheet made it: ticked steps, a stage moved forward, a loss with its reason, the draft. */
+    track: (was: Track | undefined, now: Track | undefined) => {
+      if (!was || !now || !isUuid(was.trackId)) return;
+      const ticks = now.steps.flatMap(([, done], i) => (done !== was.steps[i]?.[1] && isUuid(was.stepIds[i]) ? [{ id: was.stepIds[i], done }] : []));
+      const lost = now.result && !now.result.won && !was.result ? now.result : null;
+      const move = lost ? 'lost' : now.stage !== was.stage ? MOVE[now.stage] : undefined;
+      if (ticks.length || move) {
+        void w.run(['tracks', 'stats'], REFRESH.track, async () => {
+          for (const t of ticks) await unwrap(supabase.from('milestones').update({ done_at: t.done ? stamp() : null }).eq('id', t.id));
+          if (move) await unwrap(supabase.rpc('life_track_move', { p_track: was.trackId, p_to: move, p_why: lost?.why ?? null }));
+        });
+      }
+      if (now.draft !== was.draft) {
+        w.soon(`draft:${was.trackId}`, ['tracks'], [LIVE.pipe], () =>
+          unwrap(supabase.from('tracks').update({ draft: now.draft, updated_at: stamp() }).eq('id', was.trackId)));
+      }
+    },
+    /** A submitted track won: the prize becomes a waiting income with the day they promised to pay. */
+    win: (t: Track, usd: number, due: number) => {
+      if (!isUuid(t.trackId)) return undefined;
+      return w.run(['tracks', 'stats', 'play'], REFRESH.track, () =>
+        unwrap(supabase.rpc('life_track_move', { p_track: t.trackId, p_to: 'won', p_prize_usd: usd, p_due: dayOf(due) })));
+    },
+
+    /** A note typed in the app is filed by the server, the same way as one sent to the bot. */
+    addNote: (text: string) => w.run(['notes', 'ideas'], REFRESH.note, async () => {
+      const { data, error } = await supabase.functions.invoke<{ success: boolean; error: string | null }>('life-note', { body: { text } });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error ?? 'note not saved');
+    }),
+    fileNote: (noteId: string, ideaId: string) => {
+      if (!isUuid(noteId) || !isUuid(ideaId)) return undefined;
+      return w.run(['notes', 'ideas'], REFRESH.note, () => unwrap(supabase.from('inbox_notes').update({ idea_id: ideaId }).eq('id', noteId)));
+    },
+    newIdea: (noteId: string, title: string) => w.run(['notes', 'ideas'], [...REFRESH.note, ...REFRESH.idea], async () => {
+      const idea = await unwrap<{ id: string }>(supabase.from('ideas')
+        .insert({ user_id: await ownerId(), title: title.slice(0, TITLE_MAX), status: 'spark' }).select('id').single());
+      if (isUuid(noteId)) await unwrap(supabase.from('inbox_notes').update({ idea_id: idea.id }).eq('id', noteId));
+    }),
+    patchIdea: (id: string, patch: { st?: string; next?: string; due?: number }) => {
+      if (!isUuid(id)) return;
+      const status = patch.st && statusOfWord(patch.st);
+      if (status) void w.run(['ideas'], REFRESH.idea, () => unwrap(supabase.from('ideas').update({ status }).eq('id', id)));
+      if (patch.due) void w.run(['ideas'], REFRESH.idea, () => unwrap(supabase.from('ideas').update({ next_due: dayOf(patch.due!) }).eq('id', id)));
+      if (patch.next !== undefined) {
+        const next = patch.next.trim().slice(0, NEXT_MAX) || null;
+        w.soon(`idea-next:${id}`, ['ideas'], REFRESH.idea, () => unwrap(supabase.from('ideas').update({ next_step: next }).eq('id', id)));
+      }
+    },
+
+    addIncome: (e: Entry) => w.run(['incomes'], REFRESH.money, () => unwrap(supabase.from('incomes').insert({
+      kind: kindOfStream(e.stream), title: (e.note || e.stream).slice(0, TITLE_MAX), amount: e.amount, currency: e.cur.toUpperCase(), received_on: today(),
+    }))),
+    /** Money came in for a won prize, whole or a part of it. */
+    prizePaid: (playId: string, e: Entry) => {
+      const prize = st().play.find((p) => p.id === playId);
+      if (!prize || !isUuid(playId)) return undefined;
+      return w.run(['incomes', 'play'], REFRESH.money, () =>
+        unwrap(supabase.rpc('life_income_paid', { p_income: playId, p_sum: into(e, prize.currency, rate()), p_on: today() })));
+    },
+    /** Stuck money arrived: it leaves the investments as an income of what really came. */
+    cashOut: (holdingId: string, e: Entry) => {
+      const h = st().holdings.find((x) => x.id === holdingId);
+      if (!h || !isUuid(holdingId)) return undefined;
+      return w.run(['incomes', 'holdings'], REFRESH.money, () => unwrap(supabase.rpc('invest_cash_out', {
+        p_investment: holdingId, p_amount: into(e, h.cur.toUpperCase(), rate()), p_on: today(), p_kind: kindOfStream(e.stream),
+      })));
+    },
+    /** Deleted from the list; the row goes from the server only once the undo is gone. */
+    dropIncome: (id: string) => {
+      if (isUuid(id)) w.soon(`drop-income:${id}`, ['incomes', 'play'], REFRESH.money, () => unwrap(supabase.from('incomes').delete().eq('id', id)), w.undoMs);
+    },
+    keepIncome: (id: string) => w.cancel(`drop-income:${id}`),
+
+    addHolding: (h: Holding) => {
+      const kind = kindOfHolding(h.kind);
+      if (!kind) return undefined;
+      return w.run(['holdings'], REFRESH.money, () => unwrap(supabase.from('investments').insert({
+        title: h.name.slice(0, TITLE_MAX), kind, amount: h.cost, currency: h.cur.toUpperCase(), invested_on: today(),
+        qty: h.qty ?? null, price: h.price ?? null, rate: h.rate ?? null, till: h.till ? dayOf(h.till) : null,
+      })));
+    },
+    priceHolding: (id: string, price: number) => {
+      if (isUuid(id)) void w.run(['holdings'], [LIVE.investments], () => unwrap(supabase.from('investments').update({ price }).eq('id', id)));
+    },
+    dropHolding: (id: string) => {
+      if (isUuid(id)) void w.run(['holdings'], REFRESH.money, () => unwrap(supabase.from('investments').delete().eq('id', id)));
+    },
+
+    /** A post made on the phone keeps its id on the server, so the open sheet stays on it. */
+    addDraft: (d: Draft) => w.run(['drafts'], REFRESH.post, () => unwrap(supabase.from('post_drafts').insert({
+      id: d.id, body: d.t.slice(0, POST_MAX), kind: postKindOf(d.kind), status: postStatusOf(d.st),
+      idea_id: isUuid(d.idea) ? d.idea : null, track_id: trackOf(d.track),
+    }))),
+    patchDraft: (id: string, patch: { t?: string; st?: string; idea?: string }) => {
+      if (!isUuid(id)) return;
+      if (patch.st) void w.run(['drafts'], REFRESH.post, () => unwrap(supabase.from('post_drafts').update({ status: postStatusOf(patch.st!) }).eq('id', id)));
+      if (isUuid(patch.idea)) void w.run(['drafts'], REFRESH.post, () => unwrap(supabase.from('post_drafts').update({ idea_id: patch.idea }).eq('id', id)));
+      if (patch.t !== undefined) {
+        const body = patch.t.slice(0, POST_MAX);
+        w.soon(`post:${id}`, ['drafts'], REFRESH.post, () => unwrap(supabase.from('post_drafts').update({ body }).eq('id', id)));
+      }
+    },
+  };
+}
+
+export type Acts = ReturnType<typeof makeActs>;

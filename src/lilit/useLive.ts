@@ -1,0 +1,264 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { z } from 'zod';
+import { categoryOf } from '../lib/category';
+import { unwrap, useMilestones, useMyOpportunities } from '../lib/queries';
+import { supabase } from '../lib/supabase';
+import { useLifeScore, useNotes, useSnoozes, useToday } from '../life/queries';
+import { toCard } from '../life/today';
+import { useNow } from '../life/useNow';
+import {
+  dayOf, msOfDay, SERVER_KEYS, toDraft, toHolding, toIdea, toIncomes, toNote, toOpp, toPlay, toTrack, toWeek, weekStart,
+  type Cat, type IdeaRow, type IncomeRow, type InvestmentRow, type LifeEvent, type PipeRow, type PostRow, type ServerKey,
+} from './live';
+import { LIVE, makeActs, type Acts, type Writer } from './acts';
+
+export type Config = { steps: Record<Cat, string[]>; rate: number; goal: { n: string; tjs: number; by: string } };
+
+const settingsRow = z.object({
+  usd_rate: z.coerce.number().nullable(), goal_title: z.string().nullable(),
+  goal_amount: z.coerce.number().nullable(), goal_currency: z.enum(['TJS', 'USD']).nullable(),
+});
+const incomeRow = z.object({
+  id: z.string(), kind: z.enum(['swarm', 'prize', 'job', 'investment', 'other']), title: z.string(), amount: z.coerce.number(),
+  currency: z.string(), received_on: z.string(), arrived: z.boolean(), paid: z.coerce.number(), due_on: z.string().nullable(),
+  tracks: z.object({ opportunities: z.object({ title: z.string() }).nullable() }).nullable(),
+});
+const investmentRow = z.object({
+  id: z.string(), title: z.string(), kind: z.enum(['crypto', 'gold', 'stock', 'deposit', 'business', 'stuck']),
+  amount: z.coerce.number(), currency: z.enum(['TJS', 'USD']), invested_on: z.string(), qty: z.coerce.number().nullable(),
+  price: z.coerce.number().nullable(), marks: z.array(z.object({ at: z.string(), price: z.coerce.number() })),
+  rate: z.coerce.number().nullable(), till: z.string().nullable(),
+});
+const pipeRow = z.object({
+  id: z.string(), draft: z.string().nullable(), loss_reason: z.string().nullable(),
+  prize_won_usd: z.coerce.number().nullable(), applied_at: z.string().nullable(),
+});
+
+function useServer(now: Date) {
+  const opps = useMyOpportunities({ showIneligible: true });
+  const milestones = useMilestones();
+  const today = useToday(now);
+  const snoozes = useSnoozes();
+  const score = useLifeScore();
+  const notes = useNotes();
+  const pipe = useQuery({
+    queryKey: LIVE.pipe,
+    queryFn: async (): Promise<PipeRow[]> =>
+      z.array(pipeRow).parse(await unwrap(supabase.from('tracks').select('id, draft, loss_reason, prize_won_usd, applied_at'))),
+  });
+  const ideas = useQuery({
+    queryKey: LIVE.ideas,
+    queryFn: () => unwrap<IdeaRow[]>(supabase.from('ideas').select('id, title, status, words, next_step, next_due')
+      .not('user_id', 'is', null).order('updated_at', { ascending: false })),
+  });
+  const money = useQuery({
+    queryKey: LIVE.money,
+    queryFn: async () => {
+      const [incomes, settings] = await Promise.all([
+        unwrap(supabase.from('incomes')
+          .select('id, kind, title, amount, currency, received_on, arrived, paid, due_on, tracks(opportunities(title))')
+          .order('received_on', { ascending: false }).order('created_at', { ascending: false }))
+          .then((rows): IncomeRow[] => z.array(incomeRow).parse(rows)),
+        unwrap(supabase.from('life_settings').select('usd_rate, goal_title, goal_amount, goal_currency').maybeSingle())
+          .then((row) => (row ? settingsRow.parse(row) : null)),
+      ]);
+      return { incomes, settings };
+    },
+  });
+  const investments = useQuery({
+    queryKey: LIVE.investments,
+    queryFn: async (): Promise<InvestmentRow[]> => z.array(investmentRow).parse(await unwrap(
+      supabase.from('investments').select('id, title, kind, amount, currency, invested_on, qty, price, marks, rate, till')
+        .order('invested_on', { ascending: false }),
+    )),
+  });
+  const posts = useQuery({
+    queryKey: LIVE.posts,
+    queryFn: () => unwrap<PostRow[]>(supabase.from('post_drafts').select('id, body, kind, status, idea_id, track_id')
+      .order('updated_at', { ascending: false })),
+  });
+  const monday = weekStart(now.getTime());
+  const events = useQuery({
+    queryKey: [...LIVE.events, monday],
+    queryFn: () => unwrap<LifeEvent[]>(supabase.from('life_events').select('kind, at, title, amount, currency')
+      .gte('at', new Date(msOfDay(monday)).toISOString()).lt('at', new Date(msOfDay(monday) + 7 * 864e5).toISOString()).order('at')),
+  });
+  const all = [opps, milestones, today, snoozes, score, notes, pipe, ideas, money, investments, posts, events];
+  return {
+    opps: opps.data, milestones: milestones.data, today: today.data, snoozes: snoozes.data, score: score.data, notes: notes.data,
+    pipe: pipe.data, ideas: ideas.data, money: money.data, investments: investments.data, posts: posts.data, events: events.data,
+    error: all.find((q) => q.error)?.error ?? null,
+  };
+}
+
+type Store = Record<ServerKey | 'greeted' | 'history', unknown>;
+
+function useMapped(cfg: Config, now: Date) {
+  const s = useServer(now);
+  const rate = s.money?.settings?.usd_rate ?? cfg.rate;
+  const goal = useMemo(() => {
+    const set = s.money?.settings;
+    if (!set?.goal_amount) return cfg.goal;
+    return { ...cfg.goal, n: set.goal_title ?? cfg.goal.n, tjs: set.goal_currency === 'USD' ? set.goal_amount * rate : set.goal_amount };
+  }, [s.money, cfg.goal, rate]);
+  const day = dayOf(now.getTime());
+
+  const opps = useMemo(() => {
+    if (!s.opps || !s.today || !s.snoozes) return undefined;
+    const byId = new Map(s.opps.map((o) => [o.id, o]));
+    const cards = s.today.piles.flatMap((p) => p.cards);
+    const picked = new Set(cards.map((c) => c.id));
+    // Cards he put off are out of today's portion; they still belong to the stack under "later".
+    const asleep = s.opps.filter((o) => (s.snoozes!.get(o.id) ?? '') > day && !picked.has(o.id) && (!o.track_status || o.track_status === 'new'));
+    const live = cards.flatMap((c) => (byId.has(c.id) ? [toOpp(c, byId.get(c.id)!, rate)] : []));
+    return [...live, ...asleep.map((o) => toOpp(toCard(o, categoryOf(o.kind), now), o, rate))];
+  }, [s.opps, s.today, s.snoozes, day, rate, now]);
+
+  const decided = useMemo(() => s.today?.piles.flatMap((p) => p.cards.filter((c) => c.decision !== 'new').map((c) => c.id)), [s.today]);
+  const later = useMemo(() => (s.snoozes
+    ? Object.fromEntries([...s.snoozes].filter(([, until]) => until > day).map(([id, until]) => [id, msOfDay(until)]))
+    : undefined), [s.snoozes, day]);
+  const tracks = useMemo(() => {
+    if (!s.opps || !s.pipe || !s.milestones) return undefined;
+    const rows = new Map(s.pipe.map((r) => [r.id, r]));
+    return s.opps.flatMap((o) => {
+      const row = o.track_id ? rows.get(o.track_id) : undefined;
+      const t = row ? toTrack(o, row, s.milestones!, cfg.steps) : null;
+      return t ? [t] : [];
+    });
+  }, [s.opps, s.pipe, s.milestones, cfg.steps]);
+  const stats = useMemo(() => (s.score ? { submitted: s.score.submitted, won: s.score.won } : undefined), [s.score]);
+  const notes = useMemo(() => s.notes?.map(toNote), [s.notes]);
+  const ideas = useMemo(() => s.ideas?.map(toIdea), [s.ideas]);
+  const incomes = useMemo(() => (s.money ? toIncomes(s.money.incomes, rate) : undefined), [s.money, rate]);
+  const play = useMemo(() => (s.money ? toPlay(s.money.incomes, rate) : undefined), [s.money, rate]);
+  const holdings = useMemo(() => s.investments?.map(toHolding), [s.investments]);
+  const drafts = useMemo(() => {
+    if (!s.posts || !s.opps) return undefined;
+    const oppOfTrack = new Map(s.opps.flatMap((o) => (o.track_id ? [[o.track_id, o.id] as const] : [])));
+    return s.posts.map((p) => toDraft(p, oppOfTrack));
+  }, [s.posts, s.opps]);
+  const week = useMemo(() => (s.events ? toWeek(s.events, now.getTime()) : undefined), [s.events, now]);
+
+  const server = useMemo(
+    () => ({ opps, decided, later, tracks, stats, notes, ideas, incomes, play, holdings, drafts, week }),
+    [opps, decided, later, tracks, stats, notes, ideas, incomes, play, holdings, drafts, week],
+  );
+  return { server, rate, goal, error: s.error, opps: s.opps };
+}
+
+const UNDO_MS = 5300;
+const TYPE_MS = 700;
+
+/**
+ * The screens' store (st.x reads, set.x writes) filled from the database. A screen writes locally first for
+ * the instant answer and calls act.x for the server; while a write is in flight its keys are held, and when it
+ * lands the keys are filled again from what the server says. A failed write is undone that way too.
+ */
+export function useLive(cfg: Config, onError: (e: unknown) => void) {
+  const now = useNow();
+  const qc = useQueryClient();
+  const mapped = useMapped(cfg, now);
+  const [st, setSt] = useState<Store>({ greeted: {}, history: [], ...Object.fromEntries(SERVER_KEYS.map((k) => [k, undefined])) } as Store);
+  const holds = useRef(new Map<ServerKey, number>());
+  const [released, setReleased] = useState(0);
+  const errorRef = useRef(onError);
+  errorRef.current = onError;
+
+  const set = useMemo(() => Object.fromEntries((['greeted', 'history', ...SERVER_KEYS] as const).map((k) => [
+    k, (v: unknown) => setSt((s) => ({ ...s, [k]: typeof v === 'function' ? (v as (x: unknown) => unknown)(s[k]) : v })),
+  ])), []);
+
+  useEffect(() => {
+    setSt((s) => {
+      let next = s;
+      for (const k of SERVER_KEYS) {
+        const v = mapped.server[k];
+        if (v !== undefined && !holds.current.get(k) && s[k] !== v) next = { ...next, [k]: v };
+      }
+      return next;
+    });
+  }, [mapped.server, released]);
+
+  const onRelease = useCallback(() => setReleased((n) => n + 1), []);
+  const onWriteError = useCallback((e: unknown) => errorRef.current(e), []);
+  const writer = useWriter(qc, holds, onRelease, onWriteError);
+  const stRef = useRef(st);
+  stRef.current = st;
+  const rateRef = useRef(mapped.rate);
+  rateRef.current = mapped.rate;
+  const before = useRef(new Map<string, string | null>());
+  const acts: Acts = useMemo(
+    () => makeActs(writer, () => stRef.current as never, () => rateRef.current, before.current),
+    [writer],
+  );
+
+  const ready = SERVER_KEYS.every((k) => st[k] !== undefined);
+  return { st, set, acts, ready, error: mapped.error, rate: mapped.rate, goal: mapped.goal };
+}
+
+type Timer = { timer: ReturnType<typeof setTimeout>; release: () => void; job: () => Promise<unknown>; keys: ServerKey[]; refresh: QueryKey[] };
+
+function useWriter(qc: QueryClient, holds: { current: Map<ServerKey, number> }, onRelease: () => void, onError: (e: unknown) => void): Writer {
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
+  const timers = useRef(new Map<string, Timer>());
+
+  const hold = useCallback((keys: ServerKey[]) => {
+    keys.forEach((k) => holds.current.set(k, (holds.current.get(k) ?? 0) + 1));
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      keys.forEach((k) => holds.current.set(k, (holds.current.get(k) ?? 1) - 1));
+      onRelease();
+    };
+  }, [holds, onRelease]);
+
+  // Writes go one after another, so a step ticked right after "take" finds its track on the server.
+  const run = useCallback((keys: ServerKey[], refresh: QueryKey[], job: () => Promise<unknown>) => {
+    const release = hold(keys);
+    const next = chain.current
+      .then(job)
+      .catch(onError)
+      .then(() => Promise.all(refresh.map((queryKey) => qc.invalidateQueries({ queryKey }))))
+      .finally(release);
+    chain.current = next;
+    return next;
+  }, [hold, onError, qc]);
+
+  const fire = useCallback((id: string) => {
+    const t = timers.current.get(id);
+    if (!t) return;
+    clearTimeout(t.timer);
+    timers.current.delete(id);
+    void run(t.keys, t.refresh, t.job).finally(t.release);
+  }, [run]);
+
+  // Typing is saved once it pauses; a delete waits out its undo. Either can be called off before it runs.
+  const soon = useCallback((id: string, keys: ServerKey[], refresh: QueryKey[], job: () => Promise<unknown>, ms = TYPE_MS) => {
+    const prev = timers.current.get(id);
+    if (prev) clearTimeout(prev.timer);
+    const release = prev?.release ?? hold(keys);
+    timers.current.set(id, { timer: setTimeout(() => fire(id), ms), release, job, keys, refresh });
+  }, [fire, hold]);
+
+  // Closing the Mini App hides the page: whatever is waiting goes out now instead of being lost.
+  useEffect(() => {
+    const flush = () => {
+      if (document.visibilityState === 'hidden') [...timers.current.keys()].forEach(fire);
+    };
+    document.addEventListener('visibilitychange', flush);
+    return () => document.removeEventListener('visibilitychange', flush);
+  }, [fire]);
+
+  const cancel = useCallback((id: string) => {
+    const t = timers.current.get(id);
+    if (!t) return;
+    clearTimeout(t.timer);
+    timers.current.delete(id);
+    t.release();
+  }, []);
+
+  return useMemo(() => ({ run, soon, cancel, undoMs: UNDO_MS }), [run, soon, cancel]);
+}

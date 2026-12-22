@@ -6,11 +6,13 @@ alter table inbox_notes
   add column routed_by text check (routed_by in ('word', 'thread', 'manual', 'week')),
   add column routed_word text check (char_length(routed_word) <= 60),
   -- Stems of the note's words (route.ts), written by the bot after transcription.
-  add column words text[] not null default '{}';
+  add column words text[] not null default '{}',
+  -- A note typed in the app has no Telegram message; notes are ordered by when they were saved.
+  alter column tg_message_id drop not null;
 update inbox_notes set routed_by = 'week' where idea_id is not null;
 alter table inbox_notes add constraint inbox_notes_routed
   check ((idea_id is null) = (routed_by is null) and (routed_word is null or routed_by = 'word'));
-create index inbox_notes_filed_idx on inbox_notes (user_id, tg_message_id desc) where idea_id is not null;
+create index inbox_notes_filed_idx on inbox_notes (user_id, created_at desc) where idea_id is not null;
 
 -- What an idea is caught by: the stems of every note filed under it. Kept by the trigger below.
 alter table ideas add column words text[] not null default '{}', add column next_due date;
@@ -171,11 +173,13 @@ create policy card_snoozes_own on card_snoozes for all to authenticated
 -- Why he lost, in his words, for the post-mortem post.
 alter table tracks add column loss_reason text check (char_length(loss_reason) <= 500);
 
--- Posts for the content tab, kept until copied. Built from an idea, from a lost track, or from nothing.
+-- Posts for the content tab. Built from an idea, from a lost track, or from nothing; a blank one is a post idea.
 create table post_drafts (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users on delete cascade,
-  body text not null check (char_length(btrim(body)) between 1 and 8000),
+  body text not null default '' check (char_length(body) <= 8000),
+  kind text not null default 'post' check (kind in ('post', 'video', 'review', 'announce')),
+  status text not null default 'draft' check (status in ('idea', 'draft', 'ready', 'posted')),
   idea_id uuid references ideas on delete set null,
   track_id uuid references tracks on delete set null,
   copied_at timestamptz,
@@ -187,7 +191,9 @@ create trigger post_drafts_touch before update on post_drafts for each row execu
 alter table post_drafts enable row level security;
 revoke all on post_drafts from anon, authenticated;
 grant select, delete on post_drafts to authenticated;
-grant insert (body, idea_id, track_id, copied_at), update (body, idea_id, track_id, copied_at) on post_drafts to authenticated;
+-- The app names a new post itself (a uuid), so the sheet it opened stays on it after the save.
+grant insert (id, body, kind, status, idea_id, track_id, copied_at), update (body, kind, status, idea_id, track_id, copied_at)
+  on post_drafts to authenticated;
 grant all on post_drafts to service_role;
 create policy post_drafts_own on post_drafts for all to authenticated
   using (user_id = (select auth.uid()))
@@ -249,7 +255,9 @@ end $$;
 
 -- Same as 031, plus the reason for a loss, and the lock now holds from the first part of a prize.
 drop function life_track_move(uuid, text, numeric);
-create function life_track_move(p_track uuid, p_to text, p_prize_usd numeric default null, p_why text default null)
+create function life_track_move(
+  p_track uuid, p_to text, p_prize_usd numeric default null, p_why text default null, p_due date default null
+)
 returns text
 language plpgsql set search_path = public as $$
 declare
@@ -271,6 +279,7 @@ begin
     raise exception 'a prize goes only with a win, from 0 to a billion dollars';
   end if;
   if p_why is not null and p_to <> 'lost' then raise exception 'a reason goes only with a loss'; end if;
+  if p_due is not null and p_to <> 'won' then raise exception 'a payout date goes only with a win'; end if;
   -- Cents, like incomes; a prize that rounds to nothing is a win without money.
   prize := nullif(round(p_prize_usd, 2), 0);
   if tr.status = 'accepted'
@@ -296,10 +305,14 @@ begin
   update milestones
      set done_at = case when p_to in ('won', 'lost') then coalesce(done_at, now()) end
    where track_id = p_track and title = 'Results announced';
+  -- The prize income comes from the life_on_track trigger above; the promised day goes on it.
+  if p_due is not null then
+    update incomes set due_on = p_due where track_id = p_track and kind = 'prize' and not arrived;
+  end if;
   return next_status::text;
 end $$;
-revoke execute on function life_track_move(uuid, text, numeric, text) from public, anon;
-grant execute on function life_track_move(uuid, text, numeric, text) to authenticated;
+revoke execute on function life_track_move(uuid, text, numeric, text, date) from public, anon;
+grant execute on function life_track_move(uuid, text, numeric, text, date) to authenticated;
 
 -- Everything with a date that the content week is built from. The app filters by day.
 create view week_events with (security_invoker = true) as

@@ -1,5 +1,5 @@
 begin;
-select plan(42);
+select plan(45);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000e1', 'e1@test.local'),
@@ -88,8 +88,11 @@ select is((select count(*) from investments where title = 'Payoneer'), 0::bigint
 select is((select count(*) from life_events where kind = 'invested' and title = 'Payoneer'), 0::bigint, 'its investment event is gone');
 
 -- A prize that comes in parts.
-select is(life_track_move('94000000-0000-0000-0000-000000000003', 'won', 500), 'accepted', 'a win with a prize');
-update incomes set due_on = '2027-01-10' where track_id = '94000000-0000-0000-0000-000000000003';
+select throws_ok($$select life_track_move('94000000-0000-0000-0000-000000000003', 'submitted', null, null, '2027-01-10')$$,
+  'P0001', null, 'a payout date goes only with a win');
+select is(life_track_move('94000000-0000-0000-0000-000000000003', 'won', 500, null, '2027-01-10'), 'accepted', 'a win with a prize');
+select is((select due_on from incomes where track_id = '94000000-0000-0000-0000-000000000003'), '2027-01-10'::date,
+  'the promised day lands with the win');
 select is(life_income_paid((select id from incomes where track_id = '94000000-0000-0000-0000-000000000003'), 200, '2026-12-21'),
   300.00::numeric, 'a part came in, the rest is owed');
 select results_eq($$select paid, arrived from incomes where track_id = '94000000-0000-0000-0000-000000000003'$$,
@@ -117,8 +120,10 @@ select is((select loss_reason from tracks where id = '94000000-0000-0000-0000-00
 insert into card_snoozes (opportunity_id, until) values ('95000000-0000-0000-0000-000000000002', '2027-01-05');
 select throws_ok($$insert into post_drafts (body, idea_id) values ('чужое', '96000000-0000-0000-0000-00000000000c')$$,
   '42501', null, 'a post cannot hang on another user''s idea');
-select lives_ok($$insert into post_drafts (body, idea_id, track_id) values ('Разбор: демо упало', '96000000-0000-0000-0000-00000000000a', '94000000-0000-0000-0000-000000000002')$$,
+select lives_ok($$insert into post_drafts (body, kind, idea_id, track_id) values ('Разбор: демо упало', 'review', '96000000-0000-0000-0000-00000000000a', '94000000-0000-0000-0000-000000000002')$$,
   'a post from an idea and a lost track');
+select results_eq($$insert into post_drafts (status) values ('idea') returning body, kind, status$$,
+  $$values (''::text, 'post'::text, 'idea'::text)$$, 'a blank post idea');
 
 -- The week: deadlines of taken work, promised payouts with what is still owed, idea steps.
 reset role;

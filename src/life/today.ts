@@ -69,7 +69,7 @@ const asCandidate = (o: MyOpportunity) => ({ ...o, participants: o.participants 
 const decisionOf = (status: string | null): TodayCard['decision'] =>
   !status || status === 'new' ? 'new' : status === 'skip' ? 'skip' : 'want';
 
-function toCard(o: MyOpportunity, pile: Pile, now: Date): TodayCard {
+export function toCard(o: MyOpportunity, pile: Pile, now: Date): TodayCard {
   const left = o.apply_deadline ? (Date.parse(o.apply_deadline) - now.getTime()) / HOUR : null;
   const tier = tierOf(asCandidate(o), now);
   return {

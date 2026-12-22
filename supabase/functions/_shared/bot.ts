@@ -5,7 +5,7 @@ import { formatDushanbe, tMinus } from './time.ts';
 export const RADAR_PAGE = 5;
 const LEFT_PREVIEW = 3;
 const ID = /^[0-9a-zA-Z-]{1,40}$/;
-const COMMANDS = ['start', 'help', 'radar', 'status', 'week', 'stats', 'batch', 'funnel'] as const;
+const COMMANDS = ['start', 'help', 'radar', 'status', 'week', 'stats', 'batch', 'funnel', 'lilit'] as const;
 // pick: take a weekly batch item; resp: what came back on an application (the page slot holds the response index).
 const OPS = ['pg', 'op', 'in', 'skip', 'steps', 'tick', 'pick', 'resp', 'unpick'] as const;
 const PAGE = /^\d{1,3}$/;

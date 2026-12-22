@@ -31,7 +31,8 @@ export type TgMessage = {
 
 export type Incoming = {
   kind: 'voice' | 'photo' | 'text';
-  messageId: number;
+  /** The Telegram message; null for a note typed in the app. */
+  messageId: number | null;
   fileId: string | null;
   mime: string | null;
   text: string;
@@ -47,7 +48,7 @@ export type NoteRow = {
   body: string;
   project: string;
   transcribed: boolean;
-  tg_message_id: number;
+  tg_message_id: number | null;
   tg_file_id: string | null;
   duration_s: number | null;
 };
@@ -65,8 +66,8 @@ export type InboxDeps = {
   update(id: string, patch: NotePatch): Promise<boolean>;
   /** Files the note unless he gave it a folder by hand meanwhile; false then. */
   route(id: string, route: NoteRoute): Promise<boolean>;
-  /** The note sent just before this message, filed or not. */
-  prior(messageId: number): Promise<(Prior & { transcribed: boolean }) | null>;
+  /** The note saved just before this one, filed or not. */
+  prior(noteId: string): Promise<(Prior & { transcribed: boolean }) | null>;
   /** The newest note that has an idea. */
   lastFiled(): Promise<Prior | null>;
   sleep(ms: number): Promise<void>;
@@ -162,9 +163,9 @@ export function parseUnderstanding(raw: unknown): string | null {
 export const projectName = (title: string) => title.slice(0, PROJECT_MAX);
 
 /** The note before this one, once Gemini is done with it: a wordless note follows where that one went. */
-async function settledPrior(messageId: number, deps: InboxDeps): Promise<Prior | null> {
+async function settledPrior(noteId: string, deps: InboxDeps): Promise<Prior | null> {
   for (let tries = 0; ; tries++) {
-    const prior = await deps.prior(messageId);
+    const prior = await deps.prior(noteId);
     const hearing = prior !== null && prior.ideaId === null && !prior.transcribed
       && Date.now() - prior.at.getTime() < PRIOR_HEARD_WITHIN_MS;
     if (!hearing || tries >= PRIOR_TRIES) return prior;
@@ -187,28 +188,31 @@ async function hear(inc: Incoming, ideas: IdeaWords[], deps: InboxDeps): Promise
 /** The words a note is filed by: what he said in a voice note, the caption of a photo, the text itself. */
 const wordsOf = (inc: Incoming, heard: string | null) => (inc.kind === 'voice' ? `${inc.text} ${heard ?? ''}` : inc.text);
 
+export type Filed = { ideaId: string; title: string; by: 'word' | 'thread'; word: string | null };
+
 /** Step two, in the background: transcribe or read the note, file it under its idea and say where it went. */
-export async function understandNote(id: string, inc: Incoming, deps: InboxDeps): Promise<void> {
+export async function understandNote(id: string, inc: Incoming, deps: InboxDeps): Promise<Filed | null> {
   if (inc.size !== null && inc.size > MAX_MEDIA_BYTES) {
     await deps.reply(LINES.bot.tooBig);
-    return;
+    return null;
   }
   const ideas = await deps.ideas();
   const heard = await hear(inc, ideas, deps);
   const said = wordsOf(inc, heard);
   const words = stems(said).map((s) => s.stem);
   // He moved or deleted it while Gemini listened: his choice stands, and he already got a reply.
-  if (!(await deps.update(id, { ...(heard === null ? {} : { body: heard, transcribed: true }), words }))) return;
-  const route = routeNote(said, inc.at, ideas, await settledPrior(inc.messageId, deps));
+  if (!(await deps.update(id, { ...(heard === null ? {} : { body: heard, transcribed: true }), words }))) return null;
+  const route = routeNote(said, inc.at, ideas, await settledPrior(id, deps));
   const idea = ideas.find((i) => i.id === route?.ideaId);
   const filed = idea && route ? { title: idea.title, ...route } : null;
   if (filed && !(await deps.route(id, {
     project: projectName(filed.title), idea_id: filed.ideaId, routed_by: filed.by, routed_word: filed.word,
-  }))) return;
+  }))) return null;
   await deps.reply(replyFor(heard, filed));
+  return filed;
 }
 
-function replyFor(heard: string | null, filed: { title: string; by: 'word' | 'thread'; word: string | null } | null): string {
+function replyFor(heard: string | null, filed: Filed | null): string {
   if (heard === null) return filed ? LINES.bot.notUnderstoodFiled(filed.title) : LINES.bot.notUnderstood;
   if (!filed) return LINES.bot.unfiled(heard);
   return filed.by === 'word' && filed.word ? LINES.bot.byWord(filed.title, filed.word, heard) : LINES.bot.byThread(filed.title, heard);
