@@ -6,7 +6,8 @@ window.LilitStage = (() => {
     STEP = 48,
     ROOM = 14,
     SLOW = 1 / 20,
-    CORNER = 18; // the painted part grows by steps, in points, and leaves some room round the body; the longest step of the motion; how round the corners of a window are
+    CORNER = 18,
+    FALLS = 20; // the painted part grows by steps, in points, and leaves some room round the body; the longest step of the motion; how round the corners of a window are
 
   class Stage {
     constructor(glass) {
@@ -103,6 +104,15 @@ window.LilitStage = (() => {
       for (const lot of body.over)
         if (lot.count) painter.draw(lot, { ...ink, box: lot.box(40), rim: lot.rim, shape: lot.shape, drop: lot.drop, K: lot.K ?? ink.K });
     }
+    /** A mistake in one act must not leave it frozen on the screen: it drops what it was doing and crawls on. If it cannot even do that, there is nothing left to show. */
+    stumble(e) {
+      console.error('the goo stumbled in', this.desk.stage, this.desk.tricks.name, e);
+      this.falls = (this.falls ?? 0) + 1;
+      if (this.falls > FALLS) {
+        this.over = true;
+        this.glass.hidden = true;
+      } else this.desk.recover();
+    }
     loop(now) {
       if (this.over) return;
       requestAnimationFrame(this.loop);
@@ -118,11 +128,16 @@ window.LilitStage = (() => {
       if (this.idle < (desk.world.i > 300 ? 0.09 : 0)) return;
       let left = Math.min(this.idle, 0.2);
       this.idle = 0;
-      while (left > SLOW) {
-        this.move(SLOW);
-        left -= SLOW;
+      try {
+        while (left > SLOW) {
+          this.move(SLOW);
+          left -= SLOW;
+        }
+        this.frame(left);
+        this.falls = 0;
+      } catch (e) {
+        this.stumble(e);
       }
-      this.frame(left);
       this.meter?.push([
         gone,
         performance.now() - began,

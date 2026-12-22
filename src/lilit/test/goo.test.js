@@ -40,6 +40,23 @@ test('it survives everything it sits on disappearing', () => {
   assert.ok(x > -80 && x < PHONE[0] + 80 && y > -80 && y < PHONE[1] + 80, `it ended up at ${x}, ${y}`);
 });
 
+test('three minutes of cards that come and go under a restless finger do not stop it', t => {
+  let seed = 7;
+  t.mock.method(Math, 'random', () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; });
+  const { body, desk, voice, step } = wake(), any = (a, b) => a + Math.random() * (b - a);
+  for (let frame = 0; frame < 10800; frame += 1) {
+    const rest = frame % 400 > 250;
+    if (Math.random() < 0.006) desk.feed({ w: Array.from({ length: Math.round(any(0, 4)) }, () => [frame + Math.random(), any(-20, 200), any(0, 700), any(60, 390), any(30, 300)]) });
+    if (Math.random() < 0.002) body.act('tear');
+    if (Math.random() < 0.02) voice[0] = 1;
+    voice[0] *= 0.9;
+    const finger = [195 + 180 * Math.sin(frame / 40), 390 + 300 * Math.cos(frame / 57)];
+    desk.feed({ p: rest ? null : finger, i: rest ? (frame % 400 - 250) * FRAME : 0, b: +(frame % 700 > 660) });
+    step();
+  }
+  assert.ok(painted(body).every(Number.isFinite));
+});
+
 test('called for by a window it does not lie down over its words', () => {
   const { desk, step } = wake();
   for (let frame = 0; frame < 120; frame += 1) step();

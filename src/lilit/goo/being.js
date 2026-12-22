@@ -317,12 +317,27 @@ window.LilitBeing = (() => {
           };
         });
       } else {
-        const jag = Array.from({ length: many }, (_, i) => this.axis + ((i + any(-0.22, 0.22)) * TAU) / many);
-        for (const l of this.lobes) {
-          const a = Math.atan2(l.x[1] - y, l.x[0] - x);
-          l.piece = jag.reduce((b, d, i) => (Math.cos(a - d) > Math.cos(a - jag[b]) ? i : b), 0);
-        }
-        ways = jag.map(a => ({ a, far: 1, shear: 0 }));
+        // Cut round its real middle and by number: drawn out along an edge it may lie wholly to one side of the point it belongs to, and a piece without a lump in it is no piece.
+        const c = [0, 1].map(k => this.lobes.reduce((sum, l) => sum + l.x[k], 0) / LOBES),
+          round = l => Math.atan2(l.x[1] - c[1], l.x[0] - c[0]),
+          turn = l => (round(l) - this.axis + TAU * 3) % TAU,
+          cuts = Array.from({ length: many - 1 }, (_, i) => Math.round((LOBES * (i + 1 + any(-0.22, 0.22))) / many));
+        [...this.lobes]
+          .sort((a, b) => turn(a) - turn(b))
+          .forEach((l, i) => {
+            l.piece = cuts.filter(q => i >= q).length;
+          });
+        ways = Array.from({ length: many }, (_, i) => {
+          const own = this.lobes.filter(l => l.piece === i).map(round);
+          return {
+            a: Math.atan2(
+              own.reduce((sum, a) => sum + Math.sin(a), 0),
+              own.reduce((sum, a) => sum + Math.cos(a), 0),
+            ),
+            far: 1,
+            shear: 0,
+          };
+        });
       }
       const jerks = how.rip ? Math.round(any(2, 4)) : 1;
       let when = 0;

@@ -339,6 +339,14 @@ window.LilitDesk = (() => {
         more = legs.slice(1).reduce((s, p, k) => s + far(p, legs[k]), 0);
       if (this.creep(dt, legs[0], 1, more)) this.settle(0.14);
     }
+    /** Lets go of everything it was in the middle of. */
+    recover() {
+      this.tricks.act = null;
+      this.veil = null;
+      this.body.flowing = null;
+      for (const l of this.body.lobes) l.grab = 1;
+      this.fright();
+    }
     /** One of its numbers: see tricks.js. */
     trick(dt) {
       const over = this.tricks.step();

@@ -670,8 +670,8 @@ window.LilitTricks = (() => {
     },
     /** Does after you what you have just drawn with the pointer. */
     echo(desk) {
-      const { trail } = desk;
-      if (desk.world.i > 6 || trail.length < 12) return null;
+      if (desk.world.i > 6 || desk.trail.length < 12) return null;
+      const trail = [...desk.trail];
       const s = [0];
       for (let k = 1; k < trail.length; k++) s.push(s[k - 1] + far(trail[k].p, trail[k - 1].p));
       const all = s.at(-1);
