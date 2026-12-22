@@ -1,20 +1,21 @@
 import { useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { GOAL, RATE, SAY, STREAMS, TZ, dayKey, fmtDate, num } from './data.js';
-import { I, LilitLine, Num, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
+import { Glyph, I, LilitLine, Mix, Num, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
 import { SwipeRow } from './controls.jsx';
 import { thisMonth } from './live';
 import { HoldingSheet, Invest, ValueSheet, isStuck, toTjs, valueOf } from './Invest.jsx';
 import { lossLine, opener, rot } from './lines.js';
 
 const WEEK_MS = 6048e5;
+const STREAM_ICON = { Swarm: 'code', 'Призы': 'cup', 'Работа': 'briefcase', 'Вложения': 'growth' };
 const ADD_LINES = {
-  'Крипта': ['Крипта. Всё, ты инвестор из телеграм-канала, поздравляю, блядь.', 'Записала монеты. Цену вбивай сам, я на биржу не хожу.'],
-  'Золото': ['Золото. Как бабушка, только без серёг. Уважаю, сука.', 'Граммы записала. Цену грамма обновляй, когда мимо ювелирки идёшь.'],
+  'Крипта': ['Крипта. Всё, ты инвестор из телеграм-канала, поздравляю, {бля}.', 'Записала монеты. Цену вбивай сам, я на биржу не хожу.'],
+  'Золото': ['Золото. Как бабушка, только без серёг. Уважаю, {бля}.', 'Граммы записала. Цену грамма обновляй, когда мимо ювелирки идёшь.'],
   'Акции': ['Акции. Теперь ты владелец кусочка корпорации, буржуй хуев.'],
   'Депозит': ['Депозит. Скучно, зато проценты капают сами, без твоего участия, слава богу.'],
-  'Бизнес': ['Бизнес записала. Цену ставь честно, а не как в мечтах, пиздабол.'],
-  'Зависло': ['Зависшие записала отдельно, чтоб ты не считал их своими. Пинай, кого надо.', 'Застряло. Пока не вывел, этих денег нет, запомни, блядь.'],
+  'Бизнес': ['Бизнес записала. Цену ставь честно, а не как в мечтах, {ты}.'],
+  'Зависло': ['Зависшие записала отдельно, чтоб ты не считал их своими. Пинай, кого надо.', 'Застряло. Пока не вывел, этих денег нет, запомни, {бля}.'],
 };
 const DAY_MS = 864e5;
 const UNDO_MS = 5000;
@@ -27,16 +28,6 @@ const plus = i => (i.tjs === null ? `+${i.raw} без курса` : `+${num(i.tj
 const fmtDay = ms => new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: TZ }).format(new Date(ms));
 const spaced = d => (d ? Number(d).toLocaleString('ru-RU') : '0');
 
-function Mix({ parts }) {
-  const total = parts.reduce((a, p) => a + p.v, 0) || 1;
-  return (
-    <div className="mix" aria-hidden="true">
-      {parts.filter(p => p.v > 0).map(p => (
-        <motion.i key={p.k} className={`pat${p.pat}`} layout initial={{ flexGrow: 0 }} animate={{ flexGrow: p.v / total }} transition={SOFT} />
-      ))}
-    </div>
-  );
-}
 
 function Pace({ rest }) {
   const end = new Date(GOAL.by).getTime();
@@ -125,7 +116,7 @@ export function Money({ st, set, act }) {
   const month = thisMonth(st.incomes, Date.now());
   const total = month.rated.reduce((a, i) => a + i.tjs, 0);
   const shown = cur === 'tjs' ? num(total) : `$${num(total / RATE)}`;
-  const byStream = STREAMS.map((s, i) => ({ k: s, pat: i, v: month.rated.filter(x => x.stream === s).reduce((a, x) => a + x.tjs, 0) }));
+  const byStream = STREAMS.map((s, i) => ({ k: s, pat: i, icon: STREAM_ICON[s], v: month.rated.filter(x => x.stream === s).reduce((a, x) => a + x.tjs, 0) }));
   // The cushion fills from every month, the header counts only this one.
   const saved = st.incomes.reduce((a, i) => a + (i.tjs ?? 0), 0);
   const pct = Math.min(100, (saved / GOAL.tjs) * 100);
@@ -194,7 +185,7 @@ export function Money({ st, set, act }) {
             <Mix parts={byStream} />
             {byStream.map(s => (
               <div key={s.k} className="line">
-                <span className={`swatch pat${s.pat}`} />
+                <Glyph icon={s.icon} />
                 <span className="grow">{s.k}</span>
                 <span className="mute" style={{ fontSize: 13 }}>{total ? Math.round((s.v / total) * 100) : 0}%</span>
                 <span className="amt">{num(s.v)}</span>
@@ -240,7 +231,7 @@ export function Money({ st, set, act }) {
         )}
         {seg === 'invest' && (
           <Invest holdings={st.holdings} overdue={overdue} onAdd={k => setAdding(k)} onOpen={setValuing}
-            onRemove={h => { set.holdings(xs => xs.filter(x => x.id !== h.id)); act.dropHolding(h.id); say(rot('invest.gone', [`${h.name} вычеркнула. Продал или проебал, не моё дело.`, `Нет больше «${h.name}». Надеюсь, хоть в плюс, блядь.`]), 1); }} />
+            onRemove={h => { set.holdings(xs => xs.filter(x => x.id !== h.id)); act.dropHolding(h.id); say(rot('invest.gone', [`${h.name} вычеркнула. Продал или проебал, не моё дело.`, `Нет больше «${h.name}». Надеюсь, хоть в плюс, {бля}.`]), 1); }} />
         )}
       </div>
       <Sheet open={!!sheet} onClose={() => setSheet(null)} label="Доход" tall>
@@ -258,7 +249,7 @@ export function Money({ st, set, act }) {
             set.holdings(xs => xs.map(x => (x.id === h.id ? next : x)));
             act.priceHolding(h.id, price);
             say(loss > 0 ? lossLine(Math.round(loss), st.incomes)
-              : rot('invest.up', ['Плюс. Не зазнавайся, это бумажные деньги, пока не продал.', 'В плюсе. Не пизди об этом в канале, сглазишь, блядь.', 'Растёт. Ты тут ни при чём, это рынок, но ладно, гордись.']), 2);
+              : rot('invest.up', ['Плюс. Не зазнавайся, это бумажные деньги, пока не продал.', 'В плюсе. Не пизди об этом в канале, сглазишь, {бля}.', 'Растёт. Ты тут ни при чём, это рынок, но ладно, гордись.']), 2);
           }} />
       </Sheet>
       <Sheet open={!!adding} onClose={() => setAdding(null)} label="Вложение" tall>

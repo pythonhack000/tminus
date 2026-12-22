@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
 import { GOAL, RATE, STEPS, TZ, configure } from './data.js';
+import { Settings } from './Settings.jsx';
 import { FlyHost, I, LilitProvider, OverlayCtx, SPRING, Sheet, haptic, useSay } from './ui.jsx';
 import { rot } from './lines.js';
 import { useLifeSession } from '../life/session';
@@ -21,18 +22,15 @@ const TABS = [
   { v: 'money', l: 'Деньги', bar: 'Деньги', Icon: I.money },
   { v: 'content', l: 'Контент', bar: 'Контент', Icon: I.content },
 ];
-const ACCENTS = [
-  { v: 'none', l: 'Без цвета', c: 'var(--text)' },
-  { v: 'nude', l: 'Нюд', c: '#E2AD94' },
-];
 // Цвет рамки Telegram под фон темы (--bg в styles.css).
 const FRAME = { light: '#F3F3F0', dark: '#0A0A0A' };
 const CONFIG = { steps: STEPS, rate: RATE, goal: GOAL };
 const FAIL = [
   'Сервер послал меня нахуй. Вернула как было, попробуй ещё раз.',
-  'Не сохранилось, блядь. Интернет или база, хуй знает. Вернула как было.',
+  'Не сохранилось, {бля}. Интернет или база, хуй знает. Вернула как было.',
 ];
 const REVEAL_MS = 520;
+const GOAL_NAME = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: TZ });
 
 const today = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).format(new Date());
 const systemTheme = () => window.Telegram?.WebApp?.colorScheme
@@ -55,32 +53,6 @@ function Gate({ children }) {
   );
 }
 
-function Settings({ theme, onTheme, accent, onAccent, loud, onLoud }) {
-  return (
-    <>
-      <h2>Настройки</h2>
-      <div className="sec">Тема</div>
-      <div className="opt">
-        <button className={theme === 'light' ? 'on' : ''} onClick={e => onTheme('light', e)}>Светлая</button>
-        <button className={theme === 'dark' ? 'on' : ''} onClick={e => onTheme('dark', e)}>Тёмная</button>
-      </div>
-      <div className="sec">Цвет акцента</div>
-      <div className="opt">
-        {ACCENTS.map(a => (
-          <button key={a.v} className={accent === a.v ? 'on' : ''} onClick={() => { haptic('select'); onAccent(a.v); }}>
-            <span className="dot" style={{ background: a.c }} />{a.l}
-          </button>
-        ))}
-      </div>
-      <div className="sec">Лилит перебивает</div>
-      <div className="opt">
-        <button className={loud ? 'on' : ''} onClick={() => onLoud(true)}>Да, пусть орёт</button>
-        <button className={!loud ? 'on' : ''} onClick={() => onLoud(false)}>Заткнуть</button>
-      </div>
-    </>
-  );
-}
-
 function App() {
   const session = useLifeSession();
   if (session.status === 'loading') return <Gate>Открываю…</Gate>;
@@ -100,7 +72,8 @@ function Life() {
   const live = useLive(CONFIG, onError);
   if (!live.ready) return <Gate>{live.error ? 'Нет связи с сервером. Проверь интернет и открой заново.' : 'Открываю…'}</Gate>;
   // Курс и цель из его настроек читают все вкладки, поэтому они встают до их отрисовки.
-  configure({ rate: live.rate, goal: live.goal });
+  // Название цели идёт от её даты: сменил срок в настройках, и «к 1 марта» не висит.
+  configure({ rate: live.rate, goal: { ...live.goal, n: `Подушка к ${GOAL_NAME.format(new Date(live.goal.by))}` } });
   return <Screens st={live.st} set={live.set} act={live.acts} sayRef={sayRef} />;
 }
 
@@ -109,18 +82,29 @@ function Screens({ st, set, act, sayRef }) {
   const rootRef = useRef(null);
   const [overlay, setOverlay] = useState(null);
   const [tab, setTab] = useState('opps');
-  const [theme, setTheme] = useState(systemTheme);
-  const [accent, setAccent] = useState('none');
-  const [loud, setLoud] = useState(true);
-  const [settings, setSettings] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { settings } = st;
+  const theme = settings.theme === 'auto' ? systemTheme() : settings.theme;
   useEffect(() => paintFrame(FRAME[theme]), [theme]);
   const prizesUsd = st.incomes.filter(i => i.stream === 'Призы').reduce((a, i) => a + (i.tjs ?? 0), 0) / RATE;
 
-  const switchTheme = (next, e) => {
-    if (next === theme) return;
+  // Поле с цифрой пишет её на blur, а шторку можно смахнуть, не убрав палец: blur здесь успевает записать.
+  const closeSettings = () => { document.activeElement?.blur(); setSettingsOpen(false); };
+  const [, repaint] = useState(0);
+  useEffect(() => {
+    const tg = window.Telegram?.WebApp;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const onTheme = () => repaint(n => n + 1);
+    tg?.onEvent?.('themeChanged', onTheme);
+    media.addEventListener('change', onTheme);
+    return () => { tg?.offEvent?.('themeChanged', onTheme); media.removeEventListener('change', onTheme); };
+  }, []);
+  const change = (patch, e) => {
+    const apply = () => flushSync(() => set.settings(patch));
+    if (!patch.theme) { apply(); return; }
+    const nextTheme = patch.theme === 'auto' ? systemTheme() : patch.theme;
     haptic('select');
-    const apply = () => flushSync(() => setTheme(next));
-    if (!document.startViewTransition || reduced) { apply(); return; }
+    if (nextTheme === theme || !e || !document.startViewTransition || reduced) { apply(); return; }
     const x = e.clientX, y = e.clientY;
     const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
     document.startViewTransition(apply).ready.then(() => {
@@ -141,9 +125,9 @@ function Screens({ st, set, act, sayRef }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div ref={rootRef} className="app" data-theme={theme} data-accent={accent}>
+      <div ref={rootRef} className="app" data-theme={theme} data-accent={settings.accent}>
         <OverlayCtx.Provider value={overlay}>
-          <LilitProvider muted={!loud} scope={tab}>
+          <LilitProvider muted={settings.voice === 'mute'} quiet={settings.voice === 'quiet'} scope={tab}>
             <SayInto sayRef={sayRef} />
             <FlyHost rootRef={rootRef}>
               <header className="head">
@@ -154,7 +138,7 @@ function Screens({ st, set, act, sayRef }) {
                       {TABS[idx].l}
                     </motion.h1>
                   </AnimatePresence>
-                  <button className="iconbtn" onClick={() => setSettings(true)} aria-label="Настройки"><I.gear /></button>
+                  <button className="iconbtn" onClick={() => setSettingsOpen(true)} aria-label="Настройки"><I.gear /></button>
                 </div>
               </header>
               <main className="view" key={tab}>{view}</main>
@@ -172,8 +156,8 @@ function Screens({ st, set, act, sayRef }) {
                 })}
               </nav>
               <div className="overlay" ref={setOverlay} />
-              <Sheet open={settings} onClose={() => setSettings(false)} label="Настройки">
-                <Settings theme={theme} onTheme={switchTheme} accent={accent} onAccent={setAccent} loud={loud} onLoud={setLoud} />
+              <Sheet open={settingsOpen} onClose={closeSettings} label="Настройки">
+                <Settings settings={settings} onChange={change} />
               </Sheet>
             </FlyHost>
           </LilitProvider>

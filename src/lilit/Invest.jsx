@@ -1,22 +1,29 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { RATE, SAY, dayKey, fmtDate, num, plural } from './data.js';
-import { I, Num, SOFT, haptic } from './ui.jsx';
+import { Glyph, Mix, Num, SOFT, haptic } from './ui.jsx';
 import { SwipeRow } from './controls.jsx';
 
 const DAY_MS = 864e5;
 const YEAR_DAYS = 365;
 // Тип решает, что спрашивать: у крипты, золота и акций штуки и цена за штуку, у депозита ставка и срок.
 export const KINDS = [
-  { k: 'Крипта', cur: 'usd', unit: ['монета', 'монеты', 'монет'], per: 'монету', name: 'Какая монета', ph: 'BTC, USDT, TON' },
-  { k: 'Золото', cur: 'tjs', unit: ['грамм', 'грамма', 'грамм'], per: 'грамм', name: 'Что за золото', ph: 'слиток, кольцо, металлический счёт' },
-  { k: 'Акции', cur: 'usd', unit: ['акция', 'акции', 'акций'], per: 'акцию', name: 'Тикер', ph: 'AAPL, NVDA' },
-  { k: 'Депозит', cur: 'tjs', name: 'Банк', ph: 'Алиф, Эсхата, Душанбе Сити', deposit: true },
-  { k: 'Бизнес', cur: 'tjs', name: 'Что за дело', ph: 'сайты, кофейня друга' },
-  { k: 'Зависло', cur: 'usd', name: 'Где зависло', ph: 'Payoneer, карта, призовые', stuck: true },
+  { k: 'Крипта', icon: 'crypto', cur: 'usd', unit: ['монета', 'монеты', 'монет'], per: 'монету', name: 'Какая монета', ph: 'BTC, USDT, TON' },
+  { k: 'Золото', icon: 'gold', cur: 'tjs', unit: ['грамм', 'грамма', 'грамм'], per: 'грамм', name: 'Что за золото', ph: 'слиток, кольцо, металлический счёт' },
+  { k: 'Акции', icon: 'stocks', cur: 'usd', unit: ['акция', 'акции', 'акций'], per: 'акцию', name: 'Тикер', ph: 'AAPL, NVDA' },
+  { k: 'Депозит', icon: 'vault', cur: 'tjs', name: 'Банк', ph: 'Алиф, Эсхата, Душанбе Сити', deposit: true },
+  { k: 'Бизнес', icon: 'shop', cur: 'tjs', name: 'Что за дело', ph: 'сайты, кофейня друга' },
+  // В базе вид так и зовётся «Зависло»; на экране «Не вывел»: деньги вроде твои, но лежат на Payoneer, карте или у организаторов.
+  { k: 'Зависло', l: 'Не вывел', icon: 'stuck', cur: 'usd', name: 'Где лежат', ph: 'Payoneer, карта, призовые', stuck: true },
 ];
 const kindOf = k => KINDS.find(x => x.k === k);
 const patOf = k => KINDS.findIndex(x => x.k === k) % 5;
+// Узор остаётся легендой полосы долей, а в списках вид узнают по предмету.
+const label = kd => kd.l ?? kd.k;
+function KindIcon({ kind }) {
+  const kd = kindOf(kind);
+  return <Glyph icon={kd?.icon} dashed={!!kd?.stuck} />;
+}
 const parse = v => Number(String(v).replace(/\s/g, '').replace(',', '.')) || 0;
 const clean = v => v.replace(/[^\d\s.,]/g, '');
 const qtyStr = q => q.toLocaleString('ru-RU', { maximumFractionDigits: 6 });
@@ -68,7 +75,7 @@ export function HoldingSheet({ kind: start, onSave }) {
   return (
     <>
       <h2>Новое вложение</h2>
-      <div className="opt" style={{ marginTop: 14 }}>{KINDS.map(x => <button key={x.k} className={kind === x.k ? 'on' : ''} onClick={() => pick(x.k)}>{x.k}</button>)}</div>
+      <div className="opt" style={{ marginTop: 14 }}>{KINDS.map(x => <button key={x.k} className={kind === x.k ? 'on' : ''} onClick={() => pick(x.k)}>{label(x)}</button>)}</div>
       <Field label={kd.name}><input className="field" value={name} onChange={e => setName(e.target.value)} placeholder={kd.ph} /></Field>
       {kd.unit && <Field label={`Сколько, ${kd.unit[2]}`}><input className="field" inputMode="decimal" value={qty} onChange={e => setQty(clean(e.target.value))} placeholder="0,015" /></Field>}
       <Field label={kd.stuck ? `Сколько застряло, ${sign}` : kd.deposit ? `Сколько положил, ${sign}` : `Сколько заплатил всего, ${sign}`}>
@@ -137,7 +144,7 @@ function KindGrid({ onAdd }) {
       {KINDS.map((kd, i) => (
         <motion.button key={kd.k} className="kindbtn" onClick={() => { haptic('select'); onAdd(kd.k); }}
           initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SOFT, delay: i * 0.03 }}>
-          <span className={`swatch pat${patOf(kd.k)}`} /><span>{kd.k}</span>
+          <KindIcon kind={kd.k} /><span>{label(kd)}</span>
         </motion.button>
       ))}
     </div>
@@ -149,7 +156,7 @@ export function Invest({ holdings, overdue, onAdd, onOpen, onRemove }) {
   const stuck = holdings.filter(isStuck);
   const worth = live.reduce((a, h) => a + toTjs(h, valueOf(h)), 0);
   const paid = live.reduce((a, h) => a + toTjs(h, h.cost), 0);
-  const byKind = KINDS.filter(kd => !kd.stuck).map(kd => ({ k: kd.k, pat: patOf(kd.k), v: live.filter(h => h.kind === kd.k).reduce((a, h) => a + toTjs(h, valueOf(h)), 0) })).filter(x => x.v > 0);
+  const byKind = KINDS.filter(kd => !kd.stuck).map(kd => ({ k: kd.k, pat: patOf(kd.k), icon: kd.icon, v: live.filter(h => h.kind === kd.k).reduce((a, h) => a + toTjs(h, valueOf(h)), 0) })).filter(x => x.v > 0);
   const stuckUsd = stuck.reduce((a, h) => a + toTjs(h, h.cost) / RATE, 0) + overdue.reduce((a, p) => a + (p.usd ?? 0), 0);
 
   if (!holdings.length && !overdue.length) {
@@ -169,12 +176,10 @@ export function Invest({ holdings, overdue, onAdd, onOpen, onRemove }) {
             <div className="row2" style={{ marginBottom: 10 }}><span>Стоит сейчас, сомони</span><span>вложил {num(paid)} · {delta((worth - paid) / paid)}</span></div>
             <Num value={num(worth)} wght={pnlW((worth - paid) / paid)} />
           </div>
-          <div className="mix" aria-hidden="true">
-            {byKind.map(p => <motion.i key={p.k} className={`pat${p.pat}`} layout initial={{ flexGrow: 0 }} animate={{ flexGrow: p.v / worth }} transition={SOFT} />)}
-          </div>
+          <Mix parts={byKind} />
           {byKind.map(p => (
             <div key={p.k} className="line">
-              <span className={`swatch pat${p.pat}`} /><span className="grow">{p.k}</span>
+              <KindIcon kind={p.k} /><span className="grow">{p.k}</span>
               <span className="mute" style={{ fontSize: 13 }}>{Math.round((p.v / worth) * 100)}%</span><span className="amt">{num(p.v)}</span>
             </div>
           ))}
@@ -187,7 +192,7 @@ export function Invest({ holdings, overdue, onAdd, onOpen, onRemove }) {
               return (
                 <SwipeRow key={h.id} onDelete={() => onRemove(h)}>
                   <button className="line" style={{ width: '100%', textAlign: 'left' }} onClick={() => onOpen(h.id)}>
-                    <span className={`swatch pat${patOf(h.kind)}`} />
+                    <KindIcon kind={h.kind} />
                     <div className="grow"><div>{h.name}</div><div className="mute" style={{ fontSize: 13 }}>{what} · {delta(f)}</div></div>
                     <span className="amt" style={{ fontVariationSettings: `'wght' ${pnlW(f)}, 'wdth' 80` }}>{money(h.cur, valueOf(h))}</span>
                   </button>
@@ -199,10 +204,11 @@ export function Invest({ holdings, overdue, onAdd, onOpen, onRemove }) {
       )}
       {stuckUsd > 0 && (
         <>
-          <div className="sec row2"><span>Зависло, не считаю твоим</span><span>${num(stuckUsd)}</span></div>
+          <div className="sec row2"><span>Не вывел, не считаю твоим</span><span>${num(stuckUsd)}</span></div>
           {stuck.map(h => (
             <SwipeRow key={h.id} onDelete={() => onRemove(h)}>
               <button className="line stuckrow" style={{ width: '100%', textAlign: 'left' }} onClick={() => onOpen(h.id)}>
+                <KindIcon kind="Зависло" />
                 <div className="grow"><div>{h.name}</div><div className="sub">висит с {fmtDate(h.checked)}</div></div>
                 <span className="amt">{money(h.cur, h.cost)}</span>
               </button>
@@ -210,6 +216,7 @@ export function Invest({ holdings, overdue, onAdd, onOpen, onRemove }) {
           ))}
           {overdue.map(p => (
             <div key={p.id} className="line stuckrow">
+              <KindIcon kind="Зависло" />
               <div className="grow"><div>{p.n}</div><div className="sub">приз, обещали до {fmtDate(p.due)}</div></div>
               <span className="amt">${num(p.usd)}</span>
             </div>

@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { EST, SAY, STAGES, STEPS, fmtDl, left, num } from './data.js';
-import { rot } from './lines.js';
+import { EST, SAY, STAGES, STEPS, ago, fmtDl, left, num } from './data.js';
+import { rot, swear } from './lines.js';
 import { I, Num, SOFT, SPRING, haptic, useFly, useSay } from './ui.jsx';
 import { SlideConfirm } from './controls.jsx';
 
@@ -10,6 +10,13 @@ const DUE = [['2 недели', 14], ['месяц', 30], ['3 месяца', 90]]
 const DAY_MS = 864e5;
 const SUBMIT_SETTLE_MS = 700;
 const RIBBON_MIN = 10;
+// Прогресс шлют Claude-сессии в T-minus: шаг, закрытый меньше получаса назад, значит, что над треком пашут прямо сейчас,
+// а старше суток уже не новость, и карточка снова показывает следующий шаг.
+const LIVE_MS = 30 * 6e4;
+const FRESH_MS = 24 * 36e5;
+export const isLive = (t, now) => !!t.now && now - t.nowAt < LIVE_MS;
+const isFresh = (t, now) => !!t.now && now - t.nowAt < FRESH_MS;
+const logOf = t => (t.log?.length ? [...t.log].sort((a, b) => b.at - a.at) : t.now ? [{ at: t.nowAt, t: t.now }] : []);
 
 const DRAFT = {
   hack: 'Идея в одну строку:\nКому больно и где именно:\nЧто покажем в демо за первые 30 секунд:\nПочему это сделаем мы:',
@@ -51,6 +58,7 @@ export function Pipeline({ tracks, now, onOpen, onTick }) {
     const done = t.steps.filter(s => s[1]).length;
     const nxt = t.steps.findIndex(s => !s[1]);
     const canTick = !t.result && t.stage < 3 && nxt >= 0;
+    const fresh = !t.result && isFresh(t, now);
     return (
       <motion.div layout key={t.id} className="track" initial={{ opacity: 0, scaleY: 0.4 }} animate={{ opacity: 1, scaleY: 1 }} transition={SOFT}>
         <button className="topen" onClick={() => onOpen(t.id)}>
@@ -59,11 +67,11 @@ export function Pipeline({ tracks, now, onOpen, onTick }) {
           <Stages stage={t.stage} />
           <div className="row2 tnow">
             <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span key={nextStep(t)} initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -12, opacity: 0 }} transition={SPRING}>
-                {STAGES[t.stage]} · {nextStep(t)}
+              <motion.span key={fresh ? t.now : nextStep(t)} className="tline" initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -12, opacity: 0 }} transition={SPRING}>
+                {fresh ? t.now : `${STAGES[t.stage]} · ${nextStep(t)}`}
               </motion.span>
             </AnimatePresence>
-            <span>{done}/{t.steps.length}</span>
+            {fresh ? <span className={`tago${isLive(t, now) ? ' live' : ''}`}>{ago(t.nowAt, now)}</span> : <span>{done}/{t.steps.length}</span>}
           </div>
         </button>
         {canTick && (
@@ -122,6 +130,8 @@ export function TrackSheet({ track, tracks, onClose, update, onSubmitted, onResu
   const hrs = stepHours(t);
   const todo = workLeft(t);
   const misses = missTally(tracks.filter(x => x.id !== t.id));
+  const log = logOf(t);
+  const live = isLive(t, Date.now());
 
   const toggle = i => {
     const willDo = !t.steps[i][1];
@@ -155,6 +165,21 @@ export function TrackSheet({ track, tracks, onClose, update, onSubmitted, onResu
       <Stages stage={t.stage} names />
       {t.cat && t.stage < 3 && (
         <div className="workleft"><Num value={`~${Math.round(todo)} ч`} wght={860} wdth={66} /><span className="mute">работы осталось по шагам</span></div>
+      )}
+      {log.length > 0 && (
+        <>
+          <div className="sec">Что делается</div>
+          <ol className="tlog">
+            <AnimatePresence initial={false}>
+              {log.map((e, i) => (
+                <motion.li key={`${e.at}${e.t}`} layout className={i === 0 && live ? 'live' : ''}
+                  initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={SOFT}>
+                  <time>{ago(e.at)}</time><span>{e.t}</span>
+                </motion.li>
+              ))}
+            </AnimatePresence>
+          </ol>
+        </>
       )}
       <div className="sec">Шаги</div>
       {t.steps.map((s, i) => (
@@ -212,9 +237,24 @@ function Ribbon({ submitted, won }) {
   );
 }
 
-export function Stats({ stats, prizesUsd, taken, tracks }) {
-  const misses = missTally(tracks);
-  const most = misses[0]?.[1] ?? 1;
+function Bars({ rows, empty }) {
+  if (!rows.length) return <p className="mute">{empty}</p>;
+  const most = rows[0][1];
+  return rows.map(([w, n]) => (
+    <div key={w} className="miss">
+      <span>{w}</span>
+      <i><motion.b initial={{ scaleX: 0 }} animate={{ scaleX: n / most }} transition={SOFT} /></i>
+      <em>{n}</em>
+    </div>
+  ));
+}
+
+// Воронку считает база из треков, как бот в /stats; пока её нет, экран считает сам по тому, что видит.
+export function Stats({ stats, prizesUsd: localPrizes, taken: localTaken, tracks }) {
+  const misses = stats.misses ?? missTally(tracks);
+  const taken = stats.taken ?? localTaken;
+  const prizesUsd = stats.prizesUsd ?? localPrizes;
+  const funnel = [['взял', taken], ['подал', stats.submitted], ['ждут', stats.waiting], ['взяли', stats.won]].filter(([, n]) => n != null);
   const tiles = [
     { t: 'Первая подача', got: stats.submitted >= 1 },
     { t: 'Пять подач', got: stats.submitted >= 5 },
@@ -223,23 +263,37 @@ export function Stats({ stats, prizesUsd, taken, tracks }) {
     { t: 'Первые $1000 призами', got: prizesUsd >= 1000, p: prizesUsd / 1000, s: `$${num(prizesUsd)} из 1 000` },
     { t: 'Взял карточку из стопки', got: taken > 0, s: taken ? `${taken} шт` : 'свайпни вправо' },
   ];
-  const line = stats.won ? 'Победа есть. Не зазнавайся, это одна.' : `${stats.submitted} подач, ноль побед. Статистика как у лотереи, только билеты дороже.`;
+  // Реплика меняется, только когда меняются цифры.
+  const line = useMemo(() => swear(rot(stats.won ? 'stats.won' : 'stats.zero', stats.won ? [
+    `${stats.won} из ${stats.submitted}. Не зазнавайся, {ты}, это ещё не тенденция.`,
+    `Победы есть: ${stats.won}. Можешь пару минут не считать себя лохом, {бля}.`,
+  ] : [
+    `${stats.submitted} подач, ноль побед. Статистика как у лотереи, только билеты ты клепаешь ночами, {ты}.`,
+    `Подал ${stats.submitted} раз и ни разу не взяли. Смотри ниже, где сливаешься, {бля}.`,
+  ])), [stats.won, stats.submitted]);
   return (
     <>
-      <div className="stat2">
-        <div className="box2"><div className="mute">Подач</div><Num value={stats.submitted} /></div>
-        <div className="box2"><div className="mute">Побед</div><Num value={stats.won} /></div>
+      <div className="funnel">
+        {funnel.map(([l, n], i) => (
+          <div key={l} className={i === funnel.length - 1 ? 'last' : ''}><Num value={n} /><span>{l}</span></div>
+        ))}
       </div>
       <Ribbon submitted={stats.submitted} won={stats.won} />
+      {prizesUsd > 0 && (
+        <div className="row2" style={{ marginTop: 12 }}>
+          <span>Призами ${num(prizesUsd)}</span>
+          <span>{stats.paidUsd == null ? '' : stats.paidUsd >= prizesUsd ? 'всё дошло' : `дошло $${num(stats.paidUsd)}`}</span>
+        </div>
+      )}
       <div className="lilit" style={{ marginTop: 12 }}><div className="slab l2"><b>Л</b><span>{line}</span></div></div>
       <div className="sec">Почему мимо</div>
-      {misses.length ? misses.map(([w, n]) => (
-        <div key={w} className="miss">
-          <span>{w}</span>
-          <i><motion.b initial={{ scaleX: 0 }} animate={{ scaleX: n / most }} transition={SOFT} /></i>
-          <em>{n}</em>
-        </div>
-      )) : <p className="mute">Прошлые подачи никто не разбирал. Отмечай, почему не прошёл, и тут станет видно, где ты сливаешься.</p>}
+      <Bars rows={misses} empty="Прошлые подачи никто не разбирал. Отмечай, почему не прошёл, и тут станет видно, где ты сливаешься." />
+      {stats.stalls?.length > 0 && (
+        <>
+          <div className="sec">Где бросаешь</div>
+          <Bars rows={stats.stalls} />
+        </>
+      )}
       <div className="sec">Ачивки</div>
       <div className="ach">
         {tiles.map(a => (

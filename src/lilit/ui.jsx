@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, animate, motion, useDragControls, useMotionTemplate, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
+import { swear } from './lines.js';
 
 export const SPRING = { type: 'spring', stiffness: 520, damping: 40, mass: 0.6 };
 export const SOFT = { type: 'spring', stiffness: 300, damping: 32 };
@@ -78,15 +79,20 @@ export function useOpener(tab, greeted, setGreeted, make) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-export function LilitProvider({ muted, scope, children }) {
+// quiet: Лилит говорит только то, что горит (уровень 2 и выше), фоновые подъёбки молчат.
+export function LilitProvider({ muted, quiet = false, scope, children }) {
   const [line, setLine] = useState(null);
   const timer = useRef(0);
+  // Режим читается на момент реплики: экран настроек говорит сразу после смены громкости.
+  const mode = useRef({ muted, quiet });
+  useLayoutEffect(() => { mode.current = { muted, quiet }; }, [muted, quiet]);
   const say = useCallback((text, level = 1) => {
-    if (muted) return;
+    if (mode.current.muted || (mode.current.quiet && level < 2)) return;
     clearTimeout(timer.current);
-    setLine({ text, level, scope, id: Date.now() });
-    timer.current = setTimeout(() => setLine(null), 2400 + text.length * 40);
-  }, [muted, scope]);
+    const said = swear(text);
+    setLine({ text: said, level, scope, id: Date.now() });
+    timer.current = setTimeout(() => setLine(null), 2400 + said.length * 40);
+  }, [scope]);
   const shown = line?.scope === scope ? line : null;
   return (
     <SayCtx.Provider value={say}>
@@ -208,7 +214,20 @@ export const I = {
   pause: svg(<path d="M7.5 5.5h3v13h-3zM13.5 5.5h3v13h-3z" fill="currentColor" />, 16),
   copy: svg(<><rect {...P} x="8.5" y="8.5" width="11" height="11" rx="2.5" /><path {...P} d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5" /></>, 18),
   link: svg(<path {...P} d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />, 18),
-  gear: svg(<><circle {...P} cx="12" cy="12" r="3" /><path {...P} d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M6 18l1.6-1.6M16.4 7.6L18 6" /></>, 20),
+  // Виды вложений: одна толщина штриха со всем набором, у каждого свой предмет, а не цветной квадрат.
+  crypto: svg(<><circle {...P} cx="12" cy="12" r="8.5" /><path {...P} d="M10 8.2h3.1a1.9 1.9 0 0 1 0 3.8H10zM10 12h3.6a2 2 0 0 1 0 4H10zM10 8.2V16M11.2 6.6v1.6M13.2 6.6v1.6M11.2 16v1.4M13.2 16v1.4" /></>),
+  gold: svg(<><path {...P} d="M3.5 17.5h17l-2.6-6.5H6.1zM6.1 11l1.4-3.5h9l1.4 3.5" /><path {...P} d="M10 14.3h4" /></>),
+  stocks: svg(<><path {...P} d="M6.5 5v3M6.5 15v3.5M12 3.5v4M12 13v3.5M17.5 8v2.5M17.5 17v3" /><rect {...P} x="5" y="8" width="3" height="7" rx="1" /><rect {...P} x="10.5" y="7.5" width="3" height="5.5" rx="1" /><rect {...P} x="16" y="10.5" width="3" height="6.5" rx="1" /></>),
+  vault: svg(<><rect {...P} x="3.5" y="4" width="17" height="14.5" rx="3" /><circle {...P} cx="12" cy="11.25" r="3.3" /><path {...P} d="M12 7.95v1.1M12 13.45v1.1M8.7 11.25h1.1M14.2 11.25h1.1M7 18.5v1.8M17 18.5v1.8" /></>),
+  shop: svg(<path {...P} d="M4.5 9 6 4.5h12L19.5 9M4.5 9a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0M5.5 11.3v8.2h13v-8.2M10.3 19.5v-4.3h3.4v4.3" />),
+  stuck: svg(<path {...P} d="M7 3.5h10M7 20.5h10M8.2 3.5c0 4.3 7.6 4.6 7.6 8.5s-7.6 4.2-7.6 8.5M15.8 3.5c0 4.3-7.6 4.6-7.6 8.5s7.6 4.2 7.6 8.5M10.2 18.3h3.6" />),
+  // Потоки дохода: Swarm это его сайты, дальше призы, работа и то, что принесли вложения.
+  code: svg(<path {...P} d="M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5M13.3 5.5l-2.6 13" />),
+  cup: svg(<path {...P} d="M7.5 4.5h9v4.3a4.5 4.5 0 0 1-9 0zM7.5 6.3H5.4a2.1 2.1 0 0 0 2.4 3.5M16.5 6.3h2.1a2.1 2.1 0 0 1-2.4 3.5M12 13.3v3.2M9 19.5h6M10 16.5h4" />),
+  briefcase: svg(<><rect {...P} x="3.5" y="7.5" width="17" height="12" rx="2.5" /><path {...P} d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M3.5 12.5h17M11 12.5v1.8h2v-1.8" /></>),
+  growth: svg(<path {...P} d="M4 17l5-5 3.5 3.5L20 8M15 8h5v5" />),
+  // Ползунки: шестерёнка в 20 px читалась как солнце, то есть как переключатель темы.
+  gear: svg(<><path {...P} d="M4 8h8.5M16.5 8H20M4 16h3.5M11.5 16H20" /><circle {...P} cx="14.5" cy="8" r="2" /><circle {...P} cx="9.5" cy="16" r="2" /></>, 20),
   search: svg(<><circle {...P} cx="11" cy="11" r="6.5" /><path {...P} d="M16 16l4 4" /></>, 18),
   back: svg(<path {...P} d="M14.5 5.5L8 12l6.5 6.5" />, 22),
   photo: svg(<><rect {...P} x="3.5" y="5.5" width="17" height="13" rx="3" /><circle {...P} cx="9" cy="10.5" r="1.6" /><path {...P} d="M20.5 15.5l-4.5-4-6.5 7" /></>, 18),
@@ -217,3 +236,27 @@ export const I = {
   swap: svg(<path {...P} d="M7 7h11l-3-3M17 17H6l3 3" />, 16),
   arrow: svg(<path {...P} d="M5 12h14M13 6l6 6-6 6" />, 22),
 };
+
+// Значок в плитке: вид денег в списке узнают по предмету.
+export function Glyph({ icon, dashed = false }) {
+  const Icon = I[icon] ?? I.money;
+  return <span className={`kicon${dashed ? ' stuck' : ''}`}><Icon /></span>;
+}
+
+// Полоса долей: узор заливает кусок, а значок на куске тот же, что в строке под ней.
+const MIX_ICON_MIN = 0.14;
+export function Mix({ parts }) {
+  const total = parts.reduce((a, p) => a + p.v, 0) || 1;
+  return (
+    <div className="mix" aria-hidden="true">
+      {parts.filter(p => p.v > 0).map(p => {
+        const Icon = I[p.icon];
+        return (
+          <motion.i key={p.k} className={`pat${p.pat}`} layout initial={{ flexGrow: 0 }} animate={{ flexGrow: p.v / total }} transition={SOFT}>
+            {Icon && p.v / total >= MIX_ICON_MIN && <span className="mixicon"><Icon /></span>}
+          </motion.i>
+        );
+      })}
+    </div>
+  );
+}

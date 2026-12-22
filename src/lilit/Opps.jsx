@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useAnimate, useMotionTemplate, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
 import { CATS, SAY, STEPS, fmtDl, hoursLeft, left, num } from './data.js';
 import { I, LilitLine, Overlay, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useLineShown, useOpener, useSay } from './ui.jsx';
-import { opener, rot } from './lines.js';
+import { opener, rot, swear } from './lines.js';
 import { ARM, FitBars, Verdict } from './Verdict.jsx';
-import { Pipeline, Stats, TrackSheet, missTally, mkTrack } from './Track.jsx';
+import { Pipeline, Stats, TrackSheet, isLive, missTally, mkTrack } from './Track.jsx';
 import { backAt, verdict } from './fit.js';
 
 const WINDOW_H = 30 * 24;
@@ -226,7 +226,8 @@ export function Opps({ st, set, act }) {
     const hot = st.tracks.filter(t => t.dl && t.stage < 3 && !t.result)
       .map(t => ({ t: t.t, h: Math.floor(hoursLeft(t.dl, now)) })).filter(t => t.h >= 0 && t.h < HOT_H).sort((a, b) => a.h - b.h)[0];
     const [why, n] = missTally(st.tracks)[0] ?? [];
-    return opener('opps', { pool: pool.length, hot, miss: why ? { why, n } : null, submitted: st.stats.submitted, won: st.stats.won });
+    const working = st.tracks.filter(t => !t.result && isLive(t, now)).sort((a, b) => b.nowAt - a.nowAt)[0];
+    return opener('opps', { pool: pool.length, hot, working, miss: why ? { why, n } : null, submitted: st.stats.submitted, won: st.stats.won });
   });
 
   useEffect(() => {
@@ -296,8 +297,9 @@ export function Opps({ st, set, act }) {
   const track = st.tracks.find(t => t.id === trackId);
   const undoName = lastH && st.opps.find(o => o.id === lastH.id)?.t;
 
-  const emptyText = cat === 'later' ? 'Отложенных нет. Всё решаешь сразу, ну надо же.'
+  const emptyRaw = cat === 'later' ? 'Отложенных нет. Всё решаешь сразу, ну надо же.'
     : cat === 'job' ? SAY.job : pool.length ? 'В этой куче пусто. Глянь другие.' : SAY.clear;
+  const emptyText = useMemo(() => swear(emptyRaw), [emptyRaw]);
   const chip = (id, label, n) => (
     <button key={id} data-chip={id} className={`chip${cat === id ? ' on' : ''}`} onClick={() => { haptic('select'); setCat(id); }}>{label} <em>{n}</em></button>
   );
@@ -338,7 +340,7 @@ export function Opps({ st, set, act }) {
             set.drafts(ds => [draft, ...ds]);
             act.addDraft(draft);
             fly(el, '[data-tab=content]', '+ разбор');
-            say(rot('review', ['Разбор в Контенте. Честный пост про слив заходит лучше хвастовства, проверено, блядь.', 'Закинула черновик разбора. Допиши «что сделаю иначе», а не «мне не повезло», нытик.']), 2);
+            say(rot('review', ['Разбор в Контенте. Честный пост про слив заходит лучше хвастовства, проверено, {бля}.', 'Закинула черновик разбора. Допиши «что сделаю иначе», а не «мне не повезло», {ты}.']), 2);
           }}
           onResult={(t, usd, due) => {
             if (!usd) return;

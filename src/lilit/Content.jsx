@@ -129,7 +129,7 @@ function DraftSheet({ draft, update, ideas, notes }) {
   const pull = idea => {
     haptic('select');
     update(draft.id, { t: `${draft.t.trim()}${draft.t.trim() ? '\n\n' : ''}${idea.t}: ${digest(heard(idea.id))}.`, idea: draft.idea ?? idea.id });
-    say(rot('pull', [`Подтянула из «${short(idea.t)}». Теперь сократи, простыни никто не читает, блядь.`, 'Вставила твои же слова. Если звучит тупо, вопросы к тебе, а не ко мне.']), 1);
+    say(rot('pull', [`Подтянула из «${short(idea.t)}». Теперь сократи, простыни никто не читает, {бля}.`, 'Вставила твои же слова. Если звучит тупо, вопросы к тебе, а не ко мне.']), 1);
   };
   const copy = async () => {
     try {
@@ -197,7 +197,7 @@ export function Content({ st, set, act }) {
     set.drafts(ds => [draft, ...ds]);
     act.addDraft(draft);
     setDraftId(id);
-    say(rot('blank', ['Чистый лист. Не пиши «всем привет», убью.', 'Пустой черновик. Внизу папки, подтяни оттуда, не высасывай из пальца, блядь.']), 1);
+    say(rot('blank', ['Чистый лист. Не пиши «всем привет», убью.', 'Пустой черновик. Внизу папки, подтяни оттуда, не высасывай из пальца, {бля}.']), 1);
   };
 
   return (
