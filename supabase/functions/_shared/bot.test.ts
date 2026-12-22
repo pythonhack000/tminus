@@ -23,6 +23,7 @@ describe('parseUpdate', () => {
     expect(parseUpdate(react(OWNER, [{ type: 'emoji', emoji: '👍' }]), OWNER)).toEqual({ kind: 'reaction', messageId: 12 });
     expect(parseUpdate(react(OWNER, []), OWNER)).toEqual({ kind: 'ignore' });
     expect(parseUpdate(react(999, [{ type: 'emoji', emoji: '👍' }]), OWNER)).toEqual({ kind: 'ignore' });
+    expect(parseUpdate({ message_reaction: { chat: { id: OWNER }, message_id: 12 } }, OWNER)).toEqual({ kind: 'ignore' });
   });
 
   it('treats unknown commands as help', () => {

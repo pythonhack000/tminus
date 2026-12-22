@@ -45,6 +45,17 @@ const TITLE_MAX = 120;
 const POST_MAX = 8000;
 const NEXT_MAX = 300;
 
+/**
+ * A track taken a moment ago has no server ids on the phone yet. Writes run one after another,
+ * so by the time a later write runs, the take has landed and the ids can be read back.
+ */
+async function idsOf(t: Track): Promise<{ trackId: string; stepIds: string[] }> {
+  if (isUuid(t.trackId)) return { trackId: t.trackId, stepIds: t.stepIds ?? [] };
+  const row = await unwrap<{ id: string; milestones: { id: string; sort: number }[] }>(supabase.from('tracks')
+    .select('id, milestones(id, sort)').eq('opportunity_id', t.id).single());
+  return { trackId: row.id, stepIds: [...row.milestones].sort((a, b) => a.sort - b.sort).map((m) => m.id) };
+}
+
 async function ownerId(): Promise<string> {
   const { data } = await supabase.auth.getSession();
   const id = data.session?.user.id;
@@ -101,27 +112,32 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
     },
     /** One change to a track as the sheet made it: ticked steps, a stage moved forward, a loss with its reason, the draft. */
     track: (was: Track | undefined, now: Track | undefined) => {
-      if (!was || !now || !isUuid(was.trackId)) return;
-      const ticks = now.steps.flatMap(([, done], i) => (done !== was.steps[i]?.[1] && isUuid(was.stepIds[i]) ? [{ id: was.stepIds[i], done }] : []));
+      if (!was || !now) return;
+      const ticks = now.steps.flatMap(([, done], i) => (done !== was.steps[i]?.[1] ? [{ i, done }] : []));
       const lost = now.result && !now.result.won && !was.result ? now.result : null;
       const move = lost ? 'lost' : now.stage !== was.stage ? MOVE[now.stage] : undefined;
       if (ticks.length || move) {
         void w.run(['tracks', 'stats'], REFRESH.track, async () => {
-          for (const t of ticks) await unwrap(supabase.from('milestones').update({ done_at: t.done ? stamp() : null }).eq('id', t.id));
-          if (move) await unwrap(supabase.rpc('life_track_move', { p_track: was.trackId, p_to: move, p_why: lost?.why ?? null }));
+          const ids = await idsOf(was);
+          for (const t of ticks) {
+            const id = ids.stepIds[t.i];
+            if (id) await unwrap(supabase.from('milestones').update({ done_at: t.done ? stamp() : null }).eq('id', id));
+          }
+          if (move) await unwrap(supabase.rpc('life_track_move', { p_track: ids.trackId, p_to: move, p_why: lost?.why ?? null }));
         });
       }
       if (now.draft !== was.draft) {
-        w.soon(`draft:${was.trackId}`, ['tracks'], [LIVE.pipe], () =>
-          unwrap(supabase.from('tracks').update({ draft: now.draft, updated_at: stamp() }).eq('id', was.trackId)));
+        w.soon(`draft:${was.id}`, ['tracks'], [LIVE.pipe], async () => {
+          const { trackId } = await idsOf(was);
+          await unwrap(supabase.from('tracks').update({ draft: now.draft, updated_at: stamp() }).eq('id', trackId));
+        });
       }
     },
     /** A submitted track won: the prize becomes a waiting income with the day they promised to pay. */
-    win: (t: Track, usd: number, due: number) => {
-      if (!isUuid(t.trackId)) return undefined;
-      return w.run(['tracks', 'stats', 'play'], REFRESH.track, () =>
-        unwrap(supabase.rpc('life_track_move', { p_track: t.trackId, p_to: 'won', p_prize_usd: usd, p_due: dayOf(due) })));
-    },
+    win: (t: Track, usd: number, due: number) => w.run(['tracks', 'stats', 'play'], REFRESH.track, async () => {
+      const { trackId } = await idsOf(t);
+      await unwrap(supabase.rpc('life_track_move', { p_track: trackId, p_to: 'won', p_prize_usd: usd, p_due: dayOf(due) }));
+    }),
 
     /** A note typed in the app is filed by the server, the same way as one sent to the bot. */
     addNote: (text: string) => w.run(['notes', 'ideas'], REFRESH.note, async () => {
@@ -156,8 +172,11 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
     prizePaid: (playId: string, e: Entry) => {
       const prize = st().play.find((p) => p.id === playId);
       if (!prize || !isUuid(playId)) return undefined;
+      const sum = into(e, prize.currency, rate());
+      // The screen shows whole dollars, so a payment within a unit of what is owed closes the prize exactly.
+      const exact = Math.abs(sum - prize.left) < 1 ? prize.left : sum;
       return w.run(['incomes', 'play'], REFRESH.money, () =>
-        unwrap(supabase.rpc('life_income_paid', { p_income: playId, p_sum: into(e, prize.currency, rate()), p_on: today() })));
+        unwrap(supabase.rpc('life_income_paid', { p_income: playId, p_sum: exact, p_on: today() })));
     },
     /** Stuck money arrived: it leaves the investments as an income of what really came. */
     cashOut: (holdingId: string, e: Entry) => {

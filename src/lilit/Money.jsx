@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'motion/react';
-import { GOAL, RATE, SAY, STREAMS, TZ, fmtDate, num } from './data.js';
+import { GOAL, RATE, SAY, STREAMS, TZ, dayKey, fmtDate, num } from './data.js';
 import { I, LilitLine, Num, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
 import { SwipeRow } from './controls.jsx';
 import { HoldingSheet, Invest, ValueSheet, isStuck, toTjs, valueOf } from './Invest.jsx';
@@ -141,7 +141,7 @@ export function Money({ st, set, act }) {
     setSheet(null);
     setTimeout(() => {
       fly(el, '[data-total]', label);
-      set.incomes(xs => [{ id: `i${Date.now()}`, date: new Date().toISOString().slice(0, 10), ...entry }, ...xs]);
+      set.incomes(xs => [{ id: `i${Date.now()}`, date: dayKey(Date.now()), ...entry }, ...xs]);
       if (prize) {
         set.play(ps => (rest >= 1
           ? ps.map(p => (p.id === prize.id ? { ...p, usd: Math.round(rest), what: `Пришло $${num(got)}, ждём ещё $${num(rest)}` } : p))

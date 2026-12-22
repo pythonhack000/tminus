@@ -29,7 +29,7 @@ create table incomes (
   title text not null check (char_length(btrim(title)) between 1 and 120),
   amount numeric(14, 2) not null check (amount > 0),
   currency text not null check (currency in ('TJS', 'USD', 'RUB', 'EUR')),
-  received_on date not null default current_date,
+  received_on date not null default (now() at time zone 'Asia/Dushanbe')::date,
   track_id uuid references tracks on delete set null,
   note text check (char_length(note) <= 500),
   created_at timestamptz not null default now()
@@ -222,7 +222,7 @@ on conflict (kind, ref) do nothing;
 
 insert into incomes (user_id, kind, title, amount, currency, received_on, track_id)
 select t.user_id, 'prize', left(life_track_title(t.opportunity_id, t.user_id), 120), t.prize_won_usd, 'USD',
-       coalesce(t.closed_at, t.updated_at)::date, t.id
+       (coalesce(t.closed_at, t.updated_at) at time zone 'Asia/Dushanbe')::date, t.id
   from tracks t where t.status = 'accepted' and coalesce(t.prize_won_usd, 0) > 0
 on conflict (track_id) where track_id is not null do nothing;
 

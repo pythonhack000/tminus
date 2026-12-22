@@ -127,7 +127,8 @@ export type IncomeRow = {
   paid: number; due_on: string | null; tracks: { opportunities: { title: string } | null } | null;
 };
 export type Income = { id: string; stream: string; tjs: number; date: string; note: string };
-export type Play = { id: string; n: string; what: string; usd: number; due?: number; currency: string };
+/** `left` is what is still owed in the prize's own currency, unrounded, so the last payment can close it exactly. */
+export type Play = { id: string; n: string; what: string; usd: number; left: number; due?: number; currency: string };
 
 const inTjs = (amount: number, currency: string, rate: number) => (currency === 'USD' ? amount * rate : amount);
 const inUsd = (amount: number, currency: string, rate: number) => (currency === 'USD' ? amount : amount / rate);
@@ -145,7 +146,7 @@ export function toPlay(rows: IncomeRow[], rate: number): Play[] {
   return rows.filter((r) => r.kind === 'prize' && !r.arrived).map((r) => {
     const owed = inUsd(r.amount - r.paid, r.currency, rate);
     return {
-      id: r.id, n: r.tracks?.opportunities?.title ?? r.title, currency: r.currency, usd: Math.round(owed),
+      id: r.id, n: r.tracks?.opportunities?.title ?? r.title, currency: r.currency, usd: Math.round(owed), left: r.amount - r.paid,
       what: r.paid > 0 ? `Пришло $${num(inUsd(r.paid, r.currency, rate))}, ждём ещё $${num(owed)}` : `Выиграл $${num(inUsd(r.amount, r.currency, rate))}`,
       ...(r.due_on ? { due: msOfDay(r.due_on) } : {}),
     };

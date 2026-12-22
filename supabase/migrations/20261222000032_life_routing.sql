@@ -243,7 +243,7 @@ begin
 
   if new.status = 'accepted' and coalesce(new.prize_won_usd, 0) > 0 then
     insert into incomes (user_id, kind, title, amount, currency, received_on, track_id, arrived)
-    values (new.user_id, 'prize', left(label, 120), new.prize_won_usd, 'USD', coalesce(new.closed_at, now())::date, new.id, false)
+    values (new.user_id, 'prize', left(label, 120), new.prize_won_usd, 'USD', (coalesce(new.closed_at, now()) at time zone 'Asia/Dushanbe')::date, new.id, false)
     on conflict (track_id) where track_id is not null
     do update set amount = excluded.amount, title = excluded.title where not incomes.arrived and incomes.paid = 0;
     update life_events set amount = new.prize_won_usd, currency = 'USD' where kind = 'won' and ref = new.id;

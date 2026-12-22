@@ -83,7 +83,7 @@ describe('money', () => {
     const prize = income({ kind: 'prize', amount: 300, paid: 100, currency: 'USD', arrived: false, due_on: '2027-01-10', tracks: { opportunities: { title: 'Jam' } } });
     expect(toIncomes([prize], RATE)).toEqual([{ id: 'i1', stream: 'Призы', tjs: 1000, date: '2026-12-20', note: 'сайт' }]);
     expect(toPlay([prize], RATE)).toEqual([{
-      id: 'i1', n: 'Jam', usd: 200, currency: 'USD', what: 'Пришло $100, ждём ещё $200', due: Date.parse('2027-01-10T00:00:00+05:00'),
+      id: 'i1', n: 'Jam', usd: 200, left: 200, currency: 'USD', what: 'Пришло $100, ждём ещё $200', due: Date.parse('2027-01-10T00:00:00+05:00'),
     }]);
   });
 

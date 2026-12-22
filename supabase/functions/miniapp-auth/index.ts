@@ -19,12 +19,14 @@ Deno.serve(async (req) => {
   // In a private chat the chat id is the user id, so the owner is the one the bot already talks to.
   if (!check.ok || String(check.userId) !== env('TELEGRAM_CHAT_ID')) return withCors(json(fail('not the owner'), 403));
 
+  let release: (() => PromiseLike<unknown>) | null = null;
   try {
     const db = serviceClient();
     const hash = new URLSearchParams(parsed.data.initData).get('hash');
     const { error: replay } = await db.from('miniapp_logins').insert({ hash });
     if (replay?.code === '23505') return withCors(json(fail('launch data already used'), 403));
     if (replay) throw new Error(`login record: ${replay.message}`);
+    release = () => db.from('miniapp_logins').delete().eq('hash', hash);
     await db.from('miniapp_logins').delete().lt('at', new Date(Date.now() - 86_400_000).toISOString());
     const { data: found, error: userError } = await db.auth.admin.getUserById(env('OWNER_USER_ID'));
     if (userError || !found.user?.email) throw new Error(`owner lookup: ${userError?.message ?? 'no email'}`);
@@ -33,6 +35,8 @@ Deno.serve(async (req) => {
     return withCors(json(ok({ tokenHash: link.properties.hashed_token })));
   } catch (e) {
     console.error('miniapp-auth failed', e instanceof Error ? e.message : String(e));
+    // No session came out of this launch data, so it stays usable for a retry instead of forcing a reopen from the bot.
+    await release?.();
     return withCors(json(fail('could not sign in'), 502));
   }
 });

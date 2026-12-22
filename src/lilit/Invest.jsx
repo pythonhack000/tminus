@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { RATE, SAY, fmtDate, num, plural } from './data.js';
+import { RATE, SAY, dayKey, fmtDate, num, plural } from './data.js';
 import { I, Num, SOFT, haptic } from './ui.jsx';
 import { SwipeRow } from './controls.jsx';
 
@@ -21,7 +21,7 @@ const parse = v => Number(String(v).replace(/\s/g, '').replace(',', '.')) || 0;
 const clean = v => v.replace(/[^\d\s.,]/g, '');
 const qtyStr = q => q.toLocaleString('ru-RU', { maximumFractionDigits: 6 });
 const units = (kd, q) => `${qtyStr(q)} ${Number.isInteger(q) ? plural(q, ...kd.unit) : kd.unit[1]}`;
-const inYear = () => new Date(Date.now() + YEAR_DAYS * DAY_MS).toISOString().slice(0, 10);
+const inYear = () => dayKey(Date.now() + YEAR_DAYS * DAY_MS);
 
 export const valueOf = (h, now = Date.now()) => {
   const kd = kindOf(h.kind);
