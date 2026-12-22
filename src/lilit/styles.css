@@ -272,6 +272,9 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .setfield i{position:absolute;right:14px;bottom:15px;font-style:normal;font-size:13px;pointer-events:none}
 .sethint{font-size:13px;color:var(--mute);margin:10px 2px 0;line-height:1.35}
 .mix i{display:grid;place-items:center}
+/* Крайние куски скруглены как сама полоса: иначе её угол срезал рамку у пустого узора. */
+.mix i:first-child{border-top-left-radius:14px;border-bottom-left-radius:14px}
+.mix i:last-child{border-top-right-radius:14px;border-bottom-right-radius:14px}
 .mixicon{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--bg);color:var(--text)}
 .mixicon svg{width:17px;height:17px}
 .kicon{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:var(--surface2);flex:none}
