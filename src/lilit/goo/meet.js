@@ -184,6 +184,7 @@ window.LilitMeet = (() => {
     mind() {
       const { desk, clock: t } = this,
         { body, stage } = desk;
+      if (!body.lobes[0].x) return true;
       if (!this.box || t > this.life || (!this.off && t > LAST) || desk.grabbed) return false;
       if (!this.stunned) {
         this.stunned = true;
@@ -191,7 +192,7 @@ window.LilitMeet = (() => {
         desk.feels('fright');
         desk.next = Math.max(desk.next, desk.t + STUN);
       }
-      if (!this.off && t > STUN && stage === 'sit' && !body.pieces.length) {
+      if (!this.off && t > STUN && ['sit', 'shock'].includes(stage) && !body.pieces.length) {
         this.off = true;
         desk.go(this.perch, 'crawl');
       }

@@ -52,6 +52,9 @@ const WISH = 6,
   SPEAKS = 0.6,
   MUM = 3; // seconds a deed is worth doing; how often the answer is a word; seconds it writes nothing after a line of hers was on the screen
 
+const DESKTOPS = ['macos', 'tdesktop']; // where Telegram runs next to the one that lives on the desk
+const CORNER = 140; // points; with less room than this on the left of the pane they meet on the right
+
 const readable = el => [...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.data.trim());
 
 export class Pocket {
@@ -90,6 +93,7 @@ export class Pocket {
     this.listen();
     this.weigh();
     this.look();
+    this.greet();
     this.stage.run();
   }
 
@@ -205,6 +209,13 @@ export class Pocket {
     this.onShake();
   }
 
+  /** On a computer there is another one of it outside, and it has just seen this window open. */
+  greet() {
+    if (!DESKTOPS.includes(window.Telegram?.WebApp?.platform)) return;
+    const side = window.screenX > 0 && window.screenX < CORNER ? 'right' : 'left';
+    this.desk.meets({ opened: performance.timeOrigin, ago: performance.now() / 1000, side });
+  }
+
   shelves() {
     const over = this.root.querySelector('.overlay .sheet, .overlay .detail');
     return SHELVES[+!!over].flatMap(layer => [...(over?.parentElement ?? this.root).querySelectorAll(layer)]);
@@ -314,6 +325,7 @@ export class Pocket {
   }
   talk() {
     const { desk, stage, plate } = this;
+    if (desk.meeting) this.speech = [];
     if (!this.speech.length) {
       if (this.speaking) this.speaking = desk.busy = false;
       return;
@@ -337,7 +349,7 @@ export class Pocket {
   act() {
     const { desk, wish } = this,
       { t } = desk;
-    if (!wish) return;
+    if (!wish || desk.meeting) return;
     if (t > wish.till) {
       this.wish = null;
       return;

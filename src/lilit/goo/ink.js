@@ -101,10 +101,10 @@ vec4 wave(vec2 P){
   float lit=0.; for(int i=0;i<2;i++){vec4 q=uRing[i],w=uRingBox[i]; if(q.w<=0.||P.x<w.x||P.y<w.y||P.x>w.z||P.y>w.w) continue; vec2 d=P-q.xy; float l=max(length(d),1.),slope=0.; for(int k=0;k<2;k++){float u=(l-q.z*(1.-.42*float(k)))/(uR*(.10+.05*q.z/uR)); slope+=u*exp(-u*u)*(1.-.45*float(k));} lit+=dot(d/l,vec2(-.6,-.8))*slope*q.w*smoothstep(0.,uR*.35,q.z);}
   float up=clamp(lit*1.9,0.,1.)*.6,down=clamp(-lit*1.9,0.,1.)*.5; return vec4(vec3(up),up+down*(1.-up));
 }
-// What lies under a window pushes it up: the glass over it catches the light on one side and falls into shade on the other, and a little of its colour comes through. Round a hole it has made the glass bends down to it.
+// What lies under a window shows as through frosted glass: a soft patch of its colour, and the glass over it is pushed up a little, light on one side and in shade on the other. Round a hole it has made the glass bends down to it.
 vec4 buried(vec4 a){
-  float all=smoothstep(.35,.65,(a.x-a.w)/a.x); if(all<=0.) return vec4(0); vec2 at=(v*.5+.5)*uPart3,s=11.*uR/430./uView.zw*.5*uPart3,g=vec2(texture(uSheet,at+vec2(s.x,0)).x-texture(uSheet,at-vec2(s.x,0)).x,texture(uSheet,at+vec2(0,s.y)).x-texture(uSheet,at-vec2(0,s.y)).x); float h=texture(uSheet,at).x;
-  float lit=-dot(g,vec2(-.6,.8))*5.2*(1.+.9*uPush),up=clamp(lit,0.,1.)*.50+.38*smoothstep(.80,1.,dot(normalize(vec3(-g*7.,1.)),normalize(vec3(-.42,.56,.72))))*h,lip=smoothstep(-46.,-4.,uK*log(max(a.w,1e-5))*430./uR),down=min(clamp(-lit,0.,1.)*.46+.42*lip,.7),tint=.17*h; up*=1.-lip; return vec4(vec3(1.)*up+uInk*tint,up+down*(1.-up)+tint)*all;
+  float all=smoothstep(.35,.65,(a.x-a.w)/a.x); if(all<=0.) return vec4(0); vec2 at=(v*.5+.5)*uPart3,s=30.*uR/430./uView.zw*.5*uPart3,g=vec2(texture(uSheet,at+vec2(s.x,0)).x-texture(uSheet,at-vec2(s.x,0)).x,texture(uSheet,at+vec2(0,s.y)).x-texture(uSheet,at-vec2(0,s.y)).x); float h=texture(uSheet,at).x;
+  float lit=-dot(g,vec2(-.6,.8))*1.5*(1.+.9*uPush),up=clamp(lit,0.,1.)*.55,lip=smoothstep(-46.,-4.,uK*log(max(a.w,1e-5))*430./uR),down=min(clamp(-lit,0.,1.)*.50+.42*lip,.7),tint=.46*smoothstep(.04,.80,h); up*=1.-lip; vec4 through=vec4(uInk*tint+uDeep*down*(1.-tint),tint+down*(1.-tint)); return (vec4(vec3(1.)*up,up)+through*(1.-up))*all;
 }
 const vec3 SORE=vec3(.86,.20,.72);
 float whorl(vec2 p,float grit){vec2 f=p+vec2(.03*sin(p.y*9.),0.); f.y-=clamp(f.y,-.02,1.); return sin(length(f)*62.+grit*1.2)*.30-.10;} // the lines of a fingertip
@@ -160,7 +160,7 @@ void main(){
   const FIELD = 1400,
     RELIEF = 1050,
     SHEET = 300,
-    SOFT = 7.5,
+    SOFT = 17,
     GRAIN = 256; // the longest side of the first two pictures and of the glass; how far apart it is felt when it is smoothed; their memory grows by so much at a time and is never given back: asking for it anew is what makes a frame late
 
   class Painter {
