@@ -18,7 +18,8 @@ window.LilitDepth = (() => {
     PAST = 1.2,
     LEAP = 3,
     HIDDEN = 0.3,
-    ROOMY = 2.4; // so many windows can lie over it at once; how finely the way down is counted; seconds a lump takes to go under an edge, and to soak straight through a window when there is no way round; the part of a lump that may still lie over an edge when it goes under it; the least room past an edge that will do as a way out and how far out it goes there, in R; seconds it waits at an edge for its last lumps, and seconds after which a lump that is on the wrong side soaks through when most of it has got past; how close to a window it has to be to go round its edge first, in R; how far from an edge it goes through the glass and how far it leaps to get there, in R; with more of it than this under the glass it does not come apart: nobody would know the pieces for its own; a pane narrower or lower than this, in R, cannot hide it: it goes over that one
+    ROOMY = 2.4,
+    SETTLED = 0.05; // so many windows can lie over it at once; how finely the way down is counted; seconds a lump takes to go under an edge, and to soak straight through a window when there is no way round; the part of a lump that may still lie over an edge when it goes under it; the least room past an edge that will do as a way out and how far out it goes there, in R; seconds it waits at an edge for its last lumps, and seconds after which a lump that is on the wrong side soaks through when most of it has got past; how close to a window it has to be to go round its edge first, in R; how far from an edge it goes through the glass and how far it leaps to get there, in R; with more of it than this under the glass it does not come apart: nobody would know the pieces for its own; a pane narrower or lower than this, in R, cannot hide it: it goes over that one
   const outside = ([x0, y0, x1, y1], x, y) => {
     const u = Math.abs(x - (x0 + x1) / 2) - (x1 - x0) / 2,
       v = Math.abs(y - (y0 + y1) / 2) - (y1 - y0) / 2;
@@ -52,6 +53,7 @@ window.LilitDepth = (() => {
         { perch, tricks } = desk;
       if (dive.act) return l => dive.due(l);
       if (desk.busy || desk.grabbed || desk.stage === 'fly' || desk.stage === 'born') return () => [];
+      if (desk.stage === 'sit' && desk.age < SETTLED) return l => [...(l.low ?? [])];
       const all = this.above(perch),
         { act, age, seats } = tricks;
       if ((act?.said || act?.over) && !tricks.off) return () => [];
