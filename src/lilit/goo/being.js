@@ -86,9 +86,7 @@ window.LilitBeing = (() => {
         x: null,
       }));
       this.pieces = [];
-      this.ties = [];
-      this.rags = [];
-      this.walls = [];
+      this.wounds = [];
       this.anchors = [];
       this.recent = [];
       this.taps = [];
@@ -150,8 +148,7 @@ window.LilitBeing = (() => {
     fasten(l, [px, py]) {
       return { l, off: turned([(px - l.x[0]) / l.x[2], (py - l.x[1]) / l.x[2]], -this.turnOf(l)) };
     }
-    at({ l, off, wound, s, deep }) {
-      if (wound !== undefined) return this.wound(l.piece, wound + this.turnOf(l), s, deep);
+    at({ l, off }) {
       const [u, v] = turned(off, this.turnOf(l));
       return [l.x[0] + u * l.x[2], l.x[1] + v * l.x[2]];
     }
@@ -159,14 +156,13 @@ window.LilitBeing = (() => {
     kin(l) {
       return this.pieces.length ? this.lobes.filter(q => q.piece === l.piece) : this.lobes;
     }
-    /** A point on the side of a piece where it was torn off: a is the way that side looks, s goes along it from -1 to 1. Whatever belongs to the wound hangs here, so none of it turns up on the whole skin. */
-    wound(i, a, s, deep) {
+    /** A point on the side of a piece where it was torn off: a is the way that side looks, s goes along it from -1 to 1. And how thick it is there. Whatever belongs to the wound hangs here, so none of it turns up on the whole skin. */
+    wound(own, a, s, deep) {
       const c = Math.cos(a),
         k = Math.sin(a),
         { R } = this.e;
       let lo = 1e9,
         hi = -1e9;
-      const own = this.lobes.filter(l => l.piece === i);
       for (const { x } of own) {
         const v = ((x[1] + x[4]) / 2) * c - ((x[0] + x[3]) / 2) * k;
         lo = Math.min(lo, v - x[2] * 0.3);
@@ -176,6 +172,7 @@ window.LilitBeing = (() => {
       let sum = 1e-9,
         u = 0,
         v = 0,
+        r = 0,
         top = -1e9;
       for (const { x } of own) top = Math.max(top, x[0] * c + x[1] * k + x[2]);
       for (const { x } of own)
@@ -186,10 +183,11 @@ window.LilitBeing = (() => {
           sum += w;
           u += (f + x[j + 2] * (1 - deep)) * w;
           v += t * w;
+          r += x[j + 2] * w;
         }
       u /= sum;
       v = mix(v / sum, want, 0.5);
-      return [u * c - v * k, u * k + v * c];
+      return [u * c - v * k, u * k + v * c, r / sum];
     }
     turnOf(l) {
       return this.pieces[l.piece] ? (this.frames[l.piece]?.turn ?? 0) : 0;
@@ -283,7 +281,7 @@ window.LilitBeing = (() => {
       }
     }
 
-    /** Cuts the lobes into pieces and decides how each of them leaves. */
+    /** Cuts the lobes into pieces and decides how each of them leaves. It goes by where every lobe is bound for: cut by where they happen to be, the pieces of a body that is still settling would pass through each other. */
     split(what, at) {
       const { x, y, R } = this.e,
         how = what === 'tear' ? anyTear() : TEARS[what],
@@ -294,12 +292,12 @@ window.LilitBeing = (() => {
         far = p => (p[0] - x) * n[0] + (p[1] - y) * n[1];
       let ways = [];
       if (many === 2 || how.bands) {
-        const by = [...this.lobes].sort((a, b) => far(a.x) - far(b.x)),
+        const by = [...this.lobes].sort((a, b) => far([a.X, a.Y]) - far([b.X, b.Y])),
           low =
             many === 2
               ? at
                 ? clamp(
-                    by.findIndex(l => far(l.x) > far(at)),
+                    by.findIndex(l => far([l.X, l.Y]) > far(at)),
                     5,
                     LOBES - 5,
                   )
@@ -318,8 +316,8 @@ window.LilitBeing = (() => {
         });
       } else {
         // Cut round its real middle and by number: drawn out along an edge it may lie wholly to one side of the point it belongs to, and a piece without a lump in it is no piece.
-        const c = [0, 1].map(k => this.lobes.reduce((sum, l) => sum + l.x[k], 0) / LOBES),
-          round = l => Math.atan2(l.x[1] - c[1], l.x[0] - c[0]),
+        const c = ['X', 'Y'].map(k => this.lobes.reduce((sum, l) => sum + l[k], 0) / LOBES),
+          round = l => Math.atan2(l.Y - c[1], l.X - c[0]),
           turn = l => (round(l) - this.axis + TAU * 3) % TAU,
           cuts = Array.from({ length: many - 1 }, (_, i) => Math.round((LOBES * (i + 1 + any(-0.22, 0.22))) / many));
         [...this.lobes]
@@ -345,7 +343,7 @@ window.LilitBeing = (() => {
         ? [
             [0, 0.1],
             ...Array.from({ length: jerks }, (_, i) => [
-              (when += any(0.25, 0.7)),
+              (when += any(0.14, 0.46)),
               i === jerks - 1 ? 1 : mix(0.1, 1, (i + any(0.5, 1)) / jerks),
             ]),
           ]
@@ -354,7 +352,7 @@ window.LilitBeing = (() => {
         const share = this.lobes.filter(l => l.piece === i).length / LOBES,
           spin = how.hinge ? any(...how.hinge) * side * (i ? 1 : -1) : any(-0.5, 0.5) * (how.bands ? 0.2 : 1);
         return {
-          zip: how.rip && !how.hinge ? any(0.7, 1.3) * side : 0,
+          zip: how.rip && !how.hinge ? any(0.7, 1.3) * side * (Math.cos(w.a - ways.at(-1).a) < 0 ? 1 : -1) : 0,
           dir: [Math.cos(w.a), Math.sin(w.a)],
           dist: wide * w.far * (many === 2 && !how.hinge ? 1 - share : 1) * (1 - 0.45 * Math.max(Math.sin(w.a), 0)) * any(0.9, 1.1),
           shear: w.shear || (how.shear ? any(...how.shear) : any(-0.12, 0.12)),
@@ -369,7 +367,7 @@ window.LilitBeing = (() => {
           touched: -9,
           alone: what === 'tear' || what === 'slide' || what === 'halves' || what === 'three' || what === 'shred',
           tight: many > 2 ? 0.4 : 0.56,
-          open: how.rip ? new Spring(any(34, 80), any(0.5, 0.7)) : new Spring(any(7, 14), any(0.6, 0.95)),
+          open: how.rip ? new Spring(any(55, 110), any(0.48, 0.66)) : new Spring(any(7, 14), any(0.6, 0.95)),
         };
       });
       if (what === 'bridge' || what === 'toss') this.throwAt(what);
@@ -392,87 +390,30 @@ window.LilitBeing = (() => {
         this.anchor(d, W, what === 'toss' ? 3 : 4, what === 'toss' ? 0.3 : 0.55, i);
       });
     }
-    /** What still holds the pieces together, and the shreds along both sides of the wound. Every one of them has grown fast to its own lobe. */
+    /** Every two pieces that lay side by side have a wound between them. */
     tieUp(what, how, side) {
-      const { R } = this.e,
-        many = this.pieces.length,
+      const many = this.pieces.length,
         pairs =
-          many === 1
-            ? []
-            : many === 2 || how.bands
-              ? Array.from({ length: many - 1 }, (_, i) => [i, i + 1])
-              : this.pieces.map((_, i) => [i, (i + 1) % many]),
-        long = what === 'bridge' || what === 'toss' || what === 'pinch';
-      const hearts = this.pieces.map((_, i) => this.middle(i, l => l.x)),
-        wounds = pairs.map(([i, j]) => {
-          const [A, B] = [hearts[i], hearts[j]],
-            L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
-          return { mid: [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], n: [(B[0] - A[0]) / L, (B[1] - A[1]) / L] };
-        });
-      const root = (k, m, f, deep = 0.5) => ({
-        l: this.lobes.find(l => l.piece === pairs[k][m]),
-        wound: Math.atan2(wounds[k].n[1], wounds[k].n[0]) + (m ? Math.PI : 0),
-        s: f,
-        deep,
-      });
-      const tie = (k, f, g, more) => {
-        const q = { a: root(k, 0, f), b: root(k, 1, g), cut: 0, seed: any(0, TAU), sag: any(-0.05, 0.1), k, ...more },
-          [A, B] = [this.at(q.a), this.at(q.b)];
-        return { ...q, rest: Math.hypot(B[0] - A[0], B[1] - A[1]) / R };
-      };
-      this.ties = pairs.flatMap((_, k) =>
-        Array.from({ length: Math.round(many === 2 ? any(8, 12) : any(3.6, 5.6)) }, () => {
-          const f = any(-1, 1);
-          return tie(k, f, clamp(f + any(-0.4, 0.4), -1, 1), {
-            most: long ? any(1, 3.4) : how.hinge ? mix(1.4, 0.2, (f * side + 1) / 2) * any(0.8, 1.2) : any(0.3, 1.2),
-            w: any(0.75, 1.7),
-          });
-        }),
-      );
-      const bound = what === 'tear' || what === 'shred' || what === 'three' ? Math.random() < 0.3 : true;
-      for (let k = 0; k < pairs.length; k++)
-        for (let i = Math.round(any(1, 2.2)); i > 0; i--) {
-          const f = any(-0.75, 0.75);
-          this.ties.push(
-            tie(k, f, clamp(f + any(-0.3, 0.3), -1, 1), {
-              most: bound ? Infinity : any(0.9, 2),
-              jelly: true,
-              meat: pick([0.75, 0.9, 0.95]),
-              w: any(0.9, 1.5),
-            }),
-          );
-        } // jelly between the meat: now and then it never lets go, more often the pieces come right off
-      this.walls = how.rip
-        ? pairs.flatMap((_, k) => [0, 1].map(m => span(6, f => ({ root: root(k, m, f * 2 - 1, 0.42), w: any(0.8, 1.4) }))))
-        : []; // both sides of the wound are bare meat
-      if (what === 'trap')
-        this.ties.forEach((q, i) => {
-          q.most = Infinity;
-          q.sag = (i % 2 ? 1 : -1) * any(0.3, 0.55);
-        }); // they pass round what is caught between the two
-      this.rags = pairs.flatMap((_, k) =>
-        Array.from({ length: many === 2 ? 9 : 5 }, (_, i) =>
-          this.rag(
-            root(k, i % 2, any(-1, 1), 0.62),
-            Math.atan2(wounds[k].n[1], wounds[k].n[0]) + (i % 2 ? Math.PI : 0) + any(-0.55, 0.55),
-            any(0.16, 0.46),
+          many === 1 ? [] : many === 2 || how.bands ? span(many - 2, (_, i) => [i, i + 1]) : this.pieces.map((_, i) => [i, (i + 1) % many]),
+        long = what === 'bridge' || what === 'toss' || what === 'pinch',
+        loose = ['tear', 'shred', 'three', 'halves'].includes(what) && Math.random() < 0.7;
+      this.wounds = pairs.map(
+        pair =>
+          new window.LilitWound.Wound(
+            this,
+            pair.map(i => () => this.lobes.filter(l => l.piece === i)),
+            {
+              rigid: true,
+              first: side,
+              strands: Math.round(many === 2 ? any(8, 12) : any(5, 7)),
+              most: long ? [1, 3.4] : [0.14, 1.1],
+              jelly: loose ? 0 : Math.round(any(1, 2.2)),
+              shreds: many === 2 ? 7 : 5,
+              bare: !!how.rip,
+              hug: what === 'trap',
+            },
           ),
-        ),
       );
-    }
-    /** Torn flesh hanging off a wound. root: what it has grown to, a: where it points. */
-    rag(root, a, len) {
-      return {
-        root,
-        a: a - this.turnOf(root.l),
-        len: new Spring(any(40, 90), 0.6, 0),
-        to: len,
-        sag: any(0.1, 0.6),
-        w: any(0.8, 1.6),
-        k: any(50, 130),
-        x: null,
-        v: [0, 0],
-      };
     }
 
     /** e: { x, y, R, view, ptr [x, y] or null, finger, press, flow, voice [loud, petals, round, phase], think, auto } */
@@ -510,7 +451,7 @@ window.LilitBeing = (() => {
       this.carry();
       this.frame = this.whole;
       this.roll(dt);
-      if (this.pieces.length) this.hold(dt);
+      for (const w of this.wounds) w.step(dt);
       this.flowing?.draw();
       this.glue?.step(dt);
       this.stick(dt);
@@ -542,10 +483,11 @@ window.LilitBeing = (() => {
       const { x, y } = this.e,
         d = [x - (this.at0?.[0] ?? x), y - (this.at0?.[1] ?? y)].map(v => v * 0.8);
       this.at0 = [x, y];
-      for (const p of [...this.waves.flatMap(c => c.x ?? []), ...this.rags.flatMap(q => (q.x ? [q.x] : []))]) {
+      for (const p of this.waves.flatMap(c => c.x ?? [])) {
         p[0] += d[0];
         p[1] += d[1];
       }
+      for (const w of this.wounds) w.shift(d);
       this.strands.follow(d);
     }
     /** Left to itself it picks what to do; when it has hold of the pointer it plays with it. */
@@ -794,9 +736,7 @@ window.LilitBeing = (() => {
         this.shut = this.met = false;
         this.pieces = [];
         this.frames = [];
-        this.rags = [];
-        this.ties = [];
-        this.walls = [];
+        this.wounds = [];
         this.torn = 0;
       }
     }
@@ -1044,85 +984,6 @@ window.LilitBeing = (() => {
       c.g.z = any(0.6, 0.85);
     }
 
-    /** The wound. First the skin stretches, then meat comes out of it, then it gives way; when the pieces close, all of it draws back into the body. */
-    hold(dt) {
-      const { R } = this.e,
-        show = ease(this.torn * 5),
-        raw = this.pieces[0]?.alone ? 1 - 0.7 * ease((this.t - this.pieces[0].born - 6) / 4) : 1; // left alone the wounds skin over
-      for (const wall of this.walls)
-        this.flesh(
-          wall.map(({ root, w }, i) => [
-            ...this.at(root),
-            R * 0.2 * w * show * (0.45 + 0.55 * raw) * (i % 6 ? 1 : 0.55),
-            R * 0.02,
-            raw * (i % 6 ? 1 : 0.6),
-            this.frameOf(root.l),
-          ]),
-        );
-      this.raw = 0;
-      for (const q of this.ties) {
-        if (q.cut) continue;
-        const A = this.at(q.a),
-          B = this.at(q.b),
-          far = Math.max(Math.hypot(B[0] - A[0], B[1] - A[1]) / R - q.rest, 0),
-          jelly = q.jelly || q.most === Infinity,
-          tight = q.most === Infinity ? clamp(far / 2) : clamp(far / q.most);
-        if (tight === 1 && q.most !== Infinity) {
-          q.cut = 1;
-          const M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2],
-            a = Math.atan2(B[1] - A[1], B[0] - A[0]);
-          for (const [root, way, from] of [
-            [q.a, a, A],
-            [q.b, a + Math.PI, B],
-          ]) {
-            const rag = this.rag(root, way, any(0.12, 0.32)),
-              run = any(2, 5) * R;
-            rag.len.x = far * 0.55;
-            rag.x = [...M];
-            rag.v = [((from[0] - M[0]) / (far * R)) * run, ((from[1] - M[1]) / (far * R)) * run];
-            rag.w = q.w;
-            this.rags.push(rag);
-          }
-          this.kick(0.06, M);
-          continue;
-        }
-        this.sinew(A, B, {
-          r: R * q.w * (jelly ? mix(0.104, 0.062, tight) : mix(0.115, 0.036, tight ** 0.8)) * show,
-          foot: R * 0.09 * q.w * show,
-          meat: jelly ? q.meat * ease((far - 0.25) / 0.6) : 0.95 * ease(far / 0.1),
-          waist: jelly ? 0.45 * ease(far / 1.2) : 0,
-          sag: q.sag,
-          seed: q.seed,
-          from: this.frameOf(q.a.l),
-          to: this.frameOf(q.b.l),
-        });
-      }
-      for (const q of this.rags) {
-        const root = this.at(q.root),
-          a = q.a + this.turnOf(q.root.l),
-          L = R * q.len.step(dt);
-        q.len.to = q.to * show * raw * (this.shut ? 0.2 : 1);
-        const to = [root[0] + Math.cos(a) * L, root[1] + Math.sin(a) * L + q.sag * L];
-        if (!q.x) q.x = [...to];
-        for (const j of [0, 1]) {
-          q.v[j] += ((to[j] - q.x[j]) * q.k - q.v[j] * 0.5 * Math.sqrt(q.k)) * dt;
-          q.x[j] += q.v[j] * dt;
-        }
-        const c = [root[0] + Math.cos(a) * L * 0.6, root[1] + Math.sin(a) * L * 0.6],
-          frame = this.frameOf(q.root.l);
-        this.flesh(
-          span(5, f => [
-            ...bend(root, c, q.x, f),
-            R * q.w * show * (0.1 * (1 - f) ** 0.8 + 0.012),
-            R * 0.08,
-            ease((f - 0.1) / 0.3) * raw,
-            frame,
-          ]),
-        );
-      }
-      this.raw = 0;
-      this.frame = this.whole;
-    }
     /** A sinew: sleeves of skin at both ends, and the meat that has come out between them. */
     sinew(A, B, { r, foot, meat = 0, waist = 0, sag = 0, cut = 0, seed = 0, from = this.whole, to = this.whole }) {
       const L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1,

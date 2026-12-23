@@ -217,6 +217,7 @@
         id: desk.perch.id,
         then: l.perchAt(x0 - won * 0.5 * R),
         burst: 0.5,
+        apart: [[0, 11, 11, 11]],
         beats: [...hits.map(s => [s, 0.14]), [land, 0.3]],
         shape: t => {
           const open = ease(t / 0.4),

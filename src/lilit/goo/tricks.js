@@ -2,6 +2,7 @@
    Nothing is drawn beside the body: the lumps are its own, and the cords grow out of them. */
 window.LilitTricks = (() => {
   const { TALL: POINTS = 78, TAU, clamp, mix, any, pick, sign, ease, hump, span, bend, joints } = window.LilitKit,
+    { written, choose, cut, MEMORY: SAID } = window.LilitLetters,
     R = 430,
     N = 22,
     GOLD = 2.39996;
@@ -10,9 +11,12 @@ window.LilitTricks = (() => {
     HOME = 0.45,
     SKIN = 0.22,
     MEMORY = 14,
-    RARE = ['bird', 'gulp', 'laugh', 'word'],
+    RARE = ['bird', 'gulp', 'laugh'],
+    SPEAK = [35, 75],
+    [BIG, BROAD] = POINTS < 50 ? [2.5, 10.4] : [1.7, 7.4],
+    STRAY = 5,
     THIN = 2.3 / POINTS,
-    HUM = 0.07; // how much harder the matter is held to a shape than at rest; seconds it takes to get into an act and out of it; tells the ink that a cord keeps its skin; that many acts go by before one comes again; what is kept for when it means something; the thinnest a cord gets, in points against the size of R; how far a tight one trembles
+    HUM = 0.07; // how much harder the matter is held to a shape than at rest; seconds it takes to get into an act and out of it; tells the ink that a cord keeps its skin; that many acts go by before one comes again; what is kept for when it means something; seconds between two words it writes with its body; the size of such a word against that of its letters and how wide it gets at the most, more on a phone where it is small itself, how far off its middle can be, in R; the thinnest a cord gets, in points against the size of R; how far a tight one trembles
   const soar = x => 1 - (1 - clamp(x)) ** 3,
     far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) / R,
     between = (a, b, f) => [mix(a[0], b[0], f), mix(a[1], b[1], f)],
@@ -139,125 +143,6 @@ window.LilitTricks = (() => {
       .every(({ box: [a, b, c, d] }) => a > w.box[2] || c < w.box[0] || b > w.box[3] || d < w.box[1]); // nothing stands in front of it
   const onTop = desk => desk.perch.kind === 'sit' && desk.perch.side === 'top';
 
-  /* What it writes, stroke by stroke: x and y of both ends in a letter one wide and one high. */
-  const LETTERS = {
-    А: [
-      [0.5, 0, 0, 1],
-      [0.5, 0, 1, 1],
-      [0.22, 0.66, 0.78, 0.66],
-    ],
-    Б: [
-      [0, 0, 0, 1],
-      [0, 0, 0.85, 0],
-      [0, 0.46, 0.7, 0.48],
-      [0.7, 0.48, 0.92, 0.75],
-      [0.92, 0.75, 0.7, 1],
-      [0.7, 1, 0, 1],
-    ],
-    Д: [
-      [0.5, 0, 0.16, 0.8],
-      [0.5, 0, 0.84, 0.8],
-      [0, 0.8, 1, 0.8],
-      [0, 0.8, 0, 1.08],
-      [1, 0.8, 1, 1.08],
-    ],
-    Е: [
-      [0, 0, 0, 1],
-      [0, 0, 0.85, 0],
-      [0, 0.5, 0.7, 0.5],
-      [0, 1, 0.85, 1],
-    ],
-    И: [
-      [0, 0, 0, 1],
-      [0, 1, 1, 0],
-      [1, 0, 1, 1],
-    ],
-    Й: [
-      [0, 0, 0, 1],
-      [0, 1, 1, 0],
-      [1, 0, 1, 1],
-      [0.3, -0.3, 0.7, -0.3],
-    ],
-    К: [
-      [0, 0, 0, 1],
-      [0, 0.5, 0.9, 0],
-      [0, 0.5, 0.9, 1],
-    ],
-    Л: [
-      [0.45, 0, 0, 1],
-      [0.45, 0, 1, 1],
-    ],
-    Н: [
-      [0, 0, 0, 1],
-      [1, 0, 1, 1],
-      [0, 0.5, 1, 0.5],
-    ],
-    С: [
-      [0.92, 0.14, 0.5, 0],
-      [0.5, 0, 0.05, 0.35],
-      [0.05, 0.35, 0.05, 0.68],
-      [0.05, 0.68, 0.5, 1],
-      [0.5, 1, 0.92, 0.86],
-    ],
-    Т: [
-      [0, 0, 1, 0],
-      [0.5, 0, 0.5, 1],
-    ],
-    У: [
-      [0, 0, 0.52, 0.56],
-      [1, 0, 0.22, 1],
-    ],
-    Х: [
-      [0, 0, 1, 1],
-      [1, 0, 0, 1],
-    ],
-    Ч: [
-      [0, 0, 0.05, 0.45],
-      [0.05, 0.45, 1, 0.52],
-      [1, 0, 1, 1],
-    ],
-    Я: [
-      [1, 0, 1, 1],
-      [1, 0, 0.3, 0.04],
-      [0.3, 0.04, 0.12, 0.28],
-      [0.12, 0.28, 0.4, 0.52],
-      [0.4, 0.52, 1, 0.52],
-      [0.55, 0.52, 0, 1],
-    ],
-  };
-  const WORDS = ['ХУЙ', 'БЛЯ', 'ДА', 'НЕТ', 'СУКА', 'ХА', 'ИДИ', 'ЧЕ', 'НАХУЙ', 'НУ', 'ТЫ'].filter(w => [...w].every(c => LETTERS[c])),
-    TALL = 1.35,
-    WIDE = 0.86,
-    GAP = 0.46;
-  /** The same strokes as exactly N of them: the longest ones are cut until there are enough. */
-  const cut = strokes => {
-    const all = [...strokes],
-      long = s => Math.hypot(s[2] - s[0], s[3] - s[1]);
-    while (all.length < N) {
-      const s = all.reduce((p, q) => (long(q) > long(p) ? q : p)),
-        m = [(s[0] + s[2]) / 2, (s[1] + s[3]) / 2];
-      all.splice(all.indexOf(s), 1, [s[0], s[1], ...m, ...s.slice(4)], [...m, ...s.slice(2)]);
-    }
-    return all;
-  };
-  const written = word => {
-    const letters = [...word],
-      wide = letters.length * WIDE + (letters.length - 1) * GAP;
-    return {
-      wide,
-      strokes: cut(
-        letters.flatMap((c, i) =>
-          LETTERS[c].map(([a, b, p, q]) => [
-            i * (WIDE + GAP) - wide / 2 + a * WIDE,
-            (b - 0.5) * TALL,
-            i * (WIDE + GAP) - wide / 2 + p * WIDE,
-            (q - 0.5) * TALL,
-          ]),
-        ),
-      ),
-    };
-  };
-
   /* Where it stays or ends up close by. Each gives null when the place is not right for it. */
   const STAY = {
     /** Runs round the window along its very edge, corners and all. */
@@ -364,6 +249,10 @@ window.LilitTricks = (() => {
         x0 = desk.x[0],
         sizes = [8, 7, 7];
       return {
+        apart: [
+          [0, 8, 8, 7],
+          [8, 7, 15, 7],
+        ],
         life: 0.35 + hops * beat + 0.1,
         id: desk.perch.id,
         then: l.perchAt(x0 + l.dir * (hops + 0.6) * step * R),
@@ -566,30 +455,59 @@ window.LilitTricks = (() => {
         },
       };
     },
-    /** Writes to you with its own body. */
-    word(desk) {
-      const { perch, x } = desk,
-        { strokes, wide } = written(pick(WORDS)),
+    /** Its whole body is a word, as big as there is room for. about: what the word is about. */
+    word(desk, to, goal, about = 'idle') {
+      const {
+          x,
+          tricks: { said },
+        } = desk,
+        word = choose(about, said),
+        { strokes, wide, tall, links } = written(word, N),
         [x0, y0, x1, y1] = desk.screen,
-        c = [
-          clamp(x[0], x0 + (wide / 2 + 0.4) * R, x1 - (wide / 2 + 0.4) * R),
-          clamp(x[1] + (perch.kind === 'hang' ? 0.2 : 0) * R, y0 + R * 1.3, y1 - R * 1.1),
-        ],
-        life = 3.6;
-      if (far(c, x) > 1.5) return null;
+        size = Math.min(BIG, BROAD / wide, ((x1 - x0) / R - 1) / wide, (((y1 - y0) / R) * 0.5) / tall),
+        half = [((wide * size) / 2 + 0.4) * R, ((tall * size) / 2 + 0.55) * R],
+        c = [clamp(x[0], x0 + half[0], x1 - half[0]), clamp(x[1], y0 + half[1], y1 - half[1])],
+        life = desk.haste < 1 ? 2.7 : 3.6,
+        thick = size ** 0.7 * R;
+      if (far(c, x) > STRAY) return null;
+      const drops = [...strokes]
+          .sort((a, b) => Math.max(b[1], b[3]) - Math.max(a[1], a[3]))
+          .slice(0, 6)
+          .filter(() => Math.random() < 0.5)
+          .map(([a, b, p, q]) => ({ from: b > q ? [a, b] : [p, q], long: any(0.16, 0.42), late: any(0.4, 1.1) })),
+        heavy = strokes.map(() => any(0.88, 1.14)),
+        sway = (u, v, t) => {
+          const grow = size * (0.86 + 0.14 * ease(t / 0.5));
+          return off(
+            c,
+            u * grow + 0.025 * Math.sin(t * 5 + v * 3),
+            v * grow + 0.035 * Math.sin(t * 3.4 + u * 2.2) - 0.1 * hump(((((t * 1.1 - u / 5) % 1.6) + 1.6) % 1.6) - 0.5, 0.16),
+          );
+        },
+        fat = (v, k) => thick * heavy[k] * (0.126 + (0.066 * v) / tall); // it runs down: every letter is heavier below
       return {
         life,
-        firm: 4.4,
-        shape: t =>
-          strokes.map(([a, b, p, q], k) => {
-            const s = (u, v) =>
-              off(
-                c,
-                u + 0.025 * Math.sin(t * 5 + v * 3 + k),
-                v + 0.035 * Math.sin(t * 3.4 + u * 2.2) - 0.1 * hump(((((t * 1.1 - u / 5) % 1.6) + 1.6) % 1.6) - 0.5, 0.16),
-              );
-            return [...s(a, b), R * 0.135, ...s(p, q), R * 0.125, 0.04 * R];
-          }),
+        said: word,
+        firm: 6,
+        clean: true,
+        beats: [[0.34, 0.1]],
+        shape: t => strokes.map(([a, b, p, q], k) => [...sway(a, b, t), fat(b, k), ...sway(p, q, t), fat(q, k), 0.04 * R]),
+        cords: t => {
+          const out = ease((t - 0.25) / 0.25) * (1 - ease((t - life + 0.4) / 0.35));
+          return out < 0.06
+            ? []
+            : [
+                ...links.map(({ from, to, w }) => {
+                  const a = sway(...from, t),
+                    b = between(a, sway(...to, t), out);
+                  return { a, b, w, web: 0.05, bow: (b[0] > a[0] ? 1 : -1) * (0.3 + 0.06 * Math.sin(t * 2.6 + w * 90)), both: true };
+                }),
+                ...drops.map(({ from, long, late }) => {
+                  const a = sway(...from, t);
+                  return { a, b: off(a, 0.01, (thick / R) * 0.13 + long * out * ease((t - late) / 1.6)), w: 0.02, web: 0.075, both: true };
+                }),
+              ];
+        },
       };
     },
     /** Pulls itself apart like taffy, twists and folds together, over and over. */
@@ -602,20 +520,13 @@ window.LilitTricks = (() => {
         gap = t => 0.24 + 0.95 * Math.sin(Math.PI * ((t / beat) % 1)) ** 1.4 * ease(t / 0.5) * (1 - ease((t - life + 0.5) / 0.5));
       return {
         life,
+        apart: [[0, 11, 11, 11, { strands: 8, most: [0.35, 1.5], jelly: 2 }]],
         shape: t => {
           const s = gap(t),
             a = a0 + turn * t,
             d = [Math.cos(a) * s, Math.sin(a) * s],
             how = { size: 1.02, a, long: 1 + 0.25 * s };
           return [...lump(off(c, -d[0], -d[1]), 11, t, { ...how, spin: t }), ...lump(off(c, d[0], d[1]), 11, t, { ...how, spin: -t })];
-        },
-        cords: (t, real) => {
-          const a = real(0, 11),
-            b = real(11, 11),
-            s = far(a, b);
-          return s > 1
-            ? [-1, 0, 1].map(k => ({ a, b, w: 0.14 / Math.sqrt(s), web: 0.3, bow: 0.05 * k * Math.cos(t * 6), both: true }))
-            : [];
         },
       };
     },
@@ -722,6 +633,7 @@ window.LilitTricks = (() => {
         life = 3;
       return {
         life,
+        apart: [[0, 11, 11, 11]],
         beats: [
           [1.15, 0.25],
           [1.65, 0.18],
@@ -941,6 +853,11 @@ window.LilitTricks = (() => {
         life = 0.2 + gap * 3 + took + 0.15;
       return {
         life,
+        apart: [
+          [0, 6, 6, 6],
+          [6, 6, 12, 5],
+          [12, 5, 17, 5],
+        ],
         beats: lots.map((_, i) => [0.15 + gap * i + took, 0.1]),
         shape: t => {
           const f = lots.map((_, i) => clamp((t - 0.15 - gap * i) / took)),
@@ -1098,6 +1015,7 @@ window.LilitTricks = (() => {
       return {
         life,
         firm: 9,
+        apart: [[0, 17, 17, 5, { strands: 6, most: [0.12, 0.6], shreds: 6 }]],
         beats: [
           [thrown, 0.12],
           [thrown + haul, 0.35],
@@ -1123,33 +1041,41 @@ window.LilitTricks = (() => {
 
   class Tricks {
     constructor(desk) {
-      Object.assign(this, { desk, act: null, name: '', recent: [], born: 0, off: 0, seats: [], places: [] });
+      Object.assign(this, { desk, act: null, name: '', recent: [], said: [], speakAt: any(8, 20), born: 0, off: 0, seats: [], places: [] });
     }
-    /** Does one of them, one it has not done for a while. to: the perch it is going to; without it the thing is done about where it sits. False when there is nothing that fits. */
-    play({ to, name } = {}) {
+    /** Does one of them, one it has not done for a while. to: the perch it is going to; without it the thing is done about where it sits. now: it goes over into it from whatever other number it is in. False when there is nothing that fits. */
+    play({ to, name, about, now } = {}) {
       const { desk } = this,
         { body } = desk;
-      if (body.flowing) return false;
+      if (body.flowing && !(now && body.flowing === this)) return false;
       const list = to ? TRAVEL : STAY,
         goal = to && desk.spot(to),
         names = name
           ? [name]
-          : Object.keys(list)
-              .map(n => [
-                n,
-                any(0, 1) -
-                  (RARE.includes(n) ? 0.45 : 0) +
-                  this.recent.indexOf(n) * +this.recent.includes(n) * -0.1 -
-                  2 * +this.recent.includes(n),
-              ])
-              .sort((a, b) => b[1] - a[1])
-              .map(([n]) => n)
-              .filter(n => !this.recent.includes(n));
+          : [
+              ...(!to && desk.t > this.speakAt ? ['word'] : []),
+              ...Object.keys(list)
+                .filter(n => n !== 'word')
+                .map(n => [
+                  n,
+                  any(0, 1) -
+                    (RARE.includes(n) ? 0.45 : 0) +
+                    this.recent.indexOf(n) * +this.recent.includes(n) * -0.1 -
+                    2 * +this.recent.includes(n),
+                ])
+                .sort((a, b) => b[1] - a[1])
+                .map(([n]) => n)
+                .filter(n => !this.recent.includes(n)),
+            ];
       if (to && !goal) return false;
       for (const n of names) {
-        const act = list[n](desk, to, goal);
+        const act = list[n](desk, to, goal, about);
         if (!act) continue;
         this.recent = [...this.recent, n].slice(-MEMORY);
+        if (act.said) {
+          this.said = [...this.said, act.said].slice(-SAID);
+          this.speakAt = desk.t + any(...SPEAK) * desk.haste;
+        }
         this.start(n, { ...act, then: act.then ?? to });
         return true;
       }
@@ -1169,6 +1095,9 @@ window.LilitTricks = (() => {
         body.glue.let();
       }
       this.places = act.shape(0);
+      body.wounds = (act.apart ?? []).map(
+        ([a, n, b, m, how]) => new window.LilitWound.Wound(body, [() => this.group(a, n), () => this.group(b, m)], { jolt: 0.2, ...how }),
+      );
       const { lobes } = body,
         pairs = lobes
           .flatMap(l =>
@@ -1221,9 +1150,13 @@ window.LilitTricks = (() => {
       l.grab = 1 + ((this.act.firm ?? FIRM) - 1) * g;
       if (g > 0) for (let k = 0; k < 7; k++) to[k] = mix(to[k], p[k] ?? 0, g);
     }
-    /** Where the n lumps that have the places from k on really are: the body lags behind the shape it is taking. */
+    /** The n lumps that have the places from k on. */
+    group(k, n) {
+      return this.desk.body.lobes.filter(l => this.seats[l.i] >= k && this.seats[l.i] < k + n);
+    }
+    /** Where they really are: the body lags behind the shape it is taking. */
     real(k, n) {
-      const own = this.desk.body.lobes.filter(l => this.seats[l.i] >= k && this.seats[l.i] < k + n);
+      const own = this.group(k, n);
       return [0, 1].map(j => own.reduce((sum, l) => sum + (l.x[j] + l.x[j + 3]) / 2, 0) / own.length);
     }
     draw() {
@@ -1232,6 +1165,7 @@ window.LilitTricks = (() => {
         if (body.t > this.off + HOME + 0.25) {
           this.act = null;
           body.flowing = null;
+          if (!body.pieces.length) body.wounds = [];
           for (const l of body.lobes) l.grab = 1;
         }
         return;
@@ -1280,5 +1214,11 @@ window.LilitTricks = (() => {
       }
     }
   }
-  return { Tricks, round, STAY, TRAVEL, tools: { N, GOLD, soar, far, between, off, lump, rope, fat, inside, ledge, onTop, cut } };
+  return {
+    Tricks,
+    round,
+    STAY,
+    TRAVEL,
+    tools: { N, GOLD, soar, far, between, off, lump, rope, fat, inside, ledge, onTop, cut: strokes => cut(strokes, N) },
+  };
 })();

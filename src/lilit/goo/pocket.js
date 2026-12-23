@@ -39,15 +39,17 @@ const SENSE = 60,
   SHAKES = 4,
   SPAN = 1.2; // ms between two readings of the sensor; a phone lying on a table has no down on its screen; m/s² that count as a shake, and so many of them within so many seconds tear it apart
 
-/** What it does about the things you do. */
+/** What it does about the things you do. says: what the word is about when it answers with its whole body. */
 const DEEDS = {
-  right: { mood: 'charge', acts: ['gulp', 'swagger', 'laugh'], kick: 0.5 },
-  left: { acts: ['splat', 'shake', 'bird', 'laugh'], kick: 0.25 },
-  later: { acts: ['yawn', 'peek', 'dangle'], kick: 0.15 },
-  money: { mood: 'charge', acts: ['swagger', 'laugh', 'knead'], kick: 0.7 },
+  right: { mood: 'charge', acts: ['gulp', 'swagger', 'laugh'], says: 'yes', kick: 0.5 },
+  left: { acts: ['splat', 'shake', 'bird', 'laugh'], says: 'no', kick: 0.25 },
+  later: { acts: ['yawn', 'peek', 'dangle'], says: 'later', kick: 0.15 },
+  money: { mood: 'charge', acts: ['swagger', 'laugh', 'knead'], says: 'money', kick: 0.7 },
   tab: { go: true, kick: 0.12 },
 };
-const WISH = 4; // seconds a deed is worth doing
+const WISH = 6,
+  SPEAKS = 0.6,
+  MUM = 3; // seconds a deed is worth doing; how often the answer is a word; seconds it writes nothing after a line of hers was on the screen
 
 const readable = el => [...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.data.trim());
 
@@ -208,12 +210,16 @@ export class Pocket {
     const { desk } = this,
       { left, top, width, height } = this.root.getBoundingClientRect(),
       w = [];
+    this.lined = false;
     for (const el of this.shelves()) {
       const r = el.getBoundingClientRect(),
         y = r.top - top;
       if (r.width < LEAST[0] || r.height < LEAST[1] || y > height || y + r.height < 0) continue;
       w.push([this.id(el), r.left - left, y, r.width, r.height]);
-      if (el.matches('.slab')) this.plate = this.id(el);
+      if (el.matches('.slab')) {
+        this.plate = this.id(el);
+        this.lined = true;
+      }
     }
     desk.feed({
       s: [Math.round(width), Math.round(height)],
@@ -267,6 +273,7 @@ export class Pocket {
       this.onPoke(desk.called);
       desk.called = desk.touched = false;
     }
+    if (this.lined) desk.tricks.speakAt = Math.max(desk.tricks.speakAt, t + MUM); // letters that big would hide what it says there
     this.offer();
     this.talk();
     this.act();
@@ -313,7 +320,7 @@ export class Pocket {
     this.stirred = desk.t;
     desk.body.kick(deed.kick);
     if (deed.mood) desk.feels(deed.mood);
-    this.wish = { ...deed, till: desk.t + WISH, next: 0 };
+    this.wish = { ...deed, word: deed.says && (desk.stage === 'trick' || Math.random() < SPEAKS), till: desk.t + WISH, next: 0 };
   }
   act() {
     const { desk, wish } = this,
@@ -323,10 +330,14 @@ export class Pocket {
       this.wish = null;
       return;
     }
-    if (desk.stage !== 'sit' || desk.body.pieces.length || desk.grabbed || t < wish.next) return;
+    if (this.lined) wish.word = false;
+    // A word cannot wait: it breaks off whatever else it is doing and calls its pieces home.
+    const now = wish.word && desk.stage === 'trick' && desk.tricks.name !== 'word';
+    if (wish.word && desk.body.pieces.length) desk.body.until = Math.min(desk.body.until, desk.body.t);
+    if ((!now && desk.stage !== 'sit') || desk.body.pieces.length || desk.grabbed || t < wish.next) return;
     wish.next = t + CHECK;
     if (wish.go) desk.go();
-    else if (desk.tricks.play({ name: pick(wish.acts.filter(name => STAY[name])) })) {
+    else if (desk.tricks.play({ name: wish.word ? 'word' : pick(wish.acts.filter(name => STAY[name])), about: wish.says, now })) {
       desk.hands.drop();
       desk.turn('trick');
     } else return;

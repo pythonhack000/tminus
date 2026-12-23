@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.window = globalThis;
-for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'being', 'hands', 'tricks', 'cheek', 'glue', 'desk']) {
+for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'being', 'hands', 'letters', 'tricks', 'cheek', 'glue', 'desk']) {
   await import(`../goo/${part}.js`);
 }
 const { Being } = window.LilitBeing, { Desk, U } = window.LilitDesk, { SIZE } = window.LilitGoo;
@@ -64,4 +64,48 @@ test('called for by a window it does not lie down over its words', () => {
     const { kind, side } = desk.choose({ only: 1 });
     assert.ok(kind === 'sit' || (kind === 'hang' && side === 'bottom'), `it chose ${kind} ${side ?? ''}`);
   }
+});
+
+const dice = (t, seed) => { let now = seed; t.mock.method(Math, 'random', () => { now = (now * 16807) % 2147483647; return now / 2147483647; }); };
+const heart = own => [0, 1].map(j => own.reduce((sum, l) => sum + l.x[j], 0) / own.length);
+const settled = seed => { const all = wake(); for (let frame = 0; frame < 60 + seed; frame += 1) all.step(); return all; };
+
+test('torn in two while it is still settling, each half leaves to the side it belongs to', t => {
+  dice(t, 5);
+  const { body, desk, step } = settled(60), until = done => { for (let frame = 0; frame < 900 && !done(); frame += 1) step(); };
+  for (let torn = 1; torn <= 30; torn += 1) {
+    until(() => desk.stage === 'sit' && !body.pieces.length);
+    desk.go(undefined, 'crawl');
+    until(() => desk.stage === 'sit');
+    body.act('halves', { hold: 0.3 });
+    const [from, to] = [0, 1].map(i => heart(body.lobes.filter(l => l.piece === i).map(l => ({ x: [l.X, l.Y] })))), [, { dir }] = body.pieces;
+    assert.ok((to[0] - from[0]) * dir[0] + (to[1] - from[1]) * dir[1] > 0, `tear ${torn}: the halves have to pass through each other`);
+  }
+});
+
+test('meat shows only where there is a gap', t => {
+  dice(t, 11);
+  const { body, desk, step } = settled(40);
+  desk.trickAt = desk.next = Infinity;
+  body.act('halves', { hold: 3 });
+  step();
+  assert.equal(body.wounds[0].opened, null, 'a wound before anything has given');
+  let opened = false;
+  for (let frame = 0; frame < 150; frame += 1) { step(); opened ||= body.wounds[0]?.opened > 0; }
+  assert.ok(opened, 'it never opened');
+});
+
+test('a word has room on the phone, a lobe for every stroke, and does not come twice in a row', t => {
+  dice(t, 3);
+  const { desk, step } = wake(), { WORDS, LETTERS } = window.LilitLetters, [x0, y0, x1, y1] = [0, 0, ...PHONE].map(v => v * U);
+  for (let frame = 0; frame < 60; frame += 1) step();
+  for (const [about, words] of Object.entries(WORDS)) {
+    for (const word of words) assert.ok([...word].reduce((sum, c) => sum + LETTERS[c].length, 0) <= 22, `${word} is too long`);
+    const act = window.LilitTricks.STAY.word(desk, undefined, undefined, about);
+    for (const [a, b, r, c, d, q] of act.shape(1.5)) {
+      assert.ok(a - r > x0 && c - q > x0 && a + r < x1 && c + q < x1 && b - r > y0 && d - q > y0 && b + r < y1 && d + q < y1, `${act.said} runs over the edge`);
+    }
+  }
+  const said = Array.from({ length: 30 }, () => { const act = window.LilitTricks.STAY.word(desk, undefined, undefined, 'idle'); desk.tricks.start('word', act); desk.tricks.said = [...desk.tricks.said, act.said].slice(-9); return act.said; });
+  assert.ok(said.every((word, i) => word !== said[i - 1]));
 });
