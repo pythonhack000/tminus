@@ -30,8 +30,8 @@ function FindSheet({ f, onTake, onDrop }) {
       <p className="sethint">Цифры прикинул разведчик, рынок он не видел. Спроси живых.</p>
       {f.u && <a className="btn sm" style={{ marginTop: 14, textDecoration: 'none' }} href={f.u} target="_blank" rel="noopener noreferrer"><I.link /> Откуда взяла</a>}
       <div className="btnrow">
-        <button className="btn" onClick={() => onDrop(f)}>Нахуй</button>
-        <button ref={take} className="btn solid" onClick={() => onTake(f, take.current)}>Беру</button>
+        <button className="btn" data-deed="drop" onClick={() => onDrop(f)}>Нахуй</button>
+        <button ref={take} className="btn solid" data-deed="right" onClick={() => onTake(f, take.current)}>Беру</button>
       </div>
     </>
   );
@@ -79,7 +79,7 @@ export function Finds({ st, set, act, match }) {
         {gone && (
           <motion.div key="gone" className="line gone" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={SOFT}>
             <span className="grow">Выкинула: {gone.t}</span>
-            <button className="btn sm" onClick={restore}>Вернуть</button>
+            <button className="btn sm" data-deed="undo" onClick={restore}>Вернуть</button>
           </motion.div>
         )}
         {shown.map(f => (

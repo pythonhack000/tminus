@@ -2,30 +2,10 @@
 (() => {
   const { STAY, TRAVEL, tools } = window.LilitTricks,
     { TAU, clamp, mix, any, pick, sign, ease, hump, span } = window.LilitKit,
-    { N, GOLD, soar, far, between, off, lump, rope, fat, inside, ledge, onTop, cut } = tools,
+    { N, GOLD, soar, far, between, off, lump, rope, fat, inside, ledge, onTop, curled, cut } = tools,
     R = 430;
   const angle = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]),
     kept = ([x0, y0, x1, y1], p, pad) => [clamp(p[0], x0 + pad * R, x1 - pad * R), clamp(p[1], y0 + pad * R, y1 - pad * R)];
-  /** A line that sets out in the direction a and bends by turn(f) on its way. */
-  const curled = (from, a, long, turn) => {
-    const n = 18,
-      q = [...from],
-      all = [[...q]];
-    for (let k = 0; k < n; k++) {
-      const h = a + turn((k + 0.5) / n);
-      q[0] += (Math.cos(h) * long * R) / n;
-      q[1] += (Math.sin(h) * long * R) / n;
-      all.push([...q]);
-    }
-    return {
-      long,
-      at: f => {
-        const s = clamp(f) * n,
-          k = Math.min(Math.floor(s), n - 1);
-        return between(all[k], all[k + 1], s - k);
-      },
-    };
-  };
 
   /* A pointer one high with its tip in the corner, and a fist with one finger up. x and y of both ends of a stroke, then how thick it is. */
   const ARROW = cut([

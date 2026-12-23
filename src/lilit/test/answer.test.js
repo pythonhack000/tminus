@@ -2,15 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.window = globalThis;
-for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'glue', 'dive', 'depth', 'meet', 'fetch', 'pass', 'ferry', 'desk', 'tongue', 'stage']) {
+for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'rude', 'odd', 'roam', 'scrawl', 'glue', 'dive', 'depth', 'meet', 'fetch', 'pass', 'ferry', 'desk', 'tongue', 'stage']) {
   await import(`../goo/${part}.js`);
 }
 const { Pocket } = await import('../goo/pocket.js');
+const { DEEDS } = await import('../goo/deeds.js');
 const { Being } = window.LilitBeing, { Desk } = window.LilitDesk;
 
 const FRAME = 1 / 60;
 const PLATE = [1, 13, 80, 394, 70], CARD = [2, 13, 260, 394, 300], VERBS = [3, 13, 640, 394, 56];
-const RIGHT = ['gulp', 'swagger', 'laugh'];
+const RIGHT = [...DEEDS.right.acts, 'word'];
 
 /** Seconds from a swipe to the right until its answer begins, with a line of hers up; null when there is none. */
 function answered(before) {

@@ -1,13 +1,16 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, animate, motion, useDragControls, useMotionTemplate, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 import { swear } from './lines.js';
 import { mouth } from './creature.js';
+import './goo/tongue.js';
 
 export const SPRING = { type: 'spring', stiffness: 520, damping: 40, mass: 0.6 };
 export const SOFT = { type: 'spring', stiffness: 300, damping: 32 };
 export const SHEET = { type: 'spring', stiffness: 380, damping: 38, mass: 0.9 };
 const OPENER_DELAY_MS = 350;
+const READ_MS = 3000, LETTER_MS = 40; // столько реплика висит, и ещё по столько на букву
+const BREATH_S = 0.3; // вдох перед первым словом, тот же, что в say() у goo/pocket.js
 
 export function haptic(kind = 'light') {
   const h = window.Telegram?.WebApp?.HapticFeedback;
@@ -93,7 +96,7 @@ export function LilitProvider({ muted, quiet = false, scope, children }) {
     const said = swear(text);
     setLine({ text: said, level, scope, id: Date.now() });
     mouth(said, level);
-    timer.current = setTimeout(() => setLine(null), 2400 + said.length * 40);
+    timer.current = setTimeout(() => setLine(null), READ_MS + said.length * LETTER_MS);
   }, [scope]);
   const shown = line?.scope === scope ? line : null;
   return (
@@ -108,6 +111,17 @@ export function LilitProvider({ muted, quiet = false, scope, children }) {
 const FLOAT_MOTION = { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 10 } };
 const PUSH_MOTION = { initial: { height: 0, opacity: 0 }, animate: { height: 'auto', opacity: 1 }, exit: { height: 0, opacity: 0 } };
 
+// Слова встают в том темпе, в каком их проговаривает жижа, и мат жирнее прочего.
+const { took, RUDE } = window.LilitTongue;
+const spoken = text => {
+  let at = BREATH_S;
+  return text.split(/\s+/).map(word => {
+    const own = { word, at, rude: RUDE.test(word) };
+    at += took(word);
+    return own;
+  });
+};
+
 export function LilitLine({ float = false }) {
   const [line, setLine] = useContext(LineCtx);
   return (
@@ -116,7 +130,12 @@ export function LilitLine({ float = false }) {
         <motion.div key="line" className={`lilit${float ? ' float' : ''}`} {...(float ? FLOAT_MOTION : PUSH_MOTION)}
           transition={SPRING} onClick={() => setLine(null)}>
           <motion.div key={line.id} className={`slab l${line.level}`} initial={{ x: -14, scaleY: 0.6 }} animate={{ x: 0, scaleY: 1 }} transition={SPRING}>
-            <b>Л</b><span>{line.text}</span>
+            <b>Л</b>
+            <span>
+              {spoken(line.text).map(({ word, at, rude }, i) => (
+                <Fragment key={i}>{i > 0 && ' '}<i className={rude ? 'rude' : undefined} style={{ animationDelay: `${at}s` }}>{word}</i></Fragment>
+              ))}
+            </span>
           </motion.div>
         </motion.div>
       )}

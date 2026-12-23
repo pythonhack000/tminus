@@ -93,7 +93,7 @@ export function HoldingSheet({ kind: start, onSave }) {
           <Field label="До какого числа"><input className="field" type="date" value={till} onChange={e => setTill(e.target.value)} /></Field>
         </>
       )}
-      <button className="btn solid" style={{ width: '100%', marginTop: 18 }} disabled={!ok} onClick={save}>Сохранить</button>
+      <button className="btn solid" style={{ width: '100%', marginTop: 18 }} data-deed="save" disabled={!ok} onClick={save}>Сохранить</button>
     </>
   );
 }
@@ -133,7 +133,7 @@ export function ValueSheet({ h, onPrice, onRelease }) {
           <button className="btn solid" style={{ width: '100%', marginTop: 14 }} disabled={!parse(v)} onClick={() => onPrice(parse(v))}>Обновить цену</button>
         </>
       )}
-      {kd.stuck && <button className="btn solid" style={{ width: '100%', marginTop: 18 }} onClick={() => onRelease(h)}>Вывел, деньги пришли</button>}
+      {kd.stuck && <button className="btn solid" data-deed="money" style={{ width: '100%', marginTop: 18 }} onClick={() => onRelease(h)}>Вывел, деньги пришли</button>}
     </>
   );
 }

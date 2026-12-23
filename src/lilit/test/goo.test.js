@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.window = globalThis;
-for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'glue', 'dive', 'depth', 'meet', 'fetch', 'pass', 'ferry', 'desk']) {
+for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'rude', 'odd', 'roam', 'scrawl', 'glue', 'dive', 'depth', 'meet', 'fetch', 'pass', 'ferry', 'desk']) {
   await import(`../goo/${part}.js`);
 }
 const { Being } = window.LilitBeing, { Desk, U } = window.LilitDesk, { SIZE } = window.LilitGoo;
@@ -96,12 +96,16 @@ test('meat shows only where there is a gap', t => {
   assert.ok(opened, 'it never opened');
 });
 
-test('a word has room on the phone, a lobe for every stroke, and does not come twice in a row', t => {
+test('a word has room on the phone, a lobe or a cord for every stroke, and does not come twice in a row', t => {
   dice(t, 3);
-  const { desk, step } = wake(), { WORDS, LETTERS } = window.LilitLetters, [x0, y0, x1, y1] = [0, 0, ...PHONE].map(v => v * U);
+  const { desk, step } = wake(), { WORDS, LETTERS, written } = window.LilitLetters, LOBES = 22, [x0, y0, x1, y1] = [0, 0, ...PHONE].map(v => v * U);
   for (let frame = 0; frame < 60; frame += 1) step();
   for (const [about, words] of Object.entries(WORDS)) {
-    for (const word of words) assert.ok([...word].reduce((sum, c) => sum + LETTERS[c].length, 0) <= 22, `${word} is too long`);
+    for (const word of words) {
+      const { strokes, rest } = written(word, LOBES), wanted = [...word.replaceAll(' ', '')].reduce((sum, c) => sum + LETTERS[c].length, 0);
+      assert.equal(strokes.length, LOBES, `${word} leaves lobes with nothing to do`);
+      assert.equal(rest.length, Math.max(wanted - LOBES, 0), `${word} loses strokes`);
+    }
     const act = window.LilitTricks.STAY.word(desk, undefined, undefined, about);
     for (const [a, b, r, c, d, q] of act.shape(1.5)) {
       assert.ok(a - r > x0 && c - q > x0 && a + r < x1 && c + q < x1 && b - r > y0 && d - q > y0 && b + r < y1 && d + q < y1, `${act.said} runs over the edge`);

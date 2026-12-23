@@ -24,11 +24,11 @@ const VOICE_LINES = {
 const parse = v => Number(String(v).replace(/\s/g, '').replace(',', '.'));
 const shown = n => (!Number.isFinite(n) || n <= 0 ? '' : Number.isInteger(n) && n >= 1000 ? num(n) : String(n).replace('.', ','));
 
-function Pick({ id, items, value, onPick, big }) {
+function Pick({ id, items, value, onPick, big, deed }) {
   return (
     <div className="stpick">
       {items.map(([v, label, shape]) => (
-        <button key={v} className={value === v ? 'on' : ''} onClick={e => onPick(v, e)}>
+        <button key={v} className={value === v ? 'on' : ''} data-deed={deed} onClick={e => onPick(v, e)}>
           {value === v && <motion.span layoutId={`set-${id}`} className="stslab" transition={SPRING} />}
           <span className="stw" style={big && shape ? { fontVariationSettings: `'wght' ${shape[0]}, 'wdth' ${shape[1]}` } : undefined}>{label}</span>
         </button>
@@ -75,10 +75,10 @@ export function Settings({ settings, onChange }) {
       <p className="sethint">{voice[3]}</p>
 
       <div className="sec">Тема</div>
-      <Pick id="theme" items={THEMES} value={settings.theme} onPick={(v, e) => onChange({ theme: v }, e)} />
+      <Pick id="theme" deed="paint" items={THEMES} value={settings.theme} onPick={(v, e) => onChange({ theme: v }, e)} />
       <div className="opt" style={{ marginTop: 10 }}>
         {ACCENTS.map(([v, label, c]) => (
-          <button key={v} className={settings.accent === v ? 'on' : ''} onClick={() => { haptic('select'); onChange({ accent: v }); }}>
+          <button key={v} className={settings.accent === v ? 'on' : ''} data-deed="paint" onClick={() => { haptic('select'); onChange({ accent: v }); }}>
             <span className="dot" style={{ background: c }} />{label}
           </button>
         ))}

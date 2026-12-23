@@ -46,7 +46,7 @@ function Day({ day, open, onOpen, onDraft }) {
             {day.e.length ? day.e.map(([who, what, from]) => (
               <div key={who + what} className="ev">
                 <div className="grow"><b>{who}</b>{what}</div>
-                <button className="mk" onClick={e => { e.stopPropagation(); onDraft({ who, what, from, d: day.d }); }}>{day.d > TODAY ? 'Анонс' : 'В пост'}</button>
+                <button className="mk" data-deed="save" onClick={e => { e.stopPropagation(); onDraft({ who, what, from, d: day.d }); }}>{day.d > TODAY ? 'Анонс' : 'В пост'}</button>
               </div>
             )) : <div className="ev"><div className="grow">{isToday ? 'Пусто. Сделай хоть что-нибудь, я потом про это напишу.' : 'Ничего не запланировано.'}</div></div>}
           </motion.div>
@@ -60,7 +60,7 @@ function Publish({ status, onChange }) {
   const i = STATUS.indexOf(status);
   const done = status === 'Опубликовано';
   return (
-    <button className="pubrow" style={{ width: '100%', textAlign: 'left' }} onClick={() => onChange(STATUS[(i + 1) % STATUS.length])}>
+    <button className="pubrow" data-deed="tick" style={{ width: '100%', textAlign: 'left' }} onClick={() => onChange(STATUS[(i + 1) % STATUS.length])}>
       <motion.span key={status} className={`pubsq${done ? ' on' : ''}`}
         initial={done ? { y: -14, scale: 1.1 } : { scale: 0.85 }}
         animate={done ? { y: 0, scale: 1, x: [0, -2, 2, 0] } : { scale: 1 }}
@@ -102,7 +102,7 @@ function CaptureSheet({ ev, onMake }) {
       <textarea className="draft" style={{ minHeight: 90 }} autoFocus value={result} onChange={e => setResult(e.target.value)} placeholder="Прошли, слили, что решили" />
       <div className="sec">Одна фраза оттуда</div>
       <input className="field" value={quote} onChange={e => setQuote(e.target.value)} placeholder="Что сказал жюри или что запомнилось" />
-      <button className="btn solid" style={{ width: '100%', marginTop: 16 }} onClick={() => onMake(compose(ev, result, quote))}>Собрать черновик</button>
+      <button className="btn solid" style={{ width: '100%', marginTop: 16 }} data-deed="save" onClick={() => onMake(compose(ev, result, quote))}>Собрать черновик</button>
     </>
   );
 }
@@ -145,7 +145,7 @@ function DraftSheet({ draft, update, ideas, notes, links }) {
         )
         : <Bubble text={draft.t} />}
       <Publish status={draft.st} onChange={s => { haptic(s === 'Опубликовано' ? 'heavy' : 'select'); update(draft.id, { st: s }); if (s === 'Опубликовано') say(SAY.posted, 2); }} />
-      <div className="btnrow"><button className="btn solid" onClick={copy}><I.copy /> Скопировать</button></div>
+      <div className="btnrow"><button className="btn solid" data-deed="copy" onClick={copy}><I.copy /> Скопировать</button></div>
       {links}
     </>
   );

@@ -66,7 +66,11 @@ window.LilitDesk = (() => {
     DOWN = 16,
     TIGHTLY = 0.5; // how often it has trouble getting out from under a window, and seconds after which it has had enough of that; how often it tries to squeeze out past the edge it is behind
   const DOCK = -1,
-    CROWD = 6; // the Dock counts as a window; so many windows from the front are looked at
+    CROWD = 6,
+    NOOKS = [0.02, 0.97],
+    WORN = [0.24, 3],
+    FORGETS = 260,
+    TOWED = 9; // the Dock counts as a window; so many windows from the front are looked at; how far along the side of the screen a corner is; how much less it likes a window for every time it has been there, up to so many times, and seconds in which that wears off; so many R of being dragged about on a window are worth a word
   /** What there is to touch in an app besides the buttons and corners every window has: a tab, the line you write on, a list. In points from its corner. */
   const INSIDE = {
     web: (w, h) => [
@@ -141,8 +145,10 @@ window.LilitDesk = (() => {
       this.world = { s: [1280, 832], top: 33, p: null, b: 0, i: 0, k: 99, w: null, full: false, apart: false };
       this.wide = new Map();
       this.far = 1;
+      this.known = new Map();
+      this.towed = 0;
     }
-    /** s: size of the screen, top: height of the menu bar, p: the pointer, b: buttons held, i: seconds since the last touch of any kind, k: since the last key, finger: it is a finger and not a pointer, full: something fills the whole screen, apart: all windows are flying apart, or lie spread out side by side, w: windows front to back, [id, x, y, width, height, kind of app] each, dock: how high the Dock stands. g and land: the whole desktop slides away for another, see ferry.js. Only what has changed has to be named. */
+    /** s: size of the screen, top: height of the menu bar, p: the pointer, b: buttons held, i: seconds since the last touch of any kind, k: since the last key, finger: it is a finger and not a pointer, full: something fills the whole screen, apart: all windows are flying apart, or lie spread out side by side, w: windows front to back, [id, x, y, width, height, kind of app, how round it is, name of the app] each, dock: how high the Dock stands. g and land: the whole desktop slides away for another, see ferry.js. Only what has changed has to be named. */
     feed(news) {
       Object.assign(this.world, news);
       if (news.g !== undefined || news.land !== undefined) this.ferry.feed(news);
@@ -163,7 +169,13 @@ window.LilitDesk = (() => {
               ? [[DOCK, this.world.s[0] * 0.3, this.world.s[1] - this.world.dock, this.world.s[0] * 0.4, this.world.dock]]
               : []),
             ...this.world.w,
-          ].map(([id, x, y, w, h, app, round]) => ({ id, app, round, box: [x * U, y * U, (x + w) * U, (y + h) * U] }));
+          ].map(([id, x, y, w, h, app, round, name]) => ({
+            id,
+            app,
+            round: round ?? undefined,
+            name,
+            box: [x * U, y * U, (x + w) * U, (y + h) * U],
+          }));
         });
     }
     get screen() {
@@ -319,6 +331,7 @@ window.LilitDesk = (() => {
             (!near && far(at, this.x) < STEP ? 0.6 : 0) -
             (ptr && far(ptr, at) < 1.7 ? 0.8 : 0) +
             (perch.id !== undefined && perch.id === rather ? 0.6 : 0) -
+            this.worn(perch.id) -
             (under ? 0.05 + sunk * 0.4 : this.dear(at) * (perch.low ? 0.4 : 1)) -
             this.covered(perch, at) * 1.4,
         ]);
@@ -356,8 +369,21 @@ window.LilitDesk = (() => {
             add({ kind: 'hang', side: 'top', f, on, low: true, rope: any(1.2, 2.3) }, 0.1);
           }
         }
+      if (only === undefined && !up)
+        for (const f of NOOKS)
+          for (const side of ['left', 'right']) add({ kind: 'sit', side, f, on, nook: true, out: any(0.42, 0.55) }, 0.12);
       this.angle = angle;
       return all.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+    }
+
+    /** What it has seen often is dull, what it has not been on yet draws it. */
+    worn(id) {
+      return id === undefined ? 0 : Math.min(this.known.get(id) ?? 0, WORN[1]) * WORN[0];
+    }
+    wear(dt) {
+      for (const [id, n] of this.known)
+        if (n < 0.05) this.known.delete(id);
+        else this.known.set(id, n * Math.exp(-dt / FORGETS));
     }
 
     /** Sets off for another place: along the ground, by a throw of its strands, or simply lets itself drop. */
@@ -398,6 +424,8 @@ window.LilitDesk = (() => {
       this.trickAt = Math.max(this.trickAt, this.t + any(...REST) * this.haste);
       this.next = this.t + (this.typing ? any(30, 70) : any(9, 24)) * this.haste;
       const { body, perch } = this;
+      if (perch.id !== undefined) this.known.set(perch.id, (this.known.get(perch.id) ?? 0) + 1);
+      if (perch.nook) this.told = 'corner';
       this.hands.take(perch);
       body.s.lean.to = 0;
       body.kick(power);
@@ -518,6 +546,7 @@ window.LilitDesk = (() => {
       this.body.leanTo = Math.atan2(this.v[1], this.v[0]);
       this.body.s.lean.to = clamp(Math.hypot(...this.v) / R / 34, 0, 0.4);
       if (this.age > 0.5 && (Math.hypot(...this.v) < R * 2.6 || this.age > 2.2)) {
+        this.told = 'tossed';
         if (Math.random() < 0.5) this.feels('anger');
         this.go(this.choose({ near: 1 }));
       }
@@ -657,8 +686,18 @@ window.LilitDesk = (() => {
         this.angle += this.spin * dt;
       }
       const at = this.spot(perch);
-      if (!at) return this.fright();
+      if (!at) {
+        this.told = 'fell';
+        return this.fright();
+      }
       const lag = far(at, this.x);
+      if (world.b & 1 && !this.down && lag > 0.05) {
+        this.towed += lag * dt * 8;
+        if (this.towed > TOWED) {
+          this.towed = 0;
+          this.told = 'drag';
+        }
+      } else this.towed *= Math.exp(-dt);
       if (world.apart) return this.ride(dt, at, lag);
       if (lag > HUNG) {
         this.falls = [...this.falls.filter(q => t - q < 20), t];
@@ -684,7 +723,7 @@ window.LilitDesk = (() => {
           if (!own) {
             this.told = 'buried';
             this.feels(Math.random() < 0.5 ? 'anger' : 'fright');
-          }
+          } else if (this.downAt) this.told = 'out';
           return this.go(this.choose({ up: true }), 'crawl');
         }
       } // you have thrown a window over it, or it has been down there long enough
@@ -933,6 +972,7 @@ window.LilitDesk = (() => {
 
     step(dt) {
       this.t += dt;
+      this.wear(dt);
       const { body, world, t } = this,
         [x0, y0, x1, y1] = this.screen,
         at = world.p?.map(v => v * U) ?? null,

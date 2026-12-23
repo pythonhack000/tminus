@@ -134,6 +134,7 @@ window.LilitStage = (() => {
             shape: lot.shape,
             drop: lot.drop,
             K: lot.K ?? ink.K,
+            colors: lot.colors ?? COLORS,
           });
     }
     /** A mistake in one act must not leave it frozen on the screen: it drops what it was doing and crawls on. If it cannot even do that, there is nothing left to show. */

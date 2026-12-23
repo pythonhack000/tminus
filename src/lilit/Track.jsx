@@ -132,7 +132,7 @@ function Outcome({ onWon, onLost }) {
       {mode === 'lost' ? (
         <>
           <div className="sec">Почему, по-честному</div>
-          <div className="opt">{WHY.map(w => <button key={w} onClick={() => onLost(w)}>{w}</button>)}</div>
+          <div className="opt">{WHY.map(w => <button key={w} data-deed="lost" onClick={() => onLost(w)}>{w}</button>)}</div>
         </>
       ) : (
         <>

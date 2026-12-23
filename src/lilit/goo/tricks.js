@@ -2,7 +2,7 @@
    Nothing is drawn beside the body: the lumps are its own, and the cords grow out of them. */
 window.LilitTricks = (() => {
   const { TALL: POINTS = 78, TAU, clamp, mix, any, pick, sign, ease, hump, span, bend, joints } = window.LilitKit,
-    { written, choose, cut, MEMORY: SAID } = window.LilitLetters,
+    { cut, MEMORY: SAID } = window.LilitLetters,
     R = 430,
     N = 22,
     GOLD = 2.39996;
@@ -10,13 +10,14 @@ window.LilitTricks = (() => {
     IN = 0.22,
     HOME = 0.45,
     SKIN = 0.22,
-    MEMORY = 14,
-    RARE = ['bird', 'gulp', 'laugh'],
+    MEMORY = 26,
+    RARE = ['bird', 'gulp', 'laugh', 'double', 'fig'],
+    SUITS = 0.8,
+    ASKED = ['word', 'count'],
+    CHATTY = 1.2,
     SPEAK = [35, 75],
-    [BIG, BROAD] = POINTS < 50 ? [2.5, 10.4] : [1.7, 7.4],
-    STRAY = 5,
     THIN = 2.3 / POINTS,
-    HUM = 0.07; // how much harder the matter is held to a shape than at rest; seconds it takes to get into an act and out of it; tells the ink that a cord keeps its skin; that many acts go by before one comes again; what is kept for when it means something; seconds between two words it writes with its body; the size of such a word against that of its letters and how wide it gets at the most, more on a phone where it is small itself, how far off its middle can be, in R; the thinnest a cord gets, in points against the size of R; how far a tight one trembles
+    HUM = 0.07; // how much harder the matter is held to a shape than at rest; seconds it takes to get into an act and out of it; tells the ink that a cord keeps its skin; that many acts go by before one comes again; what is kept for when it means something, how much sooner it does a thing that suits the moment, what it does only when there is a reason, and the least of its haste that counts for words; seconds between two words it writes with its body; the thinnest a cord gets, in points against the size of R; how far a tight one trembles
   const soar = x => 1 - (1 - clamp(x)) ** 3,
     far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) / R,
     between = (a, b, f) => [mix(a[0], b[0], f), mix(a[1], b[1], f)],
@@ -60,6 +61,37 @@ window.LilitTricks = (() => {
         y = (q[0] - p[0]) * o;
       return [p[0] + x, p[1] + y, w * 0.8, q[0] + x, q[1] + y, w * 0.76, 0.05 * R];
     });
+  const rise = (t, a, b) => ease((t - a) / (b - a)),
+    gone = (t, a, b) => 1 - rise(t, a, b),
+    arc = v => 4 * v * (1 - v);
+  const within = ([x0, y0, x1, y1], [a, b, c, d]) => a > x0 && b > y0 && c < x1 && d < y1,
+    around = (p, l, t, r, b) => [p[0] - l * R, p[1] - t * R, p[0] + r * R, p[1] + b * R];
+  const drop = ([x, y], r, a = TAU / 4, long = 1) => {
+    const d = r * 0.5 * (long - 1),
+      c = Math.cos(a) * d,
+      s = Math.sin(a) * d;
+    return [x - c, y - s, r, x + c, y + s, r * 0.94, 0.04 * R];
+  }; // a single lump
+  /** A line that sets out in the direction a and bends by turn(f) on its way. */
+  const curled = (from, a, long, turn) => {
+    const n = 18,
+      q = [...from],
+      all = [[...q]];
+    for (let k = 0; k < n; k++) {
+      const h = a + turn((k + 0.5) / n);
+      q[0] += (Math.cos(h) * long * R) / n;
+      q[1] += (Math.sin(h) * long * R) / n;
+      all.push([...q]);
+    }
+    return {
+      long,
+      at: f => {
+        const s = clamp(f) * n,
+          k = Math.min(Math.floor(s), n - 1);
+        return between(all[k], all[k + 1], s - k);
+      },
+    };
+  };
   const fat = long => Math.max(1.05 / Math.max(long, 1.25), 0.13); // what is drawn out grows thin
   /** The line that runs round a window at some distance from it. */
   const round = ([x0, y0, x1, y1], out) => {
@@ -368,62 +400,6 @@ window.LilitTricks = (() => {
               return [...root, R * 0.27 * small, ...tip, R * mix(0.27, q.w * (1 - 0.3 * lag), flat), 0.03 * R];
             }),
           ];
-        },
-      };
-    },
-    /** Its whole body is a word, as big as there is room for. about: what the word is about. */
-    word(desk, to, goal, about = 'idle') {
-      const {
-          x,
-          tricks: { said },
-        } = desk,
-        word = choose(about, said),
-        { strokes, wide, tall, top, links } = written(word, N),
-        [x0, y0, x1, y1] = desk.screen,
-        size = Math.min(BIG, BROAD / wide, ((x1 - x0) / R - 1) / wide, (((y1 - y0) / R) * 0.5) / tall),
-        half = [((wide * size) / 2 + 0.4) * R, ((tall * size) / 2 + 0.55) * R],
-        c = [clamp(x[0], x0 + half[0], x1 - half[0]), clamp(x[1], y0 + (0.55 - top * size) * R, y1 - half[1])],
-        life = desk.haste < 1 ? 2.7 : 3.6,
-        thick = size ** 0.7 * R;
-      if (far(c, x) > STRAY) return null;
-      const drops = [...strokes]
-          .sort((a, b) => Math.max(b[1], b[3]) - Math.max(a[1], a[3]))
-          .slice(0, 6)
-          .filter(() => Math.random() < 0.5)
-          .map(([a, b, p, q]) => ({ from: b > q ? [a, b] : [p, q], long: any(0.16, 0.42), late: any(0.4, 1.1) })),
-        heavy = strokes.map(() => any(0.88, 1.14)),
-        sway = (u, v, t) => {
-          const grow = size * (0.86 + 0.14 * ease(t / 0.5));
-          return off(
-            c,
-            u * grow + 0.025 * Math.sin(t * 5 + v * 3),
-            v * grow + 0.035 * Math.sin(t * 3.4 + u * 2.2) - 0.1 * hump(((((t * 1.1 - u / 5) % 1.6) + 1.6) % 1.6) - 0.5, 0.16),
-          );
-        },
-        fat = (v, k) => thick * heavy[k] * (0.126 + (0.066 * v) / tall); // it runs down: every letter is heavier below
-      return {
-        life,
-        said: word,
-        firm: 6,
-        slow: 0.4,
-        clean: true,
-        beats: [[0.34, 0.1]],
-        shape: t => strokes.map(([a, b, p, q], k) => [...sway(a, b, t), fat(b, k), ...sway(p, q, t), fat(q, k), 0.04 * R]),
-        cords: t => {
-          const out = ease((t - 0.25) / 0.25) * (1 - ease((t - life + 0.4) / 0.35));
-          return out < 0.06
-            ? []
-            : [
-                ...links.map(({ from, to, w }) => {
-                  const a = sway(...from, t),
-                    b = between(a, sway(...to, t), out);
-                  return { a, b, w, web: 0.05, bow: (b[0] > a[0] ? 1 : -1) * (0.3 + 0.06 * Math.sin(t * 2.6 + w * 90)), both: true };
-                }),
-                ...drops.map(({ from, long, late }) => {
-                  const a = sway(...from, t);
-                  return { a, b: off(a, 0.01, (thick / R) * 0.13 + long * out * ease((t - late) / 1.6)), w: 0.02, web: 0.075, both: true };
-                }),
-              ];
         },
       };
     },
@@ -960,9 +936,30 @@ window.LilitTricks = (() => {
     },
   };
 
+  /** What suits which mood of its. */
+  const FITS = {
+    anger: ['tantrum', 'box', 'double', 'bird', 'boo', 'ram', 'slap', 'spit', 'bite', 'swarm'],
+    fright: ['sneeze', 'shake', 'under', 'burrow', 'swarm', 'rocket', 'balloon', 'drip'],
+    interest: ['periscope', 'peek', 'whack', 'mimic', 'pester', 'tripod', 'grope', 'fish'],
+    hunger: ['shark', 'gulp', 'feint', 'bite', 'centipede'],
+    charge: ['dance', 'crown', 'dolphin', 'cartwheel', 'mitosis', 'knot', 'pogo', 'swagger'],
+  };
+
   class Tricks {
     constructor(desk) {
-      Object.assign(this, { desk, act: null, name: '', recent: [], said: [], speakAt: any(8, 20), born: 0, off: 0, seats: [], places: [] });
+      Object.assign(this, {
+        desk,
+        act: null,
+        name: '',
+        recent: [],
+        said: [],
+        speakAt: any(8, 20),
+        suits: [],
+        born: 0,
+        off: 0,
+        seats: [],
+        places: [],
+      });
     }
     /** Does one of them, one it has not done for a while. to: the perch it is going to; without it the thing is done about where it sits. now: it goes over into it from whatever other number it is in. False when there is nothing that fits. */
     play({ to, name, about, now } = {}) {
@@ -976,11 +973,12 @@ window.LilitTricks = (() => {
           : [
               ...(!to && desk.t > this.speakAt ? ['word'] : []),
               ...Object.keys(list)
-                .filter(n => n !== 'word')
+                .filter(n => !ASKED.includes(n))
                 .map(n => [
                   n,
                   any(0, 1) -
                     (RARE.includes(n) ? 0.45 : 0) +
+                    SUITS * +(this.suits.includes(n) || !!FITS[desk.mood]?.includes(n)) +
                     this.recent.indexOf(n) * +this.recent.includes(n) * -0.1 -
                     2 * +this.recent.includes(n),
                 ])
@@ -995,7 +993,7 @@ window.LilitTricks = (() => {
         this.recent = [...this.recent, n].slice(-MEMORY);
         if (act.said) {
           this.said = [...this.said, act.said].slice(-SAID);
-          this.speakAt = desk.t + any(...SPEAK) * desk.haste;
+          this.speakAt = desk.t + any(...SPEAK) * Math.max(desk.haste, CHATTY);
         }
         this.start(n, { ...act, then: act.then ?? to });
         return true;
@@ -1105,7 +1103,7 @@ window.LilitTricks = (() => {
         return;
       }
       body.free = this.act.open ? 1 : (body.cover ?? 1); // arms that have come through lie on top of the window
-      for (const { a, b, w, web = 0.28, bow = 0, both, line } of this.act.cords?.(this.age, (k, n) => this.real(k, n)) ?? []) {
+      for (const { a, b, w, web = 0.28, bow = 0, both, taut, line } of this.act.cords?.(this.age, (k, n) => this.real(k, n)) ?? []) {
         const from = both ? a : this.desk.flow.root({ p: b, aside: 0 });
         if (line) {
           const { at, long } = line(from);
@@ -1128,7 +1126,7 @@ window.LilitTricks = (() => {
         body.chain(
           joints(L).map(s => {
             const f = s / L;
-            const hum = HUM * Math.sin(Math.PI * f) * Math.sin(s * 1.9 - body.t * 13) * R,
+            const hum = taut ? 0 : HUM * Math.sin(Math.PI * f) * Math.sin(s * 1.9 - body.t * 13) * R,
               [x, y] = bend(from, m, b, f);
             return [
               x - ((b[1] - from[1]) / L / R) * hum,
@@ -1155,6 +1153,28 @@ window.LilitTricks = (() => {
     round,
     STAY,
     TRAVEL,
-    tools: { N, GOLD, soar, far, between, off, lump, rope, fat, inside, ledge, onTop, cut: strokes => cut(strokes, N) },
+    tools: {
+      N,
+      GOLD,
+      soar,
+      far,
+      between,
+      off,
+      lump,
+      rope,
+      fat,
+      inside,
+      ledge,
+      onTop,
+      clearOf,
+      rise,
+      gone,
+      arc,
+      within,
+      around,
+      drop,
+      curled,
+      cut: (strokes, n = N) => cut(strokes, n),
+    },
   };
 })();

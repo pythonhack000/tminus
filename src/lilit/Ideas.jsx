@@ -135,7 +135,7 @@ function Cluster({ notes, onMerge }) {
           );
         })}
       </motion.div>
-      <button className="btn solid" style={{ width: '100%', marginTop: 14 }} onClick={go} disabled={merging}>Сделать идеей</button>
+      <button className="btn solid" style={{ width: '100%', marginTop: 14 }} data-deed="save" onClick={go} disabled={merging}>Сделать идеей</button>
     </motion.section>
   );
 }
@@ -235,7 +235,7 @@ function IdeaSheet({ idea, notes, links, onPatch, onPost, onStatus, onCount, onB
       </div>
       <div className="sec">Следующий шаг</div>
       <input className="field" value={idea.next ?? ''} onChange={e => onPatch(idea.id, { next: e.target.value })} placeholder="Что сделать, чтобы эта хрень сдвинулась" />
-      {hint && <button className="suggest" onClick={() => { haptic('select'); onPatch(idea.id, { next: hint }); }}>Сделать шагом: «{hint}»</button>}
+      {hint && <button className="suggest" data-deed="tick" onClick={() => { haptic('select'); onPatch(idea.id, { next: hint }); }}>Сделать шагом: «{hint}»</button>}
       <div className="opt" style={{ marginTop: 10 }}>
         {DUE.map(([l, at]) => {
           const v = at();
@@ -438,7 +438,7 @@ export function Ideas({ st, set, act, aim }) {
       <Sheet open={writing} onClose={() => setWriting(false)} label="Новая запись">
         <h2>Запиши мысль</h2>
         <textarea className="draft" autoFocus value={text} onChange={e => setText(e.target.value)} placeholder="Пиши как есть, хоть с ошибками. Папку я сама найду" style={{ marginTop: 12 }} />
-        <div className="btnrow"><button className="btn solid" onClick={addText} disabled={!text.trim()}>Сохранить</button></div>
+        <div className="btnrow"><button className="btn solid" data-deed="save" onClick={addText} disabled={!text.trim()}>Сохранить</button></div>
       </Sheet>
     </>
   );

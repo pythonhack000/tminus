@@ -149,7 +149,7 @@ function Deck({ items, now, x, cmd, onDecide, onOpen, emptyText, onReset }) {
         <div className="empty">
           <div>
             <p>{emptyText}</p>
-            {onReset && <button className="btn sm" style={{ marginTop: 16 }} onClick={onReset}>Вернуть стопку</button>}
+            {onReset && <button className="btn sm" style={{ marginTop: 16 }} data-deed="undo" onClick={onReset}>Вернуть стопку</button>}
           </div>
         </div>
       )}

@@ -2,19 +2,8 @@
 (() => {
   const { STAY, TRAVEL, tools } = window.LilitTricks,
     { TAU, clamp, mix, any, pick, sign, ease, hump, span, bend } = window.LilitKit,
-    { N, GOLD, soar, far, between, off, lump, rope, fat, ledge, onTop } = tools,
+    { N, GOLD, soar, far, between, off, lump, rope, fat, ledge, onTop, rise, gone, arc, within, around: box, drop } = tools,
     R = 430;
-  const rise = (t, a, b) => ease((t - a) / (b - a)),
-    gone = (t, a, b) => 1 - rise(t, a, b),
-    arc = v => 4 * v * (1 - v);
-  const within = ([x0, y0, x1, y1], [a, b, c, d]) => a > x0 && b > y0 && c < x1 && d < y1,
-    box = (p, l, t, r, b) => [p[0] - l * R, p[1] - t * R, p[0] + r * R, p[1] + b * R];
-  const drop = ([x, y], r, a = Math.PI / 2, long = 1) => {
-    const d = r * 0.5 * (long - 1),
-      c = Math.cos(a) * d,
-      s = Math.sin(a) * d;
-    return [x - c, y - s, r, x + c, y + s, r * 0.94, 0.04 * R];
-  }; // a single lump
 
   Object.assign(STAY, {
     /** Gets up on four legs and gallops along the edge; at the end it digs its heels in and slides. */

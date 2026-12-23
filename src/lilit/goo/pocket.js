@@ -1,8 +1,9 @@
 /* Its life in the app: the cards are its windows, your finger is its pointer, the phone is the world it hangs in. */
+import { ANYWHERE, DEEDS, deedOf } from './deeds.js';
 import { Show } from './show.js';
 
 const { Stage } = window.LilitStage,
-  { U } = window.LilitDesk,
+  { U, R } = window.LilitDesk,
   { sound } = window.LilitTongue;
 const { TALL, any, clamp } = window.LilitKit;
 
@@ -43,17 +44,11 @@ const SENSE = 60,
   SHAKES = 4,
   SPAN = 1.2; // ms between two readings of the sensor; a phone lying on a table has no down on its screen; m/s² that count as a shake, and so many of them within so many seconds tear it apart
 
-/** What it does about the things you do. says: what the word is about when it answers with its whole body. */
-const DEEDS = {
-  right: { mood: 'charge', acts: ['gulp', 'swagger', 'laugh'], says: 'yes', kick: 0.5 },
-  left: { acts: ['splat', 'shake', 'bird', 'laugh'], says: 'no', kick: 0.25 },
-  later: { acts: ['yawn', 'peek', 'dangle'], says: 'later', kick: 0.15 },
-  money: { mood: 'charge', acts: ['swagger', 'laugh', 'knead'], says: 'money', kick: 0.7 },
-  tab: { go: true, kick: 0.12 },
-};
 const WISH = 6,
   SPEAKS = 0.6,
-  MUM = 3; // seconds a deed is worth doing; how often the answer is a word; seconds it writes nothing after a line of hers was on the screen
+  MUM = 3, // seconds a deed is worth doing; how often the answer is a word; seconds it writes nothing after a line of hers was on the screen
+  REACH = 2.6,
+  CURIOUS = [2, 6]; // how far off a button can be for it to poke at that one too, in R; seconds between two such pokes
 
 const DESKTOPS = ['macos', 'tdesktop']; // where Telegram runs next to the one that lives on the desk
 const CORNER = 140; // points; with less room than this on the left of the pane they meet on the right
@@ -87,6 +82,7 @@ export class Pocket {
       gap: 1 / 60,
       jolts: [],
       force: null,
+      nosy: 0,
     });
     this.desk.haste = HASTE;
     this.desk.deep = DEEP;
@@ -134,6 +130,7 @@ export class Pocket {
       },
       passive,
     );
+    this.root.addEventListener('click', e => this.pressed(e.target), { ...passive, capture: true });
     palm.addEventListener('contextmenu', e => e.preventDefault(), { signal });
     glass.addEventListener(
       'webglcontextlost',
@@ -177,6 +174,29 @@ export class Pocket {
     } else if (desk.stage === 'sit') {
       desk.body.kick(0.5, at);
       desk.next = 0;
+    }
+  }
+
+  /** A button has done its work. It has an opinion on some of them; at any other it looks, and pokes it too when it is near. */
+  pressed(target) {
+    const deed = deedOf(target);
+    if (!deed || this.muted || this.showing) return;
+    if (deed.what) {
+      this.tease(deed.what);
+      return;
+    }
+    const { desk } = this,
+      { left, top } = this.root.getBoundingClientRect(),
+      r = deed.el.getBoundingClientRect(),
+      at = [(r.left + r.width / 2 - left) * U, (r.top + r.height / 2 - top) * U],
+      far = Math.hypot(at[0] - desk.x[0], at[1] - desk.x[1]) / R;
+    desk.body.kick(0.3 / (1 + far), at);
+    if (desk.stage !== 'sit' || desk.busy || desk.body.pieces.length || this.wish || desk.t < this.nosy) return;
+    this.nosy = desk.t + any(...CURIOUS);
+    if (far < REACH) desk.study(() => deed.el.isConnected && { p: at });
+    else {
+      desk.feels('interest');
+      desk.body.leanTo = Math.atan2(at[1] - desk.x[1], at[0] - desk.x[0]);
     }
   }
 
@@ -378,7 +398,7 @@ export class Pocket {
     wish.next = t + CHECK;
     if (wish.go) desk.go();
     else {
-      const names = wish.word ? ['word'] : [...wish.acts].sort(() => any(-1, 1));
+      const names = wish.word ? ['word'] : [...[...wish.acts].sort(() => any(-1, 1)), ...ANYWHERE];
       if (!names.some(name => desk.tricks.play({ name, about: wish.says, now }))) return;
       desk.hands.drop();
       desk.turn('trick');

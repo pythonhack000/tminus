@@ -224,7 +224,7 @@ export function Money({ st, set, act, aim }) {
               {gone && (
                 <motion.div key="gone" className="line gone" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={SOFT}>
                   <span className="grow">Удалила: {gone.stream} {plus(gone)}</span>
-                  <button className="btn sm" onClick={restore}>Вернуть</button>
+                  <button className="btn sm" data-deed="undo" onClick={restore}>Вернуть</button>
                 </motion.div>
               )}
               {st.incomes.map(i => (

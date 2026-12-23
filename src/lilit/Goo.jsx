@@ -2,26 +2,14 @@ import { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { rot } from './lines.js';
 import { haptic, useSay } from './ui.jsx';
-import { hush, settle, show } from './creature.js';
+import { hush, settle, show, tease } from './creature.js';
+import { BACK, BORED, POKED, SHAKEN, TWICE } from './chatter.js';
 import { BURN, burning } from './burn.js';
 
 const WAKE_MS = 900;
 const TELL_MS = 120; // раздел уже открылся, и её строка встаёт в нём, а не в прошлом
 const AGAIN_MS = 3 * 6e4; // тычок за тычком ведёт дальше по списку, потом снова с самого горящего
-const POKED = [
-  'Чё тыкаешь, {бля}?', 'Руки убери. Или погладь нормально, {ты}.', 'Ещё раз ткнёшь, палец откушу нахуй.',
-  'Я тебе не кнопка, {ты}.', 'Потыкай лучше в карточки, лентяй ебаный.', 'Щекотно, {бля}. Иди работай.',
-  'Соскучился? Приятно, сука. А теперь за дело.', 'Липкая, да? Сам виноват, что лапаешь.',
-];
-const TWICE = [
-  'Два раза ткнул, как два раза кончил: шума много, толку хуй.', 'Дважды. Настойчивый какой, {ты}. Так бы заявки добивал.',
-  'Да поняла я, поняла, внимания хочешь, {бля}.', 'Хватит меня мять, я от этого только злее.',
-];
-
-const SHAKEN = [
-  'Не тряси меня, {бля}, я по частям разваливаюсь.', 'Телефон об стену ёбни ещё, {ты}. Собирай меня теперь.',
-  'Меня аж порвало. Доволен, сука?', 'Ещё раз тряхнёшь, склеюсь обратно уже у тебя в горле.',
-];
+const LULL_MS = [40e3, 85e3], AWAY_MS = 5 * 6e4; // столько он сидит и ничего не трогает, прежде чем она влезет; столько его не было, чтоб она заметила
 
 // Лилит без тела: живёт поверх карточек, держится за них и за палец. Без WebGL2 и при выключенной анимации её просто нет.
 export function Goo({ rootRef, muted, st, onAim }) {
@@ -55,6 +43,34 @@ export function Goo({ rootRef, muted, st, onAim }) {
   };
 
   shake.current = () => { haptic('error'); say(rot('goo.shaken', SHAKEN), 3); };
+
+  // Сама лезет с разговором: от скуки, пока он залип, и когда он пропадал. За открытой шторкой молчит, там он занят.
+  useEffect(() => {
+    if (reduced) return undefined;
+    const root = rootRef.current;
+    let lull = 0, left = 0;
+    const wait = () => {
+      clearTimeout(lull);
+      lull = setTimeout(() => {
+        const tab = root.querySelector('[data-tab].on')?.dataset.tab;
+        if (!document.hidden && BORED[tab] && !root.querySelector('.sheet,.detail')) {
+          tease('bored');
+          sayNow.current(rot(`goo.bored.${tab}`, BORED[tab]), 1);
+        }
+        wait();
+      }, LULL_MS[0] + Math.random() * (LULL_MS[1] - LULL_MS[0]));
+    };
+    const seen = () => {
+      if (document.hidden) { left = Date.now(); return; }
+      if (left && Date.now() - left > AWAY_MS) { tease('back'); sayNow.current(rot('goo.back', BACK), 1); }
+      wait();
+    };
+    const off = new AbortController();
+    for (const type of ['pointerdown', 'input', 'scroll']) root.addEventListener(type, wait, { signal: off.signal, passive: true, capture: true });
+    document.addEventListener('visibilitychange', seen, { signal: off.signal });
+    wait();
+    return () => { clearTimeout(lull); off.abort(); };
+  }, [reduced, rootRef]);
 
   useEffect(() => {
     if (reduced) return undefined;

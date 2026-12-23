@@ -55,13 +55,15 @@ window.LilitBeing = (() => {
     return how;
   };
 
-  /* Painted in several lots: itself, and `over`: four slabs that come away from it to take hold of the pointer, the small stuff and the twin that grows where the pointer was, each with an edge of its own. */
+  /* Painted in several lots: itself, and `over`: four slabs that come away from it to take hold of the pointer, the small stuff, the twin that grows where the pointer was and the flesh its words stand on, each with an edge of its own. */
   class Being extends Cones {
     constructor() {
       super();
-      this.over = Array.from({ length: 6 }, () => new Cones(110));
+      this.over = Array.from({ length: 7 }, () => new Cones(110));
       this.SMALL = 4;
       this.TWIN = 5;
+      this.WORDS = 6;
+      this.over[this.WORDS] = new Cones(420);
       this.over[this.SMALL] = new Cones(240);
       Object.assign(this.over[this.SMALL], { drop: 7, K: 4 });
       this.grip = new window.LilitGrasp.Grasp(this);
@@ -438,7 +440,7 @@ window.LilitBeing = (() => {
           core: pie,
           first: side,
           strands: Math.round(many === 2 ? any(8, 12) : any(5, 7)),
-          most: long ? [1, 3.4] : [0.14, 1.1],
+          most: long ? [1, 3.4] : [0.14, 1.4],
           jelly: loose ? 0 : Math.round(any(1, 2.2)),
           shreds: many === 2 ? 7 : 5,
           bare: !!how.rip,
@@ -1068,7 +1070,7 @@ window.LilitBeing = (() => {
     }
 
     /** A sinew: sleeves of skin at both ends, and the meat that has come out between them. */
-    sinew(A, B, { r, foot, meat = 0, waist = 0, sag = 0, cut = 0, seed = 0, from = this.whole, to = this.whole }) {
+    sinew(A, B, { r, foot, meat = 0, waist = 0, sag = 0, cut = 0, seed = 0, bead = 0, from = this.whole, to = this.whole }) {
       const L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1,
         part = (a, b) =>
           this.chain(
@@ -1092,6 +1094,21 @@ window.LilitBeing = (() => {
               ];
             }),
           );
+      if (bead > 0.02)
+        for (const k of [0, 0.5]) {
+          const go = (this.t * 0.23 + seed + k) % 1,
+            u = seed % 2 < 1 ? go : 1 - go,
+            g = bead * Math.sin(Math.PI * go) ** 0.6,
+            p = v => [
+              mix(A[0], B[0], v) + Math.sin(this.t * 2.1 + seed) * 4 * v * (1 - v) * L * 0.02,
+              mix(A[1], B[1], v) + 4 * v * (1 - v) * sag * L,
+            ],
+            fat = (r * 1.15 + this.e.R * 0.008) * g;
+          this.flesh([
+            [...p(clamp(u - 0.04)), fat, 0, meat, from],
+            [...p(clamp(u + 0.04)), fat, 0, meat, to],
+          ]);
+        } // beads of it run along the strand to the other side
       if (!cut) part(0, 1);
       else {
         const left = 0.5 * (1 - ease(cut)) + 0.02;
