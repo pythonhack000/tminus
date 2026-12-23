@@ -14,9 +14,13 @@ window.LilitInk = (() => {
     MIDDLE = [0.22, 0.56],
     ROUND = 0.42,
     SHADOW = 24; // a fingertip is a little longer than it is wide
+  // Both clocks of the pattern run in a ring: left to grow, after half a working day they outgrow the precision of the card and the strokes break along straight lines. The noise repeats every 64 cells and every speed fits LOOP a whole number of times, so the ring has no seam.
+  const LOOP = 12800,
+    TURNS = 40 * Math.PI,
+    hum = ([loud, petals, ring, turn]) => [loud, petals, ring, turn % TURNS];
   const COMMON = `
 uniform vec3 uDeep,uInk,uGloss; uniform float uT,uFlow;
-float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float h21(vec2 p){p=fract(mod(p,64.)*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);
   return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}`;
   // uCast: where a pointer sits in it or was pulled out: its tip, its height (below zero for a finger), how open the hole is. From 0 down to -1 the meat it closed with turns back into skin.
@@ -91,7 +95,7 @@ void main(){
 }`;
   // Pass three: three flat tones, light that only gets out through the cracks, one line round it all.
   const INK_FS = `#version 300 es
-precision highp float; in vec2 v; out vec4 c; uniform sampler2D uMass,uLean,uCords,uSheet; uniform vec4 uView; uniform float uK,uR,uPx,uE,uRim,uAmp,uMorph,uBack,uFade,uDrop; uniform vec3 uLamp[3]; uniform vec2 uPart,uPart2,uPart3; uniform vec4 uShape,uWin[12]; uniform float uWins,uRound[12],uShare[12],uLift,uPush; uniform vec4 uRing[2],uRingBox[2];
+precision highp float; in vec2 v; out vec4 c; uniform sampler2D uMass,uLean,uCords,uSheet; uniform vec4 uView; uniform float uK,uR,uPx,uE,uRim,uAmp,uMorph,uBack,uFade,uDrop; uniform vec3 uLamp[3]; uniform vec2 uPart,uPart2,uPart3; uniform vec4 uShape,uWin[12]; uniform float uWins,uRound[12],uShare[12],uLift,uPush; uniform vec4 uRing[2],uRingBox[2],uDent[2],uDentBox[2];
 ${COMMON}${CAST}
 float dusk(vec2 P){float k=1.; for(int i=0;i<12;i++){if(float(i)>=uWins)break; vec4 w=uWin[i]; vec2 q=abs(P-(w.xy+w.zw)*.5)-(w.zw-w.xy)*.5+uRound[i]; float d=length(max(q,0.))+min(max(q.x,q.y),0.)-uRound[i]; if(d>0.) k*=1.-.72*uShare[i]*exp(-d/(26.*uR/430.));} return k;} // it is dark where it comes out from under a window
 // How far its shadow falls says how high it is over the glass.
@@ -99,7 +103,8 @@ float fall(vec2 uv){vec4 b=texture(uMass,uv+vec2(-.50,.80)*uLift*uR*.62/uView.zw
 // A ring that runs over the glass from where it was struck: the side of it that looks at the light is bright and the other dark.
 vec4 wave(vec2 P){
   float lit=0.; for(int i=0;i<2;i++){vec4 q=uRing[i],w=uRingBox[i]; if(q.w<=0.||P.x<w.x||P.y<w.y||P.x>w.z||P.y>w.w) continue; vec2 d=P-q.xy; float l=max(length(d),1.),slope=0.; for(int k=0;k<2;k++){float u=(l-q.z*(1.-.42*float(k)))/(uR*(.10+.05*q.z/uR)); slope+=u*exp(-u*u)*(1.-.45*float(k));} lit+=dot(d/l,vec2(-.6,-.8))*slope*q.w*smoothstep(0.,uR*.35,q.z);}
-  float up=clamp(lit*1.9,0.,1.)*.6,down=clamp(-lit*1.9,0.,1.)*.5; return vec4(vec3(up),up+down*(1.-up));
+  for(int i=0;i<2;i++){vec4 q=uDent[i],w=uDentBox[i]; if(q.w==0.||P.x<w.x||P.y<w.y||P.x>w.z||P.y>w.w) continue; vec2 d=P-q.xy; float l=max(length(d),1.),u=l/q.z; lit+=dot(d/l,vec2(-.6,-.8))*u*exp(-u*u*1.35)*q.w*1.05;} // it bends up over something that pushes from below and down under a weight
+  float up=clamp(lit*1.9,0.,1.)*.6,down=clamp(-lit*1.9,0.,1.)*.40; return vec4(vec3(up),up+down*(1.-up));
 }
 // What lies under a window shows as through frosted glass: a soft patch of its colour, and the glass over it is pushed up a little, light on one side and in shade on the other. Round a hole it has made the glass bends down to it.
 vec4 buried(vec4 a){
@@ -110,7 +115,7 @@ const vec3 SORE=vec3(.86,.20,.72);
 float whorl(vec2 p,float grit){vec2 f=p+vec2(.03*sin(p.y*9.),0.); f.y-=clamp(f.y,-.02,1.); return sin(length(f)*62.+grit*1.2)*.30-.10;} // the lines of a fingertip
 vec3 torn(float shade,float w){vec3 c=mix(vec3(.13,.018,.13),vec3(.42,.060,.36),smoothstep(-.16-w,-.16+w,shade)); c=mix(c,vec3(.70,.17,.55),smoothstep(.10-w,.10+w,shade)); return mix(c,vec3(.93,.60,.86),smoothstep(.34-w,.34+w,shade));}
 void main(){
-  vec2 uv=(v*.5+.5)*uPart,at=(v*.5+.5)*uPart2,P=vec2(uView.x+v.x*uView.z,uView.y-v.y*uView.w); float seen=uFade; vec4 a=texture(uMass,uv); float scale=uR/430.,lies=step(1.,uRim),shadow=lies<.5&&uLift>0.?fall(uv):0.; vec4 below=vec4(0); if(lies<.5&&uWins>0.&&a.x>1e-4) below=buried(a)*seen; if(uRing[0].w>0.){vec4 w=wave(P)*seen; below=w+below*(1.-w.a);} if(lies>0.&&uShape.z==0.){vec4 b=texture(uMass,uv+vec2(-.62,.78)*uDrop*scale/uView.zw*.5*uPart); shadow=.62*(1.-smoothstep(.3,.9,a.x))*step(.9,b.x)*smoothstep(.45,.52,b.w/max(b.x,1e-3));} if(a.x<.6){c=vec4(0,0,0,shadow*seen)+below;return;} float r=a.y/a.x*500.; vec4 q=texture(uCords,at); float meat=smoothstep(.36,.46,q.y+q.x*.6),D=uK*log(max(lies>0.?a.x:a.w,1e-6))+(min(q.z,1.2)-.85)*3.*scale*smoothstep(40.*scale,120.*scale,r)*(1.-uMorph)*(1.-meat)+meat*q.x*26.*scale+lies*(1.-meat)*q.x*16.*scale,A; if(lies>0.&&uShape.z==0.) for(int i=0;i<2;i++) if(uCast[i].w>0.) D=min(D,hole(uCast[i],P)+(1.-uCast[i].w)*abs(uCast[i].z)*.26); // pressed against the pointer it takes the shape of its edge
+  vec2 uv=(v*.5+.5)*uPart,at=(v*.5+.5)*uPart2,P=vec2(uView.x+v.x*uView.z,uView.y-v.y*uView.w); float seen=uFade; vec4 a=texture(uMass,uv); float scale=uR/430.,lies=step(1.,uRim),shadow=lies<.5&&uLift>0.?fall(uv):0.; vec4 below=vec4(0); if(lies<.5&&uWins>0.&&a.x>1e-4) below=buried(a)*seen; if(uRing[0].w>0.||uDent[0].w!=0.){vec4 w=wave(P)*seen; below=w+below*(1.-w.a);} if(lies>0.&&uShape.z==0.){vec4 b=texture(uMass,uv+vec2(-.62,.78)*uDrop*scale/uView.zw*.5*uPart); shadow=.62*(1.-smoothstep(.3,.9,a.x))*step(.9,b.x)*smoothstep(.45,.52,b.w/max(b.x,1e-3));} if(a.x<.6){c=vec4(0,0,0,shadow*seen)+below;return;} float r=a.y/a.x*500.; vec4 q=texture(uCords,at); float meat=smoothstep(.36,.46,q.y+q.x*.6),D=uK*log(max(lies>0.?a.x:a.w,1e-6))+(min(q.z,1.2)-.85)*3.*scale*smoothstep(40.*scale,120.*scale,r)*(1.-uMorph)*(1.-meat)+meat*q.x*26.*scale+lies*(1.-meat)*q.x*16.*scale,A; if(lies>0.&&uShape.z==0.) for(int i=0;i<2;i++) if(uCast[i].w>0.) D=min(D,hole(uCast[i],P)+(1.-uCast[i].w)*abs(uCast[i].z)*.26); // pressed against the pointer it takes the shape of its edge
   vec2 turned=vec2(0); if(uShape.z!=0.){ float s=abs(uShape.z),k1=cos(uShape.w),k2=sin(uShape.w); vec2 p=turned=mat2(k1,-k2,k2,k1)*(P-uShape.xy); D=min(D,-hole(vec4(0.,0.,uShape.z,1.),p)+(vn(p/s*7.)-.4)*s*.045); } // meat that has set in the shape of a pointer: where its tip is, how tall, how far it leans
   A=smoothstep(-.5*uPx,.5*uPx,D)*(lies>0.?smoothstep(.42,.50,a.w/a.x+(vn(P/uR*7.)-.5)*.5):1.); if(A<=0.){c=vec4(0,0,0,shadow*seen)+below;return;} // what lies on top drops one flat shadow, so it reads as a thing with weight
   float thin=1.-smoothstep(5.*scale,34.*scale,r),cover=smoothstep(6.*scale,60.*scale,D)*(1.-uMorph*.85); vec4 m=texture(uLean,at); float glow=0.; for(int i=0;i<3;i++){float d=length(P-uLamp[i].xy)/uR; glow=max(glow,uLamp[i].z*exp(-d*d*2.6));} float far_=clamp(-log(max(glow,1e-3))*.42,0.,2.); vec2 st=5.*scale/uView.zw*.5*uPart2;
@@ -118,7 +123,7 @@ void main(){
   float wet=lies*(1.-smoothstep(26.*scale,70.*scale,r))*(1.-meat),brush=q.x,ridge=m.z,key=dot(n,normalize(vec3(-.45,.60,.66))),lam=wet*.26+key*.72+ridge*.34+brush*(1.-thin)+(1.-cover)*.10+glow*.13,w1=fwidth(lam)*.8+.004,lit1=smoothstep(.38-w1,.38+w1,lam),lit2=smoothstep(.80-w1,.80+w1,lam),back=dot(n,normalize(vec3(.72,-.52,.46)))+brush*.8+ridge*.10,w5=fwidth(back)*.8+.004,under=smoothstep(.74-w5,.74+w5,back);
   float spark=wet*.115+dot(n,normalize(vec3(-.34,.46,.82)))+brush*.42+ridge*.05,w2=fwidth(spark)*.8+.003,hot=smoothstep(1.075-w2,1.075+w2,spark)*max(1.-thin,wet)*max(smoothstep(.12,.26,far_),wet);
   vec3 col=vec3(.022,.011,.040); col=mix(col,mix(uDeep*.80,vec3(.17,.045,.20),.30),lit1); col=mix(col,mix(uDeep,uInk,.42),under); col=mix(col,mix(uInk*.86,vec3(.42,.13,.52),.28),lit2); col=mix(col,mix(uGloss,vec3(1.),.35),hot*.92);
-  float loud=max(q.w,0.),gap=m.w*(1.-uMorph),leak=exp(-far_*(3.4-1.4*uAmp))+.55*smoothstep(.35,.95,loud),run=.5+.5*sin(uFlow*2.4-far_*9.),in_=gap+brush*.35+.22*loud*step(.05,gap),w3=fwidth(in_)+.01; vec3 fire=mix(mix(SORE*.55,uInk,.35)*(.30+.55*step(.62,run)),mix(uInk,uGloss,.30+.45*step(.52,leak)),smoothstep(.27,.29,leak+brush*.12)); col=mix(col,fire,smoothstep(.62-w3,.62+w3,in_)*smoothstep(.02,.10,leak+.25*step(.62,run)));
+  float loud=max(q.w,0.),gap=m.w*(1.-uMorph),leak=exp(-far_*(3.4-1.4*uAmp))+.55*smoothstep(.35,.95,loud),run=.5+.5*sin(uFlow*2.3998823-far_*9.),in_=gap+brush*.35+.22*loud*step(.05,gap),w3=fwidth(in_)+.01; vec3 fire=mix(mix(SORE*.55,uInk,.35)*(.30+.55*step(.62,run)),mix(uInk,uGloss,.30+.45*step(.52,leak)),smoothstep(.27,.29,leak+brush*.12)); col=mix(col,fire,smoothstep(.62-w3,.62+w3,in_)*smoothstep(.02,.10,leak+.25*step(.62,run)));
   float horn=smoothstep(-.35,-.75,a.z/a.x),sleek=smoothstep(-.03,-.14,a.z/a.x); col=mix(col,mix(vec3(.030,.014,.055),mix(uDeep,uInk,.35),step(.62,lam)),horn); // tips are dark and hard; sleek matter keeps its skin however thin it is drawn
   // stretched thin it burns: two flat tones along the strand, torn at the ends like a dry brush
   float raw=max((1.-smoothstep(mix(9.,1.,lies)*scale,mix(24.,3.,lies)*scale,r))*.85*(1.-sleek),meat*.96)*smoothstep(3.*scale,7.*scale,D)*(1.-uMorph)*(1.-horn),wr=fwidth(brush)+.02,shade=brush+(lam-.55)*.55; if(uShape.z<0.) shade=mix(shade,whorl(turned/-uShape.z-MIDDLE,brush*.5),.8); col=mix(col,torn(shade,wr),raw); // torn meat, its grain runs along the fibre
@@ -131,7 +136,7 @@ void main(){
     if(k.z<0.){ col=mix(col,torn(whorl(p,grit),.05)*.85,wall); col=mix(col,vec3(.012,.006,.020),smoothstep(uPx*1.6,uPx*.4,abs(in1))); continue; } // a finger leaves its print
     col=mix(col,torn(grit*.7-.10+.30*smoothstep(.0,.16,deep/s),.05)*.8,wall); col=mix(col,vec3(.016,.006,.022),wall*smoothstep(uPx,-uPx,deep)); col=mix(col,vec3(.012,.006,.020),smoothstep(uPx*1.6,uPx*.4,abs(in1)));
   }
-  float fine=mix(1.,mix(.30,1.,smoothstep(8.*scale,60.*scale,r)),lies),dark=lies*(2.5+5.*max(dot(n.xy,vec2(.62,-.78)),0.))*scale*fine; col=mix(col,mix(vec3(.012,.006,.020),mix(mix(uInk,uGloss,.30),SORE*.22,(1.-lies)*smoothstep(.10,.30,a.z/a.x)),step(.5,uRim)),1.-smoothstep(4.5*scale*fine,6.*scale*fine,D-dark)); col=mix(col,vec3(.012,.006,.020),lies*(1.-smoothstep(dark-uPx,dark,D))); // what lies on top has a dark line outside the bright one, heavier on the side away from the light
+  float fine=mix(1.,mix(mix(.30,.95,step(1.9,uRim)),1.,smoothstep(8.*scale,60.*scale,r)),lies),dark=lies*(2.5+5.*max(dot(n.xy,vec2(.62,-.78)),0.))*scale*fine; col=mix(col,mix(vec3(.012,.006,.020),mix(mix(uInk,uGloss,.30),SORE*.22,(1.-lies)*smoothstep(.10,.30,a.z/a.x)),step(.5,uRim)),1.-smoothstep(4.5*scale*fine,6.*scale*fine,D-dark)); col=mix(col,vec3(.012,.006,.020),lies*(1.-smoothstep(dark-uPx,dark,D))); // what lies on top has a dark line outside the bright one, heavier on the side away from the light
   col=col/(1.+max(max(col.r,col.g),col.b)*.14); col=mix(col,uDeep*.25+col*.62,uBack); if(lies<.5) col*=dusk(P); c=vec4(col*A,A+(1.-A)*shadow)*seen+below*(1.-A);
 }`;
 
@@ -289,12 +294,12 @@ void main(){
         uH: R * 0.16,
         uR: R,
         uT: o.t,
-        uFlow: o.flow,
+        uFlow: o.flow % LOOP,
         uDeep: colors.deep,
         uInk: colors.ink,
         uGloss: colors.gloss,
         uCore: o.core ?? [0, 0],
-        uVoice: o.voice ?? [0, 3, 0, 0],
+        uVoice: hum(o.voice ?? [0, 3, 0, 0]),
         uLamp: o.lamps ?? [0, 0, 1, 0, 0, 0, 0, 0, 0],
         uTwist: o.twist ?? 0,
         uDrift: o.drift ?? [0, 0, 0],
@@ -312,6 +317,8 @@ void main(){
         uPush: o.push ?? 0,
         uRing: [...(o.rings ?? []).flatMap(q => q.at), ...Array(8).fill(0)].slice(0, 8),
         uRingBox: [...(o.rings ?? []).flatMap(q => q.box), ...Array(8).fill(0)].slice(0, 8),
+        uDent: [...(o.dents ?? []).flatMap(q => q.at), ...Array(8).fill(0)].slice(0, 8),
+        uDentBox: [...(o.dents ?? []).flatMap(q => q.box), ...Array(8).fill(0)].slice(0, 8),
         uWins: (o.windows?.length ?? 0) / 4,
         uWin: [...(o.windows ?? []), ...Array(48).fill(0)].slice(0, 48),
         uShare: [...(o.shares ?? []), ...Array(12).fill(0)].slice(0, 12),

@@ -138,6 +138,12 @@ window.LilitFlow = (() => {
         cut: 0,
       });
     }
+    /** At once, without letting go of things one after the other: something else has the body now. */
+    stop() {
+      this.on = false;
+      this.leaving = 0;
+      this.cords = [];
+    }
     leave() {
       if (!this.on || this.leaving) return;
       const { t } = this.body;

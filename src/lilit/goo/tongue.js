@@ -28,5 +28,5 @@ window.LilitTongue = (() => {
     body.kick(RUDE.test(word) ? 0.16 : 0.022 * loud);
     return WORD + word.length * LETTER + (/[.!?…]$/.test(word) ? PAUSE : /[,:;]$/.test(word) ? PAUSE / 2 : 0);
   };
-  return { sound };
+  return { sound, RUDE };
 })();

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.window = globalThis;
-for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'glue', 'dive', 'depth', 'meet', 'fetch', 'desk']) {
+for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'glue', 'dive', 'depth', 'meet', 'fetch', 'pass', 'ferry', 'desk']) {
   await import(`../goo/${part}.js`);
 }
 const { Show } = await import('../goo/show.js');

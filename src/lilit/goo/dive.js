@@ -116,7 +116,7 @@ window.LilitDive = (() => {
 
   class Dive {
     constructor(desk) {
-      Object.assign(this, { desk, act: null, was: [], lift: 0, push: 0, rings: [] });
+      Object.assign(this, { desk, act: null, was: [], lift: 0, push: 0, dents: [], rings: [] });
     }
     /** Whether there is room for it to go through a window at a place. */
     fits([x0, y0, x1, y1], [x, y]) {
@@ -155,6 +155,10 @@ window.LilitDive = (() => {
       for (const l of body.lobes) if (l.x) l.pass = act.at(l, desk.x);
       this.lift = act.lift(t);
       this.push = act.push?.(t) ?? 0;
+      this.bend(
+        act.down ? [[...hole, 1.1, -0.9 * act.go(t) * (1 - ease((t - act.life * 0.55) / 0.4))]] : [[...hole, 1.1, 1.15 * this.push]],
+        act.id,
+      );
       body.s.tight.to = act.tight(t);
       body.s.lean.to = 0;
       while (act.waves < act.wave.length && t > act.wave[act.waves][0]) {
@@ -167,9 +171,26 @@ window.LilitDive = (() => {
     leave() {
       if (!this.act) return;
       this.act = null;
-      this.lift = this.push = 0;
       this.desk.body.s.tight.to = 1;
       for (const l of this.desk.body.lobes) l.pass = 0;
+    }
+    /** Where the glass is bent now: [x, y, how wide in R, how far, up above zero] each. */
+    bend(dents, id) {
+      this.dents = dents.map(([x, y, r, h]) => ({ p: [x, y], r, h, id }));
+    }
+    /** Nothing goes through any more: the glass comes to rest. */
+    rest(dt) {
+      const k = Math.exp(-dt * 14);
+      this.lift *= k;
+      this.push *= k;
+      this.dents = this.dents.filter(q => Math.abs(q.h) > 0.02).map(q => ({ ...q, h: q.h * k }));
+    }
+    get bends() {
+      const { desk } = this;
+      return this.dents.flatMap(({ p, r, h, id }) => {
+        const own = id === undefined ? desk.screen : desk.windows.find(w => w.id === id)?.box;
+        return own && h ? [{ at: [...p, r * R, h], box: own }] : [];
+      });
     }
     /** The glass has been struck here: a ring runs out from it, and only as far as the window goes. */
     ring(p, power, id) {

@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.window = globalThis;
-for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'glue', 'dive', 'depth', 'meet', 'fetch', 'desk']) {
+for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'glue', 'dive', 'depth', 'meet', 'fetch', 'pass', 'ferry', 'desk']) {
   await import(`../goo/${part}.js`);
 }
 const { Being } = window.LilitBeing, { Desk, U } = window.LilitDesk, { SIZE } = window.LilitGoo;
@@ -204,4 +205,15 @@ test('a scrap starts from something that was lying there in full view and ends i
     assert.ok(crumbs.all.every(scrap => desk.t - scrap.born < 12), 'a scrap never got home');
   }
   assert.ok(left.length > 0 && left.length < 7, `${left.length} were left in five minutes`);
+});
+
+test('the pattern runs in a ring with no seam: every speed fits it a whole number of times', () => {
+  const ink = readFileSync(new URL('../goo/ink.js', import.meta.url), 'utf8');
+  const loop = +ink.match(/LOOP = (\d+)/)[1], cells = +ink.match(/mod\(p,\s*(\d+)\.\)/)[1];
+  const speeds = [...ink.matchAll(/uFlow\s*\*\s*([\d.]+)/g)].map(m => +m[1]);
+  assert.ok(speeds.length > 5);
+  const [wave] = speeds.filter(v => v > 1);
+  for (const v of speeds.filter(v => v < 1)) assert.ok(Math.abs(((v * loop) / cells) % 1) < 1e-6, `${v}`);
+  const turns = (wave * loop) / (2 * Math.PI);
+  assert.ok(Math.abs(turns - Math.round(turns)) < 0.01, `${turns}`);
 });

@@ -139,7 +139,7 @@
         spear = 1.75,
         goal = off(ptr, -u[0] * (spear * 0.9 + 0.22), -u[1] * (spear * 0.9 + 0.22)),
         coil = 0.62,
-        hit = coil + 0.15,
+        hit = coil + 0.15 + d * 0.024,
         back = hit + 0.75,
         life = back + 1.35;
       return {
@@ -148,8 +148,8 @@
         beats: [[hit, 0.1]],
         shape: t => {
           const draw = ease(t / coil),
-            fly = soar((t - coil) / 0.15),
-            home_ = ease((t - back) / 0.4),
+            fly = ease((t - coil) / (hit - coil)),
+            home_ = ease((t - back) / 0.55),
             c =
               t < coil
                 ? off(home, -u[0] * 0.42 * draw, -u[1] * 0.42 * draw)

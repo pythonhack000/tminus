@@ -14,27 +14,63 @@ window.LilitWound = (() => {
     SLIP = 1.5,
     HEAL = [6, 4],
     SCAR = 0.7,
+    KNOTS = 0.12,
     SNAP = 0.06,
-    LAST = 0.26; // joints along each side; how far under the skin it has its roots; how much of a side can carry anything; the gap at which the meat is all out, the one at which it has closed and how much it always gives; how far they lie over each other at the least, and the part of that they have to give before the skin cracks and until it has cracked through; the longest rest of a strand, in R; how far a shred can be drawn out when its side flies off, against its length; seconds until it skins over, seconds that takes and how much of it goes; the jolt of a strand that snaps and of the last one
+    LAST = 0.26,
+    ASKEW = 0.9,
+    SWING = 4,
+    FADE = 8,
+    SHALLOW = 0.34,
+    CLOSE = 14; // joints along each side; how far under the skin it has its roots; how much of a side can carry anything; the gap at which the meat is all out, the one at which it has closed and how much it always gives; how far they lie over each other at the least, and the part of that they have to give before the skin cracks and until it has cracked through; the longest rest of a strand, in R; how far a shred can be drawn out when its side flies off, against its length; seconds until it skins over, seconds that takes and how much of it goes; the jolt of a strand that snaps and of the last one; a part that has come to look so far away from where it was torn keeps no meat to show, how fast the meat can go round it, and how fast it goes under; how deep the meat of a piece of pie is rooted; how fast a wound closes when the pieces are home
+
+  /** The raw side of a part, as a run of flesh along it. out: how much of it shows at f. */
+  const meat = (body, own, a, { frame, jags, raw, out, deep = DEEP }) =>
+    body.flesh(
+      span(EDGE, f => {
+        const [x, y] = body.wound(own, a, (f * 2 - 1) * SIDE, deep),
+          o = out(f);
+        return [x, y, body.e.R * 0.15 * jags[Math.round(f * EDGE)] * o * (0.45 + 0.55 * raw), body.e.R * 0.02, raw * o, frame];
+      }),
+    );
+  /** 0 once the pieces have met: they bump past each other for a moment, and that is no new tear. */
+  const homing = (body, pieces) => (!pieces || !body.shut ? 1 : body.met ? 0 : ease(body.torn * 3));
+  const ragged = () => span(EDGE, () => any(0.55, 1.5)),
+    near = a => Math.atan2(Math.sin(a), Math.cos(a));
 
   class Wound {
-    /** parts: two functions that give the lobes on either side. first: the end it opens from. most: how long a strand gets before it snaps, at that end and at the other. jelly: how many never snap. rigid: a part keeps the side it was torn at, however it turns; otherwise that is always the side that looks at the other part. hug: the strands go round what is caught between them. jolt: how much of a shock it is when one of them snaps. */
+    /** parts: two functions that give the lobes on either side. core: the parts were cut out like a pie, their raw sides are painted as one: see Core. a: the way the second part lies from the first. first: the end it opens from. most: how long a strand gets before it snaps, at that end and at the other. jelly: how many never snap. rigid: a part keeps the side it was torn at, however it turns; otherwise that is always the side that looks at the other part. hug: the strands go round what is caught between them. jolt: how much of a shock it is when one of them snaps. */
     constructor(
       body,
       parts,
-      { first = sign(), strands = 9, most = [0.16, 1.1], jelly = 0, shreds = 8, hug = false, bare = true, rigid = false, jolt = 1 } = {},
+      {
+        first = sign(),
+        strands = 9,
+        most = [0.16, 1.1],
+        jelly = 0,
+        shreds = 8,
+        hug = false,
+        bare = true,
+        core = false,
+        rigid = false,
+        jolt = 1,
+        a = null,
+      } = {},
     ) {
       const along = (i, n) => (((i + any(0.15, 0.85)) / n) * 2 - 1) * SIDE;
       Object.assign(this, {
         body,
         parts,
         bare,
+        core,
         rigid,
         jolt,
+        a,
         opened: null,
         rest: null,
         gaps: [],
-        jags: [0, 1].map(() => span(EDGE, () => any(0.55, 1.5))),
+        jags: [0, 1].map(ragged),
+        shown: 1,
+        coats: [0, 1].map(() => ({ a: null, raw: 1, gone: false })),
       });
       this.strands = [
         ...Array.from({ length: strands }, (_, i) => {
@@ -87,7 +123,7 @@ window.LilitWound = (() => {
         { R } = body.e;
       this.own = this.parts.map(part => part());
       if (this.own.some(own => !own.length)) return;
-      const a = this.across(l => l.x),
+      const a = (this.look = this.across(l => l.x)),
         n = [Math.cos(a), Math.sin(a)];
       this.a ??= this.across(l => [l.X, l.Y]);
       this.faces = [0, 1].map(m => (this.rigid ? this.a + body.turnOf(this.own[m][0]) : a) + m * Math.PI);
@@ -100,8 +136,10 @@ window.LilitWound = (() => {
       this.rest ??= [...this.gaps];
       this.seam(sides);
       this.gaps = this.gaps.map((g, k) => g - Math.max(this.rest[k], 0) - SLACK); // where the outline had a notch to begin with, nothing is torn yet
+      this.coat(dt);
+      this.shown += (homing(body, this.rigid) - this.shown) * (1 - Math.exp(-dt * CLOSE));
       if (Math.max(...this.gaps) < KNIT) {
-        if (this.opened !== null) {
+        if (this.opened !== null && this.touching) {
           this.opened = null;
           this.shreds = this.shreds.filter(q => !q.of);
           for (const q of this.strands) q.cut = false;
@@ -109,20 +147,50 @@ window.LilitWound = (() => {
         return;
       }
       this.opened ??= body.t;
-      const raw = 1 - SCAR * ease((body.t - this.opened - HEAL[0]) / HEAL[1]);
-      if (this.bare)
-        sides.forEach((side, m) =>
-          body.flesh(
-            side.map(([x, y], k) => {
-              const out = ease(this.gaps[k] / OPEN);
-              return [x, y, R * 0.15 * this.jags[m][k] * out * (0.45 + 0.55 * raw), R * 0.02, raw * out, this.frames[m]];
+      const raw = this.raw;
+      if (this.bare && !this.core)
+        this.coats.forEach(
+          (q, m) =>
+            q.raw > 0.02 &&
+            meat(body, this.own[m], q.a, {
+              frame: this.frames[m],
+              jags: this.jags[m],
+              raw: raw * q.raw,
+              out: f => ease(this.gaps[Math.round(f * EDGE)] / OPEN) * ease(q.raw * 1.6) * this.shown,
             }),
-          ),
         );
       for (const q of this.strands) if (!q.cut) this.strand(q);
       for (const q of this.shreds) this.hang(q, raw, dt);
       body.raw = 0;
       body.frame = body.whole;
+    }
+    /** Whether the parts have really come together. When they are drawn out and pass each other far off, their sides can seem to meet. */
+    get touching() {
+      const near = KNOTS * this.body.e.R;
+      return this.own[0].some(p =>
+        this.own[1].some(q =>
+          [0, 3].some(i => [0, 3].some(j => Math.hypot(p.x[i] - q.x[j], p.x[i + 1] - q.x[j + 1]) < p.x[i + 2] + q.x[j + 2] + near)),
+        ),
+      );
+    }
+    /** How raw it still is. */
+    get raw() {
+      return 1 - SCAR * ease((this.body.t - (this.opened ?? this.body.t) - HEAL[0]) / HEAL[1]);
+    }
+    /** The meat lies where it was torn. It goes round with the part while that turns towards the other, and when the parts have passed each other it goes under: it never wanders over whole skin. */
+    coat(dt) {
+      const shut = Math.max(...this.gaps) < KNIT && this.touching;
+      this.coats.forEach((q, m) => {
+        const { body } = this,
+          home = body.shut || body.reel,
+          look = this.rigid ? this.look + m * Math.PI : this.faces[m],
+          d = near(look - (this.rigid ? this.faces[m] : (q.a ?? look)));
+        if (shut || q.a === null || (this.rigid && !home && !q.gone)) return Object.assign(q, { a: this.faces[m], raw: 1, gone: false });
+        if (Math.abs(d) > ASKEW) q.gone = true;
+        if (this.rigid) q.a = this.faces[m];
+        else if (!q.gone) q.a += clamp(d, -SWING * dt, SWING * dt);
+        q.raw += (+!q.gone - q.raw) * (1 - Math.exp(-dt * FADE));
+      });
     }
     /** Before there is a gap the skin gives: a crack runs along the line where the sides are still drawn over each other. */
     seam([near, over]) {
@@ -163,7 +231,7 @@ window.LilitWound = (() => {
         holds = q.most === Infinity,
         tight = clamp(far / (holds ? 2 : q.most));
       if (tight === 1 && !holds) return this.snap(q, A, B, far);
-      const out = ease(far / 0.08);
+      const out = ease(far / 0.08) * this.shown;
       if (out > 0.01)
         body.sinew(A, B, {
           r: R * q.w * (holds ? mix(0.104, 0.062, tight) : mix(0.115, 0.034, tight ** 0.8)) * out,
@@ -200,13 +268,19 @@ window.LilitWound = (() => {
       const { body } = this,
         { R } = body.e,
         room = Math.max(this.gap(q.s), 0),
-        out = ease(room / OPEN);
+        out = ease(room / OPEN) * this.shown;
       if (out < 0.01) {
         q.x = null;
         return;
       } // it never reaches across to the other side
-      const root = this.point(q.m, q.s, 0.62),
-        a = this.faces[q.m] + q.a,
+      const coat = this.coats[q.m];
+      if (coat.raw < 0.05) {
+        q.x = null;
+        return;
+      }
+      raw *= coat.raw;
+      const root = body.wound(this.own[q.m], coat.a, q.m ? -q.s : q.s, 0.62),
+        a = coat.a + q.a,
         L = R * q.len.step(dt);
       q.len.to = Math.min(q.to, room * 0.6) * raw;
       const to = [root[0] + Math.cos(a) * L, root[1] + Math.sin(a) * L + q.sag * L];
@@ -221,7 +295,7 @@ window.LilitWound = (() => {
       body.flesh(
         span(5, f => [
           ...bend(root, c, q.x, f),
-          R * q.w * out * (0.085 * (1 - f) ** 0.8 + 0.026),
+          R * q.w * out * ease(coat.raw * 1.6) * (0.085 * (1 - f) ** 0.8 + 0.026),
           R * 0.08,
           ease((f - 0.1) / 0.3) * raw,
           this.frames[q.m],
@@ -233,5 +307,36 @@ window.LilitWound = (() => {
       for (const q of this.shreds) if (q.x) q.x = q.x.map((v, k) => v + d[k]);
     }
   }
-  return { Wound };
+  /** The raw side of a part that has come loose from several others at once: one piece of a pie, torn all along its inside, from one neighbour to the other. of: the wounds towards them. a: the way it looks. */
+  class Core {
+    constructor(body, i, a, of) {
+      Object.assign(this, { body, i, a, of, jags: ragged().map(j => j * 0.7 + 0.6), raw: 1, shown: 1 });
+    }
+    draw(dt) {
+      const { body } = this,
+        own = body.lobes.filter(l => l.piece === this.i),
+        [p, q] = this.of.map(w => Math.max(0, ...w.gaps)),
+        raw = Math.min(...this.of.map(w => w.raw)) * this.raw;
+      if (!own.length) return;
+      const a = this.a + body.turnOf(own[0]),
+        at = body.middle(this.i, l => l.x),
+        away = Math.abs(near(Math.atan2(body.e.y - at[1], body.e.x - at[0]) - a)) > ASKEW,
+        home = body.shut || body.reel;
+      if (home && away) this.gone = true;
+      else if (!home) this.gone = false;
+      this.raw += (+!this.gone - this.raw) * (1 - Math.exp(-dt * FADE));
+      this.shown += (homing(body, true) - this.shown) * (1 - Math.exp(-dt * CLOSE));
+      if (Math.max(p, q) < KNIT) return;
+      meat(body, own, a, {
+        frame: body.frameOf(own[0]),
+        jags: this.jags,
+        raw,
+        deep: SHALLOW,
+        out: f => ease(mix(p, q, f) / OPEN) * ease(this.raw * 1.6) * this.shown,
+      });
+      body.raw = 0;
+      body.frame = body.whole;
+    }
+  }
+  return { Wound, Core };
 })();

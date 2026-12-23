@@ -336,55 +336,6 @@ window.LilitTricks = (() => {
         },
       };
     },
-    /** Spreads along the edge as a film; it runs down in drips, and they are drawn up again. */
-    curtain(desk) {
-      const { perch } = desk,
-        l = perch.kind !== 'face' && ledge(desk);
-      if (!l || (l.b - l.a) / R < 1.6) return null;
-      const wide = Math.min((l.b - l.a) / R, any(2.6, 3.6)) / 2,
-        x = clamp(desk.x[0], l.a + (wide - 0.5) * R, l.b - (wide - 0.5) * R),
-        y = l.y + (perch.side === 'top' && perch.id !== undefined ? -0.05 : 0.16) * R,
-        floor = (desk.screen[3] - y) / R - 0.4,
-        life = any(3.6, 4.8),
-        drips = span(5, (f, i) => ({
-          x: mix(-0.92, 0.92, f) * wide + any(-0.12, 0.12),
-          long: Math.min(any(0.7, 2.7), floor),
-          at: 0.35 + any(0, 0.7),
-          up: life - any(0.35, 0.95),
-          w: any(0.1, 0.16),
-          stick: any(2, 5),
-        }));
-      return {
-        life,
-        id: perch.id,
-        then: l.perchAt(x),
-        shape: t => {
-          const e = ease(t / 0.5) * (1 - ease((t - life + 0.3) / 0.3));
-          return [
-            ...rope(
-              f => [x + mix(-1, 1, f) * wide * R * mix(0.35, 1, e), y + 0.05 * R * Math.sin(f * 9 + t * 2)],
-              () => mix(0.4, 0.2, e),
-              t,
-              10,
-            ),
-            ...drips.flatMap(d => {
-              const p = clamp((t - d.at) / 2.3),
-                run = p + 0.05 * Math.sin(p * TAU * d.stick),
-                s = d.long * run * (1 - ease((t - d.up) / 0.22)),
-                top = [x + d.x * R * mix(0.4, 1, e), y],
-                sway = 0.04 * Math.sin(t * 3 + d.x * 5) * s,
-                m = off(top, sway * 0.5, s * 0.5),
-                end = off(top, sway, s);
-              const lean = (d.w * R) / (1 + 0.55 * s);
-              return [
-                [...top, d.w * R * 1.7, ...m, lean * 0.62, 0.04 * R],
-                [...m, lean * 0.62, ...end, d.w * R * 0.86, 0.06 * R],
-              ];
-            }),
-          ];
-        },
-      };
-    },
     /** Throws itself flat against the glass, a blot without a shape, and slides down it. */
     splat(desk) {
       const { x } = desk,
@@ -417,41 +368,6 @@ window.LilitTricks = (() => {
               return [...root, R * 0.27 * small, ...tip, R * mix(0.27, q.w * (1 - 0.3 * lag), flat), 0.03 * R];
             }),
           ];
-        },
-      };
-    },
-    /** Holds on by one side and flaps. */
-    flag(desk) {
-      const e = desk.perch.kind !== 'face' && desk.edgeOf(desk.perch);
-      if (!e || onTop(desk)) return null;
-      const { n } = e,
-        k = [-n[1], n[0]],
-        from = desk.perch.kind === 'hang' ? 0.16 : 0.06,
-        life = any(3, 4.2),
-        gust = any(5, 8),
-        base = desk.perch.kind === 'hang' ? [...e.p] : [e.p[0], desk.x[1]];
-      if (!inside(desk.screen, off(base, n[0] * 2.4, n[1] * 2.4), 0.1)) return null;
-      return {
-        life,
-        id: desk.perch.id,
-        shape: t => {
-          const on = ease(t / 0.55) * (1 - ease((t - life + 0.5) / 0.5)),
-            wind = on * (0.75 + 0.25 * Math.sin(t * 1.7));
-          return span(N - 1, (_, i) => {
-            const c = i % 6,
-              row = Math.floor(i / 6) - 1.35,
-              u = from + c * mix(0.18, 0.44, on) + row * 0.12 * on * Math.sin(row * 3 + t) * (c / 5),
-              w = i => wind * 0.34 * (0.15 + i / 6) * Math.sin(i * 1.05 - t * gust + row * 0.35),
-              v = row * mix(0.27, 0.25, on) * (1 + 0.05 * c),
-              p = (u, v) => off(base, n[0] * u + k[0] * v, n[1] * u + k[1] * v);
-            return [
-              ...p(u, v + w(c)),
-              R * mix(0.34, 0.25, on),
-              ...p(u + 0.3 * on, v + w(c + 0.7)),
-              R * mix(0.32, 0.24, on),
-              R * 0.1 * Math.cos(c * 1.05 - t * gust) * on,
-            ];
-          });
         },
       };
     },
@@ -489,6 +405,7 @@ window.LilitTricks = (() => {
         life,
         said: word,
         firm: 6,
+        slow: 0.4,
         clean: true,
         beats: [[0.34, 0.1]],
         shape: t => strokes.map(([a, b, p, q], k) => [...sway(a, b, t), fat(b, k), ...sway(p, q, t), fat(q, k), 0.04 * R]),
@@ -1055,7 +972,7 @@ window.LilitTricks = (() => {
       const list = to ? TRAVEL : STAY,
         goal = to && desk.spot(to),
         names = name
-          ? [name]
+          ? [name].flat()
           : [
               ...(!to && desk.t > this.speakAt ? ['word'] : []),
               ...Object.keys(list)
@@ -1089,7 +1006,7 @@ window.LilitTricks = (() => {
     start(name, act) {
       const { desk } = this,
         { body } = desk;
-      Object.assign(this, { act, name, born: body.t, off: 0, beat: 0 });
+      Object.assign(this, { act, name, born: body.t, off: 0, beat: 0, wave: 0 });
       body.flowing = this;
       if (act.clean) {
         for (const q of body.strands.all) {
@@ -1145,6 +1062,16 @@ window.LilitTricks = (() => {
         this.act = { ...act, deed: null };
         deed();
       }
+      const { dive } = desk.depth;
+      while (act.waves?.[this.wave]?.[0] <= t) {
+        const [, p, power, id = act.id] = act.waves[this.wave++];
+        dive.ring(p, power, id);
+      }
+      if (act.glass) {
+        const { lift = 0, push = 0, dents = [], id = act.id } = act.glass(t);
+        Object.assign(dive, { lift, push });
+        dive.bend(dents, id);
+      }
       this.places = act.shape(Math.min(t, act.life));
       return t >= act.life;
     }
@@ -1152,7 +1079,7 @@ window.LilitTricks = (() => {
       if (this.act && !this.off) this.off = this.desk.body.t;
     }
     lay(to, l) {
-      const g = this.off ? 1 - ease((this.desk.body.t - this.off - this.ends[l.i]) / HOME) : ease(this.age / IN),
+      const g = this.off ? 1 - ease((this.desk.body.t - this.off - this.ends[l.i]) / HOME) : ease(this.age / (this.act.slow ?? IN)),
         p = this.places[this.seats[l.i]];
       l.grab = 1 + ((this.act.firm ?? FIRM) - 1) * g;
       if (g > 0) for (let k = 0; k < 7; k++) to[k] = mix(to[k], p[k] ?? 0, g);
@@ -1177,6 +1104,7 @@ window.LilitTricks = (() => {
         }
         return;
       }
+      body.free = this.act.open ? 1 : (body.cover ?? 1); // arms that have come through lie on top of the window
       for (const { a, b, w, web = 0.28, bow = 0, both, line } of this.act.cords?.(this.age, (k, n) => this.real(k, n)) ?? []) {
         const from = both ? a : this.desk.flow.root({ p: b, aside: 0 });
         if (line) {
@@ -1219,6 +1147,7 @@ window.LilitTricks = (() => {
         );
         body.raw = 0;
       }
+      body.free = body.cover ?? 1;
     }
   }
   return {

@@ -12,7 +12,10 @@ window.LilitTendrils = (() => {
     SKIN = 0.22,
     SWAY = 0.2,
     WRITHE = 0.035,
-    RISE = 0.14; // points its line is drawn through; strands at once; how blunt its end is while it is in a good mood, in R; the longest step of the motion; seconds the end takes to come unstuck; tells the ink that a strand keeps its skin, however thin; how far the weights may swing out, against its length; how wide the waves are that run along it, in R; how far past an edge it has its root when it reaches over that edge from behind, in R
+    RISE = 0.14,
+    SEAT = 0.8,
+    TOO_DEEP = 0.55,
+    GULP = 0.15; // points its line is drawn through; strands at once; how blunt its end is while it is in a good mood, in R; the longest step of the motion; seconds the end takes to come unstuck; tells the ink that a strand keeps its skin, however thin; how far the weights may swing out, against its length; how wide the waves are that run along it, in R; how far past an edge it has its root when it reaches over that edge from behind, in R; how deep inside a lobe the root stays, against its size; how far below an edge it can still reach up to it, in R; seconds a word takes to go through it
   const CLOSE = 1.45,
     LEASH = 2.1,
     CLOSED = 0.28,
@@ -89,6 +92,7 @@ window.LilitTendrils = (() => {
         curl: [any(1.4, 3.4), any(0.35, 0.95), any(0, TAU)],
         x: null,
         shown: 1,
+        gulps: [],
         weights: [new Weight(any(60, 110), any(0.4, 0.6)), new Weight(any(35, 70), any(0.32, 0.5))],
       });
     }
@@ -97,6 +101,11 @@ window.LilitTendrils = (() => {
     }
     get tip() {
       return this.x?.[KNOTS];
+    }
+    /** Something goes through it from the body to its end. */
+    swallow(big) {
+      const { t } = this.body;
+      this.gulps = [...this.gulps.filter(q => t - q.at < GULP * 1.5), { at: t, big: big ? 1.7 : 0.8 }];
     }
     home() {
       if (this.mode === 'home') return;
@@ -140,9 +149,23 @@ window.LilitTendrils = (() => {
       if (this.over) {
         const { p, n } = this.over,
           up = R * RISE - (this.A[0] - p[0]) * n[0] - (this.A[1] - p[1]) * n[1];
-        if (up > 0) this.A = this.A.map((c, k) => c + n[k] * up);
-      }
+        if (up > R * TOO_DEEP) this.home();
+        if (up > 0) this.A = this.A.map((c, k) => c + n[k] * Math.min(up, R * TOO_DEEP));
+      } else this.A = this.seat(own, this.A);
       this.out = (this.out ?? a) + near(a - (this.out ?? a)) * soft; // measured from its own lobe: the middle of a piece jumps when the body comes apart, a lobe never does
+    }
+    /** Never beside the body: while that comes apart or runs together, the root is drawn into the nearest lobe of its own. */
+    seat(own, p) {
+      let [q, j] = [own[0], 0],
+        best = 1e9;
+      for (const l of own)
+        for (const i of [0, 3]) {
+          const d = Math.hypot(p[0] - l.x[i], p[1] - l.x[i + 1]) - l.x[i + 2];
+          if (d < best) [q, j, best] = [l, i, d];
+        }
+      const r = q.x[j + 2],
+        d = best + r;
+      return d <= r * SEAT ? p : [0, 1].map(k => q.x[j + k] + ((p[k] - q.x[j + k]) * r * SEAT) / d);
     }
     step(dt) {
       const { body } = this,
@@ -300,7 +323,9 @@ window.LilitTendrils = (() => {
         thin = 1 / Math.sqrt(1 + (this.big ? 0.2 : 0.55) * Math.max(L - 0.5, 0)),
         loose = held && !held.round ? clamp(this.spread.x) * ease((L - 0.15) / 0.3) : 0,
         tense = this.goal ? this.meat * ease((L - 0.35) / 0.6) : 0,
-        flow = f => 0.16 * hump(((((f - t * 0.32 - seed) % 1) + 1) % 1) - 0.5, 0.13); // something is pumped along it
+        flow = f =>
+          0.16 * hump(((((f - t * 0.32 - seed) % 1) + 1) % 1) - 0.5, 0.13) +
+          this.gulps.reduce((sum, q) => sum + q.big * hump(f - (t - q.at) / GULP, 0.13), 0); // something is pumped along it
       const taper = f => mix(1 - 0.96 * f ** 2.6, 1 - 0.35 * f ** 3, loose),
         lean = (f, w = 1) =>
           R *

@@ -54,7 +54,9 @@ window.LilitDepth = (() => {
       if (desk.busy || desk.grabbed || desk.stage === 'fly' || desk.stage === 'born') return () => [];
       const all = this.above(perch),
         { act, age, seats } = tricks;
-      if (act?.said && !tricks.off) return () => [];
+      if ((act?.said || act?.over) && !tricks.off) return () => [];
+      if (act?.pass && !tricks.off) return l => (act.pass(age, seats[l.i]) ? act.under : [...(l.low ?? [])]);
+      if (act?.ids && !tricks.off) return () => act.ids;
       if (!act?.veil || tricks.off) return () => all;
       const out = all.filter(id => id !== act.id),
         under = [...out, act.id];
@@ -66,8 +68,9 @@ window.LilitDepth = (() => {
       const { desk } = this,
         was = this.above(desk.perch);
       change();
-      const now = this.above(desk.perch);
-      if (desk.busy || desk.grabbed) return;
+      const now = this.above(desk.perch),
+        { act, off } = desk.tricks;
+      if (desk.busy || desk.grabbed || (act?.over && !off)) return;
       for (const l of desk.body.lobes) {
         if (!l.low) continue;
         for (const id of now)
@@ -80,7 +83,7 @@ window.LilitDepth = (() => {
     }
     /** Whether a lump can change sides of a window without anyone seeing it do that: it is past the edge, or another window hides the place. */
     clear(l, id) {
-      if (this.soak || this.dive.act || l.stray > STRAY) return true;
+      if (this.soak || this.quick || l.stray > STRAY) return true;
       const box = this.box(id);
       if (!box) return true;
       const { x } = l;
@@ -97,6 +100,11 @@ window.LilitDepth = (() => {
         })
       );
     }
+    /** It is on its way through the glass itself. */
+    get quick() {
+      const { stage, tricks } = this.desk;
+      return !!this.dive.act || (stage === 'trick' && !tricks.off && !!(tricks.act?.pass || tricks.act?.pierce));
+    }
     sift(l, due, dt) {
       const low = (l.low ??= new Set());
       l.sunk ??= 0;
@@ -109,7 +117,7 @@ window.LilitDepth = (() => {
         l.sink = 1;
       } else if (low.size) l.sink = +(less.length < low.size);
       if (l.sink) less.forEach(id => low.delete(id));
-      l.sunk = clamp(l.sunk + (l.sink ? dt : -dt) / (this.dive.act ? THROUGH : this.soak || l.stray > STRAY ? MELT : SINK));
+      l.sunk = clamp(l.sunk + (l.sink ? dt : -dt) / (this.quick ? THROUGH : this.soak || l.stray > STRAY ? MELT : SINK));
       if (!l.sunk && !l.sink) low.clear();
     }
     step(dt) {
@@ -117,12 +125,14 @@ window.LilitDepth = (() => {
         { body, stage } = desk,
         { lobes } = body;
       if (!lobes[0].x) return;
+      if (!this.dive.act && !(stage === 'trick' && desk.tricks.act?.glass)) this.dive.rest(dt);
       const due = this.due();
       this.soak = !!(
         desk.busy ||
         desk.grabbed ||
         this.forced ||
         desk.tricks.act?.said ||
+        desk.tricks.act?.over ||
         (stage === 'sit' && desk.age > 0.25) ||
         stage === 'fly'
       );

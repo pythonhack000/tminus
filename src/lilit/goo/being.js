@@ -9,11 +9,13 @@ window.LilitBeing = (() => {
     REST = [3, 7.5],
     TAPS = 3,
     PUSH = 0.25,
-    MARBLE = 0.36,
+    KEEP = 0.22,
     DRUM = 0.92,
     REEL = 0.75,
     ROAM = 1.7,
-    SMALLEST = 4; // seconds of quiet between two things it does; pokes at one spot before it comes off; a press longer than this is a push, not a poke; how raw stretched flesh is: skin with meat showing through its strands; seconds between two rolls of the paws; how long the pieces haul on each other before they close; how far one can stray, in R; lobes a piece needs to be torn once more
+    SMALLEST = 4,
+    BOTH = 0.4,
+    TOUCH = 0.06; // seconds of quiet between two things it does; pokes at one spot before it comes off; a press longer than this is a push, not a poke; tells the ink that stretched flesh keeps its skin: there is meat only where it was torn; seconds between two rolls of the paws; how long the pieces haul on each other before they close; how far one can stray, in R; lobes a piece needs to be torn once more; a raw side that lies this much along a new tear is left on both halves; lumps no farther from each other than this are one, in R
   const HABITS = [...Array(6).fill('whim'), ...Array(4).fill('tear'), 'paws', 'paws', 'drum', 'bridge', 'toss', 'hang'],
     GAMES = ['paw', 'yank', 'shake', 'trap'],
     WALLS = [
@@ -88,6 +90,7 @@ window.LilitBeing = (() => {
       }));
       this.pieces = [];
       this.wounds = [];
+      this.cores = [];
       this.anchors = [];
       this.recent = [];
       this.taps = [];
@@ -155,7 +158,38 @@ window.LilitBeing = (() => {
     }
     /** The lobes that hang together with this one. */
     kin(l) {
-      return this.pieces.length ? this.lobes.filter(q => q.piece === l.piece) : this.lobes;
+      if (this.pieces.length) return this.lobes.filter(q => q.piece === l.piece);
+      if (!this.flowing) return this.lobes;
+      const lot = this.lots()[l.i];
+      return this.lobes.filter(q => this.apart.of[q.i] === lot);
+    }
+    /** Which lump each lobe belongs to while a number has it in several. */
+    lots() {
+      if (this.apart?.t === this.t) return this.apart.of;
+      const { lobes } = this,
+        { R } = this.e,
+        of = Array(lobes.length).fill(-1),
+        touch = (a, b) => {
+          for (const i of [0, 3])
+            for (const j of [0, 3])
+              if (Math.hypot(a.x[i] - b.x[j], a.x[i + 1] - b.x[j + 1]) < a.x[i + 2] + b.x[j + 2] + R * TOUCH) return true;
+          return false;
+        };
+      for (const l of lobes)
+        if (of[l.i] < 0) {
+          const next = [l];
+          of[l.i] = l.i;
+          while (next.length) {
+            const a = next.pop();
+            for (const q of lobes)
+              if (of[q.i] < 0 && touch(a, q)) {
+                of[q.i] = l.i;
+                next.push(q);
+              }
+          }
+        }
+      this.apart = { t: this.t, of };
+      return of;
     }
     /** A point on the side of a piece where it was torn off: a is the way that side looks, s goes along it from -1 to 1. And how thick it is there. Whatever belongs to the wound hangs here, so none of it turns up on the whole skin. */
     wound(own, a, s, deep) {
@@ -398,23 +432,60 @@ window.LilitBeing = (() => {
           many === 1 ? [] : many === 2 || how.bands ? span(many - 2, (_, i) => [i, i + 1]) : this.pieces.map((_, i) => [i, (i + 1) % many]),
         long = what === 'bridge' || what === 'toss' || what === 'pinch',
         loose = ['tear', 'shred', 'three', 'halves'].includes(what) && Math.random() < 0.7;
-      this.wounds = pairs.map(
-        pair =>
-          new window.LilitWound.Wound(
-            this,
-            pair.map(i => () => this.lobes.filter(l => l.piece === i)),
-            {
-              rigid: true,
-              first: side,
-              strands: Math.round(many === 2 ? any(8, 12) : any(5, 7)),
-              most: long ? [1, 3.4] : [0.14, 1.1],
-              jelly: loose ? 0 : Math.round(any(1, 2.2)),
-              shreds: many === 2 ? 7 : 5,
-              bare: !!how.rip,
-              hug: what === 'trap',
-            },
-          ),
+      const pie = many > 2 && !how.bands && !!how.rip;
+      this.wounds = pairs.map(pair =>
+        this.cut(pair, {
+          core: pie,
+          first: side,
+          strands: Math.round(many === 2 ? any(8, 12) : any(5, 7)),
+          most: long ? [1, 3.4] : [0.14, 1.1],
+          jelly: loose ? 0 : Math.round(any(1, 2.2)),
+          shreds: many === 2 ? 7 : 5,
+          bare: !!how.rip,
+          hug: what === 'trap',
+        }),
       );
+      this.cores = pie
+        ? this.pieces.map(
+            (p, i) =>
+              new window.LilitWound.Core(this, i, Math.atan2(-p.dir[1], -p.dir[0]), [this.wounds[i], this.wounds[(i + many - 1) % many]]),
+          )
+        : [];
+    }
+    /** A wound between two pieces. `pair` can change: a piece may be torn once more. */
+    cut(pair, how) {
+      const lies = [...pair],
+        w = new window.LilitWound.Wound(
+          this,
+          [0, 1].map(m => () => this.lobes.filter(l => l.piece === lies[m])),
+          { rigid: true, ...how },
+        );
+      w.lies = lies;
+      return w;
+    }
+    /** The piece i has been torn in two, j lies that way: every raw side it had goes with the half that has it, and where it gave way there is a new one. */
+    recut(i, j, way) {
+      const { Core } = window.LilitWound,
+        turn = this.turnOf(this.lobes.find(l => l.piece === i)),
+        side = a => {
+          const f = Math.cos(a + turn - way);
+          return Math.abs(f) < BOTH ? 0 : Math.sign(f);
+        };
+      for (const c of [...this.cores])
+        if (c.i === i) {
+          const f = side(c.a);
+          if (f > 0) c.i = j;
+          else if (!f) this.cores.push(new Core(this, j, c.a, c.of));
+        }
+      for (const w of this.wounds)
+        for (const m of [0, 1])
+          if (w.lies[m] === i) {
+            const a = w.a + m * Math.PI,
+              f = side(a);
+            if (f > 0) w.lies[m] = j;
+            else if (!f && w.bare && !w.core) this.cores.push(new Core(this, j, a, [w, w]));
+          }
+      this.wounds.push(this.cut([i, j], { a: way - turn, strands: Math.round(any(5, 8)), most: [0.14, 1.1], shreds: 6 }));
     }
 
     /** e: { x, y, R, view, ptr [x, y] or null, finger, press, flow, voice [loud, petals, round, phase], think, auto } */
@@ -454,6 +525,7 @@ window.LilitBeing = (() => {
       this.frame = this.whole;
       this.roll(dt);
       for (const w of this.wounds) w.step(dt);
+      for (const c of this.cores) c.draw(dt);
       this.flowing?.draw();
       this.glue?.step(dt);
       this.stick(dt);
@@ -668,6 +740,7 @@ window.LilitBeing = (() => {
         q.stuck = null;
         q.free = this.t + 0.8;
       });
+      this.recut(i, j, a);
       this.kick(0.35, at);
       return true;
     }
@@ -740,6 +813,7 @@ window.LilitBeing = (() => {
         this.pieces = [];
         this.frames = [];
         this.wounds = [];
+        this.cores = [];
         this.torn = 0;
       }
     }
@@ -1052,14 +1126,13 @@ window.LilitBeing = (() => {
           frame = this.frameOf(q.root.l);
         const waist = mix(0.12, 0.07, clamp(far / 1.4)) * q.w,
           sag = far * R * 0.1 * Math.sin(this.t * 1.6 + q.seed),
-          c = [(A[0] + W[0]) / 2 + k[0] * sag, (A[1] + W[1]) / 2 + k[1] * sag],
-          strain = MARBLE * ease((far - 0.45) / 0.5);
+          c = [(A[0] + W[0]) / 2 + k[0] * sag, (A[1] + W[1]) / 2 + k[1] * sag];
         this.flesh(
           span(10, f => [
             ...bend(A, c, W, f),
             R * (0.17 * q.w * (1 - f) ** 2.2 + waist + 0.06 * foot * ease((f - 0.72) / 0.28)) * clamp(q.g * 5),
             R * 0.05 * (1 - f),
-            strain * hump(f - 0.5, 0.2),
+            -KEEP,
             frame,
           ]),
         );
@@ -1076,7 +1149,7 @@ window.LilitBeing = (() => {
       this.frame = this.whole;
     }
     /** A tongue of the body: heavy at the root and heavy at the end; it thins in between the farther it has to go. */
-    tongue(A, to, g, { tip, lean, back, taut, fat = 1 }) {
+    tongue(A, to, g, { tip, lean, back, fat = 1 }) {
       const { R } = this.e,
         end = [mix(A[0], to[0], g), mix(A[1], to[1], g)],
         len = Math.hypot(end[0] - A[0], end[1] - A[1]),
@@ -1087,7 +1160,7 @@ window.LilitBeing = (() => {
           ...bend(A, c, end, f),
           (R * 0.24 * (1 - f) ** 3 + waist * 4 * f * (1 - f) * 0.9 + tip * ease((f - 0.45) / 0.55) + waist * 0.35) * clamp(g * 3) * fat,
           R * 0.07 * (1 - f),
-          taut * hump(f - 0.5, 0.2),
+          -KEEP,
         ]),
       );
       this.raw = 0;

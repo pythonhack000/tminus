@@ -5,12 +5,13 @@ window.LilitStage = (() => {
     COLORS = { deep: [0.12, 0.035, 0.33], ink: [0.435, 0.2, 0.93], gloss: [0.835, 0.75, 1] },
     STEP = 48,
     ROOM = 14,
-    SLOW = 1 / 20,
+    SLOW = 1 / 60,
+    LATE = 0.2,
     SPREAD = 14,
     CORNER = 18,
     FALLS = 20,
     REST = 0.1,
-    SHADE = 48; // the painted part grows by steps, in points, and leaves some room round the body; the longest step of the motion; how far a window bulges round it, in points; how round the corners of a window are; how high it lies over the glass when it does nothing, and how far its shadow falls from the top of a leap, in points
+    SHADE = 48; // the painted part grows by steps, in points, and leaves some room round the body; the longest step of the motion, any longer one and it trembles, and the longest gap it makes up for; how far a window bulges round it, in points; how round the corners of a window are; how high it lies over the glass when it does nothing, and how far its shadow falls from the top of a leap, in points
 
   class Stage {
     constructor(glass) {
@@ -25,7 +26,6 @@ window.LilitStage = (() => {
         voice: [0, 3, 0, 0],
         size: [0, 0],
         t: 6,
-        idle: 0,
         sharp: 2,
         hold: false,
         over: false,
@@ -44,19 +44,22 @@ window.LilitStage = (() => {
     /** What goes on beside it on each frame: the shell puts its own in here. */
     also() {}
     move(dt) {
-      const { desk, body, voice, t } = this,
-        e = { ...desk.step(dt), flow: t, voice, still: false, view: [0, 0, 1, 1] };
+      this.t += dt;
+      const { desk, body, voice, t } = this;
+      voice[0] *= Math.exp(-dt * 8);
+      voice[3] += dt * (5 + 9 * voice[0]);
+      const e = { ...desk.step(dt), flow: t, voice, still: false, view: [0, 0, 1, 1] };
       body.step(dt, e);
       return e;
     }
-    frame(dt) {
-      const { desk, body, voice, gl, glass, painter } = this;
-      this.t += dt;
+    /** So many seconds of its life, always in equal steps: at an uneven pace it shakes. */
+    frame(gone) {
+      const { desk, body, voice, gl, glass, painter } = this,
+        steps = Math.max(Math.ceil(gone / SLOW - 0.15), 1);
+      let e;
+      for (let k = 0; k < steps; k++) e = this.move(gone / steps);
+      this.also(gone);
       const { t } = this;
-      voice[0] *= Math.exp(-dt * 8);
-      voice[3] += dt * (5 + 9 * voice[0]);
-      const e = this.move(dt);
-      this.also(dt);
       const [w, h] = desk.world.s,
         k = Math.min(devicePixelRatio, this.sharp),
         [W, H] = [Math.round(w * k), Math.round(h * k)];
@@ -74,10 +77,11 @@ window.LilitStage = (() => {
       const { depth } = desk,
         { dive } = depth,
         rings = dive.waves,
+        bends = dive.bends,
         room = ROOM + (depth.over.length ? SPREAD : 0) + SHADE * dive.lift,
         box = [
           ...[body, ...body.over].filter(q => q.count).map(q => q.box(0)),
-          ...rings.map(({ at: [x, y, r], box: b }) => [
+          ...[...rings, ...bends.map(({ at: [x, y, r, h], box }) => ({ at: [x, y, r * 1.7], box }))].map(({ at: [x, y, r], box: b }) => [
             Math.max(x - r * 1.2, b[0]),
             Math.max(y - r * 1.2, b[1]),
             Math.min(x + r * 1.2, b[2]),
@@ -114,13 +118,23 @@ window.LilitStage = (() => {
         lift: REST + dive.lift,
         push: dive.push,
         rings,
+        dents: bends,
         shape: desk.tricks.outline,
         amp: Math.max(voice[0] * 0.7, e.glow),
       };
       painter.draw(body, ink);
       for (const lot of body.over)
         if (lot.count)
-          painter.draw(lot, { ...ink, rings: [], box: lot.box(40), rim: lot.rim, shape: lot.shape, drop: lot.drop, K: lot.K ?? ink.K });
+          painter.draw(lot, {
+            ...ink,
+            rings: [],
+            dents: [],
+            box: lot.box(40),
+            rim: lot.rim,
+            shape: lot.shape,
+            drop: lot.drop,
+            K: lot.K ?? ink.K,
+          });
     }
     /** A mistake in one act must not leave it frozen on the screen: it drops what it was doing and crawls on. If it cannot even do that, there is nothing left to show. */
     stumble(e) {
@@ -141,21 +155,14 @@ window.LilitStage = (() => {
       }
       const gone = now - this.last,
         began = performance.now();
-      this.idle += gone / 1000;
       this.last = now;
-      if (this.idle < (desk.world.i > 300 ? 0.09 : 0)) return;
-      let left = Math.min(this.idle, 0.2);
-      this.idle = 0;
-      try {
-        while (left > SLOW) {
-          this.move(SLOW);
-          left -= SLOW;
+      if (gone > 0)
+        try {
+          this.frame(Math.min(gone / 1000, LATE));
+          this.falls = 0;
+        } catch (e) {
+          this.stumble(e);
         }
-        this.frame(left);
-        this.falls = 0;
-      } catch (e) {
-        this.stumble(e);
-      }
       this.meter?.push([
         gone,
         performance.now() - began,

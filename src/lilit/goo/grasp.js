@@ -338,7 +338,6 @@ window.LilitGrasp = (() => {
           tip: this.U * this.grip.pad * (1 + 0.05 * Math.sin(body.t * 2.1)),
           lean: this.pull,
           back: this.back,
-          taut: clamp((this.L / this.most - 0.62) * 2.4),
         });
     }
     /** One slab. It lies along the body as part of it, peels away tip first, comes round the pointer and beats against its edge: draws back, slams, spreads, slides, lets go. */
@@ -440,7 +439,7 @@ window.LilitGrasp = (() => {
         coils ? 0.62 : 0.97,
         0,
         f => 1 - 0.12 * f ** 3,
-        f => Math.max(taut * hump(f - 0.4, 0.16), ease((f - 0.92) / 0.06) * healed * (q.bare ? 1 : taut)),
+        f => ease((f - 0.92) / 0.06) * healed * (q.bare ? 1 : taut),
         KNOTS,
       );
       if (coils) {
