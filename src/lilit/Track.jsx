@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { EST, SAY, STAGES, STEPS, ago, fmtDl, left, num } from './data.js';
+import { EST, SAY, STAGES, STEPS, ago, fmtDl, hoursLeft, left, num, whenOf } from './data.js';
 import { rot, swear } from './lines.js';
 import { I, Num, SOFT, SPRING, haptic, useFly, useSay } from './ui.jsx';
 import { SlideConfirm } from './controls.jsx';
@@ -34,7 +34,18 @@ export const mkTrack = o => ({
 const stepHours = t => EST[t.cat]?.h ?? [];
 const workLeft = t => t.steps.reduce((a, s, i) => a + (s[1] ? 0 : stepHours(t)[i] ?? 0), 0);
 const nextStep = t => t.next ?? t.steps.find(s => !s[1])?.[0] ?? 'Все шаги сделаны';
-const byUrgency = (a, b) => (!!a.result - !!b.result) || ((a.dl ? +new Date(a.dl) : Infinity) - (b.dl ? +new Date(b.dl) : Infinity));
+const byDeadline = (a, b) => (a.dl ? +new Date(a.dl) : Infinity) - (b.dl ? +new Date(b.dl) : Infinity);
+const byAnswer = (a, b) => (a.resultsAt ?? Infinity) - (b.resultsAt ?? Infinity) || (b.submittedAt ?? 0) - (a.submittedAt ?? 0);
+const isOver = (t, now) => !!t.dl && hoursLeft(t.dl, now) <= 0;
+
+const answerOf = (t, now) => (t.resultsAt ? `${t.resultsAt < now ? 'молчат с ' : ''}${whenOf(t.resultsAt)}` : '');
+
+// Отправленных десятки, и карточкой достойно только то, что ещё в его руках. Остальное лежит строками.
+const PILES = [
+  { name: 'Ждёшь ответа', has: t => !t.result && t.stage === 3, sort: byAnswer, side: answerOf },
+  { name: 'Проспал срок', has: (t, now) => !t.result && t.stage < 3 && isOver(t, now), sort: (a, b) => byDeadline(b, a), side: t => fmtDl(t.dl) },
+  { name: 'Решено', has: t => t.result, sort: () => 0, side: t => (t.result.won ? (t.result.usd ? `$${num(t.result.usd)}` : 'взяли') : 'мимо') },
+];
 
 export const missTally = tracks => Object.entries(
   tracks.reduce((m, t) => (t.result?.why ? { ...m, [t.result.why]: (m[t.result.why] ?? 0) + 1 } : m), {}),
@@ -53,36 +64,53 @@ export function Stages({ stage, names = false }) {
   );
 }
 
+function TrackCard({ t, now, onOpen, onTick }) {
+  const done = t.steps.filter(s => s[1]).length;
+  const nxt = t.steps.findIndex(s => !s[1]);
+  const fresh = isFresh(t, now);
+  return (
+    <motion.div layout data-hold={t.id} className="track" initial={{ opacity: 0, scaleY: 0.4 }} animate={{ opacity: 1, scaleY: 1 }} transition={SOFT}>
+      <button className="topen" onClick={() => onOpen(t.id)}>
+        <div className="row2"><span>{t.o}</span><span>{t.dl ? left(t.dl, now) : ''}</span></div>
+        <h3 style={{ marginTop: 6 }}>{t.t}</h3>
+        <Stages stage={t.stage} />
+        <div className="row2 tnow">
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.span key={fresh ? t.now : nextStep(t)} className="tline" initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -12, opacity: 0 }} transition={SPRING}>
+              {fresh ? t.now : `${STAGES[t.stage]} · ${nextStep(t)}`}
+            </motion.span>
+          </AnimatePresence>
+          {fresh ? <span className={`tago${isLive(t, now) ? ' live' : ''}`}>{ago(t.nowAt, now)}</span> : <span>{done}/{t.steps.length}</span>}
+        </div>
+      </button>
+      {nxt >= 0 && (
+        <motion.button className="tnext" whileTap={{ scale: 0.86 }} transition={SPRING} onClick={() => onTick(t.id, nxt)} aria-label={`Сделано: ${t.steps[nxt][0]}`}>
+          <I.tick />
+        </motion.button>
+      )}
+    </motion.div>
+  );
+}
+
 export function Pipeline({ tracks, now, onOpen, onTick }) {
   if (!tracks.length) return <div className="empty" style={{ position: 'relative', minHeight: 220 }}><p>Подавать нечего. Свайпни хоть что-нибудь вправо, трус.</p></div>;
-  return [...tracks].sort(byUrgency).map(t => {
-    const done = t.steps.filter(s => s[1]).length;
-    const nxt = t.steps.findIndex(s => !s[1]);
-    const canTick = !t.result && t.stage < 3 && nxt >= 0;
-    const fresh = !t.result && isFresh(t, now);
-    return (
-      <motion.div layout key={t.id} data-hold={t.id} className="track" initial={{ opacity: 0, scaleY: 0.4 }} animate={{ opacity: 1, scaleY: 1 }} transition={SOFT}>
-        <button className="topen" onClick={() => onOpen(t.id)}>
-          <div className="row2"><span>{t.o}</span><span>{t.result ? (t.result.won ? 'выиграл' : 'не прошёл') : t.dl ? left(t.dl, now) : ''}</span></div>
-          <h3 style={{ marginTop: 6 }}>{t.t}</h3>
-          <Stages stage={t.stage} />
-          <div className="row2 tnow">
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span key={fresh ? t.now : nextStep(t)} className="tline" initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -12, opacity: 0 }} transition={SPRING}>
-                {fresh ? t.now : `${STAGES[t.stage]} · ${nextStep(t)}`}
-              </motion.span>
-            </AnimatePresence>
-            {fresh ? <span className={`tago${isLive(t, now) ? ' live' : ''}`}>{ago(t.nowAt, now)}</span> : <span>{done}/{t.steps.length}</span>}
-          </div>
-        </button>
-        {canTick && (
-          <motion.button className="tnext" whileTap={{ scale: 0.86 }} transition={SPRING} onClick={() => onTick(t.id, nxt)} aria-label={`Сделано: ${t.steps[nxt][0]}`}>
-            <I.tick />
-          </motion.button>
-        )}
-      </motion.div>
-    );
-  });
+  const mine = tracks.filter(t => !t.result && t.stage < 3 && !isOver(t, now)).sort(byDeadline);
+  return (
+    <>
+      {mine.map(t => <TrackCard key={t.id} t={t} now={now} onOpen={onOpen} onTick={onTick} />)}
+      {!mine.length && <p className="mute">Сейчас ничего не делаешь. Вообще ничего, представляешь?</p>}
+      {PILES.map(p => ({ ...p, list: tracks.filter(t => p.has(t, now)).sort(p.sort) })).filter(p => p.list.length).map(p => (
+        <section key={p.name}>
+          <div className="sec row2"><span>{p.name}</span><span>{p.list.length}</span></div>
+          {p.list.map(t => (
+            <motion.button layout="position" key={t.id} data-hold={t.id} className="line row" onClick={() => onOpen(t.id)} transition={SOFT}>
+              <span className="grow"><b>{t.t}</b><span className="sub">{t.o}</span></span><span className="amt">{p.side(t, now)}</span>
+            </motion.button>
+          ))}
+        </section>
+      ))}
+    </>
+  );
 }
 
 function Outcome({ onWon, onLost }) {
@@ -121,7 +149,7 @@ function Outcome({ onWon, onLost }) {
   );
 }
 
-export function TrackSheet({ track, tracks, onClose, update, onSubmitted, onResult, onReview }) {
+export function TrackSheet({ track, tracks, own, links, onClose, update, onSubmitted, onResult, onReview }) {
   const say = useSay();
   const fly = useFly();
   const slideRef = useRef(null);
@@ -163,7 +191,7 @@ export function TrackSheet({ track, tracks, onClose, update, onSubmitted, onResu
   return (
     <>
       <h2>{t.t}</h2>
-      <div className="mute">{t.o}{t.dl ? ` · до ${fmtDl(t.dl)}` : ''}</div>
+      <div className="mute">{[t.o, t.stage === 3 && t.resultsAt ? `ответят ${whenOf(t.resultsAt)}` : t.dl && `до ${fmtDl(t.dl)}`].filter(Boolean).join(' · ')}</div>
       <Stages stage={t.stage} names />
       {t.cat && t.stage < 3 && (
         <div className="workleft"><Num value={`~${Math.round(todo)} ч`} wght={860} wdth={66} /><span className="mute">работы осталось по шагам</span></div>
@@ -183,6 +211,7 @@ export function TrackSheet({ track, tracks, onClose, update, onSubmitted, onResu
           </ol>
         </>
       )}
+      {links}
       <div className="sec">Шаги</div>
       {t.steps.map((s, i) => (
         <motion.button key={s[0]} className={`check${s[1] ? ' done' : ''}`} onClick={() => toggle(i)} animate={{ x: s[1] ? -4 : 0 }} transition={SPRING}>
@@ -193,7 +222,7 @@ export function TrackSheet({ track, tracks, onClose, update, onSubmitted, onResu
           {hrs[i] != null && <span className="hrs">{hrs[i] < 1 ? `${hrs[i] * 60} мин` : `${hrs[i]} ч`}</span>}
         </motion.button>
       ))}
-      {t.draft != null && (
+      {t.draft != null && (!t.result || t.draft) && (
         <>
           <div className="sec">Черновик заявки</div>
           {t.stage < 3 && misses.length > 0 && (
@@ -205,8 +234,8 @@ export function TrackSheet({ track, tracks, onClose, update, onSubmitted, onResu
       )}
       {t.stage < 3 && (
         <div style={{ marginTop: 16, display: 'grid', gap: 10 }}>
-          {t.u && <a className="btn" style={{ textDecoration: 'none' }} href={t.u} target="_blank" rel="noopener noreferrer"><I.link /> Открыть форму</a>}
-          <SlideConfirm label="Протяни, если подал" doneLabel="Подано" onConfirm={submit} btnRef={slideRef} />
+          {t.u && !own && <a className="btn" style={{ textDecoration: 'none' }} href={t.u} target="_blank" rel="noopener noreferrer"><I.link /> Открыть форму</a>}
+          <SlideConfirm label={own ? 'Протяни, если запустил' : 'Протяни, если подал'} doneLabel={own ? 'Запущено' : 'Подано'} onConfirm={submit} btnRef={slideRef} />
         </div>
       )}
       {t.stage === 3 && <Outcome onWon={won} onLost={lost} />}

@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { SAY, TZ, dayKey, fmtTime, num, shortTitle as short } from './data.js';
+import { SAY, TZ, dayKey, shortTitle as short } from './data.js';
 import { I, LilitLine, SOFT, SPRING, Segmented, Sheet, haptic, useOpener, useSay } from './ui.jsx';
 import { digest } from './route.js';
 import { opener, rot } from './lines.js';
+import { buildWeek } from './week.js';
+import { Links } from './Links.jsx';
 
 const TODAY = dayKey(Date.now());
 const STATUS = ['Идея', 'Черновик', 'Готово', 'Опубликовано'];
@@ -16,20 +18,6 @@ const lower1 = s => s.charAt(0).toLowerCase() + s.slice(1);
 const upper1 = s => s.charAt(0).toUpperCase() + s.slice(1);
 const sentence = s => { const t = s.trim(); return t && (/[.!?…]$/.test(t) ? t : `${t}.`); };
 const UNPOSTED = ['Черновик', 'Готово'];
-
-// Неделя собирается из всего приложения: дедлайны и подачи, обещанные выплаты, шаги идей со сроком.
-const buildWeek = st => {
-  const derived = [
-    ...st.tracks.filter(t => t.dl && t.stage < 3 && !t.result).map(t => [t.dl, t.t, `Дедлайн подачи, ${fmtTime(t.dl)}`]),
-    ...st.tracks.filter(t => t.submittedAt).map(t => [t.submittedAt, t.t, 'Подал заявку']),
-    ...st.play.filter(p => p.due).map(p => [p.due, p.n, `Обещали выплатить $${num(p.usd)}`]),
-    ...st.ideas.filter(i => i.due && i.next).map(i => [i.due, i.t, `Шаг: ${lower1(i.next)}`]),
-  ].map(([at, who, what]) => ({ d: dayKey(new Date(at).getTime()), ev: [who, what] }));
-  return st.week.map(day => {
-    const all = [...day.e, ...derived.filter(x => x.d === day.d).map(x => x.ev)];
-    return { ...day, e: all.filter(([w, t], i) => all.findIndex(([w2, t2]) => w2 === w && t2 === t) === i) };
-  });
-};
 
 const compose = (ev, result, quote) => [
   `${ev.who}: ${lower1(ev.what)}.`, sentence(result), quote.trim() && `Запомнилось: «${quote.trim()}».`,
@@ -55,10 +43,10 @@ function Day({ day, open, onOpen, onDraft }) {
       <AnimatePresence initial={false}>
         {open && (
           <motion.div className="evs" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={SOFT}>
-            {day.e.length ? day.e.map(([who, what]) => (
+            {day.e.length ? day.e.map(([who, what, from]) => (
               <div key={who + what} className="ev">
                 <div className="grow"><b>{who}</b>{what}</div>
-                <button className="mk" onClick={e => { e.stopPropagation(); onDraft({ who, what, d: day.d }); }}>{day.d > TODAY ? 'Анонс' : 'В пост'}</button>
+                <button className="mk" onClick={e => { e.stopPropagation(); onDraft({ who, what, from, d: day.d }); }}>{day.d > TODAY ? 'Анонс' : 'В пост'}</button>
               </div>
             )) : <div className="ev"><div className="grow">{isToday ? 'Пусто. Сделай хоть что-нибудь, я потом про это напишу.' : 'Ничего не запланировано.'}</div></div>}
           </motion.div>
@@ -119,12 +107,11 @@ function CaptureSheet({ ev, onMake }) {
   );
 }
 
-function DraftSheet({ draft, update, ideas, notes }) {
+function DraftSheet({ draft, update, ideas, notes, links }) {
   const say = useSay();
   const [view, setView] = useState('text');
   if (!draft) return null;
   const heard = id => notes.filter(n => n.idea === id && !n.pending);
-  const from = ideas.find(i => i.id === draft.idea);
   const pullable = ideas.filter(i => i.id !== draft.idea && heard(i.id).length);
   const pull = idea => {
     haptic('select');
@@ -143,7 +130,6 @@ function DraftSheet({ draft, update, ideas, notes }) {
   return (
     <>
       <h2>{draft.kind}</h2>
-      {from && <div className="mute">собран из папки «{from.t}»</div>}
       <div style={{ marginTop: 12 }}><Segmented id="draftview" value={view} onChange={setView} items={[{ v: 'text', l: 'Текст' }, { v: 'chan', l: 'Как в канале' }]} /></div>
       {view === 'text'
         ? (
@@ -160,11 +146,12 @@ function DraftSheet({ draft, update, ideas, notes }) {
         : <Bubble text={draft.t} />}
       <Publish status={draft.st} onChange={s => { haptic(s === 'Опубликовано' ? 'heavy' : 'select'); update(draft.id, { st: s }); if (s === 'Опубликовано') say(SAY.posted, 2); }} />
       <div className="btnrow"><button className="btn solid" onClick={copy}><I.copy /> Скопировать</button></div>
+      {links}
     </>
   );
 }
 
-export function Content({ st, set, act }) {
+export function Content({ st, set, act, aim }) {
   const say = useSay();
   const week = buildWeek(st);
   const [openDay, setOpenDay] = useState(TODAY);
@@ -175,20 +162,21 @@ export function Content({ st, set, act }) {
   }));
   const [draftId, setDraftId] = useState(null);
   const [capture, setCapture] = useState(null);
+  useEffect(() => { if (aim?.open) setDraftId(aim.id); }, [aim]);
   const update = (id, patch) => {
     set.drafts(ds => ds.map(d => (d.id === id ? { ...d, ...patch } : d)));
     act.patchDraft(id, patch);
   };
-  const addDraft = (kind, t) => {
+  const addDraft = (kind, t, from) => {
     const id = crypto.randomUUID();
-    const draft = { id, kind, st: 'Черновик', t };
+    const draft = { id, kind, st: 'Черновик', t, ...from };
     set.drafts(ds => [draft, ...ds]);
     act.addDraft(draft);
     haptic('medium');
     setDraftId(id);
   };
   const fromEvent = ev => {
-    if (ev.d > TODAY) addDraft('Анонс', `${upper1(dayName(ev.d))}: ${ev.who}, ${lower1(ev.what)}.`);
+    if (ev.d > TODAY) addDraft('Анонс', `${upper1(dayName(ev.d))}: ${ev.who}, ${lower1(ev.what)}.`, ev.from);
     else setCapture(ev);
   };
   const blank = () => {
@@ -217,10 +205,10 @@ export function Content({ st, set, act }) {
         <button className="btn solid" style={{ width: '100%', marginTop: 8 }} onClick={blank}><I.plus /> Черновик</button>
       </div>
       <Sheet open={!!capture} onClose={() => setCapture(null)} label="Что было">
-        <CaptureSheet key={capture ? capture.who + capture.what : 'none'} ev={capture} onMake={t => { setCapture(null); setTimeout(() => addDraft('Пост', t), 280); }} />
+        <CaptureSheet key={capture ? capture.who + capture.what : 'none'} ev={capture} onMake={t => { setCapture(null); setTimeout(() => addDraft('Пост', t, capture.from), 280); }} />
       </Sheet>
       <Sheet open={!!draftId} onClose={() => setDraftId(null)} label="Черновик" tall>
-        <DraftSheet draft={st.drafts.find(d => d.id === draftId)} update={update} ideas={st.ideas} notes={st.notes} />
+        <DraftSheet draft={st.drafts.find(d => d.id === draftId)} update={update} ideas={st.ideas} notes={st.notes} links={draftId && <Links st={st} kind="draft" id={draftId} />} />
       </Sheet>
     </>
   );

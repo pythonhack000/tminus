@@ -19,7 +19,7 @@ export const msOfDay = (day: string) => Date.parse(`${day}T00:00:00+05:00`);
 
 /** The store keys that come from the server; greeted and history stay on the phone. */
 export const SERVER_KEYS = [
-  'opps', 'decided', 'later', 'tracks', 'stats', 'notes', 'ideas', 'incomes', 'play', 'holdings', 'drafts', 'week', 'settings',
+  'opps', 'decided', 'later', 'tracks', 'stats', 'notes', 'ideas', 'finds', 'incomes', 'play', 'holdings', 'drafts', 'week', 'settings',
 ] as const;
 export type ServerKey = (typeof SERVER_KEYS)[number];
 
@@ -59,12 +59,12 @@ export type Result = { won: true; usd: number } | { won: false; why?: string };
 /** `now`, `nowAt` and `log` are the AI's own progress reports, newest first; hand ticks are not in them. */
 export type Track = {
   id: string; trackId: string; t: string; o: string; u: string; dl: string | null; cat?: Cat; stage: number;
-  steps: Step[]; stepIds: string[]; draft: string; next?: string; result?: Result; submittedAt?: number;
+  steps: Step[]; stepIds: string[]; draft: string; next?: string; result?: Result; submittedAt?: number; resultsAt?: number;
   now?: string; nowAt?: number; log: LogLine[];
 };
 export type PipeRow = {
   id: string; status: TrackStatus; draft: string | null; loss_reason: string | null; stalled_step: string | null;
-  prize_won_usd: number | null; applied_at: string | null;
+  prize_won_usd: number | null; applied_at: string | null; results_at: string | null;
 };
 const LOG_LINES = 5;
 
@@ -108,6 +108,7 @@ export function toTrack(o: MyOpportunity, row: PipeRow, milestones: Milestone[],
     stage, steps: own.map(stepOf), stepIds: own.map((m) => m.id),
     draft: row.draft ?? '', next: nextOf(stage, result), result,
     ...(row.applied_at && stage >= 3 ? { submittedAt: Date.parse(row.applied_at) } : {}),
+    ...(row.results_at && stage === 3 ? { resultsAt: Date.parse(row.results_at) } : {}),
     ...(log[0] ? { now: log[0].t, nowAt: log[0].at } : {}), log,
   };
 }
@@ -245,15 +246,40 @@ export type IdeaStatus = keyof typeof IDEA_STATUS;
 export const statusOfWord = (word: string): IdeaStatus | undefined =>
   (Object.keys(IDEA_STATUS) as IdeaStatus[]).find((k) => IDEA_STATUS[k] === word);
 
-export type IdeaRow = { id: string; title: string; status: IdeaStatus; words: string[]; next_step: string | null; next_due: string | null };
-export type Idea = { id: string; t: string; st: string; words: string[]; next?: string; due?: number };
+/** `new` is what the scout found and he has not looked at; the query leaves out what he dismissed. */
+export type IdeaRow = {
+  id: string; title: string; status: IdeaStatus | 'new'; words: string[]; next_step: string | null; next_due: string | null;
+  opportunity_id: string | null; owners_asked: number; owners_yes: number; pitch: string; fit: string | null; adaptation: string | null;
+  source_url: string | null; ru: Partial<Record<'title' | 'pitch' | 'fit' | 'adaptation', string>> | null;
+};
+/** `track` is the opportunity the idea became; `asked` and `yes` are people he asked and those ready to pay. */
+export type Idea = { id: string; t: string; st: string; words: string[]; asked: number; yes: number; next?: string; due?: number; track?: string };
+export type Find = { id: string; t: string; pitch: string; fit: string; plan: string[]; pay?: string; u?: string };
 
-export const toIdea = (i: IdeaRow): Idea => ({
-  id: i.id, t: i.title, st: IDEA_STATUS[i.status], words: i.words,
+export const toIdea = (i: IdeaRow & { status: IdeaStatus }): Idea => ({
+  id: i.id, t: i.ru?.title ?? i.title, st: IDEA_STATUS[i.status], words: i.words, asked: i.owners_asked, yes: i.owners_yes,
   ...(i.next_step ? { next: i.next_step } : {}),
   // An idea step is due at the end of its day, as the app sets it.
   ...(i.next_due ? { due: msOfDay(i.next_due) + DAY_MS - 60e3 } : {}),
+  ...(i.opportunity_id ? { track: i.opportunity_id } : {}),
 });
+export const isKept = (i: IdeaRow): i is IdeaRow & { status: IdeaStatus } => i.status !== 'new';
+
+const PLAN_LINES = 5;
+const PAY_LINE = 3;
+const PAY = /\d[\d\s]*(?:[–-]\s?\d[\d\s]*)?\s?сомони(?: в месяц)?/;
+
+const inRussian = (t: string) => /[а-яё]/i.test(t);
+
+/** The scout writes its plan as five numbered lines: what, for whom, the pain, who pays, the first version.
+    Some finds were never translated: such a find goes by the first line of its plan. */
+export function toFind(i: IdeaRow): Find {
+  const plan = (i.ru?.adaptation ?? i.adaptation ?? '').split('\n').map((l) => l.replace(/^\d+[.)]\s*/, '').trim()).filter(Boolean);
+  const pay = plan.length === PLAN_LINES ? plan[PAY_LINE].match(PAY)?.[0] : undefined;
+  const u = safeHref(i.source_url);
+  const title = i.ru?.title ?? i.title, pitch = i.ru?.pitch ?? i.pitch;
+  return { id: i.id, t: inRussian(title) || !plan.length ? title : plan[0].replace(/\.$/, ''), pitch: inRussian(pitch) || !plan.length ? pitch : '', fit: i.ru?.fit ?? i.fit ?? '', plan, ...(pay ? { pay } : {}), ...(u ? { u } : {}) };
+}
 
 export const STREAM = { swarm: 'Swarm', prize: 'Призы', job: 'Работа', investment: 'Вложения', other: 'Прочее' } as const;
 export type IncomeKind = keyof typeof STREAM;
@@ -262,13 +288,13 @@ export const kindOfStream = (stream: string): IncomeKind =>
 
 export type IncomeRow = {
   id: string; kind: IncomeKind; title: string; amount: number; currency: string; received_on: string; arrived: boolean;
-  paid: number; due_on: string | null; tracks: { opportunities: { title: string } | null } | null;
+  paid: number; due_on: string | null; tracks: { opportunity_id: string; opportunities: { title: string } | null } | null;
 };
 /** Somoni for one unit of a currency. A currency with no rate gives `tjs: null` and its own sum in `raw`. */
 export type Rates = Partial<Record<string, number>>;
-export type Income = { id: string; stream: string; tjs: number | null; date: string; note: string; raw?: string };
+export type Income = { id: string; stream: string; tjs: number | null; date: string; note: string; raw?: string; track?: string };
 /** `left` is what is still owed in the prize's own currency, unrounded, so the last payment can close it exactly. */
-export type Play = { id: string; n: string; what: string; usd: number; left: number; due?: number; currency: string };
+export type Play = { id: string; n: string; what: string; usd: number; left: number; due?: number; currency: string; track?: string };
 
 const SIGN: Record<string, string> = { RUB: '₽', EUR: '€', USD: '$' };
 const inUsd = (amount: number, currency: string, rate: number) => (currency === 'USD' ? amount : amount / rate);
@@ -279,7 +305,7 @@ export function toIncomes(rows: IncomeRow[], rates: Rates): Income[] {
     const got = r.arrived ? r.amount : r.paid;
     if (got <= 0) return [];
     const rate = r.currency === 'TJS' ? 1 : rates[r.currency];
-    const base = { id: r.id, stream: STREAM[r.kind], date: r.received_on, note: r.title };
+    const base = { id: r.id, stream: STREAM[r.kind], date: r.received_on, note: r.title, ...(r.tracks ? { track: r.tracks.opportunity_id } : {}) };
     return [rate ? { ...base, tjs: got * rate } : { ...base, tjs: null, raw: `${num(got)} ${SIGN[r.currency] ?? r.currency}` }];
   });
 }
@@ -299,6 +325,7 @@ export function toPlay(rows: IncomeRow[], rate: number): Play[] {
       id: r.id, n: r.tracks?.opportunities?.title ?? r.title, currency: r.currency, usd: Math.round(owed), left: r.amount - r.paid,
       what: r.paid > 0 ? `Пришло $${num(inUsd(r.paid, r.currency, rate))}, ждём ещё $${num(owed)}` : `Выиграл $${num(inUsd(r.amount, r.currency, rate))}`,
       ...(r.due_on ? { due: msOfDay(r.due_on) } : {}),
+      ...(r.tracks ? { track: r.tracks.opportunity_id } : {}),
     };
   });
 }
@@ -344,8 +371,9 @@ export const toDraft = (p: PostRow, oppOfTrack: ReadonlyMap<string, string>): Dr
   ...(p.track_id && oppOfTrack.has(p.track_id) ? { track: oppOfTrack.get(p.track_id) } : {}),
 });
 
-export type LifeEvent = { kind: string; at: string; title: string; amount: number | null; currency: string | null };
-export type Day = { d: string; e: [string, string][] };
+export type LifeEvent = { kind: string; at: string; title: string; amount: number | null; currency: string | null; ref?: string };
+/** The third of an event is the row it came from: a track or an idea. */
+export type Day = { d: string; e: [who: string, what: string, row?: string][] };
 
 const money = (amount: number, currency: string | null) =>
   currency === 'USD' ? `$${num(amount)}` : `${num(amount)} ${currency === 'TJS' || !currency ? 'сомони' : currency}`;
@@ -375,7 +403,7 @@ export function toWeek(events: LifeEvent[], now: number): Day[] {
   return Array.from({ length: 7 }, (_, i) => {
     const d = dayOf(first + i * DAY_MS);
     const e = events.filter((x) => dayOf(Date.parse(x.at)) === d && EVENT[x.kind])
-      .map((x): [string, string] => [x.title, EVENT[x.kind](x)]);
+      .map((x): Day['e'][number] => (x.ref ? [x.title, EVENT[x.kind](x), x.ref] : [x.title, EVENT[x.kind](x)]));
     return { d, e };
   });
 }

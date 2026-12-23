@@ -3,6 +3,7 @@ import { AnimatePresence, animate, motion, useMotionValue, useTransform } from '
 import { GOAL, RATE, SAY, STREAMS, TZ, dayKey, fmtDate, num } from './data.js';
 import { Glyph, I, LilitLine, Mix, Num, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
 import { SwipeRow } from './controls.jsx';
+import { LinkChips } from './Links.jsx';
 import { thisMonth } from './live';
 import { HoldingSheet, Invest, ValueSheet, isStuck, toTjs, valueOf } from './Invest.jsx';
 import { lossLine, opener, rot } from './lines.js';
@@ -20,6 +21,7 @@ const ADD_LINES = {
 };
 const DAY_MS = 864e5;
 const UNDO_MS = 5000;
+const SETTLE_MS = 80;
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '⌫'];
 const monthTitle = ms => {
   const m = new Intl.DateTimeFormat('ru-RU', { month: 'long', timeZone: TZ }).format(new Date(ms));
@@ -113,7 +115,12 @@ export function Money({ st, set, act, aim }) {
   const [valuing, setValuing] = useState(null);
   const [gone, setGone] = useState(null);
   const goneTimer = useRef(0);
-  useEffect(() => { if (aim) setSeg(aim.seg); }, [aim]);
+  useEffect(() => {
+    if (!aim) return undefined;
+    setSeg(aim.seg);
+    const id = setTimeout(() => aim.id && document.querySelector(`[data-hold="${CSS.escape(aim.id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), SETTLE_MS);
+    return () => clearTimeout(id);
+  }, [aim]);
 
   const month = thisMonth(st.incomes, Date.now());
   const total = month.rated.reduce((a, i) => a + i.tjs, 0);
@@ -207,7 +214,7 @@ export function Money({ st, set, act, aim }) {
                 : p.due ? `${p.what} · обещали до ${fmtDate(p.due)}` : p.what;
               return (
                 <motion.div layout key={p.id} data-hold={p.id} className={`line playrow${late ? ' late' : ''}`} transition={SOFT}>
-                  <div className="grow"><div style={{ fontWeight: 600 }}>{p.n}</div><div className="sub">{sub}</div></div>
+                  <div className="grow"><div style={{ fontWeight: 600 }}>{p.n}</div><div className="sub">{sub}</div><LinkChips st={st} kind="owed" id={p.id} /></div>
                   <button className="btn sm" onClick={() => setSheet({ title: `Пришли деньги: ${p.n}`, stream: 'Призы', note: p.n, cur: 'usd', play: p.id, digits: p.usd ? String(p.usd) : '' })}>Пришли</button>
                 </motion.div>
               );
@@ -222,8 +229,8 @@ export function Money({ st, set, act, aim }) {
               )}
               {st.incomes.map(i => (
                 <SwipeRow key={i.id} onDelete={() => remove(i)}>
-                  <div className="line">
-                    <div className="grow"><div>{i.stream}{i.note ? `, ${i.note}` : ''}</div><div className="mute" style={{ fontSize: 13 }}>{fmtDate(i.date)}</div></div>
+                  <div className="line" data-hold={i.id}>
+                    <div className="grow"><div>{i.stream}{i.note ? `, ${i.note}` : ''}</div><div className="mute" style={{ fontSize: 13 }}>{fmtDate(i.date)}</div><LinkChips st={st} kind="income" id={i.id} /></div>
                     <span className="amt">{plus(i)}</span>
                   </div>
                 </SwipeRow>

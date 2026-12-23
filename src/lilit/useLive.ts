@@ -2,13 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { z } from 'zod';
 import { categoryOf } from '../lib/category';
-import { unwrap, useMilestones, useMyOpportunities } from '../lib/queries';
+import { KEYS, unwrap, useMilestones, useMyOpportunities } from '../lib/queries';
 import { supabase } from '../lib/supabase';
 import { useNotes, useSnoozes, useToday } from '../life/queries';
 import { toCard } from '../life/today';
 import { useNow } from '../life/useNow';
 import {
-  dayOf, mergeSettings, msOfDay, rowOfPatch, SERVER_KEYS, settingsPatch, toDraft, toHolding, toIdea, toIncomes, toNote,
+  dayOf, isKept, mergeSettings, msOfDay, rowOfPatch, SERVER_KEYS, settingsPatch, toDraft, toFind, toHolding, toIdea, toIncomes, toNote,
   toOpp, toPlay, toSettings, toStats, toTrack, toWeek, weekStart,
   type Cat, type IdeaRow, type IncomeRow, type InvestmentRow, type LifeEvent, type PipeRow, type PostRow, type Rates, type ServerKey,
   type Settings,
@@ -25,7 +25,7 @@ const settingsRow = z.object({
 const incomeRow = z.object({
   id: z.string(), kind: z.enum(['swarm', 'prize', 'job', 'investment', 'other']), title: z.string(), amount: z.coerce.number(),
   currency: z.string(), received_on: z.string(), arrived: z.boolean(), paid: z.coerce.number(), due_on: z.string().nullable(),
-  tracks: z.object({ opportunities: z.object({ title: z.string() }).nullable() }).nullable(),
+  tracks: z.object({ opportunity_id: z.string(), opportunities: z.object({ title: z.string() }).nullable() }).nullable(),
 });
 const investmentRow = z.object({
   id: z.string(), title: z.string(), kind: z.enum(['crypto', 'gold', 'stock', 'deposit', 'business', 'stuck']),
@@ -36,7 +36,7 @@ const investmentRow = z.object({
 const pipeRow = z.object({
   id: z.string(), status: z.enum(['new', 'want', 'skip', 'drafting', 'ready', 'submitted', 'in_progress', 'accepted', 'rejected', 'done', 'dropped']),
   draft: z.string().nullable(), loss_reason: z.string().nullable(), stalled_step: z.string().nullable(),
-  prize_won_usd: z.coerce.number().nullable(), applied_at: z.string().nullable(),
+  prize_won_usd: z.coerce.number().nullable(), applied_at: z.string().nullable(), results_at: z.string().nullable(),
 });
 
 function useServer(now: Date) {
@@ -49,19 +49,21 @@ function useServer(now: Date) {
     queryKey: LIVE.pipe,
     queryFn: async (): Promise<PipeRow[]> =>
       z.array(pipeRow).parse(await unwrap(supabase.from('tracks')
-        .select('id, status, draft, loss_reason, stalled_step, prize_won_usd, applied_at'))),
+        .select('id, status, draft, loss_reason, stalled_step, prize_won_usd, applied_at, results_at'))),
   });
   const ideas = useQuery({
     queryKey: LIVE.ideas,
-    queryFn: () => unwrap<IdeaRow[]>(supabase.from('ideas').select('id, title, status, words, next_step, next_due')
-      .not('user_id', 'is', null).order('updated_at', { ascending: false })),
+    queryFn: () => unwrap<IdeaRow[]>(supabase.from('ideas')
+      .select('id, title, status, words, next_step, next_due, opportunity_id, owners_asked, owners_yes, pitch, fit, adaptation, source_url, ru')
+      .not('user_id', 'is', null).neq('status', 'dismissed')
+      .order('score', { ascending: false, nullsFirst: true }).order('updated_at', { ascending: false })),
   });
   const money = useQuery({
     queryKey: LIVE.money,
     queryFn: async () => {
       const [incomes, settings] = await Promise.all([
         unwrap(supabase.from('incomes')
-          .select('id, kind, title, amount, currency, received_on, arrived, paid, due_on, tracks(opportunities(title))')
+          .select('id, kind, title, amount, currency, received_on, arrived, paid, due_on, tracks(opportunity_id, opportunities(title))')
           .order('received_on', { ascending: false }).order('created_at', { ascending: false }))
           .then((rows): IncomeRow[] => z.array(incomeRow).parse(rows)),
         unwrap(supabase.from('life_settings')
@@ -86,7 +88,7 @@ function useServer(now: Date) {
   const monday = weekStart(now.getTime());
   const events = useQuery({
     queryKey: [...LIVE.events, monday],
-    queryFn: () => unwrap<LifeEvent[]>(supabase.from('life_events').select('kind, at, title, amount, currency')
+    queryFn: () => unwrap<LifeEvent[]>(supabase.from('life_events').select('kind, at, title, amount, currency, ref')
       .gte('at', new Date(msOfDay(monday)).toISOString()).lt('at', new Date(msOfDay(monday) + 7 * 864e5).toISOString()).order('at')),
   });
   const all = [opps, milestones, today, snoozes, notes, pipe, ideas, money, investments, posts, events];
@@ -135,7 +137,8 @@ function useMapped(cfg: Config, now: Date) {
   }, [s.opps, s.pipe, s.milestones, cfg.steps]);
   const stats = useMemo(() => (s.pipe && s.money ? toStats(s.pipe, s.money.incomes, rates) : undefined), [s.pipe, s.money, rates]);
   const notes = useMemo(() => s.notes?.map(toNote), [s.notes]);
-  const ideas = useMemo(() => s.ideas?.map(toIdea), [s.ideas]);
+  const ideas = useMemo(() => s.ideas?.filter(isKept).map(toIdea), [s.ideas]);
+  const finds = useMemo(() => s.ideas?.filter((i) => !isKept(i)).map(toFind), [s.ideas]);
   const incomes = useMemo(() => (s.money ? toIncomes(s.money.incomes, rates) : undefined), [s.money, rates]);
   const play = useMemo(() => (s.money ? toPlay(s.money.incomes, rate) : undefined), [s.money, rate]);
   const holdings = useMemo(() => s.investments?.map(toHolding), [s.investments]);
@@ -148,12 +151,14 @@ function useMapped(cfg: Config, now: Date) {
   const settings = useMemo(() => (s.money ? toSettings(saved ?? null, cfg) : undefined), [s.money, saved, cfg]);
 
   const server = useMemo(
-    () => ({ opps, decided, later, tracks, stats, notes, ideas, incomes, play, holdings, drafts, week, settings }),
-    [opps, decided, later, tracks, stats, notes, ideas, incomes, play, holdings, drafts, week, settings],
+    () => ({ opps, decided, later, tracks, stats, notes, ideas, finds, incomes, play, holdings, drafts, week, settings }),
+    [opps, decided, later, tracks, stats, notes, ideas, finds, incomes, play, holdings, drafts, week, settings],
   );
   return { server, error: s.error, opps: s.opps };
 }
 
+// What a Claude session reports while the app stays open: read again every minute.
+const MOVING: QueryKey[] = [KEYS.milestones, LIVE.pipe, LIVE.ideas, ['life', 'notes']];
 const UNDO_MS = 5300;
 const TYPE_MS = 700;
 
@@ -166,6 +171,10 @@ export function useLive(cfg: Config, onError: (e: unknown) => void) {
   const now = useNow();
   const qc = useQueryClient();
   const mapped = useMapped(cfg, now);
+  const opened = useRef(now);
+  useEffect(() => {
+    if (now !== opened.current) MOVING.forEach((queryKey) => void qc.invalidateQueries({ queryKey }));
+  }, [now, qc]);
   const [st, setSt] = useState<Store>({ greeted: {}, history: [], ...Object.fromEntries(SERVER_KEYS.map((k) => [k, undefined])) } as Store);
   const holds = useRef(new Map<ServerKey, number>());
   const [released, setReleased] = useState(0);

@@ -1,7 +1,7 @@
 import { hoursLeft, left, num } from './data.js';
 
 const DAY_H = 24;
-const SOON_H = 14 * DAY_H;
+export const SOON_H = 14 * DAY_H;
 const SHOWN = 5;
 const LIVE_MS = 30 * 6e4;
 // Просроченное горит слабее, чем заявка с последними часами: деньги и шаг по идее подождут день, дедлайн нет.

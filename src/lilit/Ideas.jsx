@@ -5,6 +5,9 @@ import { I, LilitLine, Overlay, SOFT, SPRING, Segmented, Sheet, haptic, useFly, 
 import { bounced, digest, phrase, postFrom, route } from './route.js';
 import { opener, rot } from './lines.js';
 import { openMic } from './mic';
+import { Demand, NEED_YES } from './Demand.jsx';
+import { Finds } from './Finds.jsx';
+import { Links } from './Links.jsx';
 
 const BARS = 34;
 const DAY_MS = 864e5;
@@ -209,7 +212,7 @@ function Recorder({ onDone, onCancel, onTap }) {
   );
 }
 
-function IdeaSheet({ idea, notes, onPatch, onPost }) {
+function IdeaSheet({ idea, notes, links, onPatch, onPost, onStatus, onCount, onBuild }) {
   const postRef = useRef(null);
   if (!idea) return null;
   const linked = notes.filter(n => n.idea === idea.id);
@@ -224,7 +227,7 @@ function IdeaSheet({ idea, notes, onPatch, onPost }) {
       <div className="sec">Статус</div>
       <div className="stpick">
         {STATUSES.map(s => (
-          <button key={s} className={idea.st === s ? 'on' : ''} onClick={() => { haptic('select'); onPatch(idea.id, { st: s }); }}>
+          <button key={s} className={idea.st === s ? 'on' : ''} onClick={() => onStatus(idea, s)}>
             {idea.st === s && <motion.span layoutId="stslab" className="stslab" transition={SPRING} />}
             <StatusWord st={s} big />
           </button>
@@ -240,7 +243,9 @@ function IdeaSheet({ idea, notes, onPatch, onPost }) {
         })}
       </div>
       {idea.due && <div className="mute" style={{ fontSize: 13, marginTop: 8 }}>{isLate(idea) ? `Просрочено с ${fmtDate(idea.due)}` : `До ${fmtDate(idea.due)}`}</div>}
-      <button ref={postRef} className="btn solid" style={{ width: '100%', marginTop: 18 }} disabled={!heard.length} onClick={() => onPost(idea, heard, postRef.current)}>
+      {!idea.track && <Demand idea={idea} onCount={(asked, yes) => onCount(idea.id, asked, yes)} onBuild={(launch, el) => onBuild(idea, launch, el)} />}
+      {links}
+      <button ref={postRef} className="btn" style={{ width: '100%', marginTop: 18 }} disabled={!heard.length} onClick={() => onPost(idea, heard, postRef.current)}>
         <I.content /> Пост из записей
       </button>
       <div className="sec">Стопка · {kinds(linked) || 'пусто'}</div>
@@ -277,8 +282,9 @@ export function Ideas({ st, set, act, aim }) {
   const rowEl = useRef(null);
   useEffect(() => {
     if (!aim) return;
-    setSeg(aim.seg);
+    setSeg(aim.seg ?? 'notes');
     setQ('');
+    setIdeaId(aim.open ? aim.id : null);
   }, [aim]);
 
   const match = s => !q.trim() || s.toLowerCase().includes(q.trim().toLowerCase());
@@ -316,7 +322,7 @@ export function Ideas({ st, set, act, aim }) {
     const note = st.notes.find(n => n.id === filing);
     const id = ideaId ?? `i${Date.now()}`;
     const title = note.t.length > 60 ? `${note.t.slice(0, 57)}…` : note.t;
-    if (!ideaId) set.ideas(xs => [{ id, t: title, st: 'искра' }, ...xs]);
+    if (!ideaId) set.ideas(xs => [{ id, t: title, st: 'искра', asked: 0, yes: 0 }, ...xs]);
     set.notes(ns => ns.map(n => (n.id === filing ? { ...n, idea: id, by: 'manual', word: undefined } : n)));
     if (ideaId) act.fileNote(filing, ideaId); else act.newIdea(filing, title);
     setFiling(null);
@@ -356,6 +362,24 @@ export function Ideas({ st, set, act, aim }) {
     setText('');
     haptic('success');
   };
+  const patch = (id, change) => { set.ideas(xs => xs.map(i => (i.id === id ? { ...i, ...change } : i))); act.patchIdea(id, change); };
+  // «Строю» база даёт только после трёх «заплачу»: говорим это сразу, а не ошибкой сервера.
+  const status = (idea, s) => {
+    if (s === 'строю' && idea.yes < NEED_YES) {
+      haptic('error');
+      say(rot('idea.gate', [`Рано. Готовы платить ${idea.yes}, а надо ${NEED_YES}. Иди спроси людей, {ты}, а не меня.`, `Не-а. Сначала ${NEED_YES} живых «заплачу», потом строй, {бля}. Мы это уже проходили.`]), 2);
+      return;
+    }
+    haptic('select');
+    patch(idea.id, { st: s });
+  };
+  const count = (id, asked, yes) => { set.ideas(xs => xs.map(i => (i.id === id ? { ...i, asked, yes } : i))); act.demand(id, asked, yes); };
+  const build = (idea, launch, el) => {
+    fly(el, '[data-tab=opps]', '+ в дело');
+    set.ideas(xs => xs.map(i => (i.id === idea.id ? { ...i, st: 'строю' } : i)));
+    act.build(idea, launch);
+    say(rot('idea.build', ['Теперь это заявка со сроком, а не фантазия. Лежит в Подаче, иди и делай, {ты}.', 'Поставила в Подачу, шаги расписала. Проебёшь срок, припомню при всех, {бля}.']), 3);
+  };
   const post = (idea, heard, el) => {
     const draft = { id: crypto.randomUUID(), kind: 'Пост', st: 'Черновик', t: postFrom(idea, heard), idea: idea.id };
     set.drafts(ds => [draft, ...ds]);
@@ -372,7 +396,7 @@ export function Ideas({ st, set, act, aim }) {
           <label className="search"><I.search /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Найти, что ты там нёс" /></label>
           <button className="iconbtn" onClick={() => setWriting(true)} aria-label="Записать текстом"><I.plus /></button>
         </div>
-        <Segmented id="ideas" value={seg} onChange={setSeg} items={[{ v: 'notes', l: 'Записи', n: st.notes.length }, { v: 'atlas', l: 'Атлас', n: st.ideas.length }]} />
+        <Segmented id="ideas" value={seg} onChange={setSeg} items={[{ v: 'notes', l: 'Записи', n: st.notes.length }, { v: 'atlas', l: 'Атлас', n: st.ideas.length }, { v: 'finds', l: 'Нашла', n: st.finds.length }]} />
         {seg === 'notes' && (
           <>
             {fresh.map(row)}
@@ -399,12 +423,14 @@ export function Ideas({ st, set, act, aim }) {
             {!ideas.length && <p className="mute" style={{ padding: '24px 0' }}>Идей ноль. Голова пустая, как моя совесть, блядь.</p>}
           </>
         )}
+        {seg === 'finds' && <Finds st={st} set={set} act={act} match={match} />}
       </div>
       <Overlay>
         <Recorder onDone={addVoice} onCancel={() => say(SAY.voiceCancel, 2)} onTap={() => say('Держи кнопку, а не тыкай. Пишу, пока держишь.', 1)} />
       </Overlay>
       <Sheet open={!!ideaId} onClose={() => setIdeaId(null)} label="Идея">
-        <IdeaSheet idea={st.ideas.find(i => i.id === ideaId)} notes={st.notes} onPost={post} onPatch={(id, patch) => { set.ideas(xs => xs.map(i => (i.id === id ? { ...i, ...patch } : i))); act.patchIdea(id, patch); }} />
+        <IdeaSheet idea={st.ideas.find(i => i.id === ideaId)} notes={st.notes} onPost={post} onPatch={patch} onStatus={status} onCount={count} onBuild={build}
+          links={ideaId && <Links st={st} kind="idea" id={ideaId} />} />
       </Sheet>
       <Sheet open={!!filing} onClose={() => setFiling(null)} label="В идею">
         <FilePick note={st.notes.find(n => n.id === filing)} ideas={st.ideas} onPick={file} />

@@ -202,6 +202,7 @@ const svg = (d, size = 22) => function Icon(props) {
 };
 
 export const I = {
+  now: svg(<path {...P} d="M12.6 3.5c.5 3.2-5.3 5.3-5.3 10.2a4.9 4.9 0 0 0 9.8 0c0-2-.9-3.5-2-4.6-.3 1.3-.9 2-1.8 2.4.4-2.9.3-5.8-.7-8z" />),
   deck: svg(<><rect {...P} x="7" y="3.5" width="11" height="15" rx="3" /><path {...P} d="M5 7.5v9a3 3 0 0 0 3 3h7" /></>),
   ideas: svg(<path {...P} d="M4 12h1.5M8 8v8M11.5 5v14M15 9v6M18.5 11v2" />),
   money: svg(<><circle {...P} cx="12" cy="12" r="8" /><path {...P} d="M12 7.5v9M14.6 9.6c-.4-.8-1.4-1.3-2.6-1.3-1.5 0-2.5.7-2.5 1.7 0 2.4 5 1.3 5 3.8 0 1-1 1.7-2.5 1.7-1.2 0-2.2-.5-2.6-1.3" /></>),
@@ -211,6 +212,7 @@ export const I = {
   tick: svg(<path {...P} strokeWidth="2.4" d="M5.5 12.5l4 4L18.5 8" />, 16),
   undo: svg(<path {...P} d="M9 7.5L5 11.5l4 4M5.5 11.5H14a5 5 0 0 1 0 10h-2" />, 20),
   plus: svg(<path {...P} d="M12 5v14M5 12h14" />, 20),
+  minus: svg(<path {...P} d="M5 12h14" />, 20),
   mic: svg(<><rect {...P} x="9" y="3.5" width="6" height="11" rx="3" /><path {...P} d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></>, 24),
   play: svg(<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />, 16),
   pause: svg(<path d="M7.5 5.5h3v13h-3zM13.5 5.5h3v13h-3z" fill="currentColor" />, 16),

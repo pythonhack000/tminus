@@ -2,7 +2,7 @@ import type { Milestone, MyOpportunity } from '../lib/types';
 import type { TodayCard } from '../life/today';
 import {
   mergeSettings, rowOfPatch, settingsPatch, thisMonth, toDraft, toHolding, toIdea, toIncomes, toNote, toOpp, toPlay, toSettings,
-  toStats, toTrack, toWeek, weekStart, type IncomeRow, type PipeRow, type SettingsRow,
+  toFind, toStats, toTrack, toWeek, weekStart, type IdeaRow, type IncomeRow, type PipeRow, type SettingsRow,
 } from './live';
 
 const RATE = 10;
@@ -22,9 +22,13 @@ const card = (over: Partial<TodayCard> = {}): TodayCard => ({
 const step = (id: string, title: string, sort: number, done = false): Milestone =>
   ({ id, track_id: 't1', title, sort, due_at: null, done_at: done ? '2026-12-20T00:00:00Z' : null, evidence: null, source: 'manual' } as Milestone);
 const row = (over: Partial<PipeRow> = {}): PipeRow =>
-  ({ id: 't1', status: 'in_progress', draft: null, loss_reason: null, stalled_step: null, prize_won_usd: null, applied_at: null, ...over });
+  ({ id: 't1', status: 'in_progress', draft: null, loss_reason: null, stalled_step: null, prize_won_usd: null, applied_at: null, results_at: null, ...over });
 const income = (over: Partial<IncomeRow> = {}): IncomeRow => ({
   id: 'i1', kind: 'swarm', title: 'сайт', amount: 100, currency: 'TJS', received_on: '2026-12-20', arrived: true, paid: 0, due_on: null, tracks: null, ...over,
+});
+const idea = (over: Partial<IdeaRow> = {}) => ({
+  id: 'i1', title: 'Cakes', status: 'building' as const, words: [], next_step: null, next_due: null, opportunity_id: null, owners_asked: 0, owners_yes: 0,
+  pitch: '', fit: null, adaptation: null, source_url: null, ru: {}, ...over,
 });
 const TEMPLATES = { hack: ['Правила', 'Отправить'], job: ['Резюме'], intern: ['Письмо'], grant: ['Эссе'] };
 
@@ -169,10 +173,11 @@ describe('money', () => {
   });
 
   it('counts a prize paid in part by the part, and keeps the rest in play', () => {
-    const prize = income({ kind: 'prize', amount: 300, paid: 100, currency: 'USD', arrived: false, due_on: '2027-01-10', tracks: { opportunities: { title: 'Jam' } } });
-    expect(toIncomes([prize], { USD: RATE })).toEqual([{ id: 'i1', stream: 'Призы', tjs: 1000, date: '2026-12-20', note: 'сайт' }]);
+    const prize = income({ kind: 'prize', amount: 300, paid: 100, currency: 'USD', arrived: false, due_on: '2027-01-10', tracks: { opportunity_id: 'o1', opportunities: { title: 'Jam' } } });
+    expect(toIncomes([prize], { USD: RATE })).toEqual([{ id: 'i1', stream: 'Призы', tjs: 1000, date: '2026-12-20', note: 'сайт', track: 'o1' }]);
     expect(toPlay([prize], RATE)).toEqual([{
       id: 'i1', n: 'Jam', usd: 200, left: 200, currency: 'USD', what: 'Пришло $100, ждём ещё $200', due: Date.parse('2027-01-10T00:00:00+05:00'),
+      track: 'o1',
     }]);
   });
 
@@ -221,8 +226,21 @@ describe('notes, ideas and posts', () => {
   });
 
   it('speaks idea status in Russian', () => {
-    expect(toIdea({ id: 'i1', title: 'Лилит', status: 'building', words: [], next_step: null, next_due: null }))
-      .toEqual({ id: 'i1', t: 'Лилит', st: 'строю', words: [] });
+    expect(toIdea({ ...idea({ title: 'Лилит' }), status: 'building' })).toEqual({ id: 'i1', t: 'Лилит', st: 'строю', words: [], asked: 0, yes: 0 });
+  });
+
+  it('names an idea in Russian and ties it to the application it became', () => {
+    expect(toIdea({ ...idea({ ru: { title: 'Торты' }, opportunity_id: 'o1', owners_asked: 5, owners_yes: 3 }), status: 'building' }))
+      .toMatchObject({ t: 'Торты', track: 'o1', asked: 5, yes: 3 });
+  });
+
+  it('reads the five lines the scout writes, with the price out of the fourth', () => {
+    const adaptation = '1. Mini App\n2. Пекарня\n3. Боль\n4. Подписка 100–200 сомони в месяц с кондитера или 2%.\n5. За 3 недели';
+    const found = toFind(idea({ status: 'new', ru: { title: 'Торты', adaptation }, source_url: 'javascript:alert(1)' }));
+    expect(found).toMatchObject({ t: 'Торты', pay: '100–200 сомони в месяц', plan: ['Mini App', 'Пекарня', 'Боль', expect.any(String), 'За 3 недели'] });
+    expect(found.u).toBeUndefined();
+    expect(toFind(idea({ status: 'new', title: 'Cake board', pitch: 'Orders', adaptation }))).toMatchObject({ t: 'Mini App', pitch: '' });
+    expect(toFind(idea({ status: 'new', adaptation: 'Одной строкой за 300 сомони' }))).not.toHaveProperty('pay');
   });
 
   it('names a post track by its opportunity', () => {

@@ -12,6 +12,8 @@ import { tease } from './creature.js';
 import { useLifeSession } from '../life/session';
 import { paintFrame } from '../life/telegram';
 import { useLive } from './useLive';
+import { GoCtx } from './Links.jsx';
+import { Now } from './Now.jsx';
 import { Opps } from './Opps.jsx';
 import { Ideas } from './Ideas.jsx';
 import { Money } from './Money.jsx';
@@ -19,6 +21,7 @@ import { Content } from './Content.jsx';
 import './styles.css';
 
 const TABS = [
+  { v: 'now', l: 'Сейчас', bar: 'Сейчас', Icon: I.now },
   { v: 'opps', l: 'Возможности', bar: 'Стопка', Icon: I.deck },
   { v: 'ideas', l: 'Идеи', bar: 'Идеи', Icon: I.ideas },
   { v: 'money', l: 'Деньги', bar: 'Деньги', Icon: I.money },
@@ -84,8 +87,9 @@ function Screens({ st, set, act, sayRef }) {
   const reduced = useReducedMotion();
   const rootRef = useRef(null);
   const [overlay, setOverlay] = useState(null);
-  const [tab, setTab] = useState('opps');
-  const [aim, setAim] = useState(null); // куда Лилит его притащила: раздел, вкладка внутри него и карточка
+  const [tab, setTab] = useState('now');
+  const [aim, setAim] = useState(null); // куда его привели: раздел, вкладка внутри него и вещь
+  const [trail, setTrail] = useState([]); // откуда он ушёл по связям
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { settings } = st;
   const theme = settings.theme === 'auto' ? systemTheme() : settings.theme;
@@ -121,13 +125,26 @@ function Screens({ st, set, act, sayRef }) {
 
   // Приветствие раздела перебило бы её слова о том, что горит.
   const goTo = where => { set.greeted(g => ({ ...g, [where.tab]: true })); setAim(where); setTab(where.tab); };
+  const go = (to, from) => { setTrail(ts => [...ts, from ?? { tab }]); goTo(to); };
+  const back = useRef(null);
+  back.current = () => { haptic('select'); goTo(trail.at(-1)); setTrail(ts => ts.slice(0, -1)); };
+  const strayed = trail.length > 0;
+  useEffect(() => {
+    const button = window.Telegram?.WebApp?.BackButton;
+    if (!button || !strayed) return undefined;
+    const onBack = () => back.current();
+    button.show();
+    button.onClick(onBack);
+    return () => { button.offClick(onBack); button.hide(); };
+  }, [strayed]);
 
   const idx = TABS.findIndex(t => t.v === tab);
   const view = {
+    now: <Now st={st} set={set} />,
     opps: <Opps st={{ ...st, prizesUsd }} set={set} act={act} aim={aim} />,
     ideas: <Ideas st={st} set={set} act={act} aim={aim} />,
     money: <Money st={st} set={set} act={act} aim={aim} />,
-    content: <Content st={st} set={set} act={act} />,
+    content: <Content st={st} set={set} act={act} aim={aim} />,
   }[tab];
 
   return (
@@ -148,13 +165,13 @@ function Screens({ st, set, act, sayRef }) {
                   <button className="iconbtn" onClick={() => setSettingsOpen(true)} aria-label="Настройки"><I.gear /></button>
                 </div>
               </header>
-              <main className="view" key={tab}>{view}</main>
+              <GoCtx.Provider value={go}><main className="view" key={tab}>{view}</main></GoCtx.Provider>
               <nav className="tabs" aria-label="Разделы">
                 {TABS.map(({ v, bar, l, Icon }) => {
                   const on = tab === v;
                   return (
                     <motion.button key={v} layout data-tab={v} className={on ? 'on' : ''} aria-label={l} aria-current={on ? 'page' : undefined}
-                      transition={SPRING} onClick={() => { if (!on) { haptic('select'); tease('tab'); setAim(null); setTab(v); } }}>
+                      transition={SPRING} onClick={() => { if (!on) { haptic('select'); tease('tab'); setAim(null); setTrail([]); setTab(v); } }}>
                       {on && <motion.span layoutId="tab-pill" className="tpill" transition={SPRING} />}
                       <Icon />
                       {on && <motion.span initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} transition={{ ...SPRING, delay: 0.05 }}>{bar}</motion.span>}

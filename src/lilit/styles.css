@@ -60,7 +60,7 @@ a{color:inherit}
 
 .tabs{position:absolute;left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:30;display:flex;padding:6px;border-radius:999px;background:var(--surface);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12)}
 .tabs button{position:relative;flex:1;height:52px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:7px;color:var(--mute);font-size:13px;font-weight:500;transition:color .2s}
-.tabs button.on{color:var(--inv-fg);flex:1.7}
+.tabs button.on{color:var(--inv-fg);flex:1.9}
 .tabs .tpill{position:absolute;inset:0;border-radius:999px;background:var(--inv-bg)}
 .tabs svg,.tabs span{position:relative;z-index:1}
 
@@ -235,7 +235,7 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .line .sub{font-size:13px;color:var(--mute)}
 .playrow.late{background:var(--inv-bg);color:var(--inv-fg);border-radius:18px;padding:14px;border-bottom-color:transparent;margin:4px 0}
 .playrow.late .sub{color:inherit;opacity:.7}
-.playrow.late .btn{background:var(--inv-fg);color:var(--inv-bg);border-color:transparent}
+.playrow.late .btn,.playrow.late .tofile{background:var(--inv-fg);color:var(--inv-bg);border-color:transparent}
 .line.gone{font-size:14px}
 .sec.row2{display:flex}
 
@@ -384,3 +384,43 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .goo{position:absolute;left:0;top:0;z-index:55;pointer-events:none}
 .goopalm{position:absolute;left:0;top:0;z-index:56;width:50px;height:50px;border-radius:50%;touch-action:none;cursor:grab}
 .goopalm[hidden]{display:none}
+
+/* «Сейчас»: одно число во весь экран, под ним шнур, который догорает к сроку. */
+.hot{display:grid;width:100%;text-align:left;padding:2px 0 20px;border-bottom:1px solid var(--line)}
+.hot .num{font-size:clamp(66px,24cqw,96px);line-height:.92;letter-spacing:-.03em;margin-left:-3px}
+.hott{font-family:'Roboto Flex';font-size:25px;line-height:1.05;letter-spacing:-.01em;font-variation-settings:'wght' 740,'wdth' 80;margin-bottom:6px;text-wrap:balance}
+.fuse{width:100%;height:auto;margin:6px 0 8px;overflow:visible;fill:none;stroke:var(--text);stroke-linecap:round}
+.fuse .cord{stroke-width:4}
+.fuse .ash{stroke:var(--faint);stroke-width:2;stroke-dasharray:.1 7}
+.fuse .spark{stroke-width:2}
+.calm{font-family:'Roboto Flex';font-size:28px;line-height:1.1;font-variation-settings:'wght' 720,'wdth' 80;padding:8px 0 20px;border-bottom:1px solid var(--line)}
+.row{width:100%;text-align:left}
+.row b,.link b{display:block;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.row .sub,.link .sub{display:block;font-size:13px;line-height:1.35;color:var(--mute);margin-top:2px}
+.row .said{color:var(--text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row .amt{font-size:16px;text-align:right}
+.row .tago{font-size:13px;color:var(--mute);align-self:flex-start;margin-top:1px}
+.row .tago.live{color:var(--inv-fg)}
+.row.late .sub{color:var(--text);font-weight:600}
+.ticks{display:flex;gap:3px;margin-top:8px;max-width:190px}
+.ticks i{flex:1;height:4px;border-radius:2px;background:var(--surface2)}
+.ticks i.on{background:var(--text)}
+.corners{margin-top:26px;border-top:1px solid var(--line)}
+.corners .num{font-size:34px;line-height:1;letter-spacing:-.02em}
+.corners .kicon{background:none;width:26px}
+.corners .sub{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Связанные вещи висят на одной нитке. */
+.chain{position:relative}
+.chain::before{content:'';position:absolute;left:19px;top:24px;bottom:24px;width:1.5px;background:var(--faint)}
+.link{position:relative;display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:7px 0}
+.link .grow{flex:1;min-width:0}
+.link .kicon{border-radius:50%;background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--faint)}
+.link>svg{width:18px;height:18px;color:var(--mute)}
+.line .tofile{margin-right:6px}
+
+.find{display:grid;gap:4px}
+.find .when{font-size:13px;line-height:1.35;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.findpay{font-family:'Roboto Flex';font-size:17px;font-variation-settings:'wght' 760,'wdth' 74}
+.counter .num{font-size:28px;min-width:34px;text-align:center}
+.counter .vundo:disabled{opacity:.3}

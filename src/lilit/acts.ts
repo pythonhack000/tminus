@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import type { Take } from './mic';
 import {
   dayOf, kindOfHolding, kindOfStream, postKindOf, postStatusOf, statusOfWord,
-  type Draft, type Holding, type Opp, type Play, type ServerKey, type SettingsRow, type Track,
+  type Draft, type Find, type Holding, type Idea, type Opp, type Play, type ServerKey, type SettingsRow, type Track,
 } from './live';
 
 export const LIVE = {
@@ -46,6 +46,15 @@ const MOVE: Record<number, string> = { 1: 'steps', 2: 'draft', 3: 'submitted' };
 const TITLE_MAX = 120;
 const POST_MAX = 8000;
 const NEXT_MAX = 300;
+// The server seeds the steps of a build in English and for bookings only.
+const BUILD_STEPS: Record<string, string> = {
+  'Demand checked with owners': 'Спрос проверен живыми людьми',
+  'Booking core: data model and admin': 'Основа: данные и админка',
+  'Clickable flow in a Telegram Mini App': 'Путь клиента, который можно прокликать',
+  'Working MVP with one real business': 'Первая версия у одного живого клиента',
+  'Payments and reminders': 'Оплата и напоминания',
+  'First 10 real bookings': 'Первые 10 настоящих заказов',
+};
 
 /**
  * A track taken a moment ago has no server ids on the phone yet. Writes run one after another,
@@ -181,6 +190,27 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
         .insert({ user_id: await ownerId(), title: title.slice(0, TITLE_MAX), status: 'spark' }).select('id').single());
       if (isUuid(noteId)) await unwrap(supabase.from('inbox_notes').update({ idea_id: idea.id }).eq('id', noteId));
     }),
+    /** A find he keeps becomes his idea, under its Russian name: the track started from it takes the name too. */
+    takeFind: (f: Find) => w.run(['ideas', 'finds'], REFRESH.idea, () => unwrap(supabase.from('ideas')
+      .update({ status: 'spark', title: f.t.slice(0, TITLE_MAX), ...(f.pitch ? { pitch: f.pitch } : {}) }).eq('id', f.id))),
+    /** Thrown out for good only once the undo is gone. */
+    dropFind: (id: string) => w.soon(`drop-find:${id}`, ['finds'], [LIVE.ideas], () =>
+      unwrap(supabase.from('ideas').update({ status: 'dismissed' }).eq('id', id)), w.undoMs),
+    keepFind: (id: string) => w.cancel(`drop-find:${id}`),
+    demand: (id: string, asked: number, yes: number) => {
+      if (isUuid(id)) w.soon(`idea-demand:${id}`, ['ideas'], REFRESH.idea, () => unwrap(supabase.from('ideas').update({ owners_asked: asked, owners_yes: yes }).eq('id', id)));
+    },
+    /** The idea becomes an application of its own, with dated steps up to the launch. The server lets it through at three who would pay. */
+    build: (i: Idea, launch: number) => {
+      w.cancel(`idea-demand:${i.id}`);
+      return w.run(['ideas', 'tracks'], [...REFRESH.idea, ...REFRESH.track], async () => {
+        await unwrap(supabase.from('ideas').update({ owners_asked: i.asked, owners_yes: i.yes }).eq('id', i.id));
+        const opp = await unwrap<string>(supabase.rpc('start_idea_track', { p_idea: i.id, p_launch: new Date(launch).toISOString() }));
+        const steps = await unwrap<{ id: string; title: string }[]>(supabase.from('milestones').select('id, title, tracks!inner(opportunity_id)')
+          .eq('tracks.opportunity_id', opp).in('title', Object.keys(BUILD_STEPS)));
+        await Promise.all(steps.map((m) => unwrap(supabase.from('milestones').update({ title: BUILD_STEPS[m.title] }).eq('id', m.id))));
+      });
+    },
     patchIdea: (id: string, patch: { st?: string; next?: string; due?: number }) => {
       if (!isUuid(id)) return;
       const status = patch.st && statusOfWord(patch.st);

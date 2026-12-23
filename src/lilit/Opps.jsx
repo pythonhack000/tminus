@@ -7,6 +7,7 @@ import { opener, rot, swear } from './lines.js';
 import { ARM, FitBars, Verdict } from './Verdict.jsx';
 import { Pipeline, Stats, TrackSheet, isLive, missTally, mkTrack } from './Track.jsx';
 import { backAt, verdict } from './fit.js';
+import { Links } from './Links.jsx';
 
 const WINDOW_H = 30 * 24;
 const DIR = { yes: 'right', no: 'left', later: 'later' };
@@ -238,6 +239,7 @@ export function Opps({ st, set, act, aim }) {
     if (!aim) return;
     setSeg(aim.seg);
     setCat('all');
+    setTrackId(aim.open ? aim.id : null);
   }, [aim]);
 
   useEffect(() => {
@@ -341,7 +343,8 @@ export function Opps({ st, set, act, aim }) {
         </AnimatePresence>
       </Overlay>
       <Sheet open={!!track} onClose={() => setTrackId(null)} label="Подача" tall>
-        <TrackSheet key={trackId} track={track} tracks={st.tracks} onClose={() => setTrackId(null)} update={update}
+        <TrackSheet key={trackId} track={track} tracks={st.tracks} own={st.ideas.some(i => i.track === trackId)}
+          links={track && <Links st={st} kind="track" id={trackId} />} onClose={() => setTrackId(null)} update={update}
           onSubmitted={() => set.stats(s => ({ ...s, submitted: s.submitted + 1 }))}
           onReview={(t, el) => {
             const done = t.steps.filter(s => s[1]).map(s => s[0].toLowerCase());
@@ -355,7 +358,7 @@ export function Opps({ st, set, act, aim }) {
           onResult={(t, usd, due) => {
             if (!usd) return;
             set.stats(s => ({ ...s, won: s.won + 1 }));
-            set.play(ps => [{ id: t.id, n: t.t, what: `Выиграл $${num(usd)}`, usd, due }, ...ps.filter(p => p.id !== t.id)]);
+            set.play(ps => [{ id: t.id, n: t.t, what: `Выиграл $${num(usd)}`, usd, due, track: t.id }, ...ps.filter(p => p.id !== t.id)]);
             act.win(t, usd, due);
           }} />
       </Sheet>

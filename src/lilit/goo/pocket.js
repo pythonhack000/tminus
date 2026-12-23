@@ -8,7 +8,7 @@ const { TALL, any, clamp } = window.LilitKit;
 
 // What it can sit on, by layer from the front. An open sheet takes the place of everything under it.
 const SHELVES = [
-  ['.tabs,.rec', '.slab', '.card.top,.seg,.search,.cluster,.track,.idea,.day,.mix,.playrow,.empty'],
+  ['.tabs,.rec', '.slab', '.card.top,.seg,.search,.cluster,.track,.idea,.day,.mix,.playrow,.empty,.hot,.corners .row'],
   ['.slab', '.box2', '.sheet'],
 ];
 const CONTROLS = 'button,a,input,textarea,select,label,[role=slider],.slide';
