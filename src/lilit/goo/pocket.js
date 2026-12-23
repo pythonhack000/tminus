@@ -3,9 +3,8 @@ import { Show } from './show.js';
 
 const { Stage } = window.LilitStage,
   { U } = window.LilitDesk,
-  { sound } = window.LilitTongue,
-  { STAY } = window.LilitTricks;
-const { TALL, pick, any, clamp } = window.LilitKit;
+  { sound } = window.LilitTongue;
+const { TALL, any, clamp } = window.LilitKit;
 
 // What it can sit on, by layer from the front. An open sheet takes the place of everything under it.
 const SHELVES = [
@@ -338,7 +337,7 @@ export class Pocket {
       return;
     }
     this.speaking = desk.busy = true;
-    if (plate !== undefined && !this.showing && desk.stage === 'sit' && desk.perch.id !== plate && !desk.body.pieces.length)
+    if (plate !== undefined && !this.showing && !this.wish && desk.stage === 'sit' && desk.perch.id !== plate && !desk.body.pieces.length)
       desk.go(desk.choose({ only: plate }));
     if (desk.t > this.next) this.next = desk.t + sound(this.speech.shift(), stage.voice, desk.body);
   }
@@ -354,7 +353,7 @@ export class Pocket {
     return true;
   }
 
-  /** You did something, and it has an opinion on that. If it is busy it does it right after, unless that takes too long. */
+  /** You did something, and it has an opinion on that: it breaks off whatever else it is doing. Only on its way somewhere it gets there first, unless that takes too long. */
   tease(what) {
     const { desk } = this,
       deed = DEEDS[what];
@@ -373,16 +372,17 @@ export class Pocket {
       return;
     }
     if (this.lined) wish.word = false;
-    // A word cannot wait: it breaks off whatever else it is doing and calls its pieces home.
-    const now = wish.word && desk.stage === 'trick' && desk.tricks.name !== 'word';
-    if (wish.word && desk.body.pieces.length) desk.body.until = Math.min(desk.body.until, desk.body.t);
+    const now = !wish.go && desk.stage === 'trick';
+    if (desk.body.pieces.length) desk.body.until = Math.min(desk.body.until, desk.body.t);
     if ((!now && desk.stage !== 'sit') || desk.body.pieces.length || desk.grabbed || t < wish.next) return;
     wish.next = t + CHECK;
     if (wish.go) desk.go();
-    else if (desk.tricks.play({ name: wish.word ? 'word' : pick(wish.acts.filter(name => STAY[name])), about: wish.says, now })) {
+    else {
+      const names = wish.word ? ['word'] : [...wish.acts].sort(() => any(-1, 1));
+      if (!names.some(name => desk.tricks.play({ name, about: wish.says, now }))) return;
       desk.hands.drop();
       desk.turn('trick');
-    } else return;
+    }
     this.wish = null;
     desk.trickAt = Math.max(desk.trickAt, t + any(3, 6));
   }

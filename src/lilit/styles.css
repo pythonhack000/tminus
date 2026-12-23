@@ -94,6 +94,20 @@ a{color:inherit}
   .deck{height:clamp(232px,calc(100cqh - 392px - var(--lineh,0px)),300px);margin-bottom:36px}
   .deck .card .meta{display:none}
   .deck .card .lead{margin-top:16px}
+  .scroll:has(>.lilit) .chips:has(+.deck){display:none}
+  .scroll>.lilit .slab{padding:10px 14px}
+  .scroll>.lilit .slab span{font-size:16px}
+  .scroll:has(>.lilit) .deck .card .sub{display:none}
+}
+@container (max-height:655px){
+  .scroll:has(>.lilit) .deck{height:clamp(168px,calc(100cqh - 428px),232px)}
+  .scroll:has(>.lilit) .deck .card .lead{display:none}
+}
+/* пока висит её строка, карта ужимается и на обычном телефоне: кнопки под стопкой важнее чипов */
+@container (min-height:700.02px) and (max-height:880px){
+  .scroll:has(>.lilit) .deck{height:clamp(228px,calc(100cqh - 446px - var(--lineh,0px)),452px)}
+  .scroll:has(>.lilit) .deck .card .meta{display:none}
+  .scroll:has(>.lilit) .deck .card .lead{margin-top:16px}
 }
 
 .verdict{display:flex;flex-direction:column;gap:6px}
