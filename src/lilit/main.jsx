@@ -52,7 +52,7 @@ function Gate({ children }) {
   return (
     <div className="app" data-theme={systemTheme()}>
       <main style={{ display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 20, height: '100%', padding: 32, textAlign: 'center', color: 'var(--mute)' }}>
-        <img src={`${import.meta.env.BASE_URL}ebatoria.png`} alt="Ебатория" width="112" height="112" />
+        <img src={`${import.meta.env.BASE_URL}ebatoria.png`} alt="Ебатория" width="184" height="184" />
         <p style={{ maxWidth: 320 }}>{children}</p>
       </main>
     </div>
