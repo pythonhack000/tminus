@@ -116,7 +116,7 @@ describe('progressNote', () => {
       { title: 'Working MVP', done: false, changed: true, due: '2026-12-08T07:00:00Z' },
       { title: 'Demo video', done: false, changed: true, due: null },
     ]);
-    expect(note).toBe('Cloud9: новый план\n- Working MVP, до 08 DEC 12:00\n- Demo video\nСделано 1/3');
+    expect(note).toBe('Cloud9: новый план\n- Working MVP, до 8 декабря, 12:00\n- Demo video\nСделано 1/3');
   });
 
   it('stays quiet when nothing changed', () => {
@@ -135,7 +135,7 @@ describe('close', () => {
   });
 
   it('tells him what happened in one line', () => {
-    expect(closeNote('Kiroween 2026', 'submitted', '2027-02-15T07:00:00Z', null)).toBe('Kiroween 2026: сдано, ждём результатов. Объявят 15 FEB 12:00');
+    expect(closeNote('Kiroween 2026', 'submitted', '2027-02-15T07:00:00Z', null)).toBe('Kiroween 2026: сдано, ждём результатов. Объявят 15 февраля, 12:00');
     expect(closeNote('Kiroween 2026', 'submitted', null, null)).toBe('Kiroween 2026: сдано, ждём результатов. Дата объявления не найдена');
     expect(closeNote('Cloud9', 'dropped', null, 'Demo video')).toBe('Cloud9: брошено. Слился на шаге «Demo video»');
     expect(closeNote('Codegeist 2026', 'won', null, null, 1500, '2nd place')).toBe('Codegeist 2026: ВЫИГРАЛ. 2nd place, $1,500');

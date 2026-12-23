@@ -1,7 +1,7 @@
 import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { effectiveDeadline, fail, ok } from '../_shared/opportunity.ts';
 import { digest, digestKeyboard, dueReminders, type RemindItem } from '../_shared/reminders.ts';
-import { sendTelegram } from '../_shared/telegram.ts';
+import { intoApp, sendTelegram } from '../_shared/telegram.ts';
 import { scoutMissed } from '../_shared/watchdog.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
   if (!text) return json(ok({ sent: 0 }));
 
   try {
-    await sendTelegram(text, digestKeyboard(due));
+    await sendTelegram(text, [...digestKeyboard(due), ...intoApp()]);
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error('remind: telegram send failed', message);

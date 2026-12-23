@@ -1,4 +1,4 @@
-import { formatDushanbe } from './time.ts';
+import { sayDushanbe } from './time.ts';
 
 const DAY = 24 * 3600 * 1000;
 const WEEK_DAYS = 7;
@@ -76,8 +76,8 @@ function weekBody(tracks: LoadTrack[], now: Date): string {
 
   if (!burning.length) {
     const next = rows.flatMap((r) => r.later.map((m) => ({ track: r.track.title, m }))).sort((a, b) => at(a.m.due_at!) - at(b.m.due_at!))[0];
-    const tail = next ? ` Следующий шаг: ${next.track}: ${next.m.title}, ${formatDushanbe(next.m.due_at!)}` : '';
-    return `T-minus\nНеделя: ничего не горит.${tail}`;
+    const tail = next ? ` Следующий шаг: ${next.track}: ${next.m.title}, ${sayDushanbe(next.m.due_at!)}` : '';
+    return `Неделя: ничего не горит.${tail}`;
   }
 
   const steps = burning.reduce((n, r) => n + r.overdue.length + r.week.length, 0);
@@ -87,12 +87,12 @@ function weekBody(tracks: LoadTrack[], now: Date): string {
   const head = `Неделя: ${plural(steps, ['шаг', 'шага', 'шагов'])} в ${trackWord}${overdue ? `, просрочено ${overdue}` : ''}`;
 
   const blocks = burning.map((r) => [
-    `${r.track.title}${r.track.apply_deadline ? `, дедлайн ${formatDushanbe(r.track.apply_deadline)}` : ''}`,
-    ...r.overdue.map((m) => `- просрочено: ${m.title} (${formatDushanbe(m.due_at!)})`),
-    ...r.week.map((m) => `- ${m.title}, ${formatDushanbe(m.due_at!)}`),
+    `${r.track.title}${r.track.apply_deadline ? `, дедлайн ${sayDushanbe(r.track.apply_deadline)}` : ''}`,
+    ...r.overdue.map((m) => `- просрочено: ${m.title} (${sayDushanbe(m.due_at!)})`),
+    ...r.week.map((m) => `- ${m.title}, ${sayDushanbe(m.due_at!)}`),
   ].join('\n'));
 
-  const lines = ['T-minus', head, ...blocks];
+  const lines = [head, ...blocks];
   if (steps > OVERLOAD_STEPS || deadlines >= OVERLOAD_DEADLINES) {
     const weakest = [...burning].sort((a, b) => a.doneShare - b.doneShare)[0].track.title;
     lines.push(`Перегруз: ${plural(steps, ['шаг', 'шага', 'шагов'])} и ${plural(deadlines, ['дедлайн', 'дедлайна', 'дедлайнов'])} за неделю. Реши, что бросить; меньше всего сделано в ${weakest}.`);

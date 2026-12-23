@@ -1,9 +1,12 @@
+import { appButton, type Keyboard } from './bot.ts';
 import { env } from './http.ts';
+import { LINES } from './voice.ts';
 
-type Button = { text: string; callback_data: string };
+/** The button into the app that goes under a message. */
+export const intoApp = (text: string = LINES.bot.look): Keyboard => appButton(text, env('LIFE_APP_URL'));
 
 /** html: the text is Telegram HTML; the caller escapes anything that is not markup. */
-export async function sendTelegram(text: string, keyboard: Button[][] = [], html = false): Promise<void> {
+export async function sendTelegram(text: string, keyboard: Keyboard = [], html = false): Promise<void> {
   const res = await fetch(`https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}/sendMessage`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

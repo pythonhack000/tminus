@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { safeEqual } from './opportunity.ts';
+import { LINES } from './voice.ts';
 
 export const loginBody = z.object({ email: z.string().trim().min(3).max(320) });
 
@@ -17,5 +18,5 @@ const DIGITS = /^\d+$/;
 /** Telegram HTML: a code in <code> is copied with one tap. Digits only, so nothing to escape. */
 export function loginMessage(code: string): string {
   if (!DIGITS.test(code)) throw new Error('login code must be digits');
-  return `T-minus\nКод входа: <code>${code}</code>\nНажми на код, он скопируется. Действует час. Если это не ты, ничего не делай.`;
+  return `${LINES.bot.loginCode}\n<code>${code}</code>`;
 }

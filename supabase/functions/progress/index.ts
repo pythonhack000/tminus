@@ -2,7 +2,7 @@ import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { rankRadar } from '../_shared/bot.ts';
 import { applicationNote, closeNote, progressBody, progressNote, starterSignal, type IdeaRu } from '../_shared/progress.ts';
-import { sendTelegram } from '../_shared/telegram.ts';
+import { intoApp, sendTelegram } from '../_shared/telegram.ts';
 import { pickOpportunity } from '../_shared/pick.ts';
 import { stripEmoji, stripEmojiOrNull } from '../_shared/ideas/text.ts';
 import { normalizeUrl, titleKey } from '../_shared/ideas/scout.ts';
@@ -213,7 +213,7 @@ Deno.serve(async (req) => {
     if (error) return json(fail(`${body.action} failed: ${error.message}`), 500);
     const title = (track.opportunities as unknown as { title: string }).title;
     try {
-      await sendTelegram(`T-minus\n${applicationNote(title, body.action === 'applied' ? { via: body.via } : { response: body.response })}`);
+      await sendTelegram(applicationNote(title, body.action === 'applied' ? { via: body.via } : { response: body.response }), intoApp());
     } catch (e) {
       console.error('progress: telegram failed', e instanceof Error ? e.message : e);
     }
@@ -239,7 +239,7 @@ Deno.serve(async (req) => {
     if (error) return json(fail(`close failed: ${error.message}`), 500);
     const title = (track.opportunities as unknown as { title: string }).title;
     try {
-      await sendTelegram(`T-minus\n${closeNote(title, outcome, results_at ?? null, stalled as string | null, prize_usd ?? null, award ?? null)}`);
+      await sendTelegram(closeNote(title, outcome, results_at ?? null, stalled as string | null, prize_usd ?? null, award ?? null), intoApp());
     } catch (e) {
       console.error('progress: telegram failed', e instanceof Error ? e.message : e);
     }
@@ -274,7 +274,7 @@ Deno.serve(async (req) => {
   );
   if (note) {
     try {
-      await sendTelegram(`T-minus\n${note}`);
+      await sendTelegram(note, intoApp());
     } catch (e) {
       console.error('progress: telegram failed', e instanceof Error ? e.message : e);
     }

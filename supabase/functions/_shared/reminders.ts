@@ -1,4 +1,6 @@
-import { formatDushanbe } from './time.ts';
+import type { Keyboard } from './bot.ts';
+import { sayDushanbe } from './time.ts';
+import { LINES, plural } from './voice.ts';
 
 /** Hours before a deadline at which one reminder is sent: 7d, 3d, 1d, 6h. */
 export const THRESHOLDS_H = [168, 72, 24, 6] as const;
@@ -10,9 +12,11 @@ export type RemindItem = { key: string; title: string; dueAt: string | null; ste
 export type Reminder = { key: string; threshold: number; text: string; step?: Step };
 
 function phrase(hoursLeft: number): string {
-  if (hoursLeft >= 48) return `${Math.floor(hoursLeft / 24)} days left`;
-  if (hoursLeft >= 2) return `${Math.floor(hoursLeft)} hours left`;
-  return 'under 2 hours left';
+  const days = Math.floor(hoursLeft / 24);
+  const hours = Math.floor(hoursLeft);
+  if (hoursLeft >= 48) return `осталось ${days} ${plural(days, 'день', 'дня', 'дней')}`;
+  if (hoursLeft >= 2) return `${plural(hours, 'остался', 'осталось', 'осталось')} ${hours} ${plural(hours, 'час', 'часа', 'часов')}`;
+  return 'меньше двух часов';
 }
 
 /**
@@ -29,7 +33,7 @@ export function dueReminders(items: RemindItem[], now: Date, sent: ReadonlySet<s
     const threshold = Math.min(...crossed);
     const key = `${item.key}:${threshold}`;
     if (sent.has(key)) return [];
-    const text = `T-minus: ${item.title}, ${phrase(hoursLeft)}. Due ${formatDushanbe(item.dueAt)} Dushanbe.`;
+    const text = `${item.title}: ${phrase(hoursLeft)}, до ${sayDushanbe(item.dueAt)}`;
     return [{ key, threshold, text, ...(item.step ? { step: item.step } : {}) }];
   });
 }
@@ -37,14 +41,12 @@ export function dueReminders(items: RemindItem[], now: Date, sent: ReadonlySet<s
 const tightestFirst = (reminders: Reminder[]) => [...reminders].sort((a, b) => a.threshold - b.threshold);
 
 /** A done button under the digest for every step reminder, in the digest's order. */
-export function digestKeyboard(reminders: Reminder[]): { text: string; callback_data: string }[][] {
+export function digestKeyboard(reminders: Reminder[]): Keyboard {
   return tightestFirst(reminders).flatMap((r) => (r.step ? [[{ text: `Готово: ${r.step.title}`, callback_data: `tick:${r.step.id}` }]] : []));
 }
 
 /** One Telegram message for a whole run, most urgent line first. */
 export function digest(reminders: Reminder[]): string | null {
   if (!reminders.length) return null;
-  const lines = tightestFirst(reminders)
-    .map((r) => r.text.replace(/^T-minus: /, ''));
-  return ['T-minus', ...lines].join('\n');
+  return [LINES.bot.burns, ...tightestFirst(reminders).map((r) => r.text)].join('\n');
 }

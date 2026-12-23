@@ -48,8 +48,9 @@ function SayInto({ sayRef }) {
 function Gate({ children }) {
   return (
     <div className="app" data-theme={systemTheme()}>
-      <main style={{ display: 'grid', placeItems: 'center', height: '100%', padding: 32, textAlign: 'center', color: 'var(--mute)' }}>
-        <p>{children}</p>
+      <main style={{ display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 20, height: '100%', padding: 32, textAlign: 'center', color: 'var(--mute)' }}>
+        <img src={`${import.meta.env.BASE_URL}ebatoria.png`} alt="Ебатория" width="112" height="112" />
+        <p style={{ maxWidth: 320 }}>{children}</p>
       </main>
     </div>
   );
@@ -60,7 +61,7 @@ function App() {
   if (session.status === 'loading') return <Gate>Открываю…</Gate>;
   if (session.status === 'failed') return <Gate>{session.message}</Gate>;
   if (session.status === 'outside') {
-    return <Gate>Это приложение открывается из бота T-minus в Telegram. В браузере сначала <a href="./">войди в T-minus</a>, потом вернись сюда.</Gate>;
+    return <Gate>«Ебатория» открывается из бота в Telegram. В браузере сначала <a href="./">войди на сайте</a>, потом вернись сюда.</Gate>;
   }
   return <Life />;
 }

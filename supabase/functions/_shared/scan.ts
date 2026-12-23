@@ -1,5 +1,6 @@
 import { normalizeUrl, opportunityInput } from './opportunity.ts';
 import type { ScannedItem } from './sources/types.ts';
+import { LINES } from './voice.ts';
 
 export const BROKEN_AFTER_RUNS = 3;
 
@@ -31,11 +32,7 @@ export function brokenSources(runsNewestFirst: Run[]): string[] {
     .map(([source]) => source);
 }
 
-/** One Telegram message per scan, or null when there is nothing worth saying. */
-export function scanMessage(inserted: number, broken: string[]): string | null {
-  const lines = [
-    inserted > 0 ? `Radar: ${inserted} new since the last scan.` : null,
-    ...broken.map((s) => `${s} returned nothing for ${BROKEN_AFTER_RUNS} runs. The adapter may need a fix.`),
-  ].filter((l): l is string => Boolean(l));
-  return lines.length ? ['T-minus', ...lines].join('\n') : null;
+/** Said only when a source has gone silent: new finds are in the morning message and in the app. */
+export function scanMessage(broken: string[]): string | null {
+  return broken.length ? broken.map((s) => LINES.bot.sourceDead(s, BROKEN_AFTER_RUNS)).join('\n') : null;
 }

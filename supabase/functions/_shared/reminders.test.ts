@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { digestKeyboard, dueReminders } from './reminders';
+import { heardAs, LILITH } from './voice';
 
 const H = 3600 * 1000;
 const item = (dueAt: string | null) => ({ key: 'track:1', title: 'Kiroween 2026', dueAt });
@@ -40,8 +41,7 @@ describe('dueReminders', () => {
 
   it('names the item and the Dushanbe deadline in the text', () => {
     const [r] = dueReminders([item('2026-12-05T03:00:00+05:00')], new Date('2026-12-04T21:00:00+05:00'), new Set());
-    expect(r.text).toContain('Kiroween 2026');
-    expect(r.text).toContain('05 DEC 03:00');
+    expect(r.text).toBe('Kiroween 2026: осталось 6 часов, до 5 декабря, 03:00');
     expect(r.key).toBe('track:1:6');
   });
 });
@@ -50,10 +50,12 @@ describe('digest', () => {
   it('joins all due reminders into one message, tightest first', async () => {
     const { digest } = await import('./reminders');
     const text = digest([
-      { key: 'a:168', threshold: 168, text: 'T-minus: Cloud9, 6 days left. Due 13 JAN 00:00 Dushanbe.' },
-      { key: 'b:6', threshold: 6, text: 'T-minus: Kiroween, 5 hours left. Due 05 DEC 03:00 Dushanbe.' },
+      { key: 'a:168', threshold: 168, text: 'Cloud9: осталось 6 дней, до 13 января, 00:00' },
+      { key: 'b:6', threshold: 6, text: 'Kiroween: осталось 5 часов, до 5 декабря, 03:00' },
     ]);
-    expect(text).toBe('T-minus\nKiroween, 5 hours left. Due 05 DEC 03:00 Dushanbe.\nCloud9, 6 days left. Due 13 JAN 00:00 Dushanbe.');
+    const [head, ...lines] = (text ?? '').split('\n');
+    expect(head).toMatch(heardAs(LILITH.bot.burns));
+    expect(lines).toEqual(['Kiroween: осталось 5 часов, до 5 декабря, 03:00', 'Cloud9: осталось 6 дней, до 13 января, 00:00']);
   });
 
   it('returns null when nothing is due', async () => {

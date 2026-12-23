@@ -22,8 +22,8 @@ describe('weekLoad', () => {
   it('counts open steps due this week and overdue ones, per track, soonest first', () => {
     const text = weekLoad([kiro, cloud], now);
     expect(text).toContain('Неделя: 3 шага в 1 треке, просрочено 1');
-    expect(text).toContain('Kiroween 2026, дедлайн 05 DEC 03:00');
-    expect(text).toContain('- просрочено: Agent (29 NOV 12:00)');
+    expect(text).toContain('Kiroween 2026, дедлайн 5 декабря, 03:00');
+    expect(text).toContain('- просрочено: Agent (29 ноября, 12:00)');
     expect(text.indexOf('Demo videos')).toBeLessThan(text.indexOf('Blog posts'));
     expect(text).not.toContain('Owner deck');
     expect(text).not.toContain('MVP');
@@ -31,7 +31,7 @@ describe('weekLoad', () => {
 
   it('says the week is calm when nothing is due', () => {
     const calm = { ...cloud, milestones: [step('Rules', '2026-12-08T07:00:00Z', true), step('MVP', '2026-12-28T15:00:00Z')] };
-    expect(weekLoad([calm], new Date('2026-12-10T00:00:00Z'))).toBe('T-minus\nНеделя: ничего не горит. Следующий шаг: Cloud9: MVP, 28 DEC 20:00');
+    expect(weekLoad([calm], new Date('2026-12-10T00:00:00Z'))).toBe('Неделя: ничего не горит. Следующий шаг: Cloud9: MVP, 28 декабря, 20:00');
   });
 
   it('warns when the week holds more than he can do', () => {

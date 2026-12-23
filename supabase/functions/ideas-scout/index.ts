@@ -2,7 +2,7 @@ import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { pickIdeas, weekNote, type Candidate } from '../_shared/ideas/scout.ts';
 import { fetchGithub, fetchHn, fetchProductHunt } from '../_shared/ideas/sources.ts';
-import { sendTelegram } from '../_shared/telegram.ts';
+import { intoApp, sendTelegram } from '../_shared/telegram.ts';
 
 
 const SOURCE_TIMEOUT_MS = 45_000;
@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
     const text = weekNote(data ?? []);
     if (!text) return json(ok({ telegram: 'quiet' }));
     try {
-      await sendTelegram(text);
+      await sendTelegram(text, intoApp());
       return json(ok({ telegram: 'sent', ideas: data?.length ?? 0 }));
     } catch (e) {
       return json(fail(`telegram failed: ${e instanceof Error ? e.message : String(e)}`), 502);

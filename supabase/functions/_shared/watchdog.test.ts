@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dushanbeDate, scoutMark, scoutMissed } from './watchdog';
+import { heardAs, LILITH } from './voice';
 
 // 2026-12-09 is a Wednesday, a scout day; 2026-12-10 is a Thursday.
 const at = (iso: string) => new Date(iso);
@@ -21,7 +22,7 @@ describe('scout watchdog', () => {
   it('alerts after 10:00 when the scout sent no summary', () => {
     const alert = scoutMissed(at('2026-12-09T05:00:00Z'), new Set());
     expect(alert?.key).toBe('scout-missed:2026-12-09');
-    expect(alert?.text).toContain('не отработал');
+    expect(alert?.text).toMatch(heardAs(LILITH.bot.scoutSlept(10)));
   });
 
   it('stays quiet when the scout reported', () => {

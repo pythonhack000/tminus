@@ -1,4 +1,4 @@
-import { formatDushanbe } from './time.ts';
+import { sayDushanbe } from './time.ts';
 import { z } from 'zod';
 
 export const STARTER_LEVELS = ['simple', 'medium', 'hard'] as const;
@@ -176,7 +176,7 @@ export function closeNote(
   }
   if (outcome === 'lost') return `${title}: не прошёл. Записано в счёт`;
   if (outcome === 'submitted') {
-    return `${title}: сдано, ждём результатов. ${resultsAt ? `Объявят ${formatDushanbe(resultsAt)}` : 'Дата объявления не найдена'}`;
+    return `${title}: сдано, ждём результатов. ${resultsAt ? `Объявят ${sayDushanbe(resultsAt)}` : 'Дата объявления не найдена'}`;
   }
   return `${title}: брошено. ${stalled ? `Слился на шаге «${stalled}»` : 'Шагов не было'}`;
 }
@@ -191,7 +191,7 @@ export function progressNote(title: string, results: Result[]): string | null {
   const done = results.filter((r) => r.done).length;
   const total = `Сделано ${done}/${results.length}`;
   if (planned.length) {
-    const lines = planned.map((r) => `- ${r.title}${r.due ? `, до ${formatDushanbe(r.due)}` : ''}`);
+    const lines = planned.map((r) => `- ${r.title}${r.due ? `, до ${sayDushanbe(r.due)}` : ''}`);
     const head = newlyDone.length ? `${title}: готово ${newlyDone.join(', ')}; новый план` : `${title}: новый план`;
     return [head, ...lines, total].join('\n');
   }

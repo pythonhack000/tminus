@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
     .select('source, found, error')
     .order('ran_at', { ascending: false })
     .limit(SOURCES.length * 3);
-  const text = scanMessage(report.reduce((n, r) => n + r.inserted, 0), brokenSources(recent ?? []));
+  const text = scanMessage(brokenSources(recent ?? []));
   let telegram = 'quiet';
   if (text) {
     try {

@@ -45,3 +45,11 @@ export function formatDushanbe(iso: string): string {
   const parts = Object.fromEntries(formatter.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
   return `${parts.day} ${String(parts.month).toUpperCase()} ${parts.hour}:${parts.minute}`;
 }
+
+const spoken = new Intl.DateTimeFormat('ru-RU', { timeZone: DUSHANBE_TZ, day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+/** The same moment the way the bot says it: «5 декабря, 03:00». */
+export function sayDushanbe(iso: string): string {
+  const parts = Object.fromEntries(spoken.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+  return `${parts.day} ${parts.month}, ${parts.hour}:${parts.minute}`;
+}

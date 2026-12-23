@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { brokenSources, prepareItems, scanMessage } from './scan';
 import type { ScannedItem } from './sources/types';
+import { heardAs, LILITH } from './voice';
 
 const item = (url: string, extra: Partial<ScannedItem> = {}): ScannedItem => ({
   kind: 'hackathon', title: 'Hack', url, org: null, summary: null, location_country: null, mode: 'online',
@@ -38,13 +39,10 @@ describe('brokenSources', () => {
 });
 
 describe('scanMessage', () => {
-  it('says how many new finds landed on Radar', () => {
-    expect(scanMessage(6, [])).toBe('T-minus\nRadar: 6 new since the last scan.');
+  it('names a source that has gone silent', () => {
+    expect(scanMessage(['devpost'])).toMatch(heardAs(LILITH.bot.sourceDead('devpost', 3)));
   });
-  it('mentions a broken source', () => {
-    expect(scanMessage(0, ['devpost'])).toBe('T-minus\ndevpost returned nothing for 3 runs. The adapter may need a fix.');
-  });
-  it('stays quiet when nothing happened', () => {
-    expect(scanMessage(0, [])).toBeNull();
+  it('says nothing about new finds: the morning message and the app count them', () => {
+    expect(scanMessage([])).toBeNull();
   });
 });

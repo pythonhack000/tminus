@@ -1,6 +1,6 @@
 import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { fail, notifyBody, ok } from '../_shared/opportunity.ts';
-import { sendTelegram } from '../_shared/telegram.ts';
+import { intoApp, sendTelegram } from '../_shared/telegram.ts';
 import { scoutMark } from '../_shared/watchdog.ts';
 
 const UNIQUE_VIOLATION = '23505';
@@ -12,7 +12,7 @@ Deno.serve(async (req) => {
   const parsed = notifyBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json(fail('text must be 1 to 3000 characters'), 400);
   try {
-    await sendTelegram(`T-minus\n${parsed.data.text}`);
+    await sendTelegram(parsed.data.text, intoApp());
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error('notify: telegram failed', message);

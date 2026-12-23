@@ -1,4 +1,5 @@
 import { DUSHANBE_TZ } from './time.ts';
+import { LINES } from './voice.ts';
 
 /** Days the scout routine runs (0 = Sunday), matching its cron `0 4 * * 0,3` in docs/routines.md. */
 export const SCOUT_DAYS = [0, 3] as const;
@@ -34,6 +35,6 @@ export function scoutMissed(now: Date, sent: ReadonlySet<string>): { key: string
   if (sent.has(`scout:${date}`) || sent.has(key)) return null;
   return {
     key,
-    text: 'T-minus\nСкаут сегодня не отработал: к 10:00 сводки нет. Открой рутину T-minus scout и посмотри лог последнего прогона.',
+    text: LINES.bot.scoutSlept(SCOUT_DEADLINE_HOUR),
   };
 }

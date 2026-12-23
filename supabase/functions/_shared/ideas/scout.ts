@@ -1,3 +1,4 @@
+import { LINES } from '../voice.ts';
 import { stripEmoji } from './text.ts';
 
 /**
@@ -177,5 +178,5 @@ export function pickIdeas(candidates: Candidate[], rules = SOURCE_RULES): FoundI
 export function weekNote(ideas: { title: string; score: number | null; fit: string | null; source_url: string | null }[]): string | null {
   if (!ideas.length) return null;
   const lines = ideas.slice(0, 3).map((i, n) => `${n + 1}. ${i.title} (${i.score ?? '?'})\n${i.fit ?? ''}\n${i.source_url ?? ''}`.trim());
-  return `Атлас нашёл за неделю\n\n${lines.join('\n\n')}\n\nРазобрать: вкладка Ideas`;
+  return `${LINES.bot.scoutWeek}\n\n${lines.join('\n\n')}`;
 }

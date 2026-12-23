@@ -1,61 +1,44 @@
-import { parseUpdate, radarDetail, radarPage, rankRadar, statusMessage, stepsMessage, type BotTrack, type Keyboard } from '../_shared/bot.ts';
+import { parseUpdate, type Keyboard } from '../_shared/bot.ts';
 import { statsLine, weekLoad, type Stats } from '../_shared/load.ts';
-import { awaiting, awaitingMessage, batchMessage, funnelMessage, RESPONSES, weeklyPicks, type AppTrack, type FunnelRow } from '../_shared/apply.ts';
+import { awaiting, awaitingMessage, funnelMessage, RESPONSES, type AppTrack, type FunnelRow } from '../_shared/apply.ts';
 import { env, json, safeEqualHeader, serviceClient } from '../_shared/http.ts';
 import { callGemini } from '../_shared/gemini.ts';
 import { fileByReaction, fileNote, moveByReply, redactToken, understandNote } from '../_shared/inbox.ts';
 import { inboxDb } from '../_shared/inboxDb.ts';
+import { intoApp } from '../_shared/telegram.ts';
 import { LINES } from '../_shared/voice.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
-import { pickOpportunity } from '../_shared/pick.ts';
 
 const API = () => `https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}`;
-const HELP = 'T-minus\nГолосовое, фото или текст без слэша — запишу в идеи\n/radar — все находки по тирам, листай и открывай\n/status — что сделано и что осталось по каждому проекту\n/week — что горит на этой неделе и не взял ли ты лишнего\n/stats — сколько подал, выиграл и заработал\n/batch — пачка недели: работы, стажировки, школы, гранты\n/funnel — отклики: сколько ушло, ответили, позвали\n/lilit — открыть Лилит';
 const MAX_AWAITING = 5;
-const RADAR_FETCH = 200;
-// Undated jobs sort last in bot_radar, so the batch reads further than the Radar does.
-const BATCH_FETCH = 2000;
+/** The bot's face, kept beside the app: the letter it makes of its own body, moving. */
+const FACE = 'ebatoria.mp4';
+const PROFILE = {
+  name: 'Ебатория',
+  about: 'Дела, идеи и бабки в одном месте. Заведует Лилит, она хамит.',
+  description: 'Лилит, наглая секретарша. Держит в одном месте дела, идеи и бабки одного человека. Если ты не он, иди гуляй.',
+};
 
 declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void };
-async function tg(method: string, body: Record<string, unknown>): Promise<void> {
+async function tg(method: string, body: Record<string, unknown>): Promise<boolean> {
   const res = await fetch(`${API()}/${method}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
   if (!res.ok) console.error(`telegram ${method} ${res.status}: ${await res.text()}`);
+  return res.ok;
 }
 
-type Msg = { text: string; keyboard: Keyboard; html?: boolean };
+type Msg = { text: string; keyboard: Keyboard };
 
-const payload = ({ text, keyboard, html }: Msg) => ({
+const payload = ({ text, keyboard }: Msg) => ({
   chat_id: Number(env('TELEGRAM_CHAT_ID')),
   text,
   disable_web_page_preview: true,
-  ...(html ? { parse_mode: 'HTML' } : {}),
   reply_markup: { inline_keyboard: keyboard },
 });
 const send = (msg: Msg) => tg('sendMessage', payload(msg));
-/** Radar pages and cards replace the same message instead of adding new ones. */
-const edit = (messageId: number, msg: Msg) => tg('editMessageText', { ...payload(msg), message_id: messageId });
-
-async function loadRadar(db: ReturnType<typeof serviceClient>, owner: string, now: Date, limit = RADAR_FETCH) {
-  const { data, error } = await db.rpc('bot_radar', { p_user: owner, p_limit: limit });
-  if (error) throw error;
-  return rankRadar(data ?? [], now);
-}
-
-function toBotTrack(row: Record<string, unknown>): BotTrack {
-  return {
-    id: row.id as string,
-    title: row.title as string,
-    status: row.status as string,
-    kind: row.kind as string | undefined,
-    apply_deadline: row.apply_deadline as string | null,
-    checked_at: row.checked_at as string | null,
-    milestones: (row.milestones as BotTrack['milestones']) ?? [],
-  };
-}
 
 async function loadApps(db: ReturnType<typeof serviceClient>, owner: string): Promise<AppTrack[]> {
   const { data, error } = await db.rpc('bot_tracks', { p_user: owner });
@@ -64,26 +47,8 @@ async function loadApps(db: ReturnType<typeof serviceClient>, owner: string): Pr
 }
 
 /** Applications a week old with no final answer, one message each, so every one gets its own buttons. */
-async function sendAwaiting(db: ReturnType<typeof serviceClient>, owner: string, now: Date): Promise<number> {
-  const waiting = awaiting(await loadApps(db, owner), now).slice(0, MAX_AWAITING);
-  for (const t of waiting) await send(awaitingMessage(t));
-  return waiting.length;
-}
-
-/** Five picks nobody offered before; remembered so next Sunday brings new ones. */
-async function sendBatch(db: ReturnType<typeof serviceClient>, owner: string, now: Date): Promise<void> {
-  const { data: seen, error } = await db.from('reminders_sent').select('reminder_key').eq('user_id', owner).like('reminder_key', 'pick:%');
-  if (error) throw error;
-  const offered = new Set((seen ?? []).map((r) => r.reminder_key.slice('pick:'.length)));
-  const picks = weeklyPicks(await loadRadar(db, owner, now, BATCH_FETCH), offered);
-  await send({ ...batchMessage(picks), html: true });
-  if (picks.length) {
-    const { error: saveError } = await db.from('reminders_sent').upsert(
-      picks.map(({ item }) => ({ user_id: owner, reminder_key: `pick:${item.id}` })), { onConflict: 'user_id,reminder_key' },
-    );
-    if (saveError) console.error('telegram: batch sent but not remembered', saveError.message);
-  }
-  await sendAwaiting(db, owner, now);
+async function sendAwaiting(db: ReturnType<typeof serviceClient>, owner: string, now: Date): Promise<void> {
+  for (const t of awaiting(await loadApps(db, owner), now).slice(0, MAX_AWAITING)) await send(awaitingMessage(t));
 }
 
 /** A file he sent, fetched through the Bot API; the URL carries the token, so errors are redacted upstream. */
@@ -99,9 +64,9 @@ async function telegramFile(fileId: string): Promise<{ bytes: Uint8Array; size: 
 }
 
 const inboxDeps = (db: ReturnType<typeof serviceClient>, owner: string) =>
-  inboxDb(db, owner, { reply: (text) => send({ text, keyboard: [] }), fileBytes: telegramFile, gemini: callGemini });
+  inboxDb(db, owner, { reply: async (text) => { await send({ text, keyboard: [] }); }, fileBytes: telegramFile, gemini: callGemini });
 
-/** One-time setup, called with the cron key: point the bot at this function and publish its commands. */
+/** One-time setup, called with the cron key: point the bot at this function, publish its commands and put the app beside the message field. */
 async function setup(): Promise<Response> {
   const url = `${env('SUPABASE_URL')}/functions/v1/telegram`;
   const hook = await fetch(`${API()}/setWebhook`, {
@@ -109,19 +74,39 @@ async function setup(): Promise<Response> {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ url, secret_token: env('TELEGRAM_WEBHOOK_SECRET'), allowed_updates: ['message', 'callback_query', 'message_reaction'] }),
   }).then((r) => r.json());
-  await tg('setMyCommands', {
+  const commands = await tg('setMyCommands', {
     commands: [
-      { command: 'radar', description: 'Новые находки' },
-      { command: 'status', description: 'Что сделано и что осталось' },
-      { command: 'week', description: 'Загрузка на неделю' },
-      { command: 'stats', description: 'Счёт: подал, выиграл, призы' },
-      { command: 'batch', description: 'Пачка недели без хакатонов' },
-      { command: 'funnel', description: 'Отклики и ответы' },
-      { command: 'lilit', description: 'Открыть Лилит' },
+      { command: 'lilit', description: 'Открыть Ебаторию' },
+      { command: 'week', description: 'Что горит на неделе' },
+      { command: 'stats', description: 'Счёт: подал, выиграл, проебал' },
+      { command: 'funnel', description: 'Кто ответил на отклики' },
     ],
   });
-  return hook.ok ? json(ok({ webhook: url })) : json(fail(`setWebhook failed: ${hook.description}`), 502);
+  const button = await tg('setChatMenuButton', {
+    chat_id: Number(env('TELEGRAM_CHAT_ID')),
+    menu_button: { type: 'web_app', text: PROFILE.name, web_app: { url: env('LIFE_APP_URL') } },
+  });
+  return hook.ok ? json(ok({ webhook: url, commands, button })) : json(fail(`setWebhook failed: ${hook.description}`), 502);
 }
+
+/** The bot's name, texts and moving photo. Apart from the setup because Telegram lets a bot change its name only a few times a day. */
+async function putOnFace(): Promise<Response> {
+  const face = await fetch(new URL(FACE, env('LIFE_APP_URL')));
+  if (!face.ok) return json(fail(`${FACE}: ${face.status}`), 502);
+  const form = new FormData();
+  form.set('photo', JSON.stringify({ type: 'animated', animation: 'attach://face', main_frame_timestamp: 0 }));
+  form.set('face', new Blob([await face.arrayBuffer()], { type: 'video/mp4' }), FACE);
+  const photo = await fetch(`${API()}/setMyProfilePhoto`, { method: 'POST', body: form }).then((r) => r.json());
+  if (!photo.ok) console.error('telegram setMyProfilePhoto:', photo.description);
+  return json(ok({
+    photo: photo.ok ? true : photo.description,
+    name: await tg('setMyName', { name: PROFILE.name }),
+    about: await tg('setMyShortDescription', { short_description: PROFILE.about }),
+    description: await tg('setMyDescription', { description: PROFILE.description }),
+  }));
+}
+
+const CHORES: Record<string, () => Promise<Response>> = { 1: setup, face: putOnFace };
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json(fail('method not allowed'), 405);
@@ -133,12 +118,11 @@ Deno.serve(async (req) => {
     const { url, pending_update_count, last_error_date, last_error_message, allowed_updates } = info.result ?? {};
     return json(ok({ url, pending_update_count, last_error_date, last_error_message, allowed_updates }));
   }
-  if (new URL(req.url).searchParams.get('setup') === '1') {
-    return safeEqualHeader(req, 'x-cron-key', 'CRON_KEY') ? setup() : json(fail('unauthorized'), 401);
-  }
-  // Server-side trigger (cron key): run a bot command for the owner, e.g. to push the Radar after a scan.
+  const chore = CHORES[new URL(req.url).searchParams.get('setup') ?? ''];
+  if (chore) return safeEqualHeader(req, 'x-cron-key', 'CRON_KEY') ? chore() : json(fail('unauthorized'), 401);
+  // The two weekly messages, called by cron: Monday's week, and Sunday's question about unanswered applications, which cron knows as batch.
   const run = new URL(req.url).searchParams.get('run');
-  const internal = run === 'radar' || run === 'status' || run === 'week' || run === 'batch';
+  const internal = run === 'week' || run === 'batch';
   if (internal && !safeEqualHeader(req, 'x-cron-key', 'CRON_KEY')) return json(fail('unauthorized'), 401);
   // Telegram signs every webhook call with the secret given at setup.
   if (!internal && !safeEqualHeader(req, 'x-telegram-bot-api-secret-token', 'TELEGRAM_WEBHOOK_SECRET')) return json(fail('unauthorized'), 401);
@@ -182,110 +166,48 @@ Deno.serve(async (req) => {
 
   try {
     if (action.kind === 'command') {
-      if (action.name === 'radar') {
-        await send({ ...radarPage(await loadRadar(db, owner, now), 0, now), html: true });
-      } else if (action.name === 'status') {
-        const { data, error } = await db.rpc('bot_tracks', { p_user: owner });
-        if (error) throw error;
-        await send(statusMessage((data ?? []).map(toBotTrack), now));
-      } else if (action.name === 'week') {
+      if (action.name === 'week') {
         const [tracks, drops, stats] = await Promise.all([
           db.rpc('bot_tracks', { p_user: owner }), db.rpc('drop_stats', { p_user: owner }), db.rpc('track_stats', { p_user: owner }),
         ]);
         const failed = tracks.error ?? drops.error ?? stats.error;
         if (failed) throw failed;
         const stalled = (drops.data ?? []).map((r: { stalled_step: string }) => r.stalled_step);
-        await send({ text: weekLoad(tracks.data ?? [], now, stalled, (stats.data ?? [])[0] as Stats | undefined), keyboard: [] });
+        const text = weekLoad(tracks.data ?? [], now, stalled, (stats.data ?? [])[0] as Stats | undefined);
+        await send({ text, keyboard: intoApp(LINES.bot.open) });
       } else if (action.name === 'batch') {
-        await sendBatch(db, owner, now);
+        await sendAwaiting(db, owner, now);
       } else if (action.name === 'funnel') {
         const { data, error } = await db.rpc('apply_funnel', { p_user: owner });
         if (error) throw error;
         await send({ text: funnelMessage((data ?? []) as FunnelRow[]), keyboard: [] });
         await sendAwaiting(db, owner, now);
-      } else if (action.name === 'lilit') {
-        await send({ text: LINES.bot.lilit, keyboard: [[{ text: LINES.bot.open, web_app: { url: env('LIFE_APP_URL') } }]] });
       } else if (action.name === 'stats') {
         const { data, error } = await db.rpc('track_stats', { p_user: owner });
         if (error) throw error;
         const row = (data ?? [])[0] as Stats | undefined;
-        await send({ text: `T-minus\n${(row && statsLine(row)) ?? 'Счёт пока пустой: ещё ничего не сдано и не брошено.'}`, keyboard: [] });
+        await send({ text: (row && statsLine(row)) ?? LINES.bot.noStats, keyboard: intoApp() });
       } else {
-        await send({ text: HELP, keyboard: [] });
+        await send({ text: action.name === 'lilit' ? LINES.bot.lilit : LINES.bot.hello, keyboard: intoApp() });
       }
       return json(ok({ handled: action.name }));
     }
 
-    let answer = '';
-    if (action.op === 'pg') {
-      await edit(action.messageId, { ...radarPage(await loadRadar(db, owner, now), action.page, now, action.cat), html: true });
-    } else if (action.op === 'op') {
-      const ranked = await loadRadar(db, owner, now);
-      const found = ranked.find((r) => r.item.id === action.id);
-      if (found) await edit(action.messageId, { ...radarDetail(found, action.page, now, action.cat), html: true });
-      else {
-        answer = 'Этой находки уже нет в Radar.';
-        await edit(action.messageId, { ...radarPage(ranked, action.page, now, action.cat), html: true });
-      }
-    } else if (action.op === 'in' || action.op === 'skip') {
-      const status = action.op === 'in' ? 'in_progress' : 'skip';
-      const { error } = await db.from('tracks').upsert(
-        { user_id: owner, opportunity_id: action.id, status, updated_at: now.toISOString() },
-        { onConflict: 'user_id,opportunity_id' },
-      );
-      if (error) throw error;
-      if (action.op === 'in') {
-        const { data: added, error: seedError } = await db.rpc('seed_steps', { p_opportunity: action.id, p_user: owner });
-        if (seedError) throw seedError;
-        const { data: opp, error: kindError } = await db.from('opportunities').select('kind').eq('id', action.id).maybeSingle();
-        if (kindError) throw kindError;
-        const where = opp?.kind === 'hackathon'
-          ? 'В хакатоны: план составит Claude в сессии проекта.'
-          : 'В анкеты: Claude заполнит с тобой в ~/Projects/applications.';
-        answer = `${where}${added ? ` Шагов: ${added}.` : ''} /status`;
-      } else {
-        answer = 'Скипнуто.';
-      }
-      await edit(action.messageId, { ...radarPage(await loadRadar(db, owner, now), action.page, now, action.cat), html: true });
-    } else if (action.op === 'steps') {
-      const { data, error } = await db.rpc('bot_tracks', { p_user: owner });
-      if (error) throw error;
-      const row = (data ?? []).find((r: { id: string }) => r.id === action.id);
-      if (row) {
-        await send(stepsMessage(toBotTrack(row)));
-      } else {
-        answer = 'Этот трек уже не активен.';
-      }
-    } else if (action.op === 'pick') {
-      answer = (await pickOpportunity(db, owner, action.id, now))
-        ? 'В анкеты: Claude заполнит с тобой в ~/Projects/applications. /status'
-        : 'Уже взято.';
-    } else if (action.op === 'resp') {
-      const response = RESPONSES[action.page];
-      if (!response) {
-        answer = 'Непонятный ответ.';
-      } else {
+    if (action.kind === 'outdated') {
+      await tg('editMessageText', { ...payload({ text: LINES.bot.outdated, keyboard: intoApp() }), message_id: action.messageId });
+      await tg('answerCallbackQuery', { callback_query_id: action.callbackId });
+      return json(ok({ handled: 'outdated' }));
+    }
+
+    let answer: string;
+    if (action.op === 'resp') {
+      const response = RESPONSES[action.index];
+      if (response) {
         const { error } = await db.rpc('record_response', { p_track: action.id, p_response: response, p_note: 'from Telegram' });
         if (error) throw error;
-        answer = 'Записано в отклики. /funnel покажет счёт.';
       }
-    } else if (action.op === 'unpick') {
-      const { data: done, error: readError } = await db.from('milestones').select('id').eq('track_id', action.id).not('done_at', 'is', null).limit(1);
-      if (readError) throw readError;
-      if (done?.length) {
-        answer = 'Тут уже есть сделанные шаги, не убираю.';
-      } else {
-        const { data, error } = await db.from('tracks').update({ status: 'skip', updated_at: now.toISOString() })
-          .eq('id', action.id).eq('user_id', owner).eq('status', 'want').select('id').maybeSingle();
-        if (error) throw error;
-        answer = data ? 'Убрано с табло.' : 'Уже не в выбранных.';
-        if (data) {
-          const { data: rows, error: listError } = await db.rpc('bot_tracks', { p_user: owner });
-          if (listError) throw listError;
-          await edit(action.messageId, statusMessage((rows ?? []).map(toBotTrack), now));
-        }
-      }
-    } else if (action.op === 'tick') {
+      answer = response ? LINES.bot.answered : LINES.bot.badAnswer;
+    } else {
       const { data, error } = await db
         .from('milestones')
         .update({ done_at: now.toISOString(), source: 'manual' })
@@ -296,14 +218,14 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (error) throw error;
       // A reminder's button can be pressed again later; the first press wins.
-      answer = data ? `Готово: ${data.title}` : 'Уже отмечено.';
+      answer = data ? LINES.bot.ticked(data.title) : LINES.bot.tickedBefore;
     }
-    await tg('answerCallbackQuery', { callback_query_id: action.callbackId, text: answer || undefined });
+    await tg('answerCallbackQuery', { callback_query_id: action.callbackId, text: answer });
     return json(ok({ handled: action.op }));
   } catch (e) {
     const message = e instanceof Error ? e.message : JSON.stringify(e);
     console.error('telegram: handler failed', message);
-    if (action.kind === 'callback') await tg('answerCallbackQuery', { callback_query_id: action.callbackId, text: 'Не вышло, попробуй ещё раз.' });
+    if ('callbackId' in action) await tg('answerCallbackQuery', { callback_query_id: action.callbackId, text: LINES.bot.failed });
     // 200 so Telegram does not retry the same update forever.
     return json(ok({ error: message }));
   }
