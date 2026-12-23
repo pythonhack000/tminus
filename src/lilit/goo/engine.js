@@ -11,6 +11,7 @@ import './whim.js';
 import './flow.js';
 import './wound.js';
 import './crumbs.js';
+import './seal.js';
 import './being.js';
 import './hands.js';
 import './letters.js';

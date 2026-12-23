@@ -17,7 +17,8 @@ window.LilitTricks = (() => {
     CHATTY = 1.2,
     SPEAK = [35, 75],
     THIN = 2.3 / POINTS,
-    HUM = 0.07; // how much harder the matter is held to a shape than at rest; seconds it takes to get into an act and out of it; tells the ink that a cord keeps its skin; that many acts go by before one comes again; what is kept for when it means something, how much sooner it does a thing that suits the moment, what it does only when there is a reason, and the least of its haste that counts for words; seconds between two words it writes with its body; the thinnest a cord gets, in points against the size of R; how far a tight one trembles
+    HUM = 0.07,
+    QUICK = 30; // how much harder the matter is held to a shape than at rest; seconds it takes to get into an act and out of it; tells the ink that a cord keeps its skin; that many acts go by before one comes again; what is kept for when it means something, how much sooner it does a thing that suits the moment, what it does only when there is a reason, and the least of its haste that counts for words; seconds between two words it writes with its body; the thinnest a cord gets, in points against the size of R; how far a tight one trembles; the fastest any of it goes in an act, in R a second
   const soar = x => 1 - (1 - clamp(x)) ** 3,
     far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) / R,
     between = (a, b, f) => [mix(a[0], b[0], f), mix(a[1], b[1], f)],
@@ -1004,7 +1005,7 @@ window.LilitTricks = (() => {
     start(name, act) {
       const { desk } = this,
         { body } = desk;
-      Object.assign(this, { act, name, born: body.t, off: 0, beat: 0, wave: 0 });
+      Object.assign(this, { act, name, born: body.t, moved: 0, off: 0, beat: 0, wave: 0 });
       body.flowing = this;
       if (act.clean) {
         for (const q of body.strands.all) {
@@ -1070,8 +1071,22 @@ window.LilitTricks = (() => {
         Object.assign(dive, { lift, push });
         dive.bend(dents, id);
       }
-      this.places = act.shape(Math.min(t, act.life));
+      this.places = this.paced(act.shape(Math.min(t, act.life)), t);
       return t >= act.life;
+    }
+    /** Matter runs from place to place. Faster than this it would only blink. */
+    paced(want, t) {
+      const most = (this.act?.quick ?? QUICK) * R * (t - this.moved);
+      this.moved = t;
+      return want.map((to, k) => {
+        const was = this.places[k],
+          next = [...to];
+        for (const j of [0, 3]) {
+          const d = Math.hypot(to[j] - was[j], to[j + 1] - was[j + 1]);
+          if (d > most) for (const i of [j, j + 1]) next[i] = mix(was[i], to[i], most / d);
+        }
+        return next;
+      });
     }
     leave() {
       if (this.act && !this.off) this.off = this.desk.body.t;

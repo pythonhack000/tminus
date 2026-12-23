@@ -70,6 +70,7 @@ window.LilitBeing = (() => {
       this.buds = new window.LilitBuds.Buds(this);
       this.strands = new window.LilitTendrils.Tendrils(this);
       this.crumbs = new window.LilitCrumbs.Crumbs(this);
+      this.seal = new window.LilitSeal.Seal(this);
       this.lobes = Array.from({ length: LOBES }, (_, i) => ({
         i,
         seed: any(0, 40),
@@ -537,6 +538,7 @@ window.LilitBeing = (() => {
       this.crumbs.step(dt);
       this.twin?.step(dt);
       if (this.twin?.done) this.twin = null;
+      this.seal.step(dt);
       return this.count;
     }
     /** The matter inside runs by itself: it hurries, stands almost still, turns off another way, never twice the same. */

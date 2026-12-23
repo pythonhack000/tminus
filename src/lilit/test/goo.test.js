@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.window = globalThis;
-for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'rude', 'odd', 'roam', 'scrawl', 'glue', 'dive', 'depth', 'meet', 'fetch', 'pass', 'ferry', 'desk']) {
+for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'seal', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'rude', 'odd', 'roam', 'scrawl', 'glue', 'dive', 'depth', 'meet', 'fetch', 'pass', 'ferry', 'desk']) {
   await import(`../goo/${part}.js`);
 }
 const { Being } = window.LilitBeing, { Desk, U } = window.LilitDesk, { SIZE } = window.LilitGoo;
@@ -133,6 +133,25 @@ test('a strand that comes out too late for what it was after goes back in, howev
     }
     assert.ok(strand.done, `still out after ${FRAMES} frames, ${strand.len} long`);
   }
+});
+
+test('a hole that skin closes round is covered with a fold, one in torn flesh is left alone', () => {
+  const { Seal } = window.LilitSeal, { Cones } = window.LilitGoo, R = 430, WALL = 40, WIDE = 80, SIDES = 16;
+  const ring = raw => {
+    const lobe = { code: 1 }, body = Object.assign(new Cones(), { t: 0, e: { R, ptr: null }, whole: [0, 0, 0, 0], cover: 1, frameOf: () => [0, 0, 0, 0], lobeAt: () => lobe }), seal = new Seal(body);
+    for (let frame = 0; frame < 60; frame += 1) {
+      body.t += FRAME;
+      body.count = 0;
+      const at = k => [Math.cos((k / SIDES) * Math.PI * 2) * WIDE, Math.sin((k / SIDES) * Math.PI * 2) * WIDE, WALL, 0, raw];
+      body.flesh(Array.from({ length: SIDES + 1 }, (_, k) => at(k)));
+      seal.step(FRAME);
+    }
+    return seal.folds;
+  };
+  const [fold, ...more] = ring(0);
+  assert.equal(more.length, 0);
+  assert.ok(Math.hypot(fold.x, fold.y) < WIDE / 4 && fold.g === 1, 'it does not lie over the hole');
+  assert.equal(ring(1).length, 0);
 });
 
 const calm = desk => { desk.next = desk.trickAt = desk.huntAt = desk.lookAt = Infinity; desk.body.next = Infinity; };

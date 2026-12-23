@@ -376,7 +376,8 @@
       const d = far(ptr, x);
       if (d < 2.2 || d > 7) return null;
       let c = [...ptr];
-      const go = 0.35 + d * 0.07,
+      const go = 0.5 + d * 0.1,
+        [x0, y0, x1, y1] = desk.screen,
         turn = sign(),
         life = go + any(2.6, 3.6) + go,
         back = life - go,
@@ -398,7 +399,9 @@
           r = q.r * (1 + 0.18 * Math.sin(t * 5 + q.s)),
           u = Math.cos(a) * r,
           v = Math.sin(a) * r * q.flat,
-          ring = off(c, u * Math.cos(q.tilt) - v * Math.sin(q.tilt), u * Math.sin(q.tilt) + v * Math.cos(q.tilt)),
+          ring = off(c, u * Math.cos(q.tilt) - v * Math.sin(q.tilt), u * Math.sin(q.tilt) + v * Math.cos(q.tilt)).map((p, j) =>
+            clamp(p, [x0, y0][j] + 0.2 * R, [x1, y1][j] - 0.2 * R),
+          ),
           f = Math.sqrt((k + 0.5) / N) * 0.55,
           seat = off(x, Math.cos(k * GOLD) * f, Math.sin(k * GOLD) * f),
           g = out * (1 - home),
@@ -599,6 +602,7 @@
         up = sign() * (Math.abs(u[0]) > 0.5 ? -Math.sign(u[0]) : 1),
         high = any(0.8, 1.2);
       return {
+        quick: 16,
         life,
         firm: 8,
         clean: true,

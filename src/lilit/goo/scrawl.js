@@ -7,7 +7,8 @@
     R = 430;
   const [BIG, BROAD] = POINTS < 50 ? [2.5, 10.4] : [1.7, 8.2],
     STRAY = 6,
-    SHY = 1.15; // the size of a word against that of its letters and how wide it gets at the most, more on a phone where it is small itself; how far off its middle can be; how near the pointer has to be for a letter to lean away, in R
+    SHY = 1.15,
+    PACE = 19; // the size of a word against that of its letters and how wide it gets at the most, more on a phone where it is small itself; how far off its middle can be; how near the pointer has to be for a letter to lean away, in R; the fastest a letter goes, in R a second
   const back = x => {
     const v = clamp(x) - 1;
     return 1 + 2.7 * v ** 3 + 1.7 * v ** 2;
@@ -126,6 +127,7 @@
       said: word,
       firm: 7,
       slow: 0.25,
+      quick: PACE,
       clean: true,
       beats: (comes.hits?.(n) ?? [0.34]).map(s => [s, 0.06]),
       shape: t => {
