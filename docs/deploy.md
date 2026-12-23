@@ -26,6 +26,9 @@ Steps that need the owner, in order. Nothing here is automated on purpose.
    supabase secrets set INGEST_KEY=<key1> CRON_KEY=<key2> OWNER_USER_ID=<user id> TELEGRAM_BOT_TOKEN=<token> TELEGRAM_CHAT_ID=<chat id>
    ```
    He types the token and chat id himself; they never go into chat.
+   Without Docker, bundle on their side: add `--use-api --import-map supabase/functions/deno.json`, or the
+   deploy stops at `@supabase/supabase-js`. After a new bot token call `telegram?setup=1` with the cron key (webhook,
+   commands, app button). `telegram?setup=face` sets the name, texts and avatar; Telegram allows a few renames a day.
 6. **Cron** (SQL editor):
    ```sql
    select vault.create_secret('https://<ref>.supabase.co/functions/v1/remind', 'remind_url');
