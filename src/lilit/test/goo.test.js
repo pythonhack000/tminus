@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.window = globalThis;
-for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'glue', 'depth', 'desk']) {
+for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'glue', 'dive', 'depth', 'meet', 'fetch', 'desk']) {
   await import(`../goo/${part}.js`);
 }
 const { Being } = window.LilitBeing, { Desk, U } = window.LilitDesk, { SIZE } = window.LilitGoo;
@@ -131,6 +131,7 @@ test('a strand that comes out too late for what it was after goes back in, howev
 });
 
 const calm = desk => { desk.next = desk.trickAt = desk.huntAt = desk.lookAt = Infinity; desk.body.next = Infinity; };
+const UNDER = 200; // frames: long enough to get under a card, too short to want out again
 function settle(desk, step, frames = 900) {
   for (let frame = 0; frame < frames; frame += 1) { calm(desk); step(); }
 }
@@ -140,7 +141,7 @@ test('sent under a card it ends up under it with every lump, and a finger there 
   const { body, desk, step } = wake();
   settle(desk, step, 120);
   desk.go({ kind: 'face', low: true, id: CARD[0], f: 0.5, g: 0.5 }, 'crawl');
-  settle(desk, step);
+  settle(desk, step, UNDER);
   assert.ok(body.lobes.every(l => l.low.has(CARD[0]) && l.sunk === 1), 'a lump is left on top of the card');
   const at = desk.x.map(v => v / U);
   desk.feed({ p: at, b: 1, i: 0 });
@@ -171,4 +172,36 @@ test('a word is on top of every card, wherever it was said from', t => {
   desk.stage = 'trick';
   for (let frame = 0; frame < 60; frame += 1) { calm(desk); step(); }
   assert.ok(body.lobes.every(l => !l.low.size));
+});
+
+test('a strip too low to hide it never lies over it', t => {
+  dice(t, 21);
+  const strip = [3, 20, 150, 350, 40], { body, desk, step } = wake([strip, CARD]);
+  for (let frame = 0; frame < 60 * 60; frame += 1) {
+    step();
+    assert.ok(body.lobes.every(l => !l.low?.has(strip[0])), `under the strip at frame ${frame}`);
+  }
+});
+
+const gapTo = ([x, y], [ax, ay, ar, , bx, by, br]) => {
+  const along = Math.min(Math.max(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1), 0), 1);
+  return Math.hypot(ax + (bx - ax) * along - x, ay + (by - ay) * along - y) - Math.max(ar, br);
+};
+test('a scrap starts from something that was lying there in full view and ends inside of the body', t => {
+  dice(t, 4);
+  const { body, desk } = wake([[2, 20, 104, 350, 40], CARD]), { crumbs } = body, drop = crumbs.drop.bind(crumbs), left = [];
+  let before = [];
+  crumbs.drop = (at, ...rest) => {
+    assert.ok(before.some(cone => gapTo(at, cone) <= 0), 'it came from nowhere');
+    assert.ok(body.depth(at) > 0, 'it was still a part of the body');
+    left.push(at);
+    drop(at, ...rest);
+  };
+  for (let frame = 0; frame < 300 * 60; frame += 1) {
+    const e = { ...desk.step(FRAME), flow: desk.t, voice: [0, 11, 0.12, 0], still: false, view: [0, 0, 1, 1] };
+    before = Array.from({ length: body.count }, (_, k) => body.cones.slice(k * SIZE, k * SIZE + 7));
+    body.step(FRAME, e);
+    assert.ok(crumbs.all.every(scrap => desk.t - scrap.born < 12), 'a scrap never got home');
+  }
+  assert.ok(left.length > 0 && left.length < 7, `${left.length} were left in five minutes`);
 });

@@ -22,6 +22,7 @@ const FEEL = [
 ]; // where it feels what it lies on
 const DEAR = { control: 0.34, words: 0.26 }; // what it costs to lie on a button and on words, at each of those points
 const HASTE = 0.35; // you look in for a minute, so it does not sit about as long as on the desk
+const DEEP = 2.6; // there is one card and little else, so it goes through that more often than through a window
 const STIR = 0.7,
   LOOK = 3,
   CHECK = 0.2; // seconds things keep moving after a touch; otherwise it looks at them every third frame; seconds between two checks of what is under it
@@ -82,6 +83,7 @@ export class Pocket {
       force: null,
     });
     this.desk.haste = HASTE;
+    this.desk.deep = DEEP;
     this.desk.dear = at => this.dear(at);
     this.stage.also = dt => this.live(dt);
     this.off = new AbortController();

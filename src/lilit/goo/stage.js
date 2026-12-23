@@ -8,7 +8,9 @@ window.LilitStage = (() => {
     SLOW = 1 / 20,
     SPREAD = 14,
     CORNER = 18,
-    FALLS = 20; // the painted part grows by steps, in points, and leaves some room round the body; the longest step of the motion; how far a window bulges round it, in points; how round the corners of a window are
+    FALLS = 20,
+    REST = 0.1,
+    SHADE = 48; // the painted part grows by steps, in points, and leaves some room round the body; the longest step of the motion; how far a window bulges round it, in points; how round the corners of a window are; how high it lies over the glass when it does nothing, and how far its shadow falls from the top of a leap, in points
 
   class Stage {
     constructor(glass) {
@@ -70,10 +72,18 @@ window.LilitStage = (() => {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       const { depth } = desk,
-        room = ROOM + (depth.over.length ? SPREAD : 0),
-        box = [body, ...body.over]
-          .filter(q => q.count)
-          .map(q => q.box(0))
+        { dive } = depth,
+        rings = dive.waves,
+        room = ROOM + (depth.over.length ? SPREAD : 0) + SHADE * dive.lift,
+        box = [
+          ...[body, ...body.over].filter(q => q.count).map(q => q.box(0)),
+          ...rings.map(({ at: [x, y, r], box: b }) => [
+            Math.max(x - r * 1.2, b[0]),
+            Math.max(y - r * 1.2, b[1]),
+            Math.min(x + r * 1.2, b[2]),
+            Math.min(y + r * 1.2, b[3]),
+          ]),
+        ]
           .reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])])
           .map((v, i) => clamp(v / U + (i < 2 ? -room : room), 0, i % 2 ? h : w)),
         need = [box[2] - box[0], box[3] - box[1]];
@@ -101,12 +111,16 @@ window.LilitStage = (() => {
         windows: depth.over.flatMap(q => q.box),
         shares: depth.shares,
         rounds: depth.over.map(({ box: [a, b, c, d], round = CORNER }) => Math.min(round * U, (c - a) / 2, (d - b) / 2)),
+        lift: REST + dive.lift,
+        push: dive.push,
+        rings,
         shape: desk.tricks.outline,
         amp: Math.max(voice[0] * 0.7, e.glow),
       };
       painter.draw(body, ink);
       for (const lot of body.over)
-        if (lot.count) painter.draw(lot, { ...ink, box: lot.box(40), rim: lot.rim, shape: lot.shape, drop: lot.drop, K: lot.K ?? ink.K });
+        if (lot.count)
+          painter.draw(lot, { ...ink, rings: [], box: lot.box(40), rim: lot.rim, shape: lot.shape, drop: lot.drop, K: lot.K ?? ink.K });
     }
     /** A mistake in one act must not leave it frozen on the screen: it drops what it was doing and crawls on. If it cannot even do that, there is nothing left to show. */
     stumble(e) {

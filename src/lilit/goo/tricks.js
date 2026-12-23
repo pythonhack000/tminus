@@ -538,6 +538,10 @@ window.LilitTricks = (() => {
       return {
         life,
         firm: 9,
+        beats: [
+          [0.4, 0.05],
+          [0.75, 0.05],
+        ],
         shape: t => {
           const on = ease((t - 0.15) / 0.2) * (1 - ease((t - 1.0) / 0.5)),
             q = Math.sin(t * 40) * on;
@@ -1070,7 +1074,7 @@ window.LilitTricks = (() => {
       if (to && !goal) return false;
       for (const n of names) {
         const act = list[n](desk, to, goal, about);
-        if (!act) continue;
+        if (!act || (act.apart && (desk.depth.hidden || to?.low)) || (act.veil && !desk.depth.roomy(act.id))) continue;
         this.recent = [...this.recent, n].slice(-MEMORY);
         if (act.said) {
           this.said = [...this.said, act.said].slice(-SAID);
@@ -1133,7 +1137,14 @@ window.LilitTricks = (() => {
         const now = desk.windows.find(w => w.id === act.id)?.box;
         if (!now || now.some((v, k) => Math.abs(v - this.box[k]) > R * 0.25)) return null;
       }
-      while (act.beats?.[this.beat]?.[0] <= t) desk.body.kick(act.beats[this.beat++][1]);
+      while (act.beats?.[this.beat]?.[0] <= t) {
+        desk.body.kick(act.beats[this.beat++][1]);
+      }
+      if (act.deed && t >= act.deed[0]) {
+        const [, deed] = act.deed;
+        this.act = { ...act, deed: null };
+        deed();
+      }
       this.places = act.shape(Math.min(t, act.life));
       return t >= act.life;
     }

@@ -1,7 +1,8 @@
 /* Where it is between the windows. It lives among them and not on top of them: every lump of it knows which windows lie over it, and only outside of a window, past its edge, can a lump get from one side of it to the other.
    So it hooks over an edge, slides under, shows from below as a bulge and comes out on another side. The ink does the rest: see `buried` there. */
 window.LilitDepth = (() => {
-  const { TALL = 78, clamp, mix } = window.LilitKit;
+  const { TALL = 78, clamp, mix } = window.LilitKit,
+    { SINK: THROUGH } = window.LilitDive;
   const R = 430,
     DOCK = -1,
     MOST = 12,
@@ -13,7 +14,11 @@ window.LilitDepth = (() => {
     OUT = [0.26, 0.66],
     PATIENCE = 1.1,
     STRAY = 0.22,
-    NEAR = 1.2; // so many windows can lie over it at once; how finely the way down is counted; seconds a lump takes to go under an edge, and to soak straight through a window when there is no way round; the part of a lump that may still lie over an edge when it goes under it; the least room past an edge that will do as a way out and how far out it goes there, in R; seconds it waits at an edge for its last lumps, and seconds after which a lump that is on the wrong side soaks through when most of it has got past; how close to a window it has to be to go round its edge first, in R
+    NEAR = 1.2,
+    PAST = 1.2,
+    LEAP = 3,
+    HIDDEN = 0.3,
+    ROOMY = 2.4; // so many windows can lie over it at once; how finely the way down is counted; seconds a lump takes to go under an edge, and to soak straight through a window when there is no way round; the part of a lump that may still lie over an edge when it goes under it; the least room past an edge that will do as a way out and how far out it goes there, in R; seconds it waits at an edge for its last lumps, and seconds after which a lump that is on the wrong side soaks through when most of it has got past; how close to a window it has to be to go round its edge first, in R; how far from an edge it goes through the glass and how far it leaps to get there, in R; with more of it than this under the glass it does not come apart: nobody would know the pieces for its own; a pane narrower or lower than this, in R, cannot hide it: it goes over that one
   const outside = ([x0, y0, x1, y1], x, y) => {
     const u = Math.abs(x - (x0 + x1) / 2) - (x1 - x0) / 2,
       v = Math.abs(y - (y0 + y1) / 2) - (y1 - y0) / 2;
@@ -23,23 +28,29 @@ window.LilitDepth = (() => {
 
   class Depth {
     constructor(desk) {
-      Object.assign(this, { desk, over: [], shares: [], soak: false });
+      Object.assign(this, { desk, over: [], shares: [], soak: false, dive: new window.LilitDive.Dive(desk) });
       desk.body.free = desk.body.cover = 1;
     }
     box(id) {
       return this.desk.windows.find(w => w.id === id)?.box;
+    }
+    /** Whether there is room for it under a window. */
+    roomy(id) {
+      const [x0, y0, x1, y1] = this.box(id) ?? [0, 0, 0, 0];
+      return Math.min(x1 - x0, y1 - y0) > R * ROOMY;
     }
     /** The windows that lie over a perch, from the front. low: it is behind the window it belongs to as well. */
     above(perch) {
       const own = perch?.id ?? perch?.on,
         all = this.desk.windows.filter(w => w.id !== DOCK).map(w => w.id),
         i = all.indexOf(own);
-      return i < 0 ? [] : all.slice(0, i + +!!perch.low);
+      return i < 0 ? [] : all.slice(0, i + +!!perch.low).filter(id => this.roomy(id));
     }
     /** What should lie over each lump of it now. In your hand, in a talk with you and as a word it is on top of everything; in the middle of a number that says which of them are under its window. */
     due() {
-      const { desk } = this,
+      const { desk, dive } = this,
         { perch, tricks } = desk;
+      if (dive.act) return l => dive.due(l);
       if (desk.busy || desk.grabbed || desk.stage === 'fly' || desk.stage === 'born') return () => [];
       const all = this.above(perch),
         { act, age, seats } = tricks;
@@ -69,7 +80,7 @@ window.LilitDepth = (() => {
     }
     /** Whether a lump can change sides of a window without anyone seeing it do that: it is past the edge, or another window hides the place. */
     clear(l, id) {
-      if (this.soak || l.stray > STRAY) return true;
+      if (this.soak || this.dive.act || l.stray > STRAY) return true;
       const box = this.box(id);
       if (!box) return true;
       const { x } = l;
@@ -98,7 +109,7 @@ window.LilitDepth = (() => {
         l.sink = 1;
       } else if (low.size) l.sink = +(less.length < low.size);
       if (l.sink) less.forEach(id => low.delete(id));
-      l.sunk = clamp(l.sunk + (l.sink ? dt : -dt) / (this.soak || l.stray > STRAY ? MELT : SINK));
+      l.sunk = clamp(l.sunk + (l.sink ? dt : -dt) / (this.dive.act ? THROUGH : this.soak || l.stray > STRAY ? MELT : SINK));
       if (!l.sunk && !l.sink) low.clear();
     }
     step(dt) {
@@ -133,6 +144,7 @@ window.LilitDepth = (() => {
         votes.set(l.code, (votes.get(l.code) ?? 0) + 1);
       }
       body.cover = [...votes].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+      for (const l of lobes) l.size = this.dive.size(l);
     }
 
     /** Whether a point of the screen lies on a window it is under just there. */
@@ -160,6 +172,34 @@ window.LilitDepth = (() => {
             }),
         ).length / lobes.length
       );
+    }
+
+    get hidden() {
+      return this.lost > HIDDEN;
+    }
+
+    /** A place to go straight through the glass on its way to a perch: { at, under, down, id }, or null when there is nothing to cross or no room to be seen doing it. */
+    hole(perch) {
+      const { desk, dive } = this,
+        { x } = desk,
+        due = this.above(perch),
+        now = id => desk.body.lobes.filter(l => l.low?.has(id)).length > desk.body.lobes.length / 2,
+        cross = desk.windows.filter(({ id }) => id !== DOCK && due.includes(id) !== now(id));
+      if (!cross.length) return null;
+      const down = due.includes(cross[0].id),
+        boxes = cross.map(w => w.box),
+        near = R * PAST,
+        at = boxes.reduce(
+          ([u, v], [a, b, c, d]) => [clamp(u, a + near, Math.max(c - near, a + near)), clamp(v, b + near, Math.max(d - near, b + near))],
+          x,
+        );
+      if (
+        cross.some(w => due.includes(w.id) !== down) ||
+        Math.hypot(at[0] - x[0], at[1] - x[1]) > R * LEAP ||
+        !boxes.every(box => dive.fits(box, at))
+      )
+        return null; // on its way in it may leap from the edge, on its way out the bulge runs there first
+      return desk.topAt(at)?.id === cross[0].id ? { at, under: due, down, id: cross[0].id } : null;
     }
 
     /** The edges of a window past which there is room for it, and the points it can go round them at. */

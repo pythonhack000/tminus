@@ -65,6 +65,7 @@ window.LilitBeing = (() => {
       this.grip = new window.LilitGrasp.Grasp(this);
       this.buds = new window.LilitBuds.Buds(this);
       this.strands = new window.LilitTendrils.Tendrils(this);
+      this.crumbs = new window.LilitCrumbs.Crumbs(this);
       this.lobes = Array.from({ length: LOBES }, (_, i) => ({
         i,
         seed: any(0, 40),
@@ -459,6 +460,7 @@ window.LilitBeing = (() => {
       this.grip.step(dt);
       this.buds.step(dt);
       this.strands.step(dt);
+      this.crumbs.step(dt);
       this.twin?.step(dt);
       if (this.twin?.done) this.twin = null;
       return this.count;
@@ -805,6 +807,11 @@ window.LilitBeing = (() => {
         if (this.whim && !this.flowing) this.whim.warp(to, j, this.e, this.t);
         if (p) this.part(to, j, p, this.heart[l.piece]);
         this.press(to, j);
+        if (l.size) {
+          to[j] = x + (to[j] - x) * l.size;
+          to[j + 1] = y + (to[j + 1] - y) * l.size;
+          to[j + 2] *= l.size;
+        }
       }
       const [x0, x1, y0, y1] = this.room;
       for (const j of [0, 3]) {

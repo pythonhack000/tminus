@@ -84,8 +84,10 @@ window.LilitFlow = (() => {
       const { body, head } = this,
         { t } = body,
         d = far(to, head),
-        a = Math.atan2(to[1] - head[1], to[0] - head[0]) + (more ? 0.3 : 0.85) * Math.sin(t * 1.5 + this.veer) * clamp(d / 2.5 - 0.2),
-        soft = 1 - Math.exp(-dt * 6),
+        a =
+          Math.atan2(to[1] - head[1], to[0] - head[0]) +
+          ((more ? 0.3 : 0.85) * Math.sin(t * 1.5 + this.veer) * clamp(d / 2.5 - 0.2)) / Math.max(pace, 1),
+        soft = 1 - Math.exp(-dt * 6 * Math.max(pace, 1) ** 1.4),
         v = [mix(this.dir[0], Math.cos(a), soft), mix(this.dir[1], Math.sin(a), soft)],
         l = Math.hypot(...v) || 1,
         dir = (this.dir = v.map(c => c / l));
