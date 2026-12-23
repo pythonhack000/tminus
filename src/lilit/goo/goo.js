@@ -69,7 +69,7 @@ window.LilitGoo = (() => {
       this.from = this.rawFrom = null;
       this.rim = 1.5;
     }
-    /** raw: 0 skin, 1 torn meat. free: 0 where it grows out of what is painted under it. frame: how far the matter has been carried off, so that the pattern goes with it: cos - 1 and sin of the turn, then the shift in R. They hold for everything added until they are changed. */
+    /** raw: 0 skin, 1 torn meat. free: 0 where it grows out of what is painted under it, above 1 the windows that lie over it: see depth.js. frame: how far the matter has been carried off, so that the pattern goes with it: cos - 1 and sin of the turn, then the shift in R. They hold for everything added until they are changed. */
     add(ax, ay, ar, bx, by, br, z = 0, from = 0, on = 0) {
       if (this.count < this.max && Math.max(ar, br) > 0.4)
         this.cones.set(

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.window = globalThis;
-for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'being', 'hands', 'letters', 'tricks', 'cheek', 'glue', 'desk']) {
+for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'glue', 'depth', 'desk']) {
   await import(`../goo/${part}.js`);
 }
 const { Being } = window.LilitBeing, { Desk, U } = window.LilitDesk, { SIZE } = window.LilitGoo;
@@ -108,4 +108,67 @@ test('a word has room on the phone, a lobe for every stroke, and does not come t
   }
   const said = Array.from({ length: 30 }, () => { const act = window.LilitTricks.STAY.word(desk, undefined, undefined, 'idle'); desk.tricks.start('word', act); desk.tricks.said = [...desk.tricks.said, act.said].slice(-9); return act.said; });
   assert.ok(said.every((word, i) => word !== said[i - 1]));
+});
+
+test('a strand that comes out too late for what it was after goes back in, however the body is thrown about', t => {
+  dice(t, 7);
+  const near = { p: [900, 0], n: [-1, 0], long: 3 }, away = { ...near, p: [7000, 0] }, FRAMES = 1200;
+  const lobe = { i: 0, x: [0, 0, 150, 60, 0, 150], code: 1 };
+  for (let late = 0; late < 40; late += 1) {
+    const place = { x: 0, y: 0, R: 430, px: 5, ptr: null };
+    const body = { t: 0, e: place, lobes: [lobe], kin: () => [lobe], frameOf: () => [1, 0, 0, 1], kick() {}, grip: {} };
+    let asked = 0;
+    const [strand] = new window.LilitTendrils.Tendrils(body).reach('hold', near.p, () => (asked++ < late ? near : away));
+    const speed = Math.random() * 12, swing = Math.random() * 500;
+    for (let frame = 0; frame < FRAMES && !strand.done; frame += 1) {
+      body.t += FRAME;
+      const x = Math.sin(body.t * speed) * swing, y = Math.cos(body.t * speed) * swing;
+      [lobe.x[0], lobe.x[1], lobe.x[3], lobe.x[4]] = [x, y, x + 60, y];
+      strand.step(FRAME);
+    }
+    assert.ok(strand.done, `still out after ${FRAMES} frames, ${strand.len} long`);
+  }
+});
+
+const calm = desk => { desk.next = desk.trickAt = desk.huntAt = desk.lookAt = Infinity; desk.body.next = Infinity; };
+function settle(desk, step, frames = 900) {
+  for (let frame = 0; frame < frames; frame += 1) { calm(desk); step(); }
+}
+
+test('sent under a card it ends up under it with every lump, and a finger there does not touch it', t => {
+  dice(t, 5);
+  const { body, desk, step } = wake();
+  settle(desk, step, 120);
+  desk.go({ kind: 'face', low: true, id: CARD[0], f: 0.5, g: 0.5 }, 'crawl');
+  settle(desk, step);
+  assert.ok(body.lobes.every(l => l.low.has(CARD[0]) && l.sunk === 1), 'a lump is left on top of the card');
+  const at = desk.x.map(v => v / U);
+  desk.feed({ p: at, b: 1, i: 0 });
+  step();
+  assert.ok(desk.depth.hides(desk.x));
+  assert.equal(desk.ptr, null);
+});
+
+test('a card that comes to the front covers it at once', t => {
+  dice(t, 11);
+  const back = [2, 20, 420, 350, 300], { body, desk, step } = wake([CARD, back]);
+  settle(desk, step, 120);
+  desk.go({ kind: 'face', id: CARD[0], f: 0.5, g: 0.6 }, 'crawl');
+  settle(desk, step);
+  assert.ok(body.lobes.every(l => !l.low.size), 'it is under something already');
+  desk.feed({ w: [back, CARD] });
+  step();
+  assert.ok(body.lobes.every(l => l.low.has(back[0])));
+});
+
+test('a word is on top of every card, wherever it was said from', t => {
+  dice(t, 5);
+  const { body, desk, step } = wake();
+  settle(desk, step, 120);
+  desk.go({ kind: 'face', low: true, id: CARD[0], f: 0.5, g: 0.5 }, 'crawl');
+  settle(desk, step);
+  desk.tricks.start('word', window.LilitTricks.STAY.word(desk, undefined, undefined, 'yes'));
+  desk.stage = 'trick';
+  for (let frame = 0; frame < 60; frame += 1) { calm(desk); step(); }
+  assert.ok(body.lobes.every(l => !l.low.size));
 });

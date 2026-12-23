@@ -68,6 +68,7 @@ window.LilitBuds = (() => {
       b.g.to = 1;
       b.at = t + any(0.9, 2.4);
       b.x = null;
+      b.last = [...ptr];
     }
     draw(dt, b, g, ptr, R) {
       const { body } = this,

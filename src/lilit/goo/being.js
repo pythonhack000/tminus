@@ -448,6 +448,7 @@ window.LilitBeing = (() => {
       for (const k in s) if (k !== 'px' && k !== 'py') s[k].step(dt);
       this.heart = this.pieces.map((_, i) => this.middle(i, l => [l.X, l.Y]));
       this.lobes.forEach(l => this.lobe(dt, l));
+      this.free = this.cover ?? 1;
       this.carry();
       this.frame = this.whole;
       this.roll(dt);
@@ -832,6 +833,7 @@ window.LilitBeing = (() => {
       } // the edge of the screen is a wall
       l.z = mix(l.z ?? to[6], to[6], clamp(dt * 4));
       this.frame = this.frameOf(l);
+      this.free = l.code ?? 1;
       this.add(l.x[0], l.x[1], Math.max(l.x[2], 1), l.x[3], l.x[4], Math.max(l.x[5], 1), l.z);
     }
     /** Carries one end of a lobe off with its piece: a slab with a flat wound. The crack starts at one end of it (`zip`) and runs to the other, which holds longest. */

@@ -89,6 +89,12 @@ a{color:inherit}
 .card .face{display:flex;flex-direction:column;flex:1;min-height:0}
 .empty{position:absolute;inset:0;border-radius:var(--r-card);border:1.5px dashed var(--faint);display:grid;place-items:center;text-align:center;padding:28px;color:var(--mute)}
 .empty p{font-family:'Roboto Flex';font-size:22px;line-height:1.15;color:var(--text);font-variation-settings:'wght' 650,'wdth' 84}
+/* низкое окно (Телеграм на Маке, короткие телефоны): карта ужимается, чтобы приговор не ушёл под нижнюю панель */
+@container (max-height:700px){
+  .deck{height:clamp(232px,calc(100cqh - 392px - var(--lineh,0px)),300px);margin-bottom:36px}
+  .deck .card .meta{display:none}
+  .deck .card .lead{margin-top:16px}
+}
 
 .verdict{display:flex;flex-direction:column;gap:6px}
 .vwords{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:56px}

@@ -38,11 +38,14 @@ void main(){
 }`;
   // vC: whether the cone goes on past its start or its end. Neighbours in a run share the joint, so it leaves no knuckle. Then: skin or torn meat, and how far it stands apart from what lies under it.
   const FIELD_FS = `#version 300 es
-precision highp float; in vec2 vP; flat in vec4 vA,vB,vC,vD,vE; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; uniform float uK,uH,uR;
+precision highp float; in vec2 vP; flat in vec4 vA,vB,vC,vD,vE; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; uniform float uK,uH,uR,uWins,uRound[12]; uniform vec4 uWin[12];
+float open(float code){ // 1 where nothing lies over this cone, less where it is sinking under a window: the windows are the bits of the code, how far it is down is the rest
+  if(code<1.5) return code; float c=code-2.,bits=floor(c/64.),deep=c-bits*64.; int m=int(bits); for(int i=0;i<12;i++){ if(float(i)>=uWins) break; if(((m>>i)&1)==0) continue; vec4 w=uWin[i]; vec2 q=abs(vP-(w.xy+w.zw)*.5)-(w.zw-w.xy)*.5+uRound[i]; if(length(max(q,0.))+min(max(q.x,q.y),0.)<uRound[i]) return deep>62.5?0.:exp(-deep*.4); } return 1.;
+}
 void main(){
   vec2 p=vP-vA.xy,b=vB.xy-vA.xy; float l=max(length(b),1e-3),x=dot(p,b)/l,e=uK*1.3,h=clamp(x/l,-vC.x*e/l,1.+vC.y*e/l),r=max(mix(vA.z,vB.z,clamp(h,-.7,1.7)),.5),q=length(p-b*h),d=q-r;
   float fade=(1.-smoothstep(2.5,5.,d/uK))*(mix(1.,smoothstep(-e,e,x),vC.x)-smoothstep(-e,e,x-l)*vC.y); if(fade<=0.) discard;
-  float raw=floor(vC.z/8.); raw=mix(raw/200.-1.,vC.z-raw*8.-2.,clamp(h,0.,1.)); float w=exp(min(-d/uK,7.))*fade,H=d<0.?sqrt(r*r-q*q):-d*1.5; o0=vec4(w,w*r*.002,w*raw,w*vC.w); o2=mix(vD,vE,clamp(h,0.,1.))*w; vec2 g=b/l; float lean=exp(clamp((H+mix(vA.w,vB.w,clamp(h,0.,1.))-uR*.36)/uH,-8.5,8.))*fade;
+  float raw=floor(vC.z/8.); raw=mix(raw/200.-1.,vC.z-raw*8.-2.,clamp(h,0.,1.)); float w=exp(min(-d/uK,7.))*fade,H=d<0.?sqrt(r*r-q*q):-d*1.5; o0=vec4(w,w*r*.002,w*raw,w*open(vC.w)); o2=mix(vD,vE,clamp(h,0.,1.))*w; vec2 g=b/l; float lean=exp(clamp((H+mix(vA.w,vB.w,clamp(h,0.,1.))-uR*.36)/uH,-8.5,8.))*fade;
   float side=dot(p,vec2(-g.y,g.x))/r; o1=vec4(lean,vec2(g.x*g.x-g.y*g.y,2.*g.x*g.y)*lean*l/(l+r),clamp(side,-1.3,1.3)*lean); // and how far across the limb this point is, so cords can run along it
 }`;
   // Pass two: which way the surface leans, where the cords run, where light sits under them.
@@ -82,16 +85,22 @@ void main(){
 }`;
   // Pass three: three flat tones, light that only gets out through the cracks, one line round it all.
   const INK_FS = `#version 300 es
-precision highp float; in vec2 v; out vec4 c; uniform sampler2D uMass,uLean,uCords; uniform vec4 uView; uniform float uK,uR,uPx,uE,uRim,uAmp,uMorph,uBack,uFade,uDrop; uniform vec3 uLamp[3]; uniform vec2 uPart,uPart2; uniform vec4 uShape,uWin[12]; uniform float uWins,uRound;
+precision highp float; in vec2 v; out vec4 c; uniform sampler2D uMass,uLean,uCords; uniform vec4 uView; uniform float uK,uR,uPx,uE,uRim,uAmp,uMorph,uBack,uFade,uDrop; uniform vec3 uLamp[3]; uniform vec2 uPart,uPart2; uniform vec4 uShape,uWin[12]; uniform float uWins,uRound[12],uShare[12];
 ${COMMON}${CAST}
-float behind(vec2 P){float m=1e4; for(int i=0;i<12;i++){if(float(i)>=uWins)break; vec4 w=uWin[i]; vec2 q=abs(P-(w.xy+w.zw)*.5)-(w.zw-w.xy)*.5+uRound; m=min(m,length(max(q,0.))+min(max(q.x,q.y),0.)-uRound);} return m;} // how far a point is from the nearest window that stands in front
+float dusk(vec2 P){float k=1.; for(int i=0;i<12;i++){if(float(i)>=uWins)break; vec4 w=uWin[i]; vec2 q=abs(P-(w.xy+w.zw)*.5)-(w.zw-w.xy)*.5+uRound[i]; float d=length(max(q,0.))+min(max(q.x,q.y),0.)-uRound[i]; if(d>0.) k*=1.-.72*uShare[i]*exp(-d/(26.*uR/430.));} return k;} // it is dark where it comes out from under a window
+float bulge(vec2 uv){return smoothstep(-48.,96.,uK*log(max(texture(uMass,uv).x,1e-5))*430./uR);}
+// What lies under a window pushes it up: the glass over it catches the light on one side and falls into shade on the other, and a little of its colour comes through.
+vec4 buried(vec2 uv,vec4 a){
+  float all=smoothstep(.35,.65,(a.x-a.w)/a.x); if(all<=0.) return vec4(0); vec2 L=normalize(vec2(-.6,.8)),s=L*10.*uR/430./uView.zw*.5*uPart; float h=bulge(uv),g=0.; for(int i=1;i<7;i++){float k=float(i)/6.; g+=(bulge(uv+s*k)-bulge(uv-s*k))*(1.2-k)/3.7;} vec2 m=a.x>.6?texture(uLean,(v*.5+.5)*uPart2).xy/(2.*uE)*smoothstep(.6,2.,a.x):vec2(0);
+  float lit=-g*7.4-dot(m,L)*.22*h,up=clamp(lit,0.,1.)*.42,down=clamp(-lit,0.,1.)*.40,tint=.13*h; return vec4(vec3(1.)*up+uInk*tint,up+down*(1.-up)+tint)*all;
+}
 const vec3 SORE=vec3(.86,.20,.72);
 float whorl(vec2 p,float grit){vec2 f=p+vec2(.03*sin(p.y*9.),0.); f.y-=clamp(f.y,-.02,1.); return sin(length(f)*62.+grit*1.2)*.30-.10;} // the lines of a fingertip
 vec3 torn(float shade,float w){vec3 c=mix(vec3(.13,.018,.13),vec3(.42,.060,.36),smoothstep(-.16-w,-.16+w,shade)); c=mix(c,vec3(.70,.17,.55),smoothstep(.10-w,.10+w,shade)); return mix(c,vec3(.93,.60,.86),smoothstep(.34-w,.34+w,shade));}
 void main(){
-  vec2 uv=(v*.5+.5)*uPart,at=(v*.5+.5)*uPart2,P=vec2(uView.x+v.x*uView.z,uView.y-v.y*uView.w); float clear=behind(P),seen=smoothstep(-.5*uPx,.5*uPx,clear)*uFade; if(seen<=0.){c=vec4(0);return;} vec4 a=texture(uMass,uv); float scale=uR/430.,lies=step(1.,uRim),shadow=0.; if(lies>0.&&uShape.z==0.){vec4 b=texture(uMass,uv+vec2(-.62,.78)*uDrop*scale/uView.zw*.5*uPart); shadow=.62*(1.-smoothstep(.3,.9,a.x))*step(.9,b.x)*smoothstep(.45,.52,b.w/max(b.x,1e-3));} if(a.x<.6){c=vec4(0,0,0,shadow*seen);return;} float r=a.y/a.x*500.; vec4 q=texture(uCords,at); float meat=smoothstep(.36,.46,q.y+q.x*.6),D=uK*log(a.x)+(min(q.z,1.2)-.85)*3.*scale*smoothstep(40.*scale,120.*scale,r)*(1.-uMorph)*(1.-meat)+meat*q.x*26.*scale+lies*(1.-meat)*q.x*16.*scale,A; if(lies>0.&&uShape.z==0.) for(int i=0;i<2;i++) if(uCast[i].w>0.) D=min(D,hole(uCast[i],P)+(1.-uCast[i].w)*abs(uCast[i].z)*.26); // pressed against the pointer it takes the shape of its edge
+  vec2 uv=(v*.5+.5)*uPart,at=(v*.5+.5)*uPart2,P=vec2(uView.x+v.x*uView.z,uView.y-v.y*uView.w); float seen=uFade; vec4 a=texture(uMass,uv); float scale=uR/430.,lies=step(1.,uRim),shadow=0.; vec4 below=vec4(0); if(lies<.5&&uWins>0.&&a.x>1e-4) below=buried(uv,a)*seen; if(lies>0.&&uShape.z==0.){vec4 b=texture(uMass,uv+vec2(-.62,.78)*uDrop*scale/uView.zw*.5*uPart); shadow=.62*(1.-smoothstep(.3,.9,a.x))*step(.9,b.x)*smoothstep(.45,.52,b.w/max(b.x,1e-3));} if(a.x<.6){c=vec4(0,0,0,shadow*seen)+below;return;} float r=a.y/a.x*500.; vec4 q=texture(uCords,at); float meat=smoothstep(.36,.46,q.y+q.x*.6),D=uK*log(max(lies>0.?a.x:a.w,1e-6))+(min(q.z,1.2)-.85)*3.*scale*smoothstep(40.*scale,120.*scale,r)*(1.-uMorph)*(1.-meat)+meat*q.x*26.*scale+lies*(1.-meat)*q.x*16.*scale,A; if(lies>0.&&uShape.z==0.) for(int i=0;i<2;i++) if(uCast[i].w>0.) D=min(D,hole(uCast[i],P)+(1.-uCast[i].w)*abs(uCast[i].z)*.26); // pressed against the pointer it takes the shape of its edge
   vec2 turned=vec2(0); if(uShape.z!=0.){ float s=abs(uShape.z),k1=cos(uShape.w),k2=sin(uShape.w); vec2 p=turned=mat2(k1,-k2,k2,k1)*(P-uShape.xy); D=min(D,-hole(vec4(0.,0.,uShape.z,1.),p)+(vn(p/s*7.)-.4)*s*.045); } // meat that has set in the shape of a pointer: where its tip is, how tall, how far it leans
-  A=smoothstep(-.5*uPx,.5*uPx,D)*smoothstep(.42,.50,a.w/a.x+(vn(P/uR*7.)-.5)*.5*lies); if(A<=0.){c=vec4(0,0,0,shadow*seen);return;} // what lies on top drops one flat shadow, so it reads as a thing with weight
+  A=smoothstep(-.5*uPx,.5*uPx,D)*(lies>0.?smoothstep(.42,.50,a.w/a.x+(vn(P/uR*7.)-.5)*.5):1.); if(A<=0.){c=vec4(0,0,0,shadow*seen)+below;return;} // what lies on top drops one flat shadow, so it reads as a thing with weight
   float thin=1.-smoothstep(5.*scale,34.*scale,r),cover=smoothstep(6.*scale,60.*scale,D)*(1.-uMorph*.85); vec4 m=texture(uLean,at); float glow=0.; for(int i=0;i<3;i++){float d=length(P-uLamp[i].xy)/uR; glow=max(glow,uLamp[i].z*exp(-d*d*2.6));} float far_=clamp(-log(max(glow,1e-3))*.42,0.,2.); vec2 st=5.*scale/uView.zw*.5*uPart2;
   vec3 n=normalize(vec3(-m.xy,2.*uE)); n=normalize(n+vec3(m.z-texture(uLean,at+vec2(st.x,0)).z,m.z-texture(uLean,at+vec2(0,st.y)).z,0.)*3.4);
   float wet=lies*(1.-smoothstep(26.*scale,70.*scale,r))*(1.-meat),brush=q.x,ridge=m.z,key=dot(n,normalize(vec3(-.45,.60,.66))),lam=wet*.26+key*.72+ridge*.34+brush*(1.-thin)+(1.-cover)*.10+glow*.13,w1=fwidth(lam)*.8+.004,lit1=smoothstep(.38-w1,.38+w1,lam),lit2=smoothstep(.80-w1,.80+w1,lam),back=dot(n,normalize(vec3(.72,-.52,.46)))+brush*.8+ridge*.10,w5=fwidth(back)*.8+.004,under=smoothstep(.74-w5,.74+w5,back);
@@ -111,7 +120,7 @@ void main(){
     col=mix(col,torn(grit*.7-.10+.30*smoothstep(.0,.16,deep/s),.05)*.8,wall); col=mix(col,vec3(.016,.006,.022),wall*smoothstep(uPx,-uPx,deep)); col=mix(col,vec3(.012,.006,.020),smoothstep(uPx*1.6,uPx*.4,abs(in1)));
   }
   float fine=mix(1.,mix(.30,1.,smoothstep(8.*scale,60.*scale,r)),lies),dark=lies*(2.5+5.*max(dot(n.xy,vec2(.62,-.78)),0.))*scale*fine; col=mix(col,mix(vec3(.012,.006,.020),mix(mix(uInk,uGloss,.30),SORE*.22,(1.-lies)*smoothstep(.10,.30,a.z/a.x)),step(.5,uRim)),1.-smoothstep(4.5*scale*fine,6.*scale*fine,D-dark)); col=mix(col,vec3(.012,.006,.020),lies*(1.-smoothstep(dark-uPx,dark,D))); // what lies on top has a dark line outside the bright one, heavier on the side away from the light
-  col=col/(1.+max(max(col.r,col.g),col.b)*.14); col=mix(col,uDeep*.25+col*.62,uBack); col*=1.-.72*exp(-max(clear,0.)/(26.*scale)); c=vec4(col*A,A+(1.-A)*shadow)*seen; // dark where it comes out from under a window
+  col=col/(1.+max(max(col.r,col.g),col.b)*.14); col=mix(col,uDeep*.25+col*.62,uBack); if(lies<.5) col*=dusk(P); c=vec4(col*A,A+(1.-A)*shadow)*seen+below*(1.-A);
 }`;
 
   const program = (gl, vs, fs, at) => {
@@ -210,10 +219,11 @@ void main(){
       gl.useProgram(p);
       for (const [n, v] of Object.entries(floats))
         if (u[n])
-          gl[Array.isArray(v) || ArrayBuffer.isView(v) ? `uniform${v.length > 4 ? (v.length % 4 ? 3 : 4) : v.length}fv` : 'uniform1f'](
-            u[n],
-            v,
-          );
+          gl[
+            Array.isArray(v) || ArrayBuffer.isView(v)
+              ? `uniform${n === 'uShare' || n === 'uRound' ? 1 : v.length > 4 ? (v.length % 4 ? 3 : 4) : v.length}fv`
+              : 'uniform1f'
+          ](u[n], v);
       Object.entries(textures).forEach(([n, tex], i) => {
         gl.activeTexture(gl.TEXTURE0 + i);
         gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -222,7 +232,7 @@ void main(){
       gl.bindVertexArray(this.flat);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
-    /** mass: a list of cones. o: { view [x, y, half w, half h], W, H, at (the lower left corner of that picture on the canvas), target, R, K, colors, t, flow, core [x, y], box [x0, y0, x1, y1] (nothing of it lies outside), cast [x, y, height, open] twice over (where a pointer sits in it), voice [loud, petals, round, phase], lamps [x, y, strength] three times over (the light inside), twist, drift [x, y, turn] (how far the folds have wandered through it), amp, morph, back, rim (above 1: it lies over something; above 1.4: strands run along it in place of folds), shape [x, y, height, lean] (cut to the outline of a pointer), drop (how far its shadow falls), windows [x0, y0, x1, y1] one after another (what stands in front of it), round (their corners), fade } */
+    /** mass: a list of cones. o: { view [x, y, half w, half h], W, H, at (the lower left corner of that picture on the canvas), target, R, K, colors, t, flow, core [x, y], box [x0, y0, x1, y1] (nothing of it lies outside), cast [x, y, height, open] twice over (where a pointer sits in it), voice [loud, petals, round, phase], lamps [x, y, strength] three times over (the light inside), twist, drift [x, y, turn] (how far the folds have wandered through it), amp, morph, back, rim (above 1: it lies over something; above 1.4: strands run along it in place of folds), shape [x, y, height, lean] (cut to the outline of a pointer), drop (how far its shadow falls), windows [x0, y0, x1, y1] one after another (what lies over some of it; which cones those are says their `free`), shares (how much of it is under each), rounds (the corners of each), fade } */
     draw(mass, o) {
       if (!mass.count) return;
       const { gl, field } = this,
@@ -283,13 +293,16 @@ void main(){
         uDrop: o.drop ?? SHADOW,
         uShape: o.shape ?? [0, 0, 0, 0],
         uWins: (o.windows?.length ?? 0) / 4,
-        uWin: o.windows?.length > 4 ? o.windows : [...(o.windows ?? []), ...Array(8).fill(0)],
-        uRound: o.round ?? 1,
+        uWin: [...(o.windows ?? []), ...Array(48).fill(0)].slice(0, 48),
+        uShare: [...(o.shares ?? []), ...Array(12).fill(0)].slice(0, 12),
+        uRound: [...(o.rounds ?? []), ...Array(12).fill(1)].slice(0, 12),
         uPart,
       };
       gl.useProgram(field.p);
-      for (const n of ['uK', 'uH', 'uR']) gl.uniform1f(field.u[n], u[n]);
+      for (const n of ['uK', 'uH', 'uR', 'uWins']) gl.uniform1f(field.u[n], u[n]);
+      gl.uniform1fv(field.u.uRound, u.uRound);
       gl.uniform4fv(field.u.uView, view);
+      gl.uniform4fv(field.u.uWin, u.uWin);
       gl.bindVertexArray(this.vao);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, mass.count);
       gl.disable(gl.BLEND);

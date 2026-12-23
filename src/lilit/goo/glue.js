@@ -7,7 +7,7 @@ window.LilitGlue = (() => {
     DEEP = 0.06,
     STALE = 2.6,
     PART = 0.3,
-    DRY = 0.8,
+    DRY = 0.5,
     SKIN = 0.22; // spots at once; how deep under the skin a spot has to be laid, in R; seconds a spot is worth keeping while nothing pulls at it; seconds the halves take to fall apart and the rest on the glass to dry; tells the ink that a string keeps its skin
 
   class Glue {
@@ -35,19 +35,13 @@ window.LilitGlue = (() => {
       const { desk } = this,
         { body } = desk,
         { t } = body;
-      if (
-        t > this.at &&
-        this.spots.length < MANY &&
-        !desk.gone &&
-        !desk.veil &&
-        !(body.flowing && desk.tricks.act?.clean) &&
-        !body.pieces.length
-      ) {
+      if (t > this.at && this.spots.length < MANY && !desk.gone && !(body.flowing && desk.tricks.act?.clean) && !body.pieces.length) {
         this.at = t + any(0.05, 0.22);
         const s = this.touch();
         if (s && this.spots.every(q => Math.hypot(q.p[0] - s.p[0], q.p[1] - s.p[1]) > R * 0.22))
           this.spots.push({
             ...s,
+            l: body.lobeAt(s.p),
             born: t,
             most: any(0.45, 1.25) * (s.along === undefined ? 0.8 : 1.35),
             w: any(0.045, 0.085),
@@ -64,7 +58,11 @@ window.LilitGlue = (() => {
         else q.torn ??= t;
       }
       this.spots = this.spots.filter(q => (q.dry !== undefined ? t < q.dry + DRY : !(t - q.born > STALE && body.depth(q.p) < 0)));
-      for (const q of this.spots) this.draw(q, t, body, dt);
+      for (const q of this.spots) {
+        body.free = q.l.code ?? 1;
+        this.draw(q, t, body, dt);
+      }
+      body.free = body.cover ?? 1;
     }
     draw(q, t, body, dt) {
       if (q.dry === undefined) {
@@ -79,7 +77,8 @@ window.LilitGlue = (() => {
         shown = q.dry === undefined ? ease((body.depth(q.p) / R + 0.01) / 0.09) : 1;
       if (shown < 0.02) return;
       if (d > q.most) q.torn ??= t;
-      const cut = q.torn ? clamp((t - q.torn) / PART) : 0;
+      const far = Math.min(d, q.most),
+        cut = q.torn ? clamp((t - q.torn) / PART) : 0;
       if (cut >= 1) q.dry ??= t;
       const thin = q.w / (1 + 1.9 * d),
         m = [(A[0] + q.p[0]) / 2 - (q.p[1] - A[1]) * q.sag, (A[1] + q.p[1]) / 2 + (q.p[0] - A[0]) * q.sag + d * R * 0.05],
@@ -100,11 +99,11 @@ window.LilitGlue = (() => {
         },
         tip = (s, long) => (cut ? 1 - 0.75 * (s / long) ** 2 : 1);
       if (q.dry === undefined) {
-        const long = d * (cut ? (edge ? 0.55 : 1) * (1 - ease(cut)) : edge ? 0.5 : 1);
+        const long = far * (cut ? (edge ? 0.55 : 1) * (1 - ease(cut)) : edge ? 0.5 : 1);
         run(A, q.p, long, s => 0.17 * ease(long / 0.25) * Math.exp(-s / 0.15) + thin * tip(s, long) * (edge ? 1 : 1 - 0.6 * (s / d) ** 2));
       }
       if (edge) {
-        const long = d * (cut ? 0.45 * (1 - ease(cut)) : 0.5) + 0.001,
+        const long = far * (cut ? 0.45 * (1 - ease(cut)) : 0.5) + 0.001,
           c = Math.cos(q.along),
           k = Math.sin(q.along);
         run(q.p, A, long, s => (0.05 * Math.exp(-s / 0.07) + thin * tip(s, long)) * left);

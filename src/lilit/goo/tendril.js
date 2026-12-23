@@ -11,7 +11,8 @@ window.LilitTendrils = (() => {
     PEEL = 0.32,
     SKIN = 0.22,
     SWAY = 0.2,
-    WRITHE = 0.035; // points its line is drawn through; strands at once; how blunt its end is while it is in a good mood, in R; the longest step of the motion; seconds the end takes to come unstuck; tells the ink that a strand keeps its skin, however thin; how far the weights may swing out, against its length; how wide the waves are that run along it, in R
+    WRITHE = 0.035,
+    RISE = 0.14; // points its line is drawn through; strands at once; how blunt its end is while it is in a good mood, in R; the longest step of the motion; seconds the end takes to come unstuck; tells the ink that a strand keeps its skin, however thin; how far the weights may swing out, against its length; how wide the waves are that run along it, in R; how far past an edge it has its root when it reaches over that edge from behind, in R
   const CLOSE = 1.45,
     LEASH = 2.1,
     CLOSED = 0.28,
@@ -45,7 +46,7 @@ window.LilitTendrils = (() => {
   }
 
   class Strand {
-    /** l: a lobe of the piece it belongs to. goal: () => { p, n, round } or null once it is gone. p: where to hold on, n: the way out of that surface, round: a pointer to be wound about. Without a goal it only tastes the air in the direction `way`. */
+    /** l: a lobe of the piece it belongs to. goal: () => { p, n, round, over } or null once it is gone. over: the edge it reaches over from behind. p: where to hold on, n: the way out of that surface, round: a pointer to be wound about. Without a goal it only tastes the air in the direction `way`. */
     constructor(
       body,
       l,
@@ -136,6 +137,11 @@ window.LilitTendrils = (() => {
         soft = this.rel ? 1 - Math.exp(-dt * 9) : 1;
       this.rel = (this.rel ?? want).map((v, k) => v + (want[k] - v) * soft);
       this.A = lobe.map((c, k) => c + this.rel[k]);
+      if (this.over) {
+        const { p, n } = this.over,
+          up = R * RISE - (this.A[0] - p[0]) * n[0] - (this.A[1] - p[1]) * n[1];
+        if (up > 0) this.A = this.A.map((c, k) => c + n[k] * up);
+      }
       this.out = (this.out ?? a) + near(a - (this.out ?? a)) * soft; // measured from its own lobe: the middle of a piece jumps when the body comes apart, a lobe never does
     }
     step(dt) {
@@ -144,13 +150,14 @@ window.LilitTendrils = (() => {
       if (t < this.born) return;
       const goal = this.mode === 'home' ? null : (this.goal?.() ?? null);
       if (goal) this.last = goal.p;
+      if (goal?.over) this.over = goal.over;
       this.base(dt, this.goal && this.last);
       if (this.mode === 'home' && this.len < 0.3) this.swell.to = 0;
       else this.swell.to = 1;
       this.swell.step(dt);
       if ((this.goal && !goal) || t > this.born + this.life) this.home();
       if (!this.x) {
-        if (this.swell.x < 0.45) return;
+        if (this.swell.x < 0.45 || this.mode === 'home') return;
         this.x = span(KNOTS, () => [...this.A]);
         this.since = t;
       } // first the skin swells, then it comes out
@@ -198,10 +205,10 @@ window.LilitTendrils = (() => {
       if (free) {
         this.wind = Math.max(this.wind - dt * 3, 0);
         const pull = Math.exp(-dt * this.back * free);
-        if (this.goal) this.shown *= pull;
+        if (this.end) this.shown *= pull;
         else this.len *= pull;
       } // it comes unstuck slowly, then the rest is drawn in after it
-      if (this.goal && this.end) {
+      if (this.end) {
         if (free) {
           const d = Math.hypot(this.end[0] - A[0], this.end[1] - A[1]),
             a = this.out + this.turn * 0.7;
@@ -249,7 +256,7 @@ window.LilitTendrils = (() => {
       const { x } = this;
       let long = 0;
       this.miles = x.map((p, k) => (long += k ? Math.hypot(p[0] - x[k - 1][0], p[1] - x[k - 1][1]) : 0));
-      if (this.goal) this.len = long / R;
+      if (this.end) this.len = long / R;
       const wide = R * WRITHE * (this.pull ? 0.3 : 1) * Math.min(this.len, 1);
       this.x = x.map((p, k) => {
         const f = k / KNOTS,
@@ -411,8 +418,10 @@ window.LilitTendrils = (() => {
       this.all = this.all.filter(q => !q.done);
       for (const q of this.all) {
         q.step(dt);
+        body.free = q.over ? 1 : (q.l.code ?? 1);
         q.draw();
       }
+      body.free = body.cover ?? 1;
     }
     /** What it holds of the pointer: a place on its rim. The rim is hard, so a strand lies round it and never under it. */
     rim(a) {

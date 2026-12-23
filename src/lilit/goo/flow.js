@@ -120,6 +120,7 @@ window.LilitFlow = (() => {
       const at = [head[0] + Math.cos(a) * f * R, head[1] + Math.sin(a) * f * R],
         edge = this.snap?.(at, 0.9); // if there is an edge about, it goes for that
       this.cords.push({
+        lead: body.lobeAt(head),
         p: edge?.p ?? at,
         born: body.t,
         took: any(0.15, 0.28) / Math.sqrt(pace),
@@ -193,7 +194,11 @@ window.LilitFlow = (() => {
       }
       const mid = this.middle();
       this.cords = this.cords.filter(q => q.cut < 1);
-      for (const q of this.cords) this.cord(q, mid, least);
+      for (const q of this.cords) {
+        body.free = q.lead.code ?? 1;
+        this.cord(q, mid, least);
+      }
+      body.free = body.cover ?? 1;
     }
     cord(q, mid, least) {
       const { body } = this,
@@ -209,7 +214,7 @@ window.LilitFlow = (() => {
         body.kick(0.03, q.p);
       }
       if (q.torn) q.cut = Math.min((t - q.torn) / (0.16 + 0.1 * d), 1);
-      const out = q.torn ? 1 - ease(q.cut) ** 1.5 : 1 - (1 - clamp((t - q.born) / q.took)) ** 2.4;
+      const out = q.torn ? (1 - ease(q.cut) ** 1.5) * Math.min(q.most / d, 1) : 1 - (1 - clamp((t - q.born) / q.took)) ** 2.4;
       const there = q.torn ? 1 : ease((d - 0.22) / 0.25);
       if (!there) return;
       const tip = [0, 1].map(k => mix(A[k], q.p[k], out)),

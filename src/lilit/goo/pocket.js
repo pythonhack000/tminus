@@ -61,6 +61,7 @@ export class Pocket {
     Object.assign(this, { glass, palm, root, onPoke, onShake });
     Object.assign(this, {
       ids: new WeakMap(),
+      rounds: new WeakMap(),
       count: 0,
       touch: null,
       down: false,
@@ -160,7 +161,11 @@ export class Pocket {
     const { desk } = this,
       { left, top } = this.root.getBoundingClientRect(),
       at = [(this.touch[0] - left) * U, (this.touch[1] - top) * U];
-    if (desk.body.depth(at) < 0 && desk.stage === 'sit') {
+    if (desk.body.depth(at) >= 0) return;
+    if (desk.depth.hides(at)) {
+      desk.hand = at;
+      desk.flinch();
+    } else if (desk.stage === 'sit') {
       desk.body.kick(0.5, at);
       desk.next = 0;
     }
@@ -206,6 +211,11 @@ export class Pocket {
     if (!this.ids.has(el)) this.ids.set(el, (this.count += 1));
     return this.ids.get(el);
   }
+  /** How round its corners are, in points: it slips under exactly there. */
+  round(el) {
+    if (!this.rounds.has(el)) this.rounds.set(el, parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0);
+    return this.rounds.get(el);
+  }
   look() {
     const { desk } = this,
       { left, top, width, height } = this.root.getBoundingClientRect(),
@@ -215,7 +225,7 @@ export class Pocket {
       const r = el.getBoundingClientRect(),
         y = r.top - top;
       if (r.width < LEAST[0] || r.height < LEAST[1] || y > height || y + r.height < 0) continue;
-      w.push([this.id(el), r.left - left, y, r.width, r.height]);
+      w.push([this.id(el), r.left - left, y, r.width, r.height, '', this.round(el)]);
       if (el.matches('.slab')) {
         this.plate = this.id(el);
         this.lined = true;
@@ -279,7 +289,7 @@ export class Pocket {
     this.act();
     this.pace(dt);
   }
-  /** The place you can take hold of it by goes with it, except where a button lies under it. */
+  /** The place you can take hold of it by goes with it, except where a button lies under it or it lies under a card. */
   offer() {
     const { desk, palm } = this,
       [x, y] = desk.x.map(v => v / U),
@@ -289,7 +299,7 @@ export class Pocket {
     this.checked = desk.t + CHECK;
     const { left, top } = this.root.getBoundingClientRect(),
       under = document.elementsFromPoint(x + left, y + top).find(el => el !== palm);
-    palm.hidden = !this.down && !!under?.closest(CONTROLS);
+    palm.hidden = !this.down && (desk.depth.hides(desk.x) || !!under?.closest(CONTROLS));
   }
 
   /** A line of hers has come up: it goes to the plate the line stands on, and every word runs through it. */

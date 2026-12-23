@@ -4,7 +4,14 @@ window.LilitHands = (() => {
   const { any, pick, hump, clamp } = window.LilitKit;
   const ROLL = 0.84,
     TIGHT = 0.14; // seconds one roll of the fingers takes; closer to the skin than this there is nothing to reach for, in R
-  const SETS = { hang: ['rope', 'rope', 'rope'], face: ['star', 'star'], sit: ['side', 'side', 'front', 'front'], wall: ['side', 'side'] };
+  const SETS = {
+    hang: ['rope', 'rope', 'rope'],
+    face: ['star', 'star'],
+    sit: ['side', 'side', 'front', 'front'],
+    wall: ['side', 'side'],
+    behind: ['front', 'front', 'front', 'side'],
+    under: [],
+  };
 
   class Hands {
     constructor(desk) {
@@ -13,7 +20,15 @@ window.LilitHands = (() => {
     take(perch) {
       const { t } = this.desk,
         turn = any(-0.4, 0.4) - Math.PI / 2;
-      this.slots = SETS[perch.kind === 'sit' && perch.id === undefined ? 'wall' : perch.kind].map((kind, i, all) => ({
+      this.slots = SETS[
+        perch.kind === 'sit' && perch.id === undefined
+          ? 'wall'
+          : perch.low && perch.kind !== 'hang'
+            ? perch.kind === 'sit'
+              ? 'behind'
+              : 'under'
+            : perch.kind
+      ].map((kind, i, all) => ({
         kind,
         i,
         side: i % 2 ? 1 : -1,
@@ -47,9 +62,11 @@ window.LilitHands = (() => {
         s =
           h.kind === 'rope'
             ? ((h.i - 1) * any(0.25, 0.5) + any(-0.1, 0.1)) * R
-            : h.kind === 'side'
-              ? h.side * any(0.95, 1.7) * R
-              : h.side * any(0.12, 0.62) * R,
+            : perch.low && h.kind === 'front'
+              ? ((h.i - 1) * any(0.45, 0.75) + any(-0.1, 0.1)) * R
+              : h.kind === 'side'
+                ? h.side * any(0.95, 1.7) * R
+                : h.side * any(0.12, 0.62) * R,
         deep = any(0.55, 1.05) * R,
         a = h.turn + any(-0.4, 0.4),
         d = any(1.15, 2.1) * R;
@@ -67,7 +84,7 @@ window.LilitHands = (() => {
         p[j] = clamp(p[j], box[j], box[j + 2]);
         if (h.kind !== 'front') return { p, n, long };
         const back = deep * (1 - 0.45 * this.lifted(h.i));
-        return { p: [p[0] - n[0] * back, p[1] - n[1] * back], long };
+        return { p: [p[0] - n[0] * back, p[1] - n[1] * back], long, over: perch.low && { p, n } }; // from behind it reaches over the edge
       };
     }
     step(perch) {

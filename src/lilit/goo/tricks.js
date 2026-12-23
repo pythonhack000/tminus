@@ -462,11 +462,11 @@ window.LilitTricks = (() => {
           tricks: { said },
         } = desk,
         word = choose(about, said),
-        { strokes, wide, tall, links } = written(word, N),
+        { strokes, wide, tall, top, links } = written(word, N),
         [x0, y0, x1, y1] = desk.screen,
         size = Math.min(BIG, BROAD / wide, ((x1 - x0) / R - 1) / wide, (((y1 - y0) / R) * 0.5) / tall),
         half = [((wide * size) / 2 + 0.4) * R, ((tall * size) / 2 + 0.55) * R],
-        c = [clamp(x[0], x0 + half[0], x1 - half[0]), clamp(x[1], y0 + half[1], y1 - half[1])],
+        c = [clamp(x[0], x0 + half[0], x1 - half[0]), clamp(x[1], y0 + (0.55 - top * size) * R, y1 - half[1])],
         life = desk.haste < 1 ? 2.7 : 3.6,
         thick = size ** 0.7 * R;
       if (far(c, x) > STRAY) return null;
@@ -672,13 +672,13 @@ window.LilitTricks = (() => {
           }))
           .filter(q => {
             const e = desk.edgeOf(q),
-              o = e && off(e.p, e.n[0] * 1.15, e.n[1] * 1.15);
-            return o && o[0] > x0 + R * 0.7 && o[0] < x1 - R * 0.7 && o[1] > y0 + R * 0.6 && o[1] < y1 - R * 0.8;
+              o = e && off(e.p, e.n[0] * 0.8, e.n[1] * 0.8);
+            return o && o[0] > x0 + R * 0.3 && o[0] < x1 - R * 0.3 && o[1] > y0 + R * 0.4 && o[1] < y1 - R * 0.6;
           });
       if (!ways.length) return null;
       const then = pick(ways),
         e = desk.edgeOf(then),
-        out = 1.18,
+        out = 0.8,
         A = l.put(0, out),
         B = off(e.p, e.n[0] * out, e.n[1] * out),
         x = [...desk.x],
@@ -1117,10 +1117,6 @@ window.LilitTricks = (() => {
         } // everyone goes to the nearest place
       this.box = act.id === undefined ? null : desk.windows.find(w => w.id === act.id)?.box;
       this.ends = lobes.map(() => any(0, 0.25));
-    }
-    /** The window it is behind just now. */
-    get veil() {
-      return this.act?.veil?.(this.age) ? this.box : null;
     }
     /** The pointer it has taken the shape of: where its tip is, how tall it is, how far it leans. */
     get outline() {

@@ -6,8 +6,9 @@ window.LilitStage = (() => {
     STEP = 48,
     ROOM = 14,
     SLOW = 1 / 20,
+    SPREAD = 14,
     CORNER = 18,
-    FALLS = 20; // the painted part grows by steps, in points, and leaves some room round the body; the longest step of the motion; how round the corners of a window are
+    FALLS = 20; // the painted part grows by steps, in points, and leaves some room round the body; the longest step of the motion; how far a window bulges round it, in points; how round the corners of a window are
 
   class Stage {
     constructor(glass) {
@@ -68,11 +69,13 @@ window.LilitStage = (() => {
       gl.disable(gl.SCISSOR_TEST);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      const box = [body, ...body.over]
+      const { depth } = desk,
+        room = ROOM + (depth.over.length ? SPREAD : 0),
+        box = [body, ...body.over]
           .filter(q => q.count)
           .map(q => q.box(0))
           .reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])])
-          .map((v, i) => clamp(v / U + (i < 2 ? -ROOM : ROOM), 0, i % 2 ? h : w)),
+          .map((v, i) => clamp(v / U + (i < 2 ? -room : room), 0, i % 2 ? h : w)),
         need = [box[2] - box[0], box[3] - box[1]];
       if (need[0] <= 0 || need[1] <= 0) return;
       const size = (this.size = this.size.map((s, i) =>
@@ -95,8 +98,9 @@ window.LilitStage = (() => {
         ...body.look(e),
         voice,
         rim: 0.85,
-        windows: desk.veil ?? [],
-        round: CORNER * U,
+        windows: depth.over.flatMap(q => q.box),
+        shares: depth.shares,
+        rounds: depth.over.map(({ box: [a, b, c, d], round = CORNER }) => Math.min(round * U, (c - a) / 2, (d - b) / 2)),
         shape: desk.tricks.outline,
         amp: Math.max(voice[0] * 0.7, e.glow),
       };

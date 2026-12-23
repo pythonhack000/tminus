@@ -180,7 +180,7 @@ window.LilitLetters = (() => {
           .sort((u, v) => Math.abs(u[0][1] - u[1][1]) + u[1][0] - u[0][0] - Math.abs(v[0][1] - v[1][1]) - v[1][0] + v[0][0]);
       return [pairs[0]].map(([a, b]) => ({ from: a, to: b, w: any(0.018, 0.03) }));
     });
-  /** A word as n strokes about its middle, in R, how wide it is and what hangs between its letters. */
+  /** A word as n strokes about its middle, in R, how wide it is, how high it reaches (the mark over a Й stands above the rest) and what hangs between its letters. */
   const written = (word, n) => {
     const letters = [...word],
       wide = letters.length * WIDE + (letters.length - 1) * GAP;
@@ -192,7 +192,13 @@ window.LilitLetters = (() => {
         (q - 0.5) * TALL,
       ]),
     );
-    return { wide, tall: TALL, strokes: cut(placed.flat(), n), links: threads(placed) };
+    return {
+      wide,
+      tall: TALL,
+      top: Math.min(...placed.flat().map(([, b, , q]) => Math.min(b, q))),
+      strokes: cut(placed.flat(), n),
+      links: threads(placed),
+    };
   };
   /** One of the words for the occasion, not one of the last few unless there is no other. */
   const choose = (about, said) => {
