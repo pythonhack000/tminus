@@ -265,16 +265,21 @@ function FilePick({ note, ideas, onPick }) {
   );
 }
 
-export function Ideas({ st, set, act }) {
+export function Ideas({ st, set, act, aim }) {
   const say = useSay();
   const fly = useFly();
-  const [seg, setSeg] = useState('notes');
+  const [seg, setSeg] = useState(aim?.seg ?? 'notes');
   const [q, setQ] = useState('');
   const [ideaId, setIdeaId] = useState(null);
   const [writing, setWriting] = useState(false);
   const [text, setText] = useState('');
   const [filing, setFiling] = useState(null);
   const rowEl = useRef(null);
+  useEffect(() => {
+    if (!aim) return;
+    setSeg(aim.seg);
+    setQ('');
+  }, [aim]);
 
   const match = s => !q.trim() || s.toLowerCase().includes(q.trim().toLowerCase());
   const clusterNotes = st.notes.filter(n => n.cluster);
@@ -381,7 +386,7 @@ export function Ideas({ st, set, act }) {
             {ideas.map(i => {
               const ns = notesOf(i.id);
               return (
-                <motion.button layout key={i.id} className={`idea folder${isLate(i) ? ' late' : ''}`} onClick={() => setIdeaId(i.id)} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={SOFT}>
+                <motion.button layout key={i.id} data-hold={i.id} className={`idea folder${isLate(i) ? ' late' : ''}`} onClick={() => setIdeaId(i.id)} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={SOFT}>
                   <Pile notes={ns} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <h4>{i.t}</h4>

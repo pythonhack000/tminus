@@ -25,5 +25,6 @@ import './fetch.js';
 import './desk.js';
 import './tongue.js';
 import './stage.js';
+import './show.js';
 
 export { Pocket } from './pocket.js';

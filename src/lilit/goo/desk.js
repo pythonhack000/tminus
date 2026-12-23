@@ -434,7 +434,7 @@ window.LilitDesk = (() => {
       } else while (this.way.length && this.way[0].gate === undefined && far(at, this.way[0]) < 0.7) this.way.shift();
       const legs = [...this.way, to],
         more = legs[0].gate === undefined ? legs.slice(1).reduce((s, p, k) => s + far(p, legs[k]), 0) : 0,
-        pace = this.meeting || this.errand ? DASH : this.mood === 'fright' ? HURRY : this.depth.lost > 0.5 ? UNDER : 1;
+        pace = this.meeting || this.errand || this.rush ? DASH : this.mood === 'fright' ? HURRY : this.depth.lost > 0.5 ? UNDER : 1;
       if (this.creep(dt, legs[0], pace, more) && legs.length === 1) this.settle(0.14);
     }
     /** Straight through the glass, and on to where it was going. */

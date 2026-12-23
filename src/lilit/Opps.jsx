@@ -113,7 +113,7 @@ function TopCard({ item, now, x, cmd, onDecide, onOpen, reveal }) {
   useEffect(() => { if (cmd) go(cmd.dir); }, [cmd]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <motion.article ref={scope} className={`card top${inv ? ' inv' : ''}`} style={{ x, y, rotate, zIndex: 10 }}
+    <motion.article ref={scope} data-hold={item.id} className={`card top${inv ? ' inv' : ''}`} style={{ x, y, rotate, zIndex: 10 }}
       initial={{ scale: 0.95 }} animate={{ scale: 1 }} transition={SOFT}
       drag dragDirectionLock dragMomentum={false} dragConstraints={{ top: 0 }} dragElastic={{ top: 0.06 }}
       onDragStart={() => { moved.current = true; }}
@@ -205,12 +205,12 @@ const ARM_DOWN = 96;
 const FLICK_V = 600;
 const FLICK_MIN = 40;
 
-export function Opps({ st, set, act }) {
+export function Opps({ st, set, act, aim }) {
   const say = useSay();
   const fly = useFly();
   const now = useNow();
   const dragX = useMotionValue(0);
-  const [seg, setSeg] = useState('stack');
+  const [seg, setSeg] = useState(aim?.seg ?? 'stack');
   const [cat, setCat] = useState('all');
   const [open, setOpen] = useState(null);
   const [trackId, setTrackId] = useState(null);
@@ -220,7 +220,9 @@ export function Opps({ st, set, act }) {
   const fresh = st.opps.filter(o => !st.decided.includes(o.id));
   const pool = fresh.filter(o => !snoozed(o.id));
   const laterPool = fresh.filter(o => snoozed(o.id));
-  const items = cat === 'later' ? laterPool : cat === 'all' ? pool : pool.filter(o => o.cat === cat);
+  const pile = cat === 'later' ? laterPool : cat === 'all' ? pool : pool.filter(o => o.cat === cat);
+  // Карточку, к которой его привела Лилит, видно только сверху стопки.
+  const items = aim ? [...pile.filter(o => o.id === aim.id), ...pile.filter(o => o.id !== aim.id)] : pile;
   const count = id => pool.filter(o => o.cat === id).length;
   const lastH = st.history[st.history.length - 1];
 
@@ -231,6 +233,12 @@ export function Opps({ st, set, act }) {
     const working = st.tracks.filter(t => !t.result && isLive(t, now)).sort((a, b) => b.nowAt - a.nowAt)[0];
     return opener('opps', { pool: pool.length, hot, working, miss: why ? { why, n } : null, submitted: st.stats.submitted, won: st.stats.won });
   });
+
+  useEffect(() => {
+    if (!aim) return;
+    setSeg(aim.seg);
+    setCat('all');
+  }, [aim]);
 
   useEffect(() => {
     if (seg !== 'stack' || open) return undefined;

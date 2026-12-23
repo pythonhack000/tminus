@@ -2,9 +2,12 @@ import { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { rot } from './lines.js';
 import { haptic, useSay } from './ui.jsx';
-import { hush, settle } from './creature.js';
+import { hush, settle, show } from './creature.js';
+import { BURN, burning } from './burn.js';
 
 const WAKE_MS = 900;
+const TELL_MS = 120; // раздел уже открылся, и её строка встаёт в нём, а не в прошлом
+const AGAIN_MS = 3 * 6e4; // тычок за тычком ведёт дальше по списку, потом снова с самого горящего
 const POKED = [
   'Чё тыкаешь, {бля}?', 'Руки убери. Или погладь нормально, {ты}.', 'Ещё раз ткнёшь, палец откушу нахуй.',
   'Я тебе не кнопка, {ты}.', 'Потыкай лучше в карточки, лентяй ебаный.', 'Щекотно, {бля}. Иди работай.',
@@ -20,25 +23,35 @@ const SHAKEN = [
   'Меня аж порвало. Доволен, сука?', 'Ещё раз тряхнёшь, склеюсь обратно уже у тебя в горле.',
 ];
 
-// Что Клод делает прямо сейчас: ткнул в жижу, она докладывает.
-const busyWith = tracks => {
-  const [last] = tracks.filter(t => t.now && t.nowAt).sort((a, b) => b.nowAt - a.nowAt);
-  return last && `${last.t}: ${last.now}`;
-};
-
 // Лилит без тела: живёт поверх карточек, держится за них и за палец. Без WebGL2 и при выключенной анимации её просто нет.
-export function Goo({ rootRef, muted, tracks }) {
+export function Goo({ rootRef, muted, st, onAim }) {
   const reduced = useReducedMotion();
   const say = useSay();
   const glass = useRef(null), palm = useRef(null), being = useRef(null), poke = useRef(null), shake = useRef(null);
-  const told = useRef(false);
+  const led = useRef({ at: 0, ids: [] });
+  const sayNow = useRef(say);
+  useEffect(() => { sayNow.current = say; }, [say]);
 
   poke.current = twice => {
     haptic(twice ? 'heavy' : 'light');
-    const news = busyWith(tracks);
-    // Через раз доклад, через раз хамство: одно и то же дважды подряд она не говорит.
-    told.current = !twice && !!news && !told.current;
-    say(told.current ? news : rot(twice ? 'goo.twice' : 'goo.poke', twice ? TWICE : POKED), 2);
+    const next = !twice && !rootRef.current.querySelector('.sheet,.detail') && nextToShow();
+    if (!next) { say(rot(twice ? 'goo.twice' : 'goo.poke', twice ? TWICE : POKED), 2); return; }
+    const button = rootRef.current.querySelector(`[data-tab=${next.tab}]`);
+    const open = () => {
+      haptic('medium');
+      onAim(next);
+      setTimeout(() => sayNow.current(rot(`burn.${next.kind}`, BURN[next.kind], next), 2), TELL_MS);
+    };
+    const find = () => rootRef.current?.querySelector(`[data-hold="${CSS.escape(next.id)}"]`);
+    if (!show({ find, tab: button.matches('.on') ? null : button, open })) open();
+  };
+
+  // Горящее по кругу: показанное недавно пропускает, а когда прошла всё, один раз хамит и начинает сначала.
+  const nextToShow = () => {
+    const now = Date.now(), ids = now - led.current.at < AGAIN_MS ? led.current.ids : [];
+    const next = burning(st, now).find(h => !ids.includes(h.kind + h.id));
+    led.current = { at: now, ids: next ? [...ids, next.kind + next.id] : [] };
+    return next;
   };
 
   shake.current = () => { haptic('error'); say(rot('goo.shaken', SHAKEN), 3); };

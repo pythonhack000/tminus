@@ -1,4 +1,6 @@
 /* Its life in the app: the cards are its windows, your finger is its pointer, the phone is the world it hangs in. */
+import { Show } from './show.js';
+
 const { Stage } = window.LilitStage,
   { U } = window.LilitDesk,
   { sound } = window.LilitTongue,
@@ -7,12 +9,14 @@ const { TALL, pick, any, clamp } = window.LilitKit;
 
 // What it can sit on, by layer from the front. An open sheet takes the place of everything under it.
 const SHELVES = [
-  ['.tabs,.rec', '.slab', '.card.top,.seg,.search,.cluster,.track,.day,.mix,.playrow,.empty'],
+  ['.tabs,.rec', '.slab', '.card.top,.seg,.search,.cluster,.track,.idea,.day,.mix,.playrow,.empty'],
   ['.slab', '.box2', '.sheet'],
 ];
 const CONTROLS = 'button,a,input,textarea,select,label,[role=slider],.slide';
 const LEAST = [56, 26]; // points; a smaller thing is no place to sit on
 const PALM = 1.5; // the part of it you can take hold of, in its own size
+const LESS = 0.72,
+  WIDE = 110; // over a button that part is smaller, and a button narrower than so many points it leaves alone: there would be nothing left of it to press
 const FEEL = [
   [0, 0],
   [0.7, 0],
@@ -298,21 +302,24 @@ export class Pocket {
     }
     if (this.lined) desk.tricks.speakAt = Math.max(desk.tricks.speakAt, t + MUM); // letters that big would hide what it says there
     this.offer();
+    if (this.showing && !this.showing.mind()) this.showing = null;
+    desk.rush = !!this.showing;
     this.talk();
     this.act();
     this.pace(dt);
   }
-  /** The place you can take hold of it by goes with it, except where a button lies under it or it lies under a card. */
+  /** The place you can take hold of it by goes with it, except where a small button lies under it or it lies under a card. */
   offer() {
     const { desk, palm } = this,
       [x, y] = desk.x.map(v => v / U),
       half = (PALM * TALL) / 2;
-    palm.style.transform = `translate(${(x - half).toFixed(1)}px,${(y - half).toFixed(1)}px)`;
+    palm.style.transform = `translate(${(x - half).toFixed(1)}px,${(y - half).toFixed(1)}px) scale(${this.over ? LESS : 1})`;
     if (desk.t < this.checked) return;
     this.checked = desk.t + CHECK;
     const { left, top } = this.root.getBoundingClientRect(),
       under = document.elementsFromPoint(x + left, y + top).find(el => el !== palm);
-    palm.hidden = !this.down && (desk.depth.hides(desk.x) || !!under?.closest(CONTROLS));
+    this.over = under?.closest(CONTROLS);
+    palm.hidden = !this.down && (desk.depth.hides(desk.x) || this.over?.offsetWidth < WIDE);
   }
 
   /** A line of hers has come up: it goes to the plate the line stands on, and every word runs through it. */
@@ -331,9 +338,20 @@ export class Pocket {
       return;
     }
     this.speaking = desk.busy = true;
-    if (plate !== undefined && desk.stage === 'sit' && desk.perch.id !== plate && !desk.body.pieces.length)
+    if (plate !== undefined && !this.showing && desk.stage === 'sit' && desk.perch.id !== plate && !desk.body.pieces.length)
       desk.go(desk.choose({ only: plate }));
     if (desk.t > this.next) this.next = desk.t + sound(this.speech.shift(), stage.voice, desk.body);
+  }
+
+  /** It takes you to a card. False if it cannot now: the place then has to be opened without it. */
+  show(what) {
+    const { desk } = this;
+    if (this.muted || desk.gone || this.stage.hold) return false;
+    desk.meeting = null;
+    this.wish = null;
+    this.speech = [];
+    this.showing = new Show(this, what);
+    return true;
   }
 
   /** You did something, and it has an opinion on that. If it is busy it does it right after, unless that takes too long. */
@@ -349,7 +367,7 @@ export class Pocket {
   act() {
     const { desk, wish } = this,
       { t } = desk;
-    if (!wish || desk.meeting) return;
+    if (!wish || desk.meeting || this.showing) return;
     if (t > wish.till) {
       this.wish = null;
       return;

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { GOAL, RATE, SAY, STREAMS, TZ, dayKey, fmtDate, num } from './data.js';
 import { Glyph, I, LilitLine, Mix, Num, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
@@ -103,7 +103,7 @@ function IncomeSheet({ preset, onSave }) {
   );
 }
 
-export function Money({ st, set, act }) {
+export function Money({ st, set, act, aim }) {
   const say = useSay();
   const fly = useFly();
   const [seg, setSeg] = useState('income');
@@ -113,6 +113,7 @@ export function Money({ st, set, act }) {
   const [valuing, setValuing] = useState(null);
   const [gone, setGone] = useState(null);
   const goneTimer = useRef(0);
+  useEffect(() => { if (aim) setSeg(aim.seg); }, [aim]);
 
   const month = thisMonth(st.incomes, Date.now());
   const total = month.rated.reduce((a, i) => a + i.tjs, 0);
@@ -205,7 +206,7 @@ export function Money({ st, set, act }) {
               const sub = late ? `Просрочили на ${Math.ceil((Date.now() - p.due) / DAY_MS)} дн. Пинай организаторов.`
                 : p.due ? `${p.what} · обещали до ${fmtDate(p.due)}` : p.what;
               return (
-                <motion.div layout key={p.id} className={`line playrow${late ? ' late' : ''}`} transition={SOFT}>
+                <motion.div layout key={p.id} data-hold={p.id} className={`line playrow${late ? ' late' : ''}`} transition={SOFT}>
                   <div className="grow"><div style={{ fontWeight: 600 }}>{p.n}</div><div className="sub">{sub}</div></div>
                   <button className="btn sm" onClick={() => setSheet({ title: `Пришли деньги: ${p.n}`, stream: 'Призы', note: p.n, cur: 'usd', play: p.id, digits: p.usd ? String(p.usd) : '' })}>Пришли</button>
                 </motion.div>

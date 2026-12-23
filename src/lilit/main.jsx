@@ -84,6 +84,7 @@ function Screens({ st, set, act, sayRef }) {
   const rootRef = useRef(null);
   const [overlay, setOverlay] = useState(null);
   const [tab, setTab] = useState('opps');
+  const [aim, setAim] = useState(null); // куда Лилит его притащила: раздел, вкладка внутри него и карточка
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { settings } = st;
   const theme = settings.theme === 'auto' ? systemTheme() : settings.theme;
@@ -117,11 +118,14 @@ function Screens({ st, set, act, sayRef }) {
     });
   };
 
+  // Приветствие раздела перебило бы её слова о том, что горит.
+  const goTo = where => { set.greeted(g => ({ ...g, [where.tab]: true })); setAim(where); setTab(where.tab); };
+
   const idx = TABS.findIndex(t => t.v === tab);
   const view = {
-    opps: <Opps st={{ ...st, prizesUsd }} set={set} act={act} />,
-    ideas: <Ideas st={st} set={set} act={act} />,
-    money: <Money st={st} set={set} act={act} />,
+    opps: <Opps st={{ ...st, prizesUsd }} set={set} act={act} aim={aim} />,
+    ideas: <Ideas st={st} set={set} act={act} aim={aim} />,
+    money: <Money st={st} set={set} act={act} aim={aim} />,
     content: <Content st={st} set={set} act={act} />,
   }[tab];
 
@@ -149,7 +153,7 @@ function Screens({ st, set, act, sayRef }) {
                   const on = tab === v;
                   return (
                     <motion.button key={v} layout data-tab={v} className={on ? 'on' : ''} aria-label={l} aria-current={on ? 'page' : undefined}
-                      transition={SPRING} onClick={() => { if (!on) { haptic('select'); tease('tab'); setTab(v); } }}>
+                      transition={SPRING} onClick={() => { if (!on) { haptic('select'); tease('tab'); setAim(null); setTab(v); } }}>
                       {on && <motion.span layoutId="tab-pill" className="tpill" transition={SPRING} />}
                       <Icon />
                       {on && <motion.span initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} transition={{ ...SPRING, delay: 0.05 }}>{bar}</motion.span>}
@@ -161,7 +165,7 @@ function Screens({ st, set, act, sayRef }) {
               <Sheet open={settingsOpen} onClose={closeSettings} label="Настройки">
                 <Settings settings={settings} onChange={change} />
               </Sheet>
-              <Goo rootRef={rootRef} muted={settings.voice === 'mute'} tracks={st.tracks} />
+              <Goo rootRef={rootRef} muted={settings.voice === 'mute'} st={st} onAim={goTo} />
             </FlyHost>
           </LilitProvider>
         </OverlayCtx.Provider>

@@ -61,7 +61,7 @@ export function Pipeline({ tracks, now, onOpen, onTick }) {
     const canTick = !t.result && t.stage < 3 && nxt >= 0;
     const fresh = !t.result && isFresh(t, now);
     return (
-      <motion.div layout key={t.id} className="track" initial={{ opacity: 0, scaleY: 0.4 }} animate={{ opacity: 1, scaleY: 1 }} transition={SOFT}>
+      <motion.div layout key={t.id} data-hold={t.id} className="track" initial={{ opacity: 0, scaleY: 0.4 }} animate={{ opacity: 1, scaleY: 1 }} transition={SOFT}>
         <button className="topen" onClick={() => onOpen(t.id)}>
           <div className="row2"><span>{t.o}</span><span>{t.result ? (t.result.won ? 'выиграл' : 'не прошёл') : t.dl ? left(t.dl, now) : ''}</span></div>
           <h3 style={{ marginTop: 6 }}>{t.t}</h3>
