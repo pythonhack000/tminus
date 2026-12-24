@@ -2,6 +2,9 @@ import { dehydrate, hydrate, type QueryClient } from '@tanstack/react-query';
 import { forget, KEPT } from '../life/kept';
 
 const SHAPE = 5;
+let from = 0;
+/** When the remembered screen was kept, 0 when nothing was. */
+export const rememberedAt = (): number => from;
 const SAVE_MS = 1200, TOO_OLD_MS = 7 * 864e5;
 /** Whose session is saved here, or null. */
 const owner = (): string | null => {
@@ -28,6 +31,7 @@ export function recall(qc: QueryClient): boolean {
     if (kept.who !== who || kept.shape !== SHAPE || Date.now() - kept.at > TOO_OLD_MS) { forget(); return false; }
     // Marked as old, so that every query asks again even when he comes back a second later.
     hydrate(qc, { ...kept.state, queries: kept.state.queries.map((q: { state: object }) => ({ ...q, state: { ...q.state, dataUpdatedAt: 0 } })) });
+    from = kept.at;
     return true;
   } catch (e) {
     console.warn('last screen not recalled', e instanceof Error ? e.message : e);

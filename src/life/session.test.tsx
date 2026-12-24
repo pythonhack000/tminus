@@ -9,7 +9,8 @@ vi.mock('../lib/supabase', () => ({
   },
 }));
 
-import { resetSessionForTests, useLifeSession } from './session';
+import { AuthRetryableFetchError } from '@supabase/supabase-js';
+import { isSignedIn, resetSessionForTests, useLifeSession } from './session';
 
 function Probe() {
   const state = useLifeSession();
@@ -57,5 +58,23 @@ describe('useLifeSession', () => {
     render(<Probe />);
     expect(await screen.findByText(/failed: .*открой заново из бота/)).toBeInTheDocument();
     expect(sb.verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it('waits for the network and comes in by itself when it is back', async () => {
+    sb.getSession.mockResolvedValueOnce({ data: { session: null }, error: new AuthRetryableFetchError('Failed to fetch', 0) });
+    render(<Probe />);
+    expect(await screen.findByText('offline')).toBeInTheDocument();
+    expect(isSignedIn()).toBe(false);
+    sb.getSession.mockResolvedValue({ data: { session: { access_token: 'x' } } });
+    window.dispatchEvent(new Event('online'));
+    expect(await screen.findByText('ready')).toBeInTheDocument();
+    expect(isSignedIn()).toBe(true);
+  });
+
+  it('does not blame Telegram for a dead network', async () => {
+    launchFromTelegram('query_id=1&hash=abc');
+    sb.invoke.mockResolvedValue({ data: null, error: Object.assign(new Error('Failed to send a request'), { name: 'FunctionsFetchError' }) });
+    render(<Probe />);
+    expect(await screen.findByText('offline')).toBeInTheDocument();
   });
 });

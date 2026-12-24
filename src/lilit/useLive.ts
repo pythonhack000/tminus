@@ -15,6 +15,7 @@ import {
   type Cat, type IdeaRow, type IncomeRow, type InvestmentRow, type LifeEvent, type PipeRow, type PostRow, type Rates, type ServerKey,
   type Settings,
 } from './live';
+import { rememberedAt } from './remember';
 import { LIVE, makeActs, type Acts, type Writer } from './acts';
 
 const STUDIES_SHOWN = 30;
@@ -116,13 +117,23 @@ function useServer(now: Date) {
       .select('id, idea_ids, wish, tries, created_at, answer, solver, done_at, idea_id').order('created_at', { ascending: false }).limit(STUDIES_SHOWN))),
     refetchInterval: (q) => (q.state.data?.some((s) => !s.done_at && now.getTime() - Date.parse(s.created_at) < STUDY_WATCH_MS) ? STUDY_LOOK_MS : false),
   });
-  const all = [opps, milestones, today, snoozes, notes, pipe, ideas, money, investments, posts, events, marks, board];
+  // What the queries fill, by the name of the tab. The board is not here: without it there is nothing to show.
+  const parts = { 'Подачи': [opps, milestones, today, snoozes, pipe], 'Идеи': [notes, ideas], 'Деньги': [money, investments], 'Контент': [posts, events], 'Сегодня': [marks] };
+  const lost = Object.entries(parts).filter(([, qs]) => qs.some((q) => q.error && q.data === undefined)).map(([name]) => name);
   return {
     opps: opps.data, milestones: milestones.data, today: today.data, snoozes: snoozes.data, notes: notes.data,
     pipe: pipe.data, ideas: ideas.data, money: money.data, investments: investments.data, posts: posts.data, events: events.data, marks: marks.data, board: board.data, studies: studies.data,
-    error: all.find((q) => q.error)?.error ?? null,
+    // Settled: each of them has answered or given up.
+    lost, settled: Object.values(parts).flat().every((q) => q.data !== undefined || q.error),
+    dead: board.isError && board.data === undefined, stale: (board.isError || board.isPaused) && board.data !== undefined, boardAt: board.dataUpdatedAt,
   };
 }
+
+/** What the screens show in place of a table that did not come. */
+const nothing = (cfg: Config, now: number): Partial<Record<ServerKey, unknown>> => ({
+  opps: [], decided: [], later: {}, tracks: [], stats: toStats([], [], { USD: cfg.rate }), notes: [], ideas: [], finds: [], incomes: [], play: [],
+  holdings: [], drafts: [], week: toWeek([], now), settings: toSettings(null, cfg), marks: [], shots: [],
+});
 
 type Store = Record<ServerKey | 'greeted' | 'history', unknown>;
 
@@ -183,7 +194,7 @@ function useMapped(cfg: Config, now: Date) {
     () => ({ opps, decided, later, tracks, stats, notes, ideas, finds, incomes, play, holdings, drafts, week, settings, marks, board: s.board, shots, studies }),
     [opps, decided, later, tracks, stats, notes, ideas, finds, incomes, play, holdings, drafts, week, settings, marks, s.board, shots, studies],
   );
-  return { server, error: s.error, opps: s.opps };
+  return { server, lost: s.lost, settled: s.settled, dead: s.dead, stale: s.stale, boardAt: s.boardAt };
 }
 
 // What a Claude session reports while the app stays open: read again every minute.
@@ -202,7 +213,9 @@ export function useLive(cfg: Config, onError: (e: unknown) => void) {
   const mapped = useMapped(cfg, now);
   const opened = useRef(now);
   useEffect(() => {
-    if (now !== opened.current) MOVING.forEach((queryKey) => void qc.invalidateQueries({ queryKey }));
+    if (now === opened.current) return;
+    MOVING.forEach((queryKey) => void qc.invalidateQueries({ queryKey }));
+    void qc.refetchQueries({ predicate: (q) => q.state.status === 'error' });
   }, [now, qc]);
   const [st, setSt] = useState<Store>({ greeted: {}, history: [], ...Object.fromEntries(SERVER_KEYS.map((k) => [k, LATE_KEYS.includes(k) ? [] : undefined])) } as Store);
   const holds = useRef(new Map<ServerKey, number>());
@@ -262,7 +275,12 @@ export function useLive(cfg: Config, onError: (e: unknown) => void) {
   }), [set, acts, cfg]);
 
   const needed = SERVER_KEYS.filter((k) => !LATE_KEYS.includes(k)), loaded = needed.filter((k) => st[k] !== undefined).length / needed.length;
-  return { st, set: setAll, acts, loaded, ready: loaded === 1, error: mapped.error, rate, goal };
+  // One dead table must not keep the whole app shut: its screens open empty, and the header says which.
+  const open = loaded < 1 && mapped.settled && !!mapped.server.board && mapped.lost.length > 0;
+  const shown = useMemo(() => (open ? { ...nothing(cfg, now.getTime()), ...Object.fromEntries(Object.entries(st).filter(([, v]) => v !== undefined)) } : st), [open, st, cfg, now]);
+  const trouble = mapped.stale ? { since: mapped.boardAt || rememberedAt() } : mapped.lost.length ? { lost: mapped.lost } : null;
+  const again = useCallback(() => void qc.refetchQueries({ predicate: (q) => q.state.status === 'error' || q.state.fetchStatus === 'paused' }), [qc]);
+  return { st: shown, set: setAll, acts, loaded, ready: loaded === 1 || open, dead: mapped.dead, trouble, again, rate, goal };
 }
 
 type Timer = { timer: ReturnType<typeof setTimeout>; release: () => void; job: () => Promise<unknown>; keys: ServerKey[]; refresh: QueryKey[] };

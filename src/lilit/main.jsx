@@ -3,13 +3,13 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
-import { GOAL, RATE, STEPS, TZ, configure } from './data.js';
+import { GOAL, RATE, STEPS, TZ, ago, configure } from './data.js';
 import { Settings } from './Settings.jsx';
 import { FlyHost, I, LilitProvider, OverlayCtx, SPRING, Sheet, haptic, useSay, answerTouch } from './ui.jsx';
 import { rot } from './lines.js';
 import { Goo } from './Goo.jsx';
 import { tease } from './creature.js';
-import { useLifeSession } from '../life/session';
+import { isSignedIn, useLifeSession } from '../life/session';
 import { currentTheme, paintFrame } from '../life/telegram';
 import { useLive } from './useLive';
 import { LIVE } from './acts';
@@ -17,7 +17,7 @@ import { GoCtx } from './Links.jsx';
 import { Now } from './Now.jsx';
 import { Splash } from './Splash.jsx';
 import { StudyNews } from './Study.jsx';
-import { keep, recall } from './remember';
+import { keep, recall, rememberedAt } from './remember';
 import { answerMac, onMac, studyMac, tellMac } from './mac';
 import { onPull, pull, pullSchema, string } from '../life/wire';
 import { relay } from './minds';
@@ -61,32 +61,43 @@ function SayInto({ sayRef }) {
 
 const Gate = ({ loaded, children }) => <div className="app" data-theme={currentTheme()}><Splash loaded={loaded}>{children}</Splash></div>;
 
+const NoNet = () => <><p>Нет связи с сервером. Как появится, зайду сама.</p><button className="btn solid" onClick={() => location.reload()}>Попробовать сейчас</button></>;
+
 function App() {
   const session = useLifeSession();
   // Прошлый экран показываем, не дожидаясь входа: запросы сами ждут, пока он пройдёт.
   if (session.status === 'loading' && !RECALLED) return <Gate />;
+  if (session.status === 'offline' && !RECALLED) return <Gate><NoNet /></Gate>;
   if (session.status === 'failed') return <Gate>{session.message}</Gate>;
   if (session.status === 'outside') {
     return <Gate><Door /></Gate>;
   }
-  return <Life />;
+  return <Life entry={session.status} />;
 }
 
-function Life() {
+function Life({ entry }) {
+  // Пока входа нет, запросы стоят, а экран живёт тем, что помнит. Вошли: спрашиваем всё разом.
+  const asked = useRef(entry === 'ready');
+  useEffect(() => {
+    if (entry !== 'ready' || asked.current) return;
+    asked.current = true;
+    queries.invalidateQueries();
+  }, [entry]);
   const sayRef = useRef(null);
   const onError = useCallback(e => {
     console.error('lilit write failed', e instanceof Error ? e.message : e);
     sayRef.current?.(rot('fail', FAIL), 3);
   }, []);
   const live = useLive(CONFIG, onError);
-  if (!live.ready) return <Gate loaded={live.loaded}>{live.error && 'Нет связи с сервером. Проверь интернет и открой заново.'}</Gate>;
+  if (!live.ready) return <Gate loaded={live.loaded}>{live.dead && <NoNet />}</Gate>;
   // Курс и цель из его настроек читают все вкладки, поэтому они встают до их отрисовки.
   // Название цели идёт от её даты: сменил срок в настройках, и «к 1 марта» не висит.
   configure({ rate: live.rate, goal: live.goal });
-  return <Screens st={live.st} set={live.set} act={live.acts} sayRef={sayRef} />;
+  const trouble = live.trouble ?? (entry === 'offline' ? { since: rememberedAt() } : null);
+  return <Screens st={live.st} set={live.set} act={live.acts} sayRef={sayRef} trouble={trouble} onAgain={live.again} />;
 }
 
-function Screens({ st, set, act, sayRef }) {
+function Screens({ st, set, act, sayRef, trouble, onAgain }) {
   const reduced = useReducedMotion();
   const rootRef = useRef(null);
   const tellRef = useRef(null);
@@ -187,7 +198,9 @@ function Screens({ st, set, act, sayRef }) {
               <GoCtx.Provider value={go}>
                 <TellProvider st={st} act={act} tellRef={tellRef}>
                   <header ref={head} className="head">
-                    <div className="date">{DATE.format(now)}</div>
+                    {trouble
+                      ? <button className="date trouble" onClick={onAgain}>{trouble.lost ? `Не загрузилось: ${trouble.lost.join(', ')}` : `Сети нет, обновлялось ${ago(trouble.since, now)}`}<u>ещё раз</u></button>
+                      : <div className="date">{DATE.format(now)}</div>}
                     <div className="row">
                       <AnimatePresence mode="popLayout" initial={false}>
                         <motion.h1 key={tab} data-t={TABS[idx].l} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={SPRING}>
@@ -227,7 +240,7 @@ function Screens({ st, set, act, sayRef }) {
   );
 }
 
-const queries = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 2 } } });
+const queries = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 2, enabled: isSignedIn } } });
 const RECALLED = recall(queries);
 keep(queries);
 // Окно на маке и телега живут днями. Вернулся к ним или давно не трогал: берём свежую сборку, если он ничего не пишет и не держит открытым.

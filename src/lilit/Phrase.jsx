@@ -64,11 +64,30 @@ const EDITORS = {
       <input className="field" type="date" aria-label={slot.empty} value={values[slot.id] ?? ''} onChange={e => put({ [slot.id]: e.target.value })} />
     </>
   ),
+  days: ({ slot, values, put }) => {
+    const days = values[slot.id];
+    const flip = d => { haptic('select'); put({ [slot.id]: days.includes(d) ? days.filter(x => x !== d) : [...days, d].sort() }); };
+    return (
+      <>
+        <Picks options={slot.options} value={days.join()} onPick={v => put({ [slot.id]: v ? v.split(',').map(Number) : [] })} />
+        <div className="weekdays" role="group" aria-label="Дни недели">
+          {slot.names.map((d, i) => <button key={d} data-deed="silent" aria-pressed={days.includes(i)} className={days.includes(i) ? 'on' : ''} onClick={() => flip(i)}>{d}</button>)}
+        </div>
+      </>
+    );
+  },
+  time: ({ slot, values, put }) => (
+    <>
+      <Picks options={slot.options} value={values[slot.id] ?? ''} onPick={v => put({ [slot.id]: v })} />
+      <input className="field" type="time" aria-label="Время" value={values[slot.id] ?? ''} onChange={e => put({ [slot.id]: e.target.value })} />
+    </>
+  ),
 };
 
 /**
  * Форма одной фразой. В `parts` строки стоят как есть, а объекты это слова, которые он вписывает:
- * { id, kind: num | word | pick | date, empty, say, optional }.
+ * { id, kind: num | word | pick | date | days | time, empty, say, optional }.
+ * `deed` это её игра при сохранении: имя или функция от вписанного, которая даёт { name, about }.
  */
 export function Phrase({ parts, start = {}, save, deed, onSave }) {
   const slots = parts.filter(p => typeof p === 'object');
@@ -83,6 +102,7 @@ export function Phrase({ parts, start = {}, save, deed, onSave }) {
   const next = nextSlot(slots, values, visited, active);
   const forward = (now = values) => { const to = nextSlot(slots, now, visited, active); if (to) go(to.id); };
   const ready = isReady(slots, values), asks = next && !(ready && next.optional && seen.includes(next.id));
+  const act = typeof deed === 'function' ? deed(values) : { name: deed };
   return (
     <div className="phrasebox">
       <p className="phrase">
@@ -96,7 +116,7 @@ export function Phrase({ parts, start = {}, save, deed, onSave }) {
         </AnimatePresence>
         {asks
           ? <button className="btn solid" data-deed="silent" disabled={!slot.optional && !isFilled(slot, values)} onClick={() => { haptic('select'); forward(); }}>Дальше</button>
-          : <button ref={saveRef} className="btn solid" data-deed={deed} disabled={!ready} onClick={() => onSave(values, saveRef.current)}>{save}</button>}
+          : <button ref={saveRef} className="btn solid" data-deed={act.name} data-about={act.about} disabled={!ready} onClick={() => onSave(values, saveRef.current)}>{save}</button>}
       </div>
     </div>
   );

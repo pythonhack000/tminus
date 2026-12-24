@@ -29,6 +29,8 @@ a{color:inherit}
 .head .row,.head .date{translate:0 calc(var(--s) * -20px)}
 .head .row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 .head .date{font-size:13px;color:var(--mute);margin-bottom:2px;opacity:calc(1 - var(--s) * 1.6)}
+.head .trouble{display:flex;gap:10px;pointer-events:auto;text-align:left;color:var(--text)}
+.head .trouble u{color:var(--mute);text-underline-offset:3px;white-space:nowrap}
 .head h1{position:relative;isolation:isolate;margin-right:auto;font-family:'Roboto Flex',Onest,sans-serif;font-weight:800;font-variation-settings:'wdth' 72,'opsz' 72;font-size:40px;line-height:.95;letter-spacing:-.02em;transform-origin:0 50%;scale:calc(1 - var(--s) * .48);translate:calc(var(--s) * 10px) calc(var(--s) * -2px)}
 .head h1::before{content:'';position:absolute;inset:-22px -34px;z-index:-1;border-radius:99px;background:var(--surface);box-shadow:0 0 0 2px var(--line),0 18px 44px rgba(0,0,0,.28);opacity:var(--s)}
 .head .iconbtn{pointer-events:auto;box-shadow:0 9px 22px rgb(0 0 0/calc(var(--s) * .16))}
@@ -657,7 +659,8 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 
 .ownfield{margin-top:14px;font-size:18px}
 .ownhints{margin:12px -20px 0}
-.weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:16px}
+.weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.owndrop{width:100%;margin-top:10px}
 .weekdays button{height:44px;border-radius:5px;background:var(--surface2);font-size:14px;color:var(--mute);transition:background-color .3s,color .3s}
 .weekdays .on{background:var(--inv-bg);color:var(--inv-fg)}
 .owndays{margin-top:10px;font-size:14px}
@@ -723,6 +726,7 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .gate{height:100%;display:grid;place-content:center;justify-items:center;gap:14px;padding:32px;text-align:center}
 .gate b{font-family:'Roboto Flex',Onest,sans-serif;font-size:46px;line-height:1;font-variation-settings:'wght' 900,'wdth' 58;letter-spacing:-.02em}
 .gatebody{width:min(320px,100%)}
+.gatebody .btn{width:100%;margin-top:18px}
 .door{display:grid;gap:10px;margin-top:10px}
 .door input{height:52px;padding:0 18px;border:1px solid var(--line);border-radius:18px;background:var(--surface);text-align:center;font-size:17px;outline-offset:3px}
 .door .btn:disabled{opacity:.5}

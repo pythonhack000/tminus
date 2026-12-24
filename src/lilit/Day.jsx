@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { plural } from './data.js';
+import { Phrase } from './Phrase.jsx';
 import { LINES } from '../life/voice';
 import { dayPlay } from './told';
 import { I, Num, SPRING, Sheet, haptic } from './ui.jsx';
@@ -12,7 +13,11 @@ const HINTS = ['Компания', 'Учёба', 'Английский', 'Чте
 const TITLE_MAX = 80;
 const HOURS = 48;
 
-const when = days => (days.length === 7 ? 'каждый день' : days.join() === WORKDAYS.join() ? 'по будням' : days.map(d => DAYS[d].toLowerCase()).join(', '));
+const when = days => {
+  if (days.length === 7) return 'каждый день';
+  if (days.length === 6) return `каждый день кроме ${DAYS[DAYS.findIndex((_, i) => !days.includes(i))].toLowerCase()}`;
+  return days.join() === WORKDAYS.join() ? 'по будням' : days.map(d => DAYS[d].toLowerCase()).join(', ');
+};
 
 /** Одно дело дня. Кадр слева закрывает его, слова ведут туда, где его делают. */
 function Task({ t, left, now, away, onTick, onOpen }) {
@@ -48,38 +53,33 @@ export function Day({ tasks, score, move, flying, leftOf, onTick, onOpen, onAdd 
   );
 }
 
-const BLANK = { id: null, title: '', days: WORKDAYS, time: null };
+const BLANK = { id: null, title: '', days: WORKDAYS, time: '' };
+const OFTEN = [[WORKDAYS.join(), 'по будням'], ['0,1,2,3,4,5,6', 'каждый день'], ['', 'один раз']];
+const CALLS = [['', 'не надо'], ['09:00', 'в 09:00'], ['18:00', 'в 18:00'], ['21:00', 'в 21:00']];
 
 /** Свои дела: что и по каким дням. Без дней дело стоит, пока не сделаешь один раз. */
 export function ItemSheet({ open, items, today, onSave, onDrop, onClose }) {
   const [own, setOwn] = useState(BLANK);
-  const title = own.title.trim(), hints = HINTS.filter(h => !items.some(i => i.title === h));
   const close = () => { onClose(); setOwn(BLANK); };
-  const save = () => {
+  const save = ({ title, days, time }) => {
     haptic('success');
-    onSave({ id: own.id ?? crypto.randomUUID(), title, days: own.days.length ? own.days : null, on: own.days.length ? null : own.on ?? today, time: own.time || null });
+    onSave({ id: own.id ?? crypto.randomUUID(), title: title.trim().slice(0, TITLE_MAX), days: days.length ? days : null, on: days.length ? null : own.on ?? today, time: time || null });
     setOwn(BLANK);
   };
-  const flip = d => { haptic('select'); setOwn(o => ({ ...o, days: o.days.includes(d) ? o.days.filter(x => x !== d) : [...o.days, d].sort() })); };
+  const parts = [
+    { id: 'title', kind: 'word', empty: 'Что делать', ph: 'Английский, полчаса', hints: HINTS.filter(h => !items.some(i => i.title === h)) }, ' ',
+    { id: 'days', kind: 'days', names: DAYS, options: OFTEN, empty: 'один раз', say: when, optional: true }, '. Напомнить ',
+    { id: 'time', kind: 'time', options: CALLS, empty: 'не надо', say: at => `в ${at}`, optional: true }, '.',
+  ];
   return (
     <Sheet open={open} onClose={close} label="Свои дела">
       <h2>{own.id ? 'Поправить' : 'Своё дело'}</h2>
-      <form onSubmit={e => { e.preventDefault(); if (title) save(); }}>
-        <input className="field ownfield" value={own.title} maxLength={TITLE_MAX} placeholder="Что делать" aria-label="Что делать" enterKeyHint="done" onChange={e => setOwn(o => ({ ...o, title: e.target.value }))} />
-        {!own.id && !title && hints.length > 0 && <div className="chips ownhints">{hints.map(h => <button key={h} type="button" className="chip" onClick={() => setOwn(o => ({ ...o, title: h }))}>{h}</button>)}</div>}
-        <div className="weekdays" role="group" aria-label="Дни недели">
-          {DAYS.map((d, i) => <button key={d} type="button" aria-pressed={own.days.includes(i)} className={own.days.includes(i) ? 'on' : ''} onClick={() => flip(i)}>{d}</button>)}
-        </div>
-        <p className="mute owndays">{own.days.length ? `Будет в списке ${when(own.days)}.` : 'Без дней: один раз, висит, пока не сделаешь.'}</p>
-        <label className="owntime">Напомнить в <input type="time" className="field" value={own.time ?? ''} onChange={e => setOwn(o => ({ ...o, time: e.target.value }))} /></label>
-        <div className="btnrow">
-          {own.id && <button type="button" className="btn" data-deed="drop" onClick={() => { onDrop(own.id); setOwn(BLANK); }}>Убрать</button>}
-          <button className="btn solid" data-deed={dayPlay(title, own.time) ?? 'save'} data-about={own.time || undefined} disabled={!title}>{own.id ? 'Сохранить' : 'В список'}</button>
-        </div>
-      </form>
+      <Phrase key={own.id ?? 'new'} parts={parts} start={own} save={own.id ? 'Сохранить' : 'В список'} onSave={save}
+        deed={({ title, time }) => ({ name: dayPlay(title.trim(), time) ?? 'save', about: time || undefined })} />
+      {own.id && <button className="btn owndrop" data-deed="drop" onClick={() => { onDrop(own.id); setOwn(BLANK); }}>Убрать из списка</button>}
       {items.length > 0 && !own.id && (
         <ul className="ownlist">
-          {items.map(i => <li key={i.id}><button className="line row" onClick={() => setOwn(i.days ? i : { ...i, days: [] })}><span className="grow"><b>{i.title}</b><span className="sub">{i.days ? when(i.days) : LINES.tell.day(i.on, today)}{i.time ? ` в ${i.time}` : ''}</span></span><I.back style={{ transform: 'scaleX(-1)' }} /></button></li>)}
+          {items.map(i => <li key={i.id}><button className="line row" onClick={() => setOwn({ ...i, days: i.days ?? [], time: i.time ?? '' })}><span className="grow"><b>{i.title}</b><span className="sub">{i.days ? when(i.days) : LINES.tell.day(i.on, today)}{i.time ? ` в ${i.time}` : ''}</span></span><I.back style={{ transform: 'scaleX(-1)' }} /></button></li>)}
         </ul>
       )}
     </Sheet>
