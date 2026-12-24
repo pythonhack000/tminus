@@ -40,7 +40,7 @@ const FAIL = [
   'Сервер послал меня нахуй. Вернула как было, попробуй ещё раз.',
   'Не сохранилось, {бля}. Интернет или база, хуй знает. Вернула как было.',
 ];
-const REVEAL_MS = 520;
+const REVEAL_MS = 800;
 const GOAL_NAME = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: TZ });
 
 const today = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).format(new Date());
@@ -84,6 +84,8 @@ function Screens({ st, set, act, sayRef }) {
   const rootRef = useRef(null);
   const [overlay, setOverlay] = useState(null);
   const [tab, setTab] = useState('now');
+  const [turned, setTurned] = useState(false); // первый экран проявляет заставка, остальные проявляются сами
+  const turn = to => { if (to !== tab) setTurned(true); setTab(to); };
   const [aim, setAim] = useState(null); // куда его привели: раздел, вкладка внутри него и вещь
   const [trail, setTrail] = useState([]); // откуда он ушёл по связям
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -123,7 +125,7 @@ function Screens({ st, set, act, sayRef }) {
   };
 
   // Приветствие раздела перебило бы её слова о том, что горит.
-  const goTo = where => { set.greeted(g => ({ ...g, [where.tab]: true })); setAim(where); setTab(where.tab); };
+  const goTo = where => { set.greeted(g => ({ ...g, [where.tab]: true })); setAim(where); turn(where.tab); };
   const go = (to, from) => { setTrail(ts => [...ts, from ?? { tab }]); goTo(to); };
   const back = useRef(null);
   back.current = () => { haptic('select'); goTo(trail.at(-1)); setTrail(ts => ts.slice(0, -1)); };
@@ -164,13 +166,13 @@ function Screens({ st, set, act, sayRef }) {
                   <button className="iconbtn" onClick={() => setSettingsOpen(true)} aria-label="Настройки"><I.gear /></button>
                 </div>
               </header>
-              <GoCtx.Provider value={go}><main className="view" key={tab}>{view}</main></GoCtx.Provider>
+              <GoCtx.Provider value={go}><main className={`view${turned ? ' next' : ''}`} key={tab}>{view}</main></GoCtx.Provider>
               <nav className="tabs" aria-label="Разделы">
                 {TABS.map(({ v, l, Icon }) => {
                   const on = tab === v;
                   return (
                     <button key={v} data-tab={v} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}
-                      onClick={() => { if (!on) { haptic('select'); tease('tab'); setAim(null); setTrail([]); setTab(v); } }}>
+                      onClick={() => { if (!on) { haptic('select'); tease('tab'); setAim(null); setTrail([]); turn(v); } }}>
                       {on && <motion.span layoutId="tab-pill" className="tpill" transition={SPRING} />}
                       <Icon />
                       <span>{l}</span>

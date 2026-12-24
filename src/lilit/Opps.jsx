@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useAnimate, useMotionTemplate, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
 import { CATS, SAY, STEPS, fmtDl, hoursLeft, left, num } from './data.js';
-import { I, LilitLine, Overlay, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useLineShown, useOpener, useSay } from './ui.jsx';
+import { GLIDE, I, LilitLine, Overlay, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useLineShown, useOpener, useSay } from './ui.jsx';
 import { tease } from './creature.js';
 import { opener, rot, swear } from './lines.js';
 import { ARM, FitBars, Verdict } from './Verdict.jsx';
@@ -81,12 +81,12 @@ function TopCard({ item, now, x, cmd, onDecide, onOpen, reveal }) {
     tease(dir);
     const el = scope.current;
     setInv(true);
-    animate(reveal, 1, { duration: 0.2 });
+    animate(reveal, 1, { duration: 0.34 });
     if (dir === 'right') {
       haptic('medium');
       animate(x, 0, SOFT);
-      await animateEl('.face', { opacity: 0 }, { duration: 0.08 });
-      const squash = { type: 'spring', stiffness: 460, damping: 36 }, away = { duration: 0.22, ease: [0.5, 0, 1, 1] };
+      await animateEl('.face', { opacity: 0 }, { duration: 0.16 });
+      const squash = SPRING, away = { duration: 0.4, ease: GLIDE };
       animate(y, -140, squash);
       await animateEl(el, { scaleY: 0.12 }, squash);
       animate(y, -330, away);
@@ -94,16 +94,16 @@ function TopCard({ item, now, x, cmd, onDecide, onOpen, reveal }) {
     } else if (dir === 'later') {
       haptic('light');
       animate(x, 0, SOFT);
-      await animateEl('.face', { opacity: 0 }, { duration: 0.08 });
+      await animateEl('.face', { opacity: 0 }, { duration: 0.16 });
       fly(el, '[data-chip=later]', 'потом');
-      const drop = { duration: 0.26, ease: [0.4, 0, 1, 1] };
+      const drop = { duration: 0.44, ease: GLIDE };
       animate(y, Math.max(34, y.get() + 60), drop);
       await animateEl(el, { scale: 0.82, opacity: 0 }, drop);
     } else {
       haptic('light');
-      await animateEl('.face', { opacity: 0 }, { duration: 0.06 });
-      await animateEl(el, { scaleY: 0.006 }, { duration: 0.14, ease: [0.4, 0, 0.2, 1] });
-      const fall = { duration: 0.36, ease: [0.55, 0, 1, 0.45] };
+      await animateEl('.face', { opacity: 0 }, { duration: 0.16 });
+      await animateEl(el, { scaleY: 0.006 }, { duration: 0.3, ease: GLIDE });
+      const fall = { duration: 0.56, ease: [0.5, 0, 0.75, 0.6] };
       animate(y, 640, fall);
       await animateEl(el, { opacity: 0.3 }, fall);
     }

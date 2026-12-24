@@ -130,7 +130,7 @@
     /* The clock of the pen: it stands still while the word does, and runs back faster than it came. */
     const inked = t => (goes === 'slurps' && t > end ? begin * (1 - (t - end) / (life - end)) : t),
       each = (begin - STARTS - 0.12) / N,
-      drawn = (k, t) => clamp((inked(t) - STARTS - k * each) / (each * 2.2)),
+      drawn = (k, t) => clamp((inked(t) - STARTS - k * each) / (each * 3)),
       ready = letters.map((_, i) => STARTS + (strokes.findLastIndex(s => s[4] === i) + 2) * each);
     const nib = [...x];
     const writes = (t, dt) => {
@@ -139,7 +139,7 @@
       if (left < 0) return all;
       const now = all[left],
         p = ease(drawn(left, t));
-      for (const j of [0, 1]) nib[j] += (mix(now[j], now[j + 3], p) - nib[j]) * clamp(dt * 26);
+      for (const j of [0, 1]) nib[j] += (mix(now[j], now[j + 3], p) - nib[j]) * clamp(dt * 18);
       const body = lump(nib, N - left, t, { size: 1.12 });
       return all.map((at, k) => {
         const f = ease(drawn(k, t));
@@ -147,7 +147,7 @@
         const rest = body[Math.max(k - left, 0)];
         if (!f) return rest;
         const wet = [at[0], at[1], at[2] * 1.15, mix(at[0], at[3], f), mix(at[1], at[4], f), mix(at[2], at[5], f) * 1.15, at[6]];
-        return wet.map((v, j) => mix(rest[j], v, clamp(f * 2.5)));
+        return wet.map((v, j) => mix(rest[j], v, clamp(f * 1.7)));
       });
     };
     return {

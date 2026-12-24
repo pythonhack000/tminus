@@ -348,11 +348,11 @@
         life,
         firm: 6,
         clean: true,
-        beats: [[0.62, 0.08]],
+        beats: [[0.7, 0.06]],
         shape: t => {
-          const up = soar((t - 0.45) / 0.16) * (1 - ease((t - life + 0.35) / 0.25)),
+          const up = soar((t - 0.45) / 0.26) * (1 - ease((t - life + 0.35) / 0.25)),
             jab = 0.09 * Math.max(Math.sin((t - 0.9) * 9), 0) * hump(t - 1.35, 0.45);
-          return hand(c, { tall, lean: 0.1 * Math.sin(t * 2.7), up, lift: jab + 0.1 * hump(t - 0.6, 0.07) });
+          return hand(c, { tall, lean: 0.1 * Math.sin(t * 2.7), up, lift: jab + 0.1 * hump(t - 0.7, 0.12) });
         },
       };
     },
@@ -362,7 +362,7 @@
         tall = BIRD * 1.25,
         c = raised(desk.screen, off(x, -0.3 * tall, 0), tall, 1.1),
         clicks = 7,
-        click = 0.2,
+        click = 0.26,
         begin = 0.55,
         out = begin + clicks * click,
         life = out + 1.75;
@@ -371,7 +371,7 @@
         turn = t => {
           const p = clamp((t - begin) / click, 0, clicks),
             i = Math.floor(p);
-          return i + ease((p - i) * 1.8);
+          return i + ease((p - i) * 1.35);
         };
       return {
         life,

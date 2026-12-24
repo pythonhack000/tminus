@@ -41,13 +41,13 @@ a{color:inherit}
 .lilit .l2 span{font-size:19px;font-variation-settings:'wght' 640,'wdth' 84}
 .lilit .l3 span{font-size:24px;font-variation-settings:'wght' 900,'wdth' 70;letter-spacing:-.01em}
 
-.lilit .slab i{display:inline-block;font-style:normal;transform-origin:0 100%;animation:said .3s cubic-bezier(.2,1.5,.4,1) both}
+.lilit .slab i{display:inline-block;font-style:normal;transform-origin:0 100%;animation:said .5s cubic-bezier(.2,.7,.2,1) both}
 .lilit .slab .rude{font-variation-settings:'wght' 860,'wdth' 104}
 .lilit .l3 .rude{font-variation-settings:'wght' 1000,'wdth' 112}
 @keyframes said{from{opacity:0;transform:translateY(.45em) scale(.8,.3)}}
 
 .seg{position:relative;display:flex;background:var(--surface2);border-radius:999px;padding:4px;margin-bottom:16px}
-.seg button{position:relative;flex:1;height:38px;border-radius:999px;font-weight:500;font-size:14px;color:var(--mute);transition:color .2s}
+.seg button{position:relative;flex:1;height:38px;border-radius:999px;font-weight:500;font-size:14px;color:var(--mute);transition:color .3s}
 .seg button.on{color:var(--inv-fg)}
 .segpill{position:absolute;inset:0;border-radius:999px;background:var(--inv-bg)}
 .segl{position:relative;z-index:1;display:inline-flex;gap:6px;align-items:baseline}
@@ -55,22 +55,22 @@ a{color:inherit}
 
 .chips{display:flex;gap:8px;overflow-x:auto;margin:0 -20px 16px;padding:0 20px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
-.chip{flex:none;height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);font-size:14px;display:inline-flex;align-items:center;gap:6px;transition:background-color .2s,color .2s,border-color .2s}
+.chip{flex:none;height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);font-size:14px;display:inline-flex;align-items:center;gap:6px;transition:background-color .3s,color .3s,border-color .3s}
 .chip em{font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums}
 .chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
 .chip.on em{color:inherit;opacity:.6}
 
 .tabs{position:absolute;left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:30;display:flex;padding:6px;border-radius:28px;background:var(--surface);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12)}
-.tabs button{position:relative;flex:1;height:52px;border-radius:22px;display:grid;justify-items:center;align-content:center;gap:2px;color:var(--mute);font-size:11px;font-weight:500;line-height:1.2;transition:color .2s}
+.tabs button{position:relative;flex:1;height:52px;border-radius:22px;display:grid;justify-items:center;align-content:center;gap:2px;color:var(--mute);font-size:11px;font-weight:500;line-height:1.2;transition:color .3s}
 .tabs button.on{color:var(--inv-fg)}
 .tabs .tpill{position:absolute;inset:0;border-radius:22px;background:var(--inv-bg)}
 .tabs svg,.tabs span{position:relative;z-index:1}
 
 /* задние карты торчат из стопки вниз на 25px: приговор стоит ниже их с зазором */
-.deck{position:relative;height:clamp(300px,calc(100cqh - 460px - var(--lineh,0px)),452px);margin:0 0 48px;transition:height .32s cubic-bezier(.3,0,.2,1)}
+.deck{position:relative;height:clamp(300px,calc(100cqh - 460px - var(--lineh,0px)),452px);margin:0 0 48px;transition:height .52s cubic-bezier(.4,0,.2,1)}
 .card{position:absolute;inset:0;border-radius:var(--r-card);background:var(--surface);border:1px solid var(--line);padding:20px;display:flex;flex-direction:column;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;transform-origin:50% 90%;will-change:transform}
 .card.top{cursor:grab;box-shadow:0 1px 0 var(--line),0 24px 48px -28px rgba(0,0,0,.45)}
-.card.inv{background:var(--inv-bg);color:var(--inv-fg);border-color:transparent;transition:background-color .12s,color .12s}
+.card.inv{background:var(--inv-bg);color:var(--inv-fg);border-color:transparent;transition:background-color .3s,color .3s}
 .card .kind{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mute)}
 .card .lead{font-family:'Roboto Flex',Onest,sans-serif;font-size:58px;line-height:.9;letter-spacing:-.025em;margin-top:22px;white-space:nowrap}
 .card .lead.w{font-size:44px}
@@ -193,7 +193,7 @@ a{color:inherit}
 .row2{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--mute)}
 
 .check{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:13px 0;border-bottom:1px solid var(--line);font-size:15px}
-.check .box{width:26px;height:26px;border-radius:9px;border:1.5px solid var(--faint);flex:none;display:grid;place-items:center;transition:background-color .15s,border-color .15s}
+.check .box{width:26px;height:26px;border-radius:9px;border:1.5px solid var(--faint);flex:none;display:grid;place-items:center;transition:background-color .3s,border-color .3s}
 .check.done .box{background:var(--inv-bg);border-color:var(--inv-bg);color:var(--inv-fg)}
 .check .lbl{flex:1}
 .check .hrs{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -403,7 +403,7 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .prayers button{display:grid;justify-items:center;gap:5px;padding:10px 0;border-radius:16px;font-size:12px;color:var(--mute)}
 .prayers b{font-family:'Roboto Flex',Onest,sans-serif;font-size:17px;font-variation-settings:'wght' 640,'wdth' 74;font-variant-numeric:tabular-nums;color:var(--text)}
 .prayers .next{background:var(--surface2);color:var(--text)}
-.prayers i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--faint);transition:background-color .15s,border-color .15s}
+.prayers i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--faint);transition:background-color .3s,border-color .3s}
 .prayers .next i{border-color:var(--mute)}
 .prayers .on i{background:var(--inv-bg);border-color:var(--inv-bg);color:var(--inv-fg)}
 
@@ -466,7 +466,7 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .tasks{list-style:none}
 .task{display:grid;grid-template-columns:56px 1fr auto;align-items:center;min-height:62px;border-bottom:1px solid var(--line)}
 .taskbox{align-self:stretch;display:grid;place-items:center start}
-.taskbox i{display:grid;place-items:center;width:40px;height:32px;border-radius:5px;box-shadow:inset 0 0 0 1.5px var(--faint);color:var(--mute);transition:background-color .15s,color .15s,scale .12s}
+.taskbox i{display:grid;place-items:center;width:40px;height:32px;border-radius:5px;box-shadow:inset 0 0 0 1.5px var(--faint);color:var(--mute);transition:background-color .3s,color .3s,scale .24s}
 .taskbox svg{width:18px;height:18px}
 .taskbox:active i{scale:.9}
 .task.now .taskbox i{box-shadow:inset 0 0 0 1.5px var(--text);color:var(--text)}
@@ -486,7 +486,7 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .ownfield{margin-top:14px;font-size:18px}
 .ownhints{margin:12px -20px 0}
 .weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:16px}
-.weekdays button{height:44px;border-radius:5px;background:var(--surface2);font-size:14px;color:var(--mute);transition:background-color .15s,color .15s}
+.weekdays button{height:44px;border-radius:5px;background:var(--surface2);font-size:14px;color:var(--mute);transition:background-color .3s,color .3s}
 .weekdays .on{background:var(--inv-bg);color:var(--inv-fg)}
 .owndays{margin-top:10px;font-size:14px}
 .ownlist{list-style:none;margin-top:22px;border-top:1px solid var(--line)}
@@ -530,8 +530,10 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 /* Пока слово загрузки летит на место заголовка, настоящего не видно, а остальное встаёт вокруг него. */
 [data-splash=open] .movet{visibility:hidden}
 @media (prefers-reduced-motion:no-preference){
-  [data-splash] .head{animation:fromtop .32s cubic-bezier(.2,.9,.3,1) both}
-  [data-splash] :is(.moveh,.move .btnrow,.move~*,.col+.col,.tabs){animation:frombelow .36s cubic-bezier(.2,.9,.3,1) both}
+  .view.next{animation:settle .46s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes settle{from{opacity:0;translate:0 12px}}
+  [data-splash] .head{animation:fromtop .64s cubic-bezier(.2,.7,.2,1) both}
+  [data-splash] :is(.moveh,.move .btnrow,.move~*,.col+.col,.tabs){animation:frombelow .7s cubic-bezier(.2,.7,.2,1) both}
   @keyframes fromtop{from{opacity:0;translate:0 -26px}}
   @keyframes frombelow{from{opacity:0;translate:0 34px}}
 }

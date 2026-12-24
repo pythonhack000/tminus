@@ -9,7 +9,7 @@ import { LINES } from '../life/voice';
 import { LIVE } from './acts';
 import { num, plural } from './data.js';
 import { FRAME, things } from './Day.jsx';
-import { I, SOFT, SPRING, Segmented, haptic } from './ui.jsx';
+import { GLIDE, I, SOFT, SPRING, Segmented, haptic } from './ui.jsx';
 
 const SPANS = [{ v: 'week', l: 'Неделя' }, { v: 'month', l: 'Месяц' }, { v: 'year', l: 'Год' }];
 const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -154,7 +154,7 @@ export function Wins({ board, today }) {
         <button className="iconbtn" aria-label="Позже" disabled={until > today} onClick={() => move(until)}><I.back style={{ transform: 'scaleX(-1)' }} /></button>
       </div>
       <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={span + from} initial={{ opacity: 0, scaleX: 0.94 }} animate={{ opacity: 1, scaleX: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
+        <motion.div key={span + from} initial={{ opacity: 0, scaleX: 0.97 }} animate={{ opacity: 1, scaleX: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.26, ease: GLIDE }}>
           {span === 'week' && <Week days={days} by={by} today={today} day={day} onDay={pick} />}
           {span === 'month' && <Month days={days} by={by} today={today} day={day} taken={d => partOf(d) >= 1} onDay={pick} />}
           {span === 'year' && <Year year={from.slice(0, 4)} weeks={weeks} today={today} onMonth={d => { setSpan('month'); move(d); }} />}

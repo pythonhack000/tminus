@@ -8,7 +8,7 @@ import { tug } from './tug.js';
 const { Stage } = window.LilitStage,
   { U, R } = window.LilitDesk,
   { sound } = window.LilitTongue;
-const { TALL, any, clamp } = window.LilitKit;
+const { TALL, TEMPO, any, clamp } = window.LilitKit;
 
 // What it can sit on, by layer from the front. An open sheet takes the place of everything under it.
 const SHELVES = [
@@ -469,7 +469,7 @@ export class Pocket {
   pace(dt) {
     const { stage } = this,
       at = SHARP.indexOf(stage.sharp);
-    this.gap += (dt - this.gap) * SMOOTH;
+    this.gap += (dt / TEMPO - this.gap) * SMOOTH;
     const late = this.gap > LATE;
     this.slow = late ? this.slow + dt : 0;
     this.calm = late ? 0 : this.calm + dt;

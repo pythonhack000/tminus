@@ -1,6 +1,7 @@
 /* The arithmetic the whole creature shares. */
 window.LilitKit = (() => {
-  const TAU = Math.PI * 2;
+  const TAU = Math.PI * 2,
+    TEMPO = 0.75; // how fast its time goes against ours: goo is thick
   const clamp = (x, a = 0, b = 1) => Math.min(Math.max(x, a), b),
     mix = (a, b, t) => a + (b - a) * t;
   const any = (a, b) => a + Math.random() * (b - a),
@@ -37,5 +38,5 @@ window.LilitKit = (() => {
       return this.x;
     }
   }
-  return { TAU, clamp, mix, any, sign, pick, ease, hump, span, turned, bend, joints, Spring };
+  return { TEMPO, TAU, clamp, mix, any, sign, pick, ease, hump, span, turned, bend, joints, Spring };
 })();

@@ -60,10 +60,10 @@ function Closed({ score }) {
 }
 
 const STIRS = ['pointerdown', 'wheel', 'touchmove', 'keydown'];
-const SAYS_MS = 800; // её строка сдвигает экран, поэтому ждёт, пока ход долетит
+const SAYS_MS = 1200; // её строка сдвигает экран, поэтому ждёт, пока ход долетит
 const IDLE_MS = 9000; // столько он может смотреть на ход и ничего не трогать
 const BUSY_MS = 400; // она сама чем-то занята, спросить ещё раз
-const RESTS_MS = 1500; // к этому времени всё легло на места
+const RESTS_MS = 2200; // к этому времени всё легло на места
 
 /** Один ход. Выбрала Лилит, ему остаётся сделать или отмахнуться. */
 function MoveCard({ move, s, came, onIdle, onDid, onNah, onOpen }) {

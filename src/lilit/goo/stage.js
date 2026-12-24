@@ -1,18 +1,19 @@
 /* The picture on the screen: one clear canvas over all of it, painted only where the creature is. What there is on the screen comes in through `feed`. */
 window.LilitStage = (() => {
   const { Desk, U } = window.LilitDesk,
-    { clamp } = window.LilitKit,
+    { TEMPO, clamp, mix } = window.LilitKit,
     COLORS = { deep: [0.12, 0.035, 0.33], ink: [0.435, 0.2, 0.93], gloss: [0.835, 0.75, 1] },
     STEP = 48,
     ROOM = 14,
     SLOW = 1 / 60,
     LATE = 0.2,
+    EVEN = 0.2,
     SPREAD = 14,
     CORNER = 18,
     FALLS = 20,
     REST = 0.1,
     FINE = 2,
-    SHADE = 48; // the painted part grows by steps, in points, and leaves some room round the body; the longest step of the motion, any longer one and it trembles, and the longest gap it makes up for; how far a window bulges round it, in points; how round the corners of a window are; how high it lies over the glass when it does nothing, how many times larger than the screen it may be painted, and how far its shadow falls from the top of a leap, in points
+    SHADE = 48; // the painted part grows by steps, in points, and leaves some room round the body; the longest step of the motion, any longer one and it trembles, and the longest gap it makes up for; how much of a new frame's length counts at once, so that one late frame is not a jump; how far a window bulges round it, in points; how round the corners of a window are; how high it lies over the glass when it does nothing, how many times larger than the screen it may be painted, and how far its shadow falls from the top of a leap, in points
 
   class Stage {
     constructor(glass) {
@@ -186,7 +187,8 @@ window.LilitStage = (() => {
       this.last = now;
       if (gone > 0)
         try {
-          this.frame(Math.min(gone / 1000, LATE));
+          this.even = mix(this.even ?? SLOW, Math.min(gone / 1000, LATE), EVEN);
+          this.frame(this.even * TEMPO);
           this.falls = 0;
         } catch (e) {
           this.stumble(e);

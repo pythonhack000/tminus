@@ -119,7 +119,7 @@ function Cluster({ notes, onMerge }) {
     setTimeout(() => onMerge(ref.current), 650);
   };
   return (
-    <motion.section ref={ref} className="cluster" layout exit={{ scale: 0.6, opacity: 0, transition: { duration: 0.25 } }}>
+    <motion.section ref={ref} className="cluster" layout exit={{ scale: 0.6, opacity: 0, transition: { duration: 0.42 } }}>
       <motion.h3 layout key={merging ? 'b' : 'a'} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={SOFT}>
         {merging ? 'Жизнь как игра: ачивки за подачи и победы' : 'Три записи про одно и то же'}
       </motion.h3>

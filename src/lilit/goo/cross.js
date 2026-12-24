@@ -3,9 +3,9 @@ const { any, clamp, ease, hump } = window.LilitKit;
 const { N, lump, off } = window.LilitTricks.tools;
 const { U } = window.LilitDesk;
 
-const REACHES = 0.18,
-  DRAGS = 0.52,
-  HOME = 0.82; // seconds: the arm is at the first letter; it is through the last one; it is home again
+const REACHES = 0.22,
+  DRAGS = 0.76,
+  HOME = 1.1; // seconds: the arm is at the first letter; it is through the last one; it is home again
 
 /** How much of the line is struck out at that moment. */
 export const struck = t => ease((t - REACHES) / (DRAGS - REACHES));

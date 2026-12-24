@@ -27,7 +27,7 @@
       /* Her bare nails are nearly the colour of the light page: there they get a line of ink. */
       #splash:not(.dark) canvas{filter:drop-shadow(0 0 .6px #14061f) drop-shadow(0 0 .6px #14061f)}
       #splash.dark{background-color:#0A0A0A;color:#F1F1EE}
-      #splash.open{background-color:transparent;transition:background-color .2s ease-out}
+      #splash.open{background-color:transparent;transition:background-color .5s ease-in-out}
       @media (min-width:760px){#splash b{left:130px;top:124px}}
       @media (min-width:1040px){#splash b{left:278px;font-size:108px;letter-spacing:-.012em}#splash canvas{--h:min(66vh,680px);left:72%}}
       @media (prefers-color-scheme:dark){body{background:#0A0A0A;color:#F1F1EE}}
@@ -63,7 +63,7 @@
         const fold = part => {
           const k = Math.min(Math.max(Math.round(part * (FRAMES - 1)), 0), FRAMES - 1);
           if (k === shown || !sheet.naturalWidth) return;
-          if (shown < 0) hand.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: still ? 0 : 340, easing: 'cubic-bezier(.2,1.1,.4,1)' });
+          if (shown < 0) hand.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: still ? 0 : 620, easing: 'cubic-bezier(.2,.7,.2,1)' });
           shown = k;
           pen.clearRect(0, 0, ...CELL);
           pen.drawImage(sheet, (k % ROW) * CELL[0], Math.floor(k / ROW) * CELL[1], ...CELL, 0, 0, ...CELL);
@@ -72,8 +72,8 @@
         sheet.src = document.querySelector('link[as=image]').href;
 
         const ALONE = 0.5, ALONE_S = 2.4; // with no news at all it still folds this far, slower and slower: only the data brings the finger up
-        const FOLD_S = 0.6, HOLD_MS = 160; // the quickest she folds from palm to finger, and how long the finger stands there to be seen
-        const DROP_MS = 460, WORD_MS = 260, AWAY_MS = 170;
+        const FOLD_S = 0.85, HOLD_MS = 280; // the quickest she folds from palm to finger, and how long the finger stands there to be seen
+        const DROP_MS = 780, WORD_MS = 520, AWAY_MS = 300;
         const w = { x: 0, v: 0 }, began = performance.now();
         let much = 0.08, open = 0, loose = 0, was = began, over = false, title = null, same = false, folded = 0, up = 0;
 
@@ -88,13 +88,13 @@
           document.documentElement.dataset.splash = 'open';
           title = document.querySelector('.movet');
           same = !!title && title.textContent.replace(/\s+/g, ' ') === lines.join(' ');
-          hand.animate([{ transform: 'none' }, { transform: 'translateY(-5%)', offset: 0.3, easing: 'ease-in' }, { transform: 'translateY(104%)' }], { duration: DROP_MS, easing: 'ease-out', fill: 'forwards' });
+          hand.animate([{ transform: 'none' }, { transform: 'translateY(104%)' }], { duration: DROP_MS, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'forwards' });
           if (!same) {
-            word.animate([{ transform: 'none' }, { transform: 'scaleX(0)' }], { duration: AWAY_MS, easing: 'cubic-bezier(.6,0,1,.5)', fill: 'forwards' });
+            word.animate([{ transform: 'none' }, { transform: 'scaleX(0)' }], { duration: AWAY_MS, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
             document.documentElement.dataset.splash = 'swap';
             // By scale and not by the width axis: a wider letter would break the lines anew and push the screen about.
             if (title) title.style.transformOrigin = '0 50%';
-            title?.animate([{ transform: 'scaleX(.4)', opacity: 0 }, { transform: 'scaleX(1.03)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 360, delay: AWAY_MS, fill: 'backwards', easing: 'ease-out' });
+            title?.animate([{ transform: 'scaleX(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 620, delay: AWAY_MS, fill: 'backwards', easing: 'ease-out' });
           }
         };
         const frame = now => {
@@ -103,14 +103,14 @@
           const dt = Math.min((now - was) / 1000, 1 / 30), alone = ALONE * (1 - Math.exp((began - now) / 1000 / ALONE_S));
           was = now;
           const goal = Math.max(much, alone);
-          w.v += ((goal - w.x) * (loose ? 420 : 110) - w.v * (loose ? 22 : 15)) * dt;
+          w.v += ((goal - w.x) * (loose ? 150 : 70) - w.v * (loose ? 25 : 17)) * dt;
           w.x += w.v * dt;
           wide(NARROW + (wdth - NARROW) * w.x);
           folded = Math.min(folded + dt / FOLD_S, Math.max(w.x, open ? 1 : 0));
           fold(folded);
           if (folded === 1) up ||= now;
           if (loose && same) {
-            const [a, b] = [title, word].map(el => el.getBoundingClientRect()), f = Math.min((now - loose) / WORD_MS, 1), at = word.style.translate.split(' ').map(parseFloat);
+            const [a, b] = [title, word].map(el => el.getBoundingClientRect()), p = Math.min((now - loose) / WORD_MS, 1), f = p * p * (3 - 2 * p), at = word.style.translate.split(' ').map(parseFloat);
             word.style.translate = `${(at[0] || 0) + (a.left - b.left) * f}px ${(at[1] || 0) + (a.top - b.top) * f}px`;
           }
           if (open && !loose && up && now - up > HOLD_MS) letGo(now);

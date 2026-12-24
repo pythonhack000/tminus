@@ -5,9 +5,11 @@ import { swear } from './lines.js';
 import { mouth } from './creature.js';
 import './goo/tongue.js';
 
-export const SPRING = { type: 'spring', stiffness: 520, damping: 40, mass: 0.6 };
-export const SOFT = { type: 'spring', stiffness: 300, damping: 32 };
-export const SHEET = { type: 'spring', stiffness: 380, damping: 38, mass: 0.9 };
+// Всё едет мягко и без отскока: затухание не ниже 2√жёсткости.
+export const SPRING = { type: 'spring', stiffness: 170, damping: 27 };
+export const SOFT = { type: 'spring', stiffness: 110, damping: 21 };
+export const SHEET = { type: 'spring', stiffness: 150, damping: 25 };
+export const GLIDE = [0.4, 0, 0.2, 1];
 const OPENER_DELAY_MS = 350;
 const READ_MS = 3000, LETTER_MS = 40; // столько реплика висит, и ещё по столько на букву
 const BREATH_S = 0.3; // вдох перед первым словом, тот же, что в say() у goo/pocket.js
@@ -33,11 +35,11 @@ export function Num({ value, className = '', wght = 860, wdth = 66 }) {
     if (value === shown) return undefined;
     if (reduced) { setShown(value); return undefined; }
     let alive = true;
-    const squeeze = animate(w, 25, { duration: 0.12, ease: [0.4, 0, 1, 1] });
+    const squeeze = animate(w, 25, { duration: 0.22, ease: GLIDE });
     squeeze.then(() => {
       if (!alive) return;
       setShown(value);
-      animate(w, wdth, { type: 'spring', stiffness: 460, damping: 20 });
+      animate(w, wdth, SPRING);
     });
     return () => { alive = false; squeeze.stop(); };
   }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -159,7 +161,7 @@ export function Sheet({ open, onClose, label, children, tall = false }) {
       {open && (
         <>
           <motion.div key="scrim" className="scrim" onClick={onClose}
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} />
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.36, ease: GLIDE }} />
           <motion.section key="sheet" className={`sheet${tall ? ' tall' : ''}`} role="dialog" aria-modal="true" aria-label={label}
             style={{ y, borderTopLeftRadius: radius, borderTopRightRadius: radius }}
             initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={SHEET}
@@ -202,10 +204,10 @@ export function FlyHost({ rootRef, children }) {
           <motion.div key={flight.id} style={{ position: 'absolute', left: 0, top: 0, zIndex: 60, pointerEvents: 'none' }}
             initial={{ x: flight.x0, y: flight.y0 }}
             animate={{ x: [flight.x0, (flight.x0 + flight.x1) / 2, flight.x1], y: [flight.y0, Math.min(flight.y0, flight.y1) - 90, flight.y1] }}
-            transition={{ duration: 0.75, ease: [0.3, 0, 0.2, 1] }}
+            transition={{ duration: 0.9, ease: [0.3, 0, 0.2, 1] }}
             onAnimationComplete={() => { haptic('success'); setFlight(null); }}>
             <motion.div className="fly" style={{ translateX: '-50%', translateY: '-50%', position: 'relative' }}
-              animate={{ scale: [1, 1.15, 0.45], opacity: [1, 1, 0.2] }} transition={{ duration: 0.75, times: [0, 0.4, 1] }}>
+              animate={{ scale: [1, 1.15, 0.45], opacity: [1, 1, 0.2] }} transition={{ duration: 0.9, times: [0, 0.4, 1] }}>
               {flight.label}
             </motion.div>
           </motion.div>

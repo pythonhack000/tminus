@@ -1,10 +1,10 @@
 import { carry, cross, swallow, tug, where } from './creature.js';
 
-const RISE = 90, ALONE_MS = 460, LOST_MS = 1300; // без сгустка кадр летит сам; если его бросили по дороге, он всё равно считается
-const EATEN_MS = 270, SQUEEZED_MS = 200, SPAT_MS = 420, SPAT_AFTER_MS = 330, NEXT_AFTER_MS = 520;
+const RISE = 90, ALONE_MS = 760, LOST_MS = 2400; // без сгустка кадр летит сам; если его бросили по дороге, он всё равно считается
+const EATEN_MS = 460, SQUEEZED_MS = 360, SPAT_MS = 680, SPAT_AFTER_MS = 520, NEXT_AFTER_MS = 700;
 const TABS_H = 104;
-const PULL = 22, LEAN = 3.5, GRIP = 10, SLIPS_MS = 420;
-const STROKE_AT = 0.56, ALONE_STROKE_MS = 260; // черта идёт чуть ниже середины строки, как по строчным буквам
+const PULL = 22, LEAN = 3.5, GRIP = 10, SLIPS_MS = 760;
+const STROKE_AT = 0.56, ALONE_STROKE_MS = 620, CATCH_UP_MS = 360; // черта идёт чуть ниже середины строки, как по строчным буквам
 const WIDE = 58, NARROW = 25;
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const middle = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
@@ -19,7 +19,7 @@ function shrink(title, to, ms) {
   Object.assign(copy.style, { position: 'absolute', zIndex: 54, margin: 0, pointerEvents: 'none', left: `${r.left - frame.left}px`, top: `${r.top - frame.top}px`, width: `${r.width}px`, fontSize: getComputedStyle(title).fontSize });
   copy.setAttribute('aria-hidden', 'true');
   root.append(copy);
-  copy.animate([{ transform: 'none', ...width(WIDE) }, { transform: toward(copy, to), ...width(NARROW) }], { duration: ms, easing: 'cubic-bezier(.55,0,.85,.35)', fill: 'forwards' })
+  copy.animate([{ transform: 'none', ...width(WIDE) }, { transform: toward(copy, to), ...width(NARROW) }], { duration: ms, easing: 'cubic-bezier(.5,0,.4,1)', fill: 'forwards' })
     .finished.finally(() => copy.remove());
 }
 
@@ -38,8 +38,8 @@ export function arrive(title, mouth) {
   for (const a of title.getAnimations()) a.cancel(); // иначе меряем заголовок посреди его же полёта
   // Раздвигается масштабом, а не осью ширины: от оси строки ломаются заново и экран под ними скачет.
   if (!mouth) title.style.transformOrigin = '0 50%';
-  title.animate([{ transform: mouth ? toward(title, mouth) : 'scaleX(.4)', opacity: 0 }, { transform: mouth ? 'scale(1.04)' : 'scaleX(1.03)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }],
-    { duration: SPAT_MS, delay: mouth ? SPAT_AFTER_MS : NEXT_AFTER_MS, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+  title.animate([{ transform: mouth ? toward(title, mouth) : 'scaleX(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+    { duration: SPAT_MS, delay: mouth ? SPAT_AFTER_MS : NEXT_AFTER_MS, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
 }
 
 /** Он залип: она хватает заголовок и дёргает на себя, пока не соскользнёт. false: ей не до того. */
@@ -87,10 +87,11 @@ export function strike(text) {
   const put = part => text.style.setProperty('--cut', `${part * 100}%`);
   put(0);
   return new Promise(landed => {
-    const lost = setTimeout(landed, LOST_MS);
+    // Бросила на полпути, чтоб взяться за следующую: черта доезжает сама, а не прыгает в конец.
+    const lost = setTimeout(() => text.animate([{ '--cut': getComputedStyle(text).getPropertyValue('--cut') }, { '--cut': '100%' }], { duration: CATCH_UP_MS, easing: 'ease-in-out' }).finished.then(landed, landed), LOST_MS);
     const done = () => { clearTimeout(lost); landed(); };
     if (cross({ at: along(text), put, landed: done })) return;
-    text.animate([{ '--cut': '0%' }, { '--cut': '100%' }], { duration: ALONE_STROKE_MS, easing: 'cubic-bezier(.5,0,.2,1)' }).finished.then(done, done);
+    text.animate([{ '--cut': '0%' }, { '--cut': '100%' }], { duration: ALONE_STROKE_MS, easing: 'cubic-bezier(.4,0,.2,1)' }).finished.then(done, done);
   }).finally(() => text.style.removeProperty('--cut'));
 }
 

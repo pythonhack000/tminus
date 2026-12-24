@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { animate, motion, useMotionTemplate, useMotionValue, useTransform } from 'motion/react';
-import { I, SPRING, haptic } from './ui.jsx';
+import { GLIDE, I, SPRING, haptic } from './ui.jsx';
 
 const KNOB = 48;
 const PAD = 4;
@@ -51,14 +51,14 @@ export function SwipeRow({ children, onDelete, label = 'Удалить' }) {
   const fvs = useMotionTemplate`'wght' 800, 'wdth' ${wdth}`;
   return (
     <motion.div className="swiperow" layout initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
-      exit={{ height: 0, opacity: 0, transition: { duration: 0.2 } }}>
+      exit={{ height: 0, opacity: 0, transition: { duration: 0.36 } }}>
       <motion.span className="swipeback" style={{ opacity: shown, fontVariationSettings: fvs }}>{label}</motion.span>
       <motion.div className="swipefront" style={{ x }} drag="x" dragDirectionLock
         dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.8, right: 0 }}
         onDragEnd={(_, info) => {
           if (info.offset.x > DELETE_AT && info.velocity.x > -700) return;
           haptic('medium');
-          animate(x, -420, { duration: 0.18 }).then(onDelete);
+          animate(x, -420, { duration: 0.36, ease: GLIDE }).then(onDelete);
         }}>
         {children}
       </motion.div>

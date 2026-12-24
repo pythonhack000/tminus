@@ -92,7 +92,7 @@ function Publish({ status, onChange }) {
       <motion.span key={status} className={`pubsq${done ? ' on' : ''}`}
         initial={done ? { y: -14, scale: 1.1 } : { scale: 0.85 }}
         animate={done ? { y: 0, scale: 1, x: [0, -2, 2, 0] } : { scale: 1 }}
-        transition={done ? { y: { type: 'spring', stiffness: 700, damping: 40 }, x: { delay: 0.12, duration: 0.09 } } : SPRING}>
+        transition={done ? { y: SPRING, x: { delay: 0.3, duration: 0.2 } } : SPRING}>
         {done ? <I.tick /> : <span style={{ fontSize: 12, fontWeight: 600 }}>{i + 1}/4</span>}
       </motion.span>
       <span>
