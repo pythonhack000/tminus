@@ -6,7 +6,7 @@ import { inboxDb } from '../_shared/inboxDb.ts';
 import { incomingOf, noteFile, WAITING, type WaitingRow } from '../_shared/noteFiles.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { jsonIn, parseTold, tellPrompt } from '../_shared/tell.ts';
-import { parseStudy, studyPrompt } from '../_shared/study.ts';
+import { parseStudy, studyMatter, studyPrompt } from '../_shared/study.ts';
 import { missStudy, settleStudy, STUDY, studiedIdeas, type StudyRow } from '../_shared/studyDb.ts';
 import { brief } from '../_shared/tellBot.ts';
 import { sendTelegram } from '../_shared/telegram.ts';
@@ -17,12 +17,13 @@ const ANSWER_MAX = 20_000;
 // Gemini has had its chance by then, unless it said at once that it could not.
 const LEFT_ALONE_MS = 10 * 60_000;
 const STUDY_TRIES = 6;
+const LINKS_MAX = 200, LINK_MAX = 2000;
 
 const body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('waiting') }),
   z.object({ action: z.literal('file'), id: z.guid() }),
   z.object({ action: z.literal('settle'), id: z.guid(), answer: z.string().max(ANSWER_MAX) }),
-  z.object({ action: z.literal('study'), id: z.guid(), answer: z.string().max(ANSWER_MAX) }),
+  z.object({ action: z.literal('study'), id: z.guid(), answer: z.string().max(ANSWER_MAX), links: z.array(z.string().max(LINK_MAX)).max(LINKS_MAX) }),
   z.object({ action: z.literal('brief') }),
 ]);
 
@@ -57,7 +58,10 @@ Deno.serve(async (req) => {
           const inc = incomingOf(row);
           return { id: row.id, kind: inc.kind, said: inc.text, prompt: tellPrompt(inc.kind, inc.at, around) };
         }) : [],
-        studies: await Promise.all((open.data as StudyRow[]).map(async (s) => ({ id: s.id, prompt: studyPrompt(await studiedIdeas(db, owner, s.idea_ids), s.wish, true) }))),
+        studies: await Promise.all((open.data as StudyRow[]).map(async (s) => {
+          const ideas = await studiedIdeas(db, owner, s.idea_ids);
+          return { id: s.id, prompt: studyPrompt(ideas.length, true), matter: studyMatter(ideas, s.wish) };
+        })),
       }));
     }
 
@@ -65,7 +69,7 @@ Deno.serve(async (req) => {
       const { data, error } = await studies().eq('id', asked.id).maybeSingle();
       if (error) throw error;
       if (!data) return json(fail('no such study waiting'), 404);
-      const study = data as StudyRow, answer = parseStudy(jsonIn(asked.answer), await studiedIdeas(db, owner, study.idea_ids), 'claude');
+      const study = data as StudyRow, answer = parseStudy(jsonIn(asked.answer), await studiedIdeas(db, owner, study.idea_ids), asked.links);
       if (!answer) {
         await missStudy(db, study);
         return json(fail('the answer is not the JSON that was asked for'), 422);

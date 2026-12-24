@@ -9,6 +9,7 @@ import base64
 import fcntl
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,7 @@ CLAUDE = Path.home() / ".local/bin/claude"
 FFMPEG = "/opt/homebrew/bin/ffmpeg"
 WAIT_S = 180
 STUDY_S = 600
+LINKS = 200
 
 
 def post(**body):
@@ -47,7 +49,8 @@ def ask(prompt, content, tools="", wait=WAIT_S):
          "--no-session-persistence", "--setting-sources", "", "--settings", '{"disableAllHooks":true}',
          "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"],
         input=line + "\n", capture_output=True, text=True, timeout=wait, check=True, cwd=tempfile.gettempdir()).stdout
-    return next(e["result"] for e in map(json.loads, out.splitlines()) if e.get("type") == "result")
+    events = [json.loads(e) for e in out.splitlines()]
+    return next(e["result"] for e in events if e.get("type") == "result"), [e for e in events if e.get("type") == "user"]
 
 
 def sort(note, ear):
@@ -59,11 +62,13 @@ def sort(note, ear):
         else:
             said = words(base64.b64decode(file["data"]), ear)
     content.append({"type": "text", "text": f"<note>{said or ''}</note>"})
-    return post(action="settle", id=note["id"], answer=ask(note["prompt"], content))
+    return post(action="settle", id=note["id"], answer=ask(note["prompt"], content)[0])
 
 
 def study(asked):
-    return post(action="study", id=asked["id"], answer=ask(asked["prompt"], [{"type": "text", "text": "Изучи и ответь."}], "WebSearch", STUDY_S))
+    answer, searched = ask(asked["prompt"], [{"type": "text", "text": asked["matter"]}], "WebSearch", STUDY_S)
+    links = dict.fromkeys(re.findall(r'https?://[^\s"\\<>]+', json.dumps(searched, ensure_ascii=False)))
+    return post(action="study", id=asked["id"], answer=answer, links=[u for u in links if len(u) <= 2000][:LINKS])
 
 
 def main():

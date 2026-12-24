@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { answerJson } from './gemini.ts';
-import { parseStudy, studyPrompt, type Answer, type Solver, type Studied } from './study.ts';
+import { parseStudy, studyMatter, studyPrompt, type Answer, type Solver, type Studied } from './study.ts';
 
 export type StudyRow = { id: string; idea_ids: string[]; wish: string; tries: number };
 export const STUDY = 'id, idea_ids, wish, tries';
@@ -30,10 +30,11 @@ export async function askGemini(db: SupabaseClient, owner: string, study: StudyR
   let answer: Answer | null = null;
   try {
     const raw = await gemini({
-      contents: [{ role: 'user', parts: [{ text: studyPrompt(ideas, study.wish, false) }] }],
+      systemInstruction: { parts: [{ text: studyPrompt(ideas.length, false) }] },
+      contents: [{ role: 'user', parts: [{ text: studyMatter(ideas, study.wish) }] }],
       generationConfig: { responseMimeType: 'application/json' },
     });
-    answer = parseStudy(answerJson(raw), ideas, 'gemini');
+    answer = parseStudy(answerJson(raw), ideas, []);
   } finally {
     if (!answer) await missStudy(db, study);
   }
