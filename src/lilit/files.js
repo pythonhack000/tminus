@@ -15,3 +15,11 @@ export function useSigned(path) {
   });
   return data;
 }
+
+/** Звук голосовой записи: из его папки или из Телеграма, это решает сервер. */
+export async function soundOf(id) {
+  const { data: got, error } = await supabase.functions.invoke('life-note', { body: { hear: id } });
+  if (error) throw error;
+  if (!got?.data) throw new Error(got?.error ?? 'no sound');
+  return (await fetch(`data:${got.data.mime};base64,${got.data.data}`)).blob();
+}

@@ -35,6 +35,7 @@ const investmentRow = z.object({
   amount: z.coerce.number(), currency: z.enum(['TJS', 'USD']), invested_on: z.string(), qty: z.coerce.number().nullable(),
   price: z.coerce.number().nullable(), marks: z.array(z.object({ at: z.string(), price: z.coerce.number() })),
   rate: z.coerce.number().nullable(), till: z.string().nullable(),
+  source: z.enum(['income', 'own']),
 });
 const pipeRow = z.object({
   id: z.string(), status: z.enum(['new', 'want', 'skip', 'drafting', 'ready', 'submitted', 'in_progress', 'accepted', 'rejected', 'done', 'dropped']),
@@ -81,7 +82,7 @@ function useServer(now: Date) {
   const investments = useQuery({
     queryKey: LIVE.investments,
     queryFn: async (): Promise<InvestmentRow[]> => z.array(investmentRow).parse(await unwrap(
-      supabase.from('investments').select('id, title, kind, amount, currency, invested_on, qty, price, marks, rate, till')
+      supabase.from('investments').select('id, title, kind, amount, currency, invested_on, qty, price, marks, rate, till, source')
         .order('invested_on', { ascending: false }),
     )),
   });

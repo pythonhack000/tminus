@@ -310,11 +310,14 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
       if (!kind) return undefined;
       return w.run(['holdings'], REFRESH.money, () => unwrap(supabase.from('investments').insert({
         title: h.name.slice(0, TITLE_MAX), kind, amount: h.cost, currency: h.cur.toUpperCase(), invested_on: today(),
-        qty: h.qty ?? null, price: h.price ?? null, rate: h.rate ?? null, till: h.till ? dayOf(h.till) : null,
+        qty: h.qty ?? null, price: h.price ?? null, rate: h.rate ?? null, till: h.till ? dayOf(h.till) : null, source: h.source,
       })));
     },
     priceHolding: (id: string, price: number) => {
       if (isUuid(id)) void w.run(['holdings'], [LIVE.investments], () => unwrap(supabase.from('investments').update({ price }).eq('id', id)));
+    },
+    sourceHolding: (id: string, source: Holding['source']) => {
+      if (isUuid(id)) void w.run(['holdings'], [LIVE.investments], () => unwrap(supabase.from('investments').update({ source }).eq('id', id)));
     },
     dropHolding: (id: string) => {
       if (isUuid(id)) void w.run(['holdings'], REFRESH.money, () => unwrap(supabase.from('investments').delete().eq('id', id)));

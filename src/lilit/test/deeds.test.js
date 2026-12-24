@@ -7,7 +7,7 @@ for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendri
   await import(`../goo/${part}.js`);
 }
 const { DEEDS, deedOf } = await import('../goo/deeds.js');
-const { BACK, BORED, POKED, SHAKEN, TWICE } = await import('../chatter.js');
+const { BACK, BORED, SHAKEN, TWICE } = await import('../chatter.js');
 
 test('every deed names numbers that exist and words it can write', () => {
   const { STAY } = window.LilitTricks, { WORDS } = window.LilitLetters;
@@ -31,6 +31,6 @@ test('a button is known by what it says it is, then by its looks', () => {
 });
 
 test('no line of hers is written twice', () => {
-  const all = [POKED, TWICE, SHAKEN, BACK, ...Object.values(BORED)].flat();
+  const all = [TWICE, SHAKEN, BACK, ...Object.values(BORED)].flat();
   assert.equal(new Set(all).size, all.length);
 });

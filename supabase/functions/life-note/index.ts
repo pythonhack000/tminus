@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { CORS, env, json, serviceClient, withCors } from '../_shared/http.ts';
 import { callGemini } from '../_shared/gemini.ts';
-import { audioMime, fileNote, redactToken, understandNote, type Incoming } from '../_shared/inbox.ts';
+import { audioMime, fileNote, redactToken, toBase64, understandNote, type Incoming } from '../_shared/inbox.ts';
 import { inboxDb } from '../_shared/inboxDb.ts';
-import { noteFile } from '../_shared/noteFiles.ts';
+import { incomingOf, noteFile, WAITING, type WaitingRow } from '../_shared/noteFiles.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { toldOf } from '../_shared/tellBot.ts';
 
@@ -20,6 +20,7 @@ const PHOTO_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/;
 const named = { id: z.guid().default(() => crypto.randomUUID()), at: z.iso.datetime().optional() };
 const text = z.string().trim().min(1).max(MAX_TEXT);
 const body = z.union([
+  z.object({ hear: z.guid() }),
   z.object({ ...named, voice: z.object({ path: z.string().regex(VOICE_PATH), duration: z.number().int().min(1).max(MAX_VOICE_S), mime: z.string().max(60) }) }),
   z.object({ ...named, photo: z.object({ path: z.string().regex(PHOTO_PATH) }), text: text.optional() }),
   z.object({ ...named, text }),
@@ -42,6 +43,19 @@ Deno.serve(async (req) => {
 
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return withCors(json(fail(`text of 1 to ${MAX_TEXT} characters, a recorded voice note or a photo is required`), 400));
+  if ('hear' in parsed.data) {
+    const { data: heard, error } = await db.from('inbox_notes').select(WAITING).eq('user_id', owner).eq('kind', 'voice').eq('id', parsed.data.hear).maybeSingle();
+    if (error || !heard) return withCors(json(fail('no such voice note'), 404));
+    const { fileId, mime } = incomingOf(heard as WaitingRow);
+    if (!fileId) return withCors(json(fail('the note has no sound'), 404));
+    try {
+      const { bytes } = await noteFile(db)(fileId);
+      return withCors(json(ok({ mime, data: toBase64(bytes) })));
+    } catch (e) {
+      console.error('life-note: no sound', redactToken(e instanceof Error ? e.message : JSON.stringify(e)));
+      return withCors(json(fail('the sound did not open'), 502));
+    }
+  }
   const { id } = parsed.data;
   const blank = { messageId: null, fileId: null, mime: null, text: '', duration: null, size: null, at: saidAt(parsed.data.at, Date.now()), replyTo: null };
   let note: Incoming;

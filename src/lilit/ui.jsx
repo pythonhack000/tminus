@@ -11,6 +11,14 @@ export const SOFT = { type: 'spring', stiffness: 110, damping: 21 };
 export const SHEET = { type: 'spring', stiffness: 150, damping: 25 };
 export const GLIDE = [0.4, 0, 0.2, 1];
 const SINK_S = 0.62;
+// Окно выходит из неё же: из той точки, где она сидит.
+export const BORN = { initial: { scale: 0.24, opacity: 0 }, animate: { scale: 1, opacity: 1 } };
+export function useBorn(box) {
+  useLayoutEffect(() => {
+    const at = where(), el = box.current, home = el?.offsetParent?.getBoundingClientRect();
+    if (at && home) el.style.transformOrigin = `${at[0] - home.left - el.offsetLeft}px ${at[1] - home.top - el.offsetTop}px`;
+  }, [box]);
+}
 // Окно закрывается к ней в рот: сначала сужается, потом уходит всё. Когда её не видно, съезжает вниз.
 export const GONE = {
   gone: box => {
@@ -26,7 +34,12 @@ const OPENER_DELAY_MS = 350;
 const READ_MS = 3000, LETTER_MS = 40; // столько реплика висит, и ещё по столько на букву
 const BREATH_S = 0.3; // вдох перед первым словом, тот же, что в say() у goo/pocket.js
 
+let buzzed = 0;
+/** Нажал, а своего отклика у кнопки нет: даём лёгкий. */
+export const answerTouch = e => { if (e.target.closest('button,a,label') && performance.now() - buzzed > 80) haptic('light'); };
+
 export function haptic(kind = 'light') {
+  buzzed = performance.now();
   const h = window.Telegram?.WebApp?.HapticFeedback;
   if (h) {
     if (kind === 'select') h.selectionChanged();
@@ -84,7 +97,6 @@ export function Segmented({ id, items, value, onChange }) {
 const LineCtx = createContext([null, () => {}]);
 const SayCtx = createContext(() => {});
 export const useSay = () => useContext(SayCtx);
-export const useLineShown = () => !!useContext(LineCtx)[0];
 
 // Первый заход во вкладку за сессию: Лилит здоровается по фактам, которые соберёт make.
 export function useOpener(tab, greeted, setGreeted, make) {
@@ -157,11 +169,23 @@ export function LilitLine({ float = false }) {
   );
 }
 
+let deep = 0;
+// Тянуть вниз можно за всю шапку шторки, а не за одну полоску.
+const GRIPS = '.grab,.sheetbody>h2:first-child';
+
 export function Sheet({ open, onClose, label, children, tall = false }) {
   const controls = useDragControls();
   const box = useRef(null);
   const y = useMotionValue(0);
   const radius = useTransform(y, [0, 160], [30, 44]);
+  // Пока шторка открыта, всё за ней отходит назад.
+  useEffect(() => {
+    if (!open) return undefined;
+    const app = document.querySelector('.app');
+    deep += 1;
+    app.toggleAttribute('data-deep', true);
+    return () => { deep -= 1; app.toggleAttribute('data-deep', deep > 0); };
+  }, [open]);
   useEffect(() => {
     if (!open) return undefined;
     const key = e => e.key === 'Escape' && onClose();
@@ -180,9 +204,10 @@ export function Sheet({ open, onClose, label, children, tall = false }) {
             initial={{ y: '100%' }} animate={{ y: 0 }} exit="gone" transition={SHEET}
             drag="y" dragControls={controls} dragListener={false}
             dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.04, bottom: 0.7 }}
+            onPointerDown={e => { if (e.target.closest(GRIPS)) controls.start(e); }}
             onDragEnd={(_, info) => { if (info.offset.y > 110 || info.velocity.y > 650) onClose(); }}>
             <LilitLine float />
-            <div className="grab" onPointerDown={e => controls.start(e)}><i /></div>
+            <div className="grab"><i /></div>
             <div className="sheetbody">{children}</div>
           </motion.section>
         </>

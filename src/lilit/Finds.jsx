@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { rot } from './lines.js';
 import { I, SOFT, Sheet, haptic, useFly, useSay } from './ui.jsx';
 import { arrive, eat } from './toss.js';
+import { useFit } from './fitText.js';
 import { tease, where } from './creature.js';
 
 const PLAN = ['Что сделать', 'Кому', 'Где болит', 'Сколько платят', 'Первая версия'];
@@ -39,22 +40,22 @@ function FindSheet({ f, onTake, onDrop }) {
   );
 }
 
-const LONG = 30, VERY_LONG = 60;
+const TITLE_LINES = 4;
 
 /** Одна находка на весь экран. Отказ она сжирает и выплёвывает следующую. */
 function Offer({ f, came, onTake, onDrop, onOpen }) {
   const title = useRef(null);
+  useFit(title, TITLE_LINES, f.t);
   // came: чем кончилась прошлая. Первая на экране встаёт сама.
   useLayoutEffect(() => { if (came.current) arrive(title.current, came.current.mouth); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const size = f.t.length > VERY_LONG ? ' tiny' : f.t.length > LONG ? ' small' : '';
   const what = f.plan[0]?.startsWith(f.t) ? f.plan[1] : f.plan[0];
   return (
     <section className="move offer" data-hold={f.id}>
-      <h2 ref={title} className={`movet${size}`} onClick={() => onOpen(f.id)}>{f.t}</h2>
+      <h2 ref={title} className="movet" onClick={() => onOpen(f.id)}>{f.t}</h2>
       <p className="moveh">{what ?? f.pitch}</p>
       {f.pay && <p className="offerpay">{f.pay}</p>}
       <div className="btnrow">
-        <button className="btn" data-deed="silent" onClick={() => onDrop(f, title.current)}>Нахуй</button>
+        <button className="btn quiet" data-deed="silent" onClick={() => onDrop(f, title.current)}>Нахуй</button>
         <button className="btn solid" data-deed="silent" onClick={() => onTake(f, title.current)}>Беру</button>
       </div>
     </section>

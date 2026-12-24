@@ -379,16 +379,18 @@ export const kindOfHolding = (word: string): HoldingKind | undefined =>
 
 export type InvestmentRow = {
   id: string; title: string; kind: HoldingKind; amount: number; currency: 'TJS' | 'USD'; invested_on: string;
-  qty: number | null; price: number | null; marks: { at: string; price: number }[]; rate: number | null; till: string | null;
+  qty: number | null; price: number | null; marks: { at: string; price: number }[]; rate: number | null; till: string | null; source: 'income' | 'own';
 };
 export type Holding = {
   id: string; kind: string; name: string; cur: 'usd' | 'tjs'; cost: number; checked: string; opened: number;
   qty?: number; price?: number; rate?: number; till?: number; marks: { at: string; price: number }[];
+  /** Whose money went in: out of what came in here, or his own. */
+  source: 'income' | 'own';
 };
 
 export const toHolding = (r: InvestmentRow): Holding => ({
   id: r.id, kind: HOLDING_KIND[r.kind], name: r.title, cur: r.currency === 'USD' ? 'usd' : 'tjs', cost: r.amount,
-  checked: r.marks.at(-1)?.at ?? r.invested_on, opened: msOfDay(r.invested_on), marks: r.marks,
+  checked: r.marks.at(-1)?.at ?? r.invested_on, opened: msOfDay(r.invested_on), marks: r.marks, source: r.source,
   ...(r.qty !== null ? { qty: r.qty } : {}),
   ...(r.price !== null ? { price: r.price } : {}),
   ...(r.rate !== null ? { rate: r.rate } : {}),

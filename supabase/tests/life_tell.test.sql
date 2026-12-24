@@ -1,5 +1,5 @@
 begin;
-select plan(31);
+select plan(32);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'a1@test.local'),
@@ -28,7 +28,7 @@ create temp table told as select tell_note('00000000-0000-0000-0000-0000000000a1
   jsonb_build_object('kind', 'done', 'title', 'Тренировка', 'facts', jsonb_build_object('habit', 'body')),
   jsonb_build_object('kind', 'step', 'title', 'Взять транскрипт', 'facts', jsonb_build_object('track', '00000000-0000-0000-0000-00000000a201', 'of', 'RC Trust', 'day', '2026-12-28')),
   jsonb_build_object('kind', 'income', 'title', 'Сайт', 'facts', jsonb_build_object('from', 'swarm', 'amount', 500, 'currency', 'TJS')),
-  jsonb_build_object('kind', 'invest', 'title', 'Биткоин', 'facts', jsonb_build_object('what', 'crypto', 'amount', 100, 'currency', 'USD', 'qty', 0.001)),
+  jsonb_build_object('kind', 'invest', 'title', 'Биткоин', 'facts', jsonb_build_object('what', 'crypto', 'amount', 100, 'currency', 'USD', 'qty', 0.001, 'source', 'income')),
   jsonb_build_object('kind', 'post', 'title', 'Пост', 'facts', jsonb_build_object('text', 'Как мы взяли второе место'))
 )) as deeds;
 select is((select jsonb_array_length(deeds) from told), 8, 'one note, eight things');
@@ -39,6 +39,7 @@ select is((select sort from milestones where title = 'Взять транскр�
 select is((select count(*)::int from scenes where kind = 'body'), 1, 'the workout is a scene');
 select is((select amount from incomes where title = 'Сайт'), 500.00, 'the money is an income');
 select is((select price from investments where title = 'Биткоин'), 100000::numeric, 'a coin bought knows its price');
+select is((select source from investments where title = 'Биткоин'), 'income', 'and whose money it was');
 select is(tell_note('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a501', 'claude', '[]'), null, 'a sorted note is not sorted again');
 select is(tell_note('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-00000000a502', 'claude', '[]'), null, 'nor is one of somebody else');
 

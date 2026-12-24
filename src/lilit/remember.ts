@@ -1,7 +1,7 @@
 import { dehydrate, hydrate, type QueryClient } from '@tanstack/react-query';
 import { forget, KEPT } from '../life/kept';
 
-const SHAPE = 4;
+const SHAPE = 5;
 const SAVE_MS = 1200, TOO_OLD_MS = 7 * 864e5;
 /** Whose session is saved here, or null. */
 const owner = (): string | null => {

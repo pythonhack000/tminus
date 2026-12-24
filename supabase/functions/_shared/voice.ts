@@ -442,7 +442,7 @@ export const LILITH = {
       if (kind === 'done') return f.of ? `вычеркнула в «${f.of}»` : 'вычеркнула';
       if (kind === 'step') return `шаг в «${f.of}»${f.day ? ` до ${sayDay(f.day)}` : ''}`;
       if (kind === 'income') return `${T.sum(f.amount ?? 0, f.currency ?? 'TJS')} в доход`;
-      if (kind === 'invest') return `${T.sum(f.amount ?? 0, f.currency ?? 'USD')} в портфель`;
+      if (kind === 'invest') return `${T.sum(f.amount ?? 0, f.currency ?? 'USD')} в портфель, ${f.source === 'income' ? 'из доходов' : 'свои'}`;
       return kind === 'idea' ? 'новая идея в атласе' : 'черновик в Контенте';
     },
     heads: ['Разложила, {ты}.', 'Всё по местам, {бля}.', 'Разгребла твой словесный понос.', 'Готово, барин хуев.', 'Записала, а ты попробуй теперь сделай, {ты}.'],

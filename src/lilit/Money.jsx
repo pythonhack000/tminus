@@ -5,7 +5,7 @@ import { Glyph, I, LilitLine, Mix, Num, SOFT, SPRING, Segmented, Sheet, haptic, 
 import { SwipeRow } from './controls.jsx';
 import { LinkChips } from './Links.jsx';
 import { thisMonth } from './live';
-import { HoldingSheet, Invest, ValueSheet, isStuck, toTjs, valueOf } from './Invest.jsx';
+import { HoldingSheet, Invest, ValueSheet, isStuck, takenSince, toTjs, valueOf } from './Invest.jsx';
 import { lossLine, opener, rot } from './lines.js';
 import { tease } from './creature.js';
 import { Tank } from './Tank.jsx';
@@ -90,6 +90,7 @@ export function Money({ st, set, act, aim }) {
   const total = month.rated.reduce((a, i) => a + i.tjs, 0);
   const shown = cur === 'tjs' ? num(total) : `$${num(total / RATE)}`;
   const byStream = STREAMS.map((s, i) => ({ k: s, pat: i, icon: STREAM_ICON[s], v: month.rated.filter(x => x.stream === s).reduce((a, x) => a + x.tjs, 0) }));
+  const invested = takenSince(st.holdings, `${dayKey(Date.now()).slice(0, 7)}-01`);
   // The cushion fills from every month, the header counts only this one.
   const saved = st.incomes.reduce((a, i) => a + (i.tjs ?? 0), 0);
   const pct = Math.min(100, (saved / GOAL.tjs) * 100);
@@ -167,6 +168,13 @@ export function Money({ st, set, act, aim }) {
                 <span className="amt">{num(s.v)}</span>
               </div>
             ))}
+            {invested > 0 && (
+              <button className="line flow" onClick={() => { haptic('select'); setSeg('invest'); }}>
+                <Glyph icon="growth" />
+                <span className="grow">Ушло во вложения<span className="sub">на руках осталось {num(Math.max(0, total - invested))}</span></span>
+                <span className="amt">−{num(invested)}</span>
+              </button>
+            )}
             <Tank saved={saved} week={week} />
             {st.play.length > 0 && <div className="sec">В игре</div>}
             {st.play.map(p => {
@@ -210,6 +218,7 @@ export function Money({ st, set, act, aim }) {
       </Sheet>
       <Sheet open={!!valuing} onClose={() => setValuing(null)} label="Вложение">
         <ValueSheet key={valuing} h={st.holdings.find(h => h.id === valuing)}
+          onSource={(id, source) => { set.holdings(xs => xs.map(x => (x.id === id ? { ...x, source } : x))); act.sourceHolding(id, source); }}
           onRelease={h => { setValuing(null); setTimeout(() => setSheet({ title: `Вывел: ${h.name}`, stream: 'Призы', note: h.name, cur: h.cur, digits: String(Math.round(h.cost)), stuck: h.id }), 280); }}
           onPrice={price => {
             const h = st.holdings.find(x => x.id === valuing);

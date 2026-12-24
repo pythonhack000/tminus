@@ -2,14 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { rot } from './lines.js';
 import { haptic, useSay } from './ui.jsx';
-import { held, home, hush, settle, show, stir, tease, where } from './creature.js';
-import { ANSWERED, BACK, BORED, CLAUDE, NEWS, POKED, SHAKEN, TOUCHED, TWICE, VISIT } from './chatter.js';
+import { home, hush, listen, settle, show, stir, tease, where } from './creature.js';
+import { ANSWERED, BACK, BORED, CLAUDE, HOWTO, NEWS, PRAY, SHAKEN, TOUCHED, TWICE, VISIT } from './chatter.js';
 import { BURN, burning } from './burn.js';
+import { prayersOf } from './day.js';
 import { agreeMac, answerMac, feelMac, leftMac, onMac, roomMac, teaseMac } from './mac';
 import { DEEDS, SHARED, deedOf } from './goo/deeds.js';
 import { onPull, onSides, pull, reaches } from '../life/wire';
 
 const WAKE_MS = 900;
+const TAP_MS = 320; // столько ждёт второго тычка, прежде чем слушать
+const HINT = 'ebatoria.hint', HINT_MS = 7000;
+const PRAYER_MS = 10 * 6e4; // про намаз напоминает не чаще
 const TELL_MS = 120; // раздел уже открылся, и её строка встаёт в нём, а не в прошлом
 const AGAIN_MS = 3 * 6e4; // тычок за тычком ведёт дальше по списку, потом снова с самого горящего
 const LULL_MS = [40e3, 85e3], AWAY_MS = 5 * 6e4; // столько он сидит и ничего не трогает, прежде чем она влезет; столько его не было, чтоб она заметила
@@ -57,16 +61,23 @@ function Body({ rootRef, muted, st, onAim }) {
   const say = useSay();
   const [awake, setAwake] = useState(false);
   const glass = useRef(null), palm = useRef(null), being = useRef(null), poke = useRef(null), shake = useRef(null), thrown = useRef(null);
-  const led = useRef({ at: 0, ids: [] }), offered = useRef(0);
-  const sayNow = useRef(say);
+  const led = useRef({ at: 0, ids: [] }), offered = useRef(0), tapped = useRef(0);
+  const sayNow = useRef(say), marks = useRef(st.marks);
+  marks.current = st.marks;
   useEffect(() => { sayNow.current = say; }, [say]);
 
+  // Тычок: говори, она слушает. Второй подряд: показывает, где горит.
   poke.current = twice => {
     haptic(twice ? 'heavy' : 'light');
+    clearTimeout(tapped.current);
+    if (twice) { if (!listen('drop')) advise(); return; }
     pull({ kind: 'poke' });
     if (offered.current > Date.now()) { offered.current = 0; agreeMac(); return; }
-    const next = !twice && !rootRef.current.querySelector('.sheet,.detail') && nextToShow();
-    if (!next) { say(rot(twice ? 'goo.twice' : 'goo.poke', twice ? TWICE : POKED), 2); return; }
+    tapped.current = setTimeout(() => listen('free'), TAP_MS);
+  };
+  const advise = () => {
+    const next = !rootRef.current.querySelector('.sheet,.detail') && nextToShow();
+    if (!next) { say(rot('goo.twice', TWICE), 2); return; }
     const button = rootRef.current.querySelector(`[data-tab=${next.tab}]`);
     const open = () => {
       haptic('medium');
@@ -124,12 +135,18 @@ function Body({ rootRef, muted, st, onAim }) {
   // Сама лезет с разговором: от скуки, пока он залип, и когда он пропадал. За открытой шторкой молчит, там он занят.
   useEffect(() => {
     const root = rootRef.current, elsewhere = () => onMac() && !where();
-    let lull = 0, left = 0;
+    let lull = 0, left = 0, prayed = 0;
     const wait = () => {
       clearTimeout(lull);
       lull = setTimeout(() => {
         const tab = root.querySelector('[data-tab].on')?.dataset.tab;
-        if (!document.hidden && !elsewhere() && BORED[tab] && !root.querySelector('.sheet,.detail')) {
+        const free = !document.hidden && !elsewhere() && !root.querySelector('.sheet,.detail,.rec');
+        const { current } = prayersOf(marks.current);
+        if (free && current && !current.done && Date.now() - prayed > PRAYER_MS) {
+          prayed = Date.now();
+          tease('bored');
+          sayNow.current(rot('goo.pray', PRAY, current), 1);
+        } else if (free && BORED[tab]) {
           tease('bored');
           sayNow.current(rot(`goo.bored.${tab}`, BORED[tab]), 1);
         }
@@ -156,11 +173,15 @@ function Body({ rootRef, muted, st, onAim }) {
         if (gone) return;
         being.current = new Pocket({
           glass: glass.current, palm: palm.current, root: rootRef.current,
-          onPoke: twice => poke.current(twice), onHold: () => { haptic('heavy'); held(); }, onShake: () => shake.current(), onDeed: share, onThrown: () => thrown.current(),
+          onPoke: twice => poke.current(twice), onHold: () => { haptic('heavy'); listen('held'); }, onShake: () => shake.current(), onDeed: share, onThrown: () => thrown.current(),
           onAway: onMac() ? tellDesk : undefined,
         });
         settle(being.current);
         setAwake(true);
+        if (!localStorage.getItem(HINT)) {
+          localStorage.setItem(HINT, '1');
+          setTimeout(() => sayNow.current(HOWTO, 2), HINT_MS);
+        }
       } catch (e) {
         console.warn('goo stays home', e instanceof Error ? e.message : e);
       }

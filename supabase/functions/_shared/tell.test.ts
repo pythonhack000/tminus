@@ -60,7 +60,8 @@ describe('parseTold', () => {
 
   it('asks for the number of coins as a thing to do when he did not name it', () => {
     expect(told([{ do: 'invest', title: 'Биткоин', what: 'crypto', amount: 100, currency: 'USD', qty: null }])?.deeds[0]).toMatchObject({ kind: 'task', facts: { day: '2026-12-24' } });
-    expect(facts({ do: 'invest', title: 'Биткоин', what: 'crypto', amount: 100, currency: 'USD', qty: 0.001 })).toEqual({ what: 'crypto', amount: 100, currency: 'USD', qty: 0.001 });
+    expect(facts({ do: 'invest', title: 'Биткоин', what: 'crypto', amount: 100, currency: 'USD', qty: 0.001 })).toEqual({ what: 'crypto', amount: 100, currency: 'USD', qty: 0.001, source: 'own' });
+    expect(facts({ do: 'invest', title: 'Депозит', what: 'deposit', amount: 500, currency: 'TJS', source: 'income' })).toMatchObject({ source: 'income' });
   });
 
   it('drops only what is wrong', () => {

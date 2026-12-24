@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
 import { GOAL, RATE, STEPS, TZ, configure } from './data.js';
 import { Settings } from './Settings.jsx';
-import { FlyHost, I, LilitProvider, OverlayCtx, SPRING, Sheet, haptic, useSay } from './ui.jsx';
+import { FlyHost, I, LilitProvider, OverlayCtx, SPRING, Sheet, haptic, useSay, answerTouch } from './ui.jsx';
 import { rot } from './lines.js';
 import { Goo } from './Goo.jsx';
 import { tease } from './creature.js';
@@ -48,7 +48,8 @@ const FAIL = [
 const REVEAL_MS = 800;
 const LANDED_MS = 1500;
 
-const today = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).format(new Date());
+const DATE = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
+const SHRINKS = 64, PULLED = -0.4; // за столько прокрутки шапка собирается в таблетку, а если тянуть вниз, слово растёт
 
 // Ошибки записи приходят снаружи провайдера Лилит, поэтому её голос пробрасывается сюда.
 function SayInto({ sayRef }) {
@@ -156,6 +157,15 @@ function Screens({ st, set, act, sayRef }) {
     return () => { button.offClick(onBack); button.hide(); };
   }, [strayed]);
 
+  const head = useRef(null);
+  useEffect(() => {
+    const root = rootRef.current, shrink = top => head.current?.style.setProperty('--s', Math.max(PULLED, Math.min(top / SHRINKS, 1)));
+    const roll = e => { if (e.target.matches?.('.scroll')) shrink(e.target.scrollTop); };
+    shrink(0);
+    root.addEventListener('scroll', roll, { capture: true, passive: true });
+    return () => root.removeEventListener('scroll', roll, { capture: true });
+  }, [tab, rootRef]);
+
   const idx = TABS.findIndex(t => t.v === tab);
   const view = {
     now: <Now st={st} set={set} act={act} />,
@@ -167,18 +177,18 @@ function Screens({ st, set, act, sayRef }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div ref={rootRef} className="app" data-theme={theme} data-accent={settings.accent}>
+      <div ref={rootRef} className="app" onClick={answerTouch} data-theme={theme} data-accent={settings.accent}>
         <OverlayCtx.Provider value={overlay}>
           <LilitProvider muted={settings.voice === 'mute'} quiet={settings.voice === 'quiet'} scope={tab}>
             <SayInto sayRef={sayRef} />
             <FlyHost rootRef={rootRef}>
               <GoCtx.Provider value={go}>
                 <TellProvider st={st} act={act} tellRef={tellRef}>
-                  <header className="head">
-                    <div className="date">{today}</div>
+                  <header ref={head} className="head">
+                    <div className="date">{DATE.format(now)}</div>
                     <div className="row">
                       <AnimatePresence mode="popLayout" initial={false}>
-                        <motion.h1 key={tab} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={SPRING}>
+                        <motion.h1 key={tab} data-t={TABS[idx].l} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={SPRING}>
                           {TABS[idx].l}
                         </motion.h1>
                       </AnimatePresence>

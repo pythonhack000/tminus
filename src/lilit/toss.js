@@ -3,6 +3,7 @@ import { carry, cross, swallow, tug, where } from './creature.js';
 const RISE = 90, ALONE_MS = 760, LOST_MS = 2400; // без сгустка кадр летит сам; если его бросили по дороге, он всё равно считается
 const EATEN_MS = 460, SQUEEZED_MS = 360, SPAT_MS = 680, SPAT_AFTER_MS = 520, NEXT_AFTER_MS = 700;
 const TABS_H = 104;
+const BUMP_MS = 520; // вкладка вздрагивает, когда в неё прилетело
 const PULL = 22, LEAN = 3.5, GRIP = 10, SLIPS_MS = 760;
 const STROKE_AT = 0.56, ALONE_STROKE_MS = 620, CATCH_UP_MS = 360; // черта идёт чуть ниже середины строки, как по строчным буквам
 const WIDE = 58, NARROW = 25;
@@ -114,4 +115,25 @@ export function toss(from, slot) {
     const up = [(from[0] + to[0]) / 2, Math.min(from[1], to[1]) - RISE];
     frame.animate([from, up, to].map(([px, py]) => ({ transform: `translate(${px - w / 2}px,${py - h / 2}px)` })), { duration: ALONE_MS, easing: 'cubic-bezier(.3,0,.4,1)', fill: 'forwards' }).finished.then(done, done);
   }).finally(() => frame.remove());
+}
+
+/** Она швыряет дело в его вкладку, и вкладка от этого вздрагивает. */
+export function hurl(row, tab, label) {
+  if (still() || !row || !tab) return Promise.resolve();
+  const from = middle(row), to = middle(tab), chip = document.createElement('div');
+  chip.className = 'fly hurled';
+  chip.textContent = label;
+  tab.closest('.app').append(chip);
+  const put = ([x, y]) => { chip.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; };
+  put(from);
+  return new Promise(landed => {
+    const lost = setTimeout(landed, LOST_MS);
+    const done = () => { clearTimeout(lost); landed(); };
+    if (carry({ from, to, put, landed: done })) return;
+    const up = [(from[0] + to[0]) / 2, Math.min(from[1], to[1]) - RISE];
+    chip.animate([from, up, to].map(([x, y]) => ({ transform: `translate(${x}px,${y}px) translate(-50%,-50%)` })), { duration: ALONE_MS, easing: 'cubic-bezier(.3,0,.4,1)', fill: 'forwards' }).finished.then(done, done);
+  }).finally(() => {
+    chip.remove();
+    tab.animate([{ scale: 1 }, { scale: 1.16 }, { scale: 0.97 }, { scale: 1 }], { duration: BUMP_MS, easing: 'cubic-bezier(.3,0,.3,1)' });
+  });
 }

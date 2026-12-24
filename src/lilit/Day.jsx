@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { fmtTime, plural } from './data.js';
+import { plural } from './data.js';
 import { LINES } from '../life/voice';
 import { I, Num, SPRING, Sheet, haptic } from './ui.jsx';
 
@@ -12,19 +12,6 @@ const TITLE_MAX = 80;
 const HOURS = 48;
 
 const when = days => (days.length === 7 ? 'каждый день' : days.join() === WORKDAYS.join() ? 'по будням' : days.map(d => DAYS[d].toLowerCase()).join(', '));
-
-/** Намаз стоит в дне первым и входит в его счёт. */
-export function Prayers({ prayers, onMark }) {
-  return (
-    <div className="prayers" role="group" aria-label="Намаз">
-      {prayers.map(p => (
-        <button key={p.id} className={`${p.done ? 'on' : ''}${p.next ? ' next' : ''}`} aria-pressed={p.done} onClick={() => onMark(p.id, !p.done)}>
-          <span>{p.name}</span><b>{fmtTime(p.at)}</b><i>{p.done && <I.tick />}</i>
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /** Одно дело дня. Кадр слева закрывает его, слова ведут туда, где его делают. */
 function Task({ t, left, now, away, onTick, onOpen }) {
@@ -45,11 +32,11 @@ function Task({ t, left, now, away, onTick, onOpen }) {
   );
 }
 
-export function Day({ tasks, score, move, flying, prayers, leftOf, onMark, onTick, onOpen, onAdd }) {
+export function Day({ tasks, score, move, flying, leftOf, onTick, onOpen, onAdd }) {
   return (
     <section className="today">
       <div className="parthead"><h2 className="part">День</h2><span className="dayn"><Num value={score.done} wght={780} wdth={76} /> из {score.of}</span></div>
-      <Prayers prayers={prayers} onMark={onMark} />
+      <div className="dayline" aria-hidden="true">{Array.from({ length: score.of }, (_, i) => <i key={i} className={i < score.done ? 'on' : ''} />)}</div>
       <ul className="tasks">
         {tasks.map(t => (
           <Task key={t.id} t={t} left={leftOf(t)} now={move?.key === t.key} away={flying === t.id} onTick={e => onTick(t, e.currentTarget.closest('.task'))} onOpen={onOpen(t)} />

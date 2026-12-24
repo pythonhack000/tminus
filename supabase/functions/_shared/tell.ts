@@ -19,7 +19,7 @@ export type DeedKind = (typeof DEED_KINDS)[number];
 export type Facts = {
   day?: string | null; time?: string | null; days?: number[] | null;
   step?: string; item?: string; habit?: string; track?: string; of?: string;
-  amount?: number; currency?: string; from?: string; what?: string; qty?: number;
+  amount?: number; currency?: string; from?: string; what?: string; qty?: number; source?: 'income' | 'own';
   pitch?: string; text?: string;
 };
 export type Deed = { kind: DeedKind; title: string; facts: Facts };
@@ -61,7 +61,7 @@ export function tellPrompt(kind: Incoming['kind'], at: Date, a: Around): string 
 {"do":"done","ref":"d:..."} он говорит, что уже сделал дело из списка «Сегодня» (d:) или шаг из списка «Подачи» (s:).
 {"do":"step","ref":"t:...","title":"Взять транскрипт","day":"2026-12-28"} новый шаг для подачи из списка. day это срок или null.
 {"do":"income","title":"Сайт для кафе","amount":500,"currency":"TJS","from":"swarm","day":null} деньги, которые уже пришли. from: swarm (его сайты и клиенты), prize, job, investment, other. currency: TJS, USD, RUB, EUR; без названия валюты это TJS.
-{"do":"invest","title":"Биткоин","what":"crypto","amount":100,"currency":"USD","qty":0.001} уже вложил. what: crypto, gold, stock, deposit, business. qty: сколько монет, граммов или акций, иначе null. currency: TJS или USD.
+{"do":"invest","title":"Биткоин","what":"crypto","amount":100,"currency":"USD","qty":0.001,"source":"own"} уже вложил. what: crypto, gold, stock, deposit, business. qty: сколько монет, граммов или акций, иначе null. currency: TJS или USD. source: income, если взял из доходов или заработанного, own, если из своих, отложенных или не сказал.
 {"do":"idea","title":"Касса для пекарни","pitch":"Что это и для кого, одной фразой"} новая идея, которой нет в списке «Проекты».
 {"do":"post","title":"Второе место","text":"..."} он просит пост или диктует его. text его словами, только причёсанный.
 
@@ -102,6 +102,7 @@ const answered = z.discriminatedUnion('do', [
   z.object({
     do: z.literal('invest'), title, amount, currency: z.enum(['TJS', 'USD']),
     what: z.enum(['crypto', 'gold', 'stock', 'deposit', 'business']), qty: z.number().positive().nullish().catch(null),
+    source: z.enum(['income', 'own']).catch('own'),
   }),
   z.object({ do: z.literal('idea'), title, pitch: z.string().nullish() }),
   z.object({ do: z.literal('post'), title, text: z.string().trim().min(1) }),
@@ -142,7 +143,7 @@ function deedOf(d: Answered, a: Around, now: number): Deed | null {
       // The portfolio counts coins, grams and shares; without their number the thing cannot stand there, so he is asked for it.
       return COUNTED.includes(d.what) && !d.qty
         ? { kind: 'task', title: `Вписать в портфель: ${d.title}, ${d.amount} ${d.currency}`.slice(0, TITLE_MAX), facts: { day: dayAt(now) } }
-        : { kind: 'invest', title: d.title, facts: { what: d.what, amount: d.amount, currency: d.currency, ...(COUNTED.includes(d.what) && d.qty ? { qty: d.qty } : {}) } };
+        : { kind: 'invest', title: d.title, facts: { what: d.what, amount: d.amount, currency: d.currency, source: d.source, ...(COUNTED.includes(d.what) && d.qty ? { qty: d.qty } : {}) } };
     case 'idea': return { kind: 'idea', title: d.title, facts: { pitch: (d.pitch ?? '').trim().slice(0, PITCH_MAX) } };
     case 'post': return { kind: 'post', title: d.title, facts: { text: d.text.slice(0, POST_MAX) } };
   }

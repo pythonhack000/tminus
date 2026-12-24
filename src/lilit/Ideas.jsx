@@ -4,7 +4,8 @@ import { GAME_IDEA, SAY, dayKey, dueWord, fmtDate, plural, shortTitle as short, 
 import { I, LilitLine, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
 import { digest, phrase, postFrom } from './route.js';
 import { opener, rot } from './lines.js';
-import { useSigned } from './signed.js';
+import { useSigned } from './files.js';
+import { Player } from './Player.jsx';
 import { Demand, NEED_YES } from './Demand.jsx';
 import { Finds } from './Finds.jsx';
 import { Links } from './Links.jsx';
@@ -81,38 +82,6 @@ function Shelf({ st, ideas, notesOf, onOpen }) {
         );
       })}
     </section>
-  );
-}
-
-const seeded = id => {
-  let h = 0;
-  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return Array.from({ length: BARS }, (_, i) => 5 + ((h >> (i % 24)) % 17) + (i % 5 === 0 ? 4 : 0));
-};
-const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
-
-function Player({ id, dur }) {
-  const heights = useMemo(() => seeded(id), [id]);
-  const [p, setP] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const ctl = useRef(null);
-  const toggle = () => {
-    haptic('select');
-    if (playing) { ctl.current?.stop(); setPlaying(false); return; }
-    const from = p >= 1 ? 0 : p;
-    setPlaying(true);
-    ctl.current = animate(from, 1, {
-      duration: dur * (1 - from), ease: 'linear', onUpdate: setP,
-      onComplete: () => { setPlaying(false); setP(0); },
-    });
-  };
-  useEffect(() => () => ctl.current?.stop(), []);
-  return (
-    <div className="player">
-      <button className="pbtn" onClick={toggle} aria-label={playing ? 'Пауза' : 'Слушать'}>{playing ? <I.pause /> : <I.play />}</button>
-      <div className="wave" aria-hidden="true">{heights.map((h, i) => <i key={i} className={i / BARS < p ? 'on' : ''} style={{ height: h }} />)}</div>
-      <span className="when" style={{ margin: 0, fontVariantNumeric: 'tabular-nums' }}>{mmss(playing ? p * dur : dur)}</span>
-    </div>
   );
 }
 

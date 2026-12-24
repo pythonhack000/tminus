@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useAnimate, useMotionTemplate, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
 import { CATS, SAY, STEPS, fmtDl, hoursLeft, left, num } from './data.js';
-import { GLIDE, I, LilitLine, Overlay, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useLineShown, useOpener, useSay } from './ui.jsx';
+import { GLIDE, I, LilitLine, Overlay, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
 import { tease } from './creature.js';
 import { opener, rot, swear } from './lines.js';
 import { ARM, FitBars, Verdict } from './Verdict.jsx';
@@ -31,6 +31,7 @@ function TimeLeft({ dl, now }) {
     <div className="dl">
       <b>{left(dl, now)}</b>
       <div className="timebar"><motion.i initial={{ scaleX: 0 }} animate={{ scaleX: frac }} transition={SOFT} /></div>
+      {dl && <span>{until(dl)}</span>}
     </div>
   );
 }
@@ -38,11 +39,10 @@ function TimeLeft({ dl, now }) {
 function CardFace({ item, now, leadStyle, kindStyle }) {
   return (
     <div className="face">
-      <motion.div className="kind" style={kindStyle}><span>{item.kind}</span><span>{until(item.dl)}</span></motion.div>
+      <motion.div className="kind" style={kindStyle}><span>{item.kind}</span><span className="org">{item.o}</span></motion.div>
       <motion.div className={`lead${item.usd ? '' : ' w'}`} style={leadStyle}>{item.lead}</motion.div>
       <div className="sub">{item.sub}</div>
       <h3>{item.t}</h3>
-      <div className="org">{item.o}</div>
       <div className="meta">{item.f.map(f => <span key={f} className="tag">{f}</span>)}</div>
       <TimeLeft dl={item.dl} now={now} />
     </div>
@@ -139,13 +139,12 @@ function TopCard({ item, now, x, cmd, onDecide, onOpen, reveal }) {
   );
 }
 
-// Пока Лилит говорит, стопка сжимается под её реплику, а приговор остаётся над таб-баром.
+// Стопка берёт всё место, что осталось между чипами и приговором: заговорила Лилит, и карта стала ниже.
 function Deck({ items, now, x, cmd, onDecide, onOpen, emptyText, onReset }) {
   const [top, ...rest] = items;
-  const squeezed = useLineShown();
   const reveal = useMotionValue(0);
   return (
-    <div className="deck" style={{ '--lineh': squeezed ? '84px' : '0px' }}>
+    <div className="deck">
       {!top && (
         <div className="empty">
           <div>
@@ -180,7 +179,7 @@ function Detail({ open, now, onClose, onDecide }) {
       <motion.div initial={{ y: 22, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...SOFT, delay: 0.08 }}>
         <div className="row2">
           <button className="iconbtn" onClick={onClose} aria-label="Назад"><I.back /></button>
-          <span>{item.kind} · {until(item.dl)}</span>
+          <span>{item.kind}</span>
         </div>
         <div className={`lead${item.usd ? '' : ' w'}`}>{item.lead}</div>
         <div className="mute" style={{ marginTop: 8 }}>{item.sub}</div>
@@ -321,7 +320,7 @@ export function Opps({ st, set, act, aim }) {
 
   return (
     <>
-      <div className="scroll">
+      <div className={`scroll${seg === 'stack' ? ' fits' : ''}`}>
         <LilitLine />
         <Segmented id="opps" value={seg} onChange={setSeg}
           items={[{ v: 'stack', l: 'Стопка', n: pool.length }, { v: 'pipe', l: 'Подача', n: st.tracks.length }, { v: 'stats', l: 'Итоги' }]} />

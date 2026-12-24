@@ -12,6 +12,7 @@ export const DEEDS = {
   closed: { mood: 'charge', acts: ['crown', 'dance', 'mitosis', 'swagger'], says: 'done', kick: 0.8 },
   lost: { mood: 'anger', acts: ['tantrum', 'splat', 'melt', 'box'], says: 'anger', kick: 0.4 },
   drop: { acts: ['bite', 'gulp', 'spit', 'fig'], kick: 0.3 },
+  chew: { acts: ['knead', 'juggle', 'gulp', 'knot'], kick: 0.35 }, // it turns over what you told it
   save: { acts: ['gulp', 'knead', 'knot', 'juggle'], kick: 0.25 },
   idea: { mood: 'charge', acts: ['helix'], kick: 0.4 }, // it takes the thought in and shows what it is made of
   touch: { acts: ['shake', 'laugh', 'wag', 'boo'], kick: 0.6 }, // you touched it on your other screen

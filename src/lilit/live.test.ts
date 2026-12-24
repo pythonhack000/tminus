@@ -233,7 +233,7 @@ describe('money', () => {
     it('reads an investment in the shape of its kind', () => {
     expect(toHolding({
       id: 'h1', title: 'BTC', kind: 'crypto', amount: 900, currency: 'USD', invested_on: '2026-12-01', qty: 0.01, price: 95000,
-      marks: [{ at: '2026-12-01', price: 90000 }, { at: '2026-12-20', price: 95000 }], rate: null, till: null,
+      marks: [{ at: '2026-12-01', price: 90000 }, { at: '2026-12-20', price: 95000 }], rate: null, till: null, source: 'income',
     })).toMatchObject({ kind: 'Крипта', name: 'BTC', cur: 'usd', cost: 900, qty: 0.01, price: 95000, checked: '2026-12-20' });
   });
 });

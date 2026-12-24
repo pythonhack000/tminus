@@ -22,7 +22,7 @@ export const tug = what => being?.tug(what) ?? false;
 export const swallow = () => { being?.swallow(); };
 // Он говорит в приложение, вот так громко (0..1): она дрожит от голоса и тянется туда, где он говорит.
 export const hear = (level, at) => { being?.hear?.(level, at); };
-// Он держит её пальцем: записывает она. Кто пишет звук, тот и подписывается.
+// Слушает она: how это held, пока он держит её пальцем, free после тычка и drop, если передумал. Кто пишет звук, тот и подписывается.
 let ears = null;
-export const onHeld = start => { ears = start; return () => { if (ears === start) ears = null; }; };
-export const held = () => { ears?.(); };
+export const onListen = start => { ears = start; return () => { if (ears === start) ears = null; }; };
+export const listen = how => ears?.(how) ?? false;

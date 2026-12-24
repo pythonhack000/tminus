@@ -28,6 +28,10 @@ const parse = v => Number(String(v).replace(/\s/g, '').replace(',', '.')) || 0;
 const clean = v => v.replace(/[^\d\s.,]/g, '');
 const qtyStr = q => q.toLocaleString('ru-RU', { maximumFractionDigits: 6 });
 const units = (kd, q) => `${qtyStr(q)} ${Number.isInteger(q) ? plural(q, ...kd.unit) : kd.unit[1]}`;
+/** Чьи деньги вложены: из того, что тут заработал, или свои. */
+const SOURCES = [['income', 'Из доходов'], ['own', 'Свои']];
+/** Сколько из доходов ушло во вложения с этого дня, в сомони. */
+export const takenSince = (holdings, day) => holdings.filter(h => h.source === 'income' && !isStuck(h) && dayKey(h.opened) >= day).reduce((a, h) => a + toTjs(h, h.cost), 0);
 const inYear = () => dayKey(Date.now() + YEAR_DAYS * DAY_MS);
 
 export const valueOf = (h, now = Date.now()) => {
@@ -48,6 +52,10 @@ function Field({ label, children }) {
   return <><div className="sec">{label}</div>{children}</>;
 }
 
+function Source({ value, onPick }) {
+  return <div className="opt">{SOURCES.map(([k, l]) => <button key={k} className={value === k ? 'on' : ''} aria-pressed={value === k} onClick={() => { haptic('select'); onPick(k); }}>{l}</button>)}</div>;
+}
+
 export function HoldingSheet({ kind: start, onSave }) {
   const [kind, setKind] = useState(start ?? 'Крипта');
   const kd = kindOf(kind);
@@ -58,6 +66,7 @@ export function HoldingSheet({ kind: start, onSave }) {
   const [price, setPrice] = useState('');
   const [rate, setRate] = useState('');
   const [till, setTill] = useState(inYear);
+  const [source, setSource] = useState('own');
   const pick = k => { haptic('select'); setKind(k); setCur(kindOf(k).cur); };
   const n = { qty: parse(qty), cost: parse(cost), price: parse(price), rate: parse(rate), till: new Date(till).getTime() };
   const ok = name.trim() && n.cost > 0 && (!kd.unit || n.qty > 0) && (!kd.deposit || (n.rate > 0 && n.till > Date.now()));
@@ -65,8 +74,8 @@ export function HoldingSheet({ kind: start, onSave }) {
 
   const save = () => {
     const at = new Date().toISOString();
-    const base = { id: `h${Date.now()}`, kind, name: name.trim(), cur, cost: n.cost, checked: at };
-    if (kd.deposit) return onSave({ ...base, rate: n.rate, opened: Date.now(), till: n.till });
+    const base = { id: `h${Date.now()}`, kind, name: name.trim(), cur, cost: n.cost, checked: at, opened: Date.now(), source: kd.stuck ? 'own' : source };
+    if (kd.deposit) return onSave({ ...base, rate: n.rate, till: n.till });
     if (kd.stuck) return onSave(base);
     const p = n.price || (kd.unit ? n.cost / n.qty : n.cost);
     return onSave({ ...base, ...(kd.unit ? { qty: n.qty } : {}), price: p, marks: [{ at, price: p }] });
@@ -85,6 +94,7 @@ export function HoldingSheet({ kind: start, onSave }) {
         <button className={cur === 'usd' ? 'on' : ''} onClick={() => setCur('usd')}>Доллары</button>
         <button className={cur === 'tjs' ? 'on' : ''} onClick={() => setCur('tjs')}>Сомони</button>
       </div>
+      {!kd.stuck && <Field label="Откуда деньги"><Source value={source} onPick={setSource} /></Field>}
       {kd.unit && <Field label={`Цена за 1 ${kd.per} сейчас, если знаешь`}><input className="field" inputMode="decimal" value={price} onChange={e => setPrice(clean(e.target.value))} placeholder={n.qty && n.cost ? num(n.cost / n.qty) : 'посчитаю из того, что заплатил'} /></Field>}
       {kind === 'Бизнес' && <Field label="Сколько стоит сейчас, если продать"><input className="field" inputMode="decimal" value={price} onChange={e => setPrice(clean(e.target.value))} placeholder="столько же, сколько вложил" /></Field>}
       {kd.deposit && (
@@ -98,7 +108,7 @@ export function HoldingSheet({ kind: start, onSave }) {
   );
 }
 
-export function ValueSheet({ h, onPrice, onRelease }) {
+export function ValueSheet({ h, onPrice, onRelease, onSource }) {
   const [v, setV] = useState('');
   if (!h) return null;
   const kd = kindOf(h.kind);
@@ -115,6 +125,7 @@ export function ValueSheet({ h, onPrice, onRelease }) {
           {kd.stuck ? <Num value={`${Math.max(1, Math.floor((Date.now() - new Date(h.checked)) / DAY_MS))} дн`} /> : <Num value={delta(pnl(h))} wght={pnlW(pnl(h))} />}
         </div>
       </div>
+      {!kd.stuck && <Field label="Откуда деньги"><Source value={h.source} onPick={s => onSource(h.id, s)} /></Field>}
       {kd.deposit && (
         <div className="box2" style={{ marginTop: 10 }}>
           <div className="row2"><span>Ставка {String(h.rate).replace('.', ',')}%</span><span>до {fmtDate(h.till)}</span></div>
@@ -151,6 +162,18 @@ function KindGrid({ onAdd }) {
   );
 }
 
+/** Два кошелька: сколько вложил из заработанного и сколько своих, и что с каждым стало. */
+function Purses({ holdings }) {
+  return (
+    <div className="purses">
+      {SOURCES.map(([k, l]) => {
+        const mine = holdings.filter(h => h.source === k), paid = mine.reduce((a, h) => a + toTjs(h, h.cost), 0), worth = mine.reduce((a, h) => a + toTjs(h, valueOf(h)), 0);
+        return <div key={k} className={paid ? '' : 'none'}><span>{l}</span><Num value={num(paid)} /><span>{paid ? `${delta((worth - paid) / paid) || 'ровно'}` : 'пусто'}</span></div>;
+      })}
+    </div>
+  );
+}
+
 export function Invest({ holdings, overdue, onAdd, onOpen, onRemove }) {
   const live = holdings.filter(h => !isStuck(h));
   const stuck = holdings.filter(isStuck);
@@ -176,6 +199,7 @@ export function Invest({ holdings, overdue, onAdd, onOpen, onRemove }) {
             <div className="row2" style={{ marginBottom: 10 }}><span>Стоит сейчас, сомони</span><span>вложил {num(paid)} · {delta((worth - paid) / paid)}</span></div>
             <Num value={num(worth)} wght={pnlW((worth - paid) / paid)} />
           </div>
+          <Purses holdings={live} />
           <Mix parts={byKind} />
           {byKind.map(p => (
             <div key={p.k} className="line">
@@ -193,7 +217,7 @@ export function Invest({ holdings, overdue, onAdd, onOpen, onRemove }) {
                 <SwipeRow key={h.id} onDelete={() => onRemove(h)}>
                   <button className="line" style={{ width: '100%', textAlign: 'left' }} onClick={() => onOpen(h.id)}>
                     <KindIcon kind={h.kind} />
-                    <div className="grow"><div>{h.name}</div><div className="mute" style={{ fontSize: 13 }}>{what} · {delta(f)}</div></div>
+                    <div className="grow"><div>{h.name}</div><div className="mute" style={{ fontSize: 13 }}>{what} · {h.source === 'income' ? 'из доходов' : 'свои'} · {delta(f)}</div></div>
                     <span className="amt" style={{ fontVariationSettings: `'wght' ${pnlW(f)}, 'wdth' 80` }}>{money(h.cur, valueOf(h))}</span>
                   </button>
                 </SwipeRow>

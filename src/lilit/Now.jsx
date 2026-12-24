@@ -12,7 +12,9 @@ import { closeMove } from './close';
 import { LilitLine, SOFT, SPRING, haptic, useOpener, useSay } from './ui.jsx';
 import { useGo } from './Links.jsx';
 import { mkTrack } from './Track.jsx';
+import { Prayers } from './Prayers.jsx';
 import { rememberTitle } from './Splash.jsx';
+import { useFit } from './fitText.js';
 import { arrive, eat, squeeze, strike, toss, yank } from './toss.js';
 import { Day, ItemSheet } from './Day.jsx';
 import { Goal, Wins } from './Wins.jsx';
@@ -38,7 +40,7 @@ function Row({ children, ...props }) {
 }
 
 const BUTTON = { pick: 'Открыть стопку', track: 'Открыть', idea: 'Записать' };
-const LONG = 22, VERY_LONG = 44;
+const TITLE_LINES = 3;
 
 const DESK = ['step', 'work', 'track'];
 /** Имя строки дня. Не меняется, когда дело сделано: иначе она бы пересобралась и черта началась бы заново. */
@@ -70,9 +72,9 @@ const RESTS_MS = 2200; // к этому времени всё легло на м
 /** Один ход. Выбрала Лилит, ему остаётся сделать или отмахнуться. */
 function MoveCard({ move, s, came, onIdle, onDid, onNah, onOpen }) {
   const text = useMemo(() => ({ title: LINES.move.title(move), how: LINES.move.how(move, s), left: move.left === null ? '' : LINES.move.left(move.left) }), [move.key, move.why, s.tjs, s.by]);
-  const size = text.title.length > VERY_LONG ? ' tiny' : text.title.length > LONG ? ' small' : '';
   const opens = move.opp || BUTTON[move.kind];
   const title = useRef(null);
+  useFit(title, TITLE_LINES, text.title);
   // came: чем кончился прошлый ход. Первый на экране встаёт сам.
   useLayoutEffect(() => {
     if (came.current) arrive(title.current, came.current.mouth);
@@ -99,10 +101,10 @@ function MoveCard({ move, s, came, onIdle, onDid, onNah, onOpen }) {
   return (
     <motion.section className="move" initial={came.current || document.getElementById('splash') ? false : { opacity: 0, x: 28 }} animate={{ opacity: 1, x: 0 }} transition={SPRING}>
       {move.why === 'back' && <p className="moveback">Два дня тебя не было. Долгов нет, начинаем с малого.</p>}
-      <h2 ref={title} className={`movet${size}`} onClick={opens ? onOpen : undefined}>{text.title}</h2>
+      <h2 ref={title} className="movet" onClick={opens ? onOpen : undefined}>{text.title}</h2>
       <p className="moveh">{text.left} {text.how}</p>
       <div className="btnrow">
-        <button className="btn" data-deed="silent" onClick={() => onNah(title.current)}>{LINES.move.nah}</button>
+        <button className="btn quiet" data-deed="silent" onClick={() => onNah(title.current)}>{LINES.move.nah}</button>
         <button className="btn solid" data-deed={BUTTON[move.kind] ? undefined : 'silent'} onClick={BUTTON[move.kind] ? onOpen : e => onDid(title.current, e.currentTarget)}>{BUTTON[move.kind] ?? (move.kind === 'work' ? LINES.move.sat : move.kind === 'post' ? LINES.move.put : LINES.move.did)}</button>
       </div>
     </motion.section>
@@ -230,7 +232,8 @@ export function Now({ st, set, act }) {
         {move ? <MoveCard key={move.key} move={move} s={run} came={came} onIdle={() => say(rot('move.idle', IDLE), 1)} onDid={did} onNah={nah} onOpen={open(placeOf(move))} />
           : <Closed score={score} prayersLeft={today.prayers.filter(p => !p.done).length} />}
         <LilitLine />
-        <Day tasks={tasks} score={score} move={move} flying={flying} prayers={today.prayers} leftOf={deadlineOf} onMark={mark} onTick={tick} onOpen={openTask} onAdd={() => setAdding(true)} />
+        <Prayers today={today} now={now} onMark={mark} />
+        <Day tasks={tasks} score={score} move={move} flying={flying} leftOf={deadlineOf} onTick={tick} onOpen={openTask} onAdd={() => setAdding(true)} />
         {burns.length > 0 && <h2 className="part">Сроки</h2>}
         {burns.map(h => {
           const [big, sub] = HOT[h.kind](h);

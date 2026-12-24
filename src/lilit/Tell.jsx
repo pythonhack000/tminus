@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { dayKey } from './data.js';
-import { GONE, Glyph, I, Overlay, SOFT, SPRING, Sheet, haptic, useFly, useSay } from './ui.jsx';
+import { BORN, GONE, Glyph, I, Overlay, SOFT, SPRING, Sheet, haptic, useBorn, useSay } from './ui.jsx';
 import { useGo } from './Links.jsx';
 import { rot } from './lines.js';
-import { hear, onHeld, tease } from './creature.js';
+import { hear, listen, onListen, tease } from './creature.js';
+import { hurl } from './toss.js';
 import { pull } from '../life/wire';
 import { openMic } from './mic';
 import { drop, left, put, shrink } from './outbox';
@@ -17,11 +18,13 @@ import { LINES } from '../life/voice';
 const TellCtx = createContext(() => {}), WriteCtx = createContext(() => {});
 export const useTell = () => useContext(TellCtx);
 
-const CANCEL_AT = -90, HOLD_MS = 260;
+const CANCEL_AT = -90;
 const LONGEST_S = 600;
+const SLIP_MS = 700;
 const RETRY_MS = 30_000;
 const CARD_MS = 14_000;
-const FLIGHT_MS = 950, FLIGHTS = 4;
+const THROWS = 6, FIRST_THROW_MS = 900; // дальше шести она не кидает, и так ясно
+const CHEW_MS = 3200;
 const TEXT_MAX = 4000;
 const REFUSED = [400, 403, 413, 422];
 const BARS = 18, HEAR_MS = 90;
@@ -41,8 +44,9 @@ const REFUSAL = ['Сервер это не принял, {бля}. Скажи е
 /** Что она поняла и куда положила. Каждую строку можно открыть или убрать. */
 function Card({ card, rows, onOpen, onUndo, onClose }) {
   const box = useRef(null);
+  useBorn(box);
   return (
-    <motion.section ref={box} className="told" layout role="status" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} variants={GONE} custom={box} exit="gone" transition={SOFT}
+    <motion.section ref={box} className="told" layout role="status" {...BORN} variants={GONE} custom={box} exit="gone" transition={SOFT}
       drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.04, bottom: 0.6 }} onDragEnd={(_, i) => { if (i.offset.y > 60 || i.velocity.y > 500) onClose(); }}>
       <motion.header layout="position">
         <p className={BUSY.includes(card.state) ? 'toldwait' : ''}>{WAIT[card.state] ?? card.told.text ?? 'Слов не разобрала, запись цела.'}</p>
@@ -64,7 +68,7 @@ function Card({ card, rows, onOpen, onUndo, onClose }) {
 }
 
 export function TellProvider({ st, act, tellRef, children }) {
-  const say = useSay(), fly = useFly(), go = useGo();
+  const say = useSay(), go = useGo();
   const [card, setCard] = useState(null);
   const [writing, setWriting] = useState(false);
   const [held, setHeld] = useState(false); // он трогает карточку: не убирать из-под пальца
@@ -141,13 +145,28 @@ export function TellProvider({ st, act, tellRef, children }) {
   }, [act, flush, land, say]);
   tellRef.current = tell;
 
-  // Разлетаются по вкладкам одна за другой.
+  // Пока сервер думает, она жуёт.
+  const busy = BUSY.includes(card?.state);
+  useEffect(() => {
+    if (!busy) return undefined;
+    tease('chew');
+    const id = setInterval(() => tease('chew'), CHEW_MS);
+    return () => clearInterval(id);
+  }, [busy]);
+  // Потом сама швыряет каждое дело в его вкладку, одно за другим.
   useEffect(() => {
     if (card?.state !== 'told') return undefined;
-    const ids = rows.filter(r => !r.undone).slice(0, FLIGHTS).map((r, i) => setTimeout(() => {
-      fly(document.querySelector(`[data-told="${CSS.escape(r.key)}"]`), `[data-tab=${r.to.tab}]`, r.name.length > 22 ? `${r.name.slice(0, 20)}…` : r.name);
-    }, 700 + i * FLIGHT_MS));
-    return () => ids.forEach(clearTimeout);
+    let gone = false;
+    void (async () => {
+      await new Promise(done => { setTimeout(done, FIRST_THROW_MS); });
+      for (const r of rows.slice(0, THROWS)) {
+        const row = document.querySelector(`[data-told="${CSS.escape(r.key)}"] b`);
+        if (gone || !row) return;
+        await hurl(row, document.querySelector(`[data-tab=${r.to.tab}]`), r.name.length > 22 ? `${r.name.slice(0, 20)}…` : r.name);
+        haptic('light');
+      }
+    })();
+    return () => { gone = true; };
   }, [card?.id, card?.state]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (card?.state !== 'sorting') return undefined;
@@ -178,7 +197,7 @@ export function TellProvider({ st, act, tellRef, children }) {
       <WriteCtx.Provider value={write}>{children}</WriteCtx.Provider>
       <TellBar />
       <Sheet open={writing} onClose={() => setWriting(false)} label="Новая запись">
-        {writing && <Write onDone={what => { setWriting(false); void tell(what); }} />}
+        {writing && <Write onDone={what => { setWriting(false); void tell(what); }} onTalk={() => { setWriting(false); listen('free'); }} />}
       </Sheet>
       <Overlay>
         <div className="toldplace" onPointerDown={() => setHeld(true)} onPointerUp={() => setHeld(false)} onPointerCancel={() => setHeld(false)}>
@@ -194,7 +213,7 @@ export function WriteButton() {
   return <button className="iconbtn" onClick={useContext(WriteCtx)} aria-label="Написать или приложить фото"><I.plus /></button>;
 }
 
-/** Держишь кнопку или её саму и говоришь, или тыкаешь и говоришь без рук. */
+/** Слушает она: держишь её и говоришь, или ткнул и говоришь без рук. Полоса внизу только на время записи. */
 function TellBar() {
   const tell = useTell(), say = useSay();
   const voice = async (duration, recording) => {
@@ -209,7 +228,7 @@ function TellBar() {
   );
 }
 
-function Write({ onDone }) {
+function Write({ onDone, onTalk }) {
   const say = useSay();
   const [text, setText] = useState('');
   const [photo, setPhoto] = useState(null);
@@ -236,6 +255,7 @@ function Write({ onDone }) {
         placeholder="Завтра в шесть тренировка, за сайт заплатили 500, и есть идея: касса для пекарни" />
       {url && <div className="sayphoto"><img src={url} alt="Выбранное фото" /><button className="iconbtn" onClick={() => setPhoto(null)} aria-label="Убрать фото"><I.x width={18} height={18} /></button></div>}
       <div className="btnrow">
+        <button className="btn round" data-deed="speak" onClick={onTalk} aria-label="Сказать голосом"><I.mic /></button>
         <label className="btn sayfile"><I.photo /> {photo ? 'Другое фото' : 'Фото'}<input type="file" accept="image/*" onChange={pick} /></label>
         <button className="btn solid" data-deed="idea" onClick={send} disabled={!ready}>Разложи</button>
       </div>
@@ -249,11 +269,11 @@ function Recorder({ onDone, onCancel }) {
   const x = useMotionValue(0);
   const hintOpacity = useTransform(x, [CANCEL_AT, -20, 0], [1, 0.75, 0.55]);
   const bar = useRef(null), bars = useRef(null);
-  const mode = useRef(null), mic = useRef(null), open = useRef(null), since = useRef(0), from = useRef(0), hold = useRef(0), armed = useRef(false);
+  const mode = useRef(null), mic = useRef(null), open = useRef(null), since = useRef(0), began = useRef(0), from = useRef(0), armed = useRef(false);
   const turn = to => { mode.current = to; setRec(to); };
 
   // Ушёл с экрана посреди записи: микрофон не остаётся включённым.
-  useEffect(() => () => { clearTimeout(hold.current); mic.current?.then(m => m?.cancel()); }, []);
+  useEffect(() => () => { mic.current?.then(m => m?.cancel()); }, []);
 
   const start = to => {
     armed.current = false;
@@ -262,7 +282,7 @@ function Recorder({ onDone, onCancel }) {
     mic.current = opening;
     // Пока он искал кнопку «Разрешить», запись ещё не шла.
     void opening.then(m => { if (mic.current === opening) { open.current = m; since.current = Date.now(); } });
-    since.current = Date.now();
+    since.current = began.current = Date.now();
     setSecs(0);
     turn(to);
     haptic('medium');
@@ -293,62 +313,60 @@ function Recorder({ onDone, onCancel }) {
     return () => clearInterval(id);
   }, [rec]);
 
-  const down = e => {
-    if (mode.current) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    from.current = e.clientX;
-    hold.current = setTimeout(() => { hold.current = 0; start('held'); }, HOLD_MS);
-  };
   const move = e => {
-    if (mode.current !== 'held') return;
     const dx = Math.min(0, e.clientX - from.current);
     x.set(dx);
     const on = dx < CANCEL_AT;
     if (on !== armed.current) { armed.current = on; haptic('select'); }
   };
   const up = e => {
-    if (hold.current) { // коротко ткнул: пишем без рук
-      clearTimeout(hold.current);
-      hold.current = 0;
-      if (e.type === 'pointerup') start('free');
-      return;
-    }
     // Палец забрала система или окно про микрофон: дальше пишем без рук.
-    if (mode.current === 'held' && (e.type === 'pointercancel' || !open.current)) { animate(x, 0, SPRING); turn('free'); return; }
-    if (mode.current === 'held') finishRef.current(!armed.current);
-    else if (mode.current === 'free' && e.type === 'pointerup') finishRef.current(true);
+    if (e.type === 'pointercancel' || !open.current) { animate(x, 0, SPRING); turn('free'); return; }
+    finishRef.current(!armed.current);
   };
-  // Он зажал её саму: палец на ней, а пишет эта же кнопка.
-  useEffect(() => onHeld(() => {
-    if (mode.current) return;
-    const off = new AbortController();
-    let began = false;
-    const through = e => {
-      if (e.type === 'pointermove') { if (!began) from.current = e.clientX; began = true; move(e); return; }
-      off.abort();
-      up(e);
-    };
-    for (const type of ['pointermove', 'pointerup', 'pointercancel']) window.addEventListener(type, through, { signal: off.signal });
-    start('held');
+  useEffect(() => onListen(how => {
+    if (how === 'drop') {
+      // Второй тычок подряд: совета просит, если запись только пошла, а если говорил долго, то договорил.
+      const talked = !!mode.current && Date.now() - began.current > SLIP_MS;
+      if (mode.current) finishRef.current(talked);
+      return talked;
+    }
+    if (mode.current) { finishRef.current(true); return true; }
+    if (how === 'held') {
+      const off = new AbortController();
+      from.current = null;
+      const through = e => {
+        if (mode.current !== 'held') { off.abort(); return; }
+        if (e.type === 'pointermove') { from.current ??= e.clientX; move(e); return; }
+        off.abort();
+        up(e);
+      };
+      for (const type of ['pointermove', 'pointerup', 'pointercancel']) window.addEventListener(type, through, { signal: off.signal });
+    }
+    start(how);
+    return true;
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const key = e => {
-    if (e.key === 'Escape' && mode.current) finish(false);
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    e.preventDefault();
-    if (!e.repeat) { if (mode.current) finish(true); else start('free'); }
-  };
+  useEffect(() => {
+    if (!rec) return undefined;
+    const key = e => {
+      if (e.key === 'Escape') finishRef.current(false);
+      if (e.key === 'Enter') finishRef.current(true);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [rec]);
+  return <AnimatePresence>{rec && <Ear key="ear" ref={bar} bars={bars} x={x} held={rec === 'held'} hint={hintOpacity} secs={secs} onSend={() => finish(true)} onDrop={() => finish(false)} />}</AnimatePresence>;
+}
+
+function Ear({ ref, bars, x, held, hint, secs, onSend, onDrop }) {
+  useBorn(ref);
   return (
-    <motion.div ref={bar} layout transition={SPRING} style={{ x }} className={`rec${rec ? ' on' : ''}`} role="button" tabIndex={0} aria-pressed={!!rec}
-      aria-label={rec ? 'Отправить запись' : 'Наговорить: держи или нажми'} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}>
-      {rec ? (
-        <>
-          {rec === 'held' ? <motion.span className="hint" style={{ opacity: hintOpacity }}>← отмена</motion.span>
-            : <button className="recstop" aria-label="Выкинуть запись" onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()} onClick={() => finish(false)}><I.x width={18} height={18} /></button>}
-          <span ref={bars} className="live" aria-hidden="true">{Array.from({ length: BARS }, (_, i) => <i key={i} />)}</span>
-          <span className="tm">{mmss(secs)}</span>
-          {rec === 'free' && <I.arrow />}
-        </>
-      ) : <I.mic />}
+    <motion.div ref={ref} className="rec" style={{ x }} role="group" aria-label="Идёт запись" {...BORN} variants={GONE} custom={ref} exit="gone" transition={SOFT}>
+      {held ? <motion.span className="hint" style={{ opacity: hint }}>← отмена</motion.span>
+        : <button className="recstop" data-deed="silent" aria-label="Выкинуть запись" onClick={onDrop}><I.x width={20} height={20} /></button>}
+      <span ref={bars} className="live" aria-hidden="true">{Array.from({ length: BARS }, (_, i) => <i key={i} />)}</span>
+      <span className="tm">{mmss(secs)}</span>
+      {!held && <button className="recgo" data-deed="silent" aria-label="Отправить запись" onClick={onSend}><I.arrow /></button>}
     </motion.div>
   );
 }
