@@ -32,6 +32,8 @@ export type Note = {
   transcribed: boolean;
   duration_s: number | null;
   idea_id: string | null;
+  /** What she said to his question. */
+  answer?: string | null;
   /** How it got its idea: a shared word, the note before it, his own move, the Sunday sort, or what it says. */
   routed_by: 'word' | 'thread' | 'manual' | 'week' | 'sense' | null;
   routed_word: string | null;

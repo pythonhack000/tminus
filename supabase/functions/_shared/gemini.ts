@@ -30,6 +30,12 @@ export async function callGemini(body: unknown): Promise<unknown> {
 
 const reply = z.object({ candidates: z.array(z.object({ content: z.object({ parts: z.array(z.object({ text: z.string() })).min(1) }) })).min(1) });
 
+/** What a model said in plain words, or null when it said nothing. */
+export function answerText(raw: unknown): string | null {
+  const outer = reply.safeParse(raw);
+  return (outer.success && outer.data.candidates[0].content.parts.map((p) => p.text).join('').trim()) || null;
+}
+
 /** The JSON a model was asked to answer with, or null when the reply is not that. */
 export function answerJson(raw: unknown): unknown {
   const outer = reply.safeParse(raw);

@@ -64,7 +64,8 @@ function Card({ card, rows, onOpen, onUndo, onClose }) {
           ))}
         </ul>
       )}
-      {card.state === 'told' && !rows.length && card.told.text && <motion.p layout="position" className="mute">{PLAIN}</motion.p>}
+      {card.told?.answer && <motion.p layout="position" className="toldanswer" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={SOFT}>{card.told.answer}</motion.p>}
+      {card.state === 'told' && !rows.length && card.told.text && !card.told.answer && <motion.p layout="position" className="mute">{PLAIN}</motion.p>}
     </motion.section>
   );
 }

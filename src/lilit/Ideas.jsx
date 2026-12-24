@@ -104,6 +104,7 @@ function NoteRow({ n, ideaName, onFile }) {
         <div className={n.pending ? 'mute' : ''}>{n.t}</div>
         {n.type === 'voice' && <Player id={n.id} dur={n.dur} />}
         {n.photo && <Photo path={n.photo} />}
+        {n.answer && <p className="noteanswer">{n.answer}</p>}
         {n.made && <div className="made"><I.tick /> {n.made.join(', ')}</div>}
         {onFile && (
           <button className={`tofile${ideaName ? ' in' : ''}`} onClick={e => onFile(n.id, e.currentTarget)}>

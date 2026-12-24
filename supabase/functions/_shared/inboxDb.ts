@@ -1,7 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { projectName, type InboxDeps } from './inbox.ts';
-import { dayPlan } from './moves.ts';
+import { dayPlan, sceneRow } from './moves.ts';
 import { readBoard } from './moveBot.ts';
+import { LOOK_MS, knownLines } from './portrait.ts';
 import type { Made } from './tell.ts';
 import { LINES } from './voice.ts';
 import type { IdeaWords } from './route.ts';
@@ -28,13 +29,14 @@ export function inboxDb(db: SupabaseClient, owner: string, outside: InboxOutside
     },
     around: async () => {
       const now = Date.now(), board = await readBoard(db, owner, now);
-      const [ideas, steps] = await Promise.all([
+      const [ideas, steps, past] = await Promise.all([
         db.from('ideas').select('id, title').eq('user_id', owner).in('status', ['spark', 'research', 'building', 'launched'])
           .order('updated_at', { ascending: false }).limit(IDEAS_MAX),
         db.from('milestones').select('id, title, ru, track_id').eq('user_id', owner).is('done_at', null)
           .in('track_id', board.tracks.map((t) => t.id)).order('due_at', { nullsFirst: false }).order('sort'),
+        db.rpc('life_scenes', { p_since: new Date(now - LOOK_MS).toISOString(), p_user: owner }),
       ]);
-      const failed = ideas.error ?? steps.error;
+      const failed = ideas.error ?? steps.error ?? past.error;
       if (failed) throw failed;
       const open = (steps.data ?? []) as { id: string; title: string; ru: { t?: string } | null; track_id: string }[];
       return {
@@ -44,6 +46,7 @@ export function inboxDb(db: SupabaseClient, owner: string, outside: InboxOutside
         tracks: board.tracks.map((t) => ({
           id: t.id, title: t.title, steps: open.filter((s) => s.track_id === t.id).map((s) => ({ id: s.id, title: s.ru?.t ?? s.title })),
         })),
+        known: knownLines(board, sceneRow.array().parse(past.data), now),
       };
     },
     sort: async (id, by, deeds) => {

@@ -3,7 +3,7 @@ import { closedPlay, rowsOf } from './told';
 
 const deed = { id: 'd1', ref: 'r1', undone: false };
 const told: Told = {
-  text: 'всё сразу', waiting: false, filed: { ideaId: 'i1', title: 'Лилит', by: 'sense', word: null },
+  text: 'всё сразу', waiting: false, answer: null, filed: { ideaId: 'i1', title: 'Лилит', by: 'sense', word: null },
   deeds: [
     { ...deed, kind: 'task', title: 'Тренировка', facts: { day: '2026-12-25', time: '18:00' } },
     { ...deed, id: 'd2', kind: 'step', title: 'Взять транскрипт', facts: { track: 't1', of: 'RC Trust', day: null } },

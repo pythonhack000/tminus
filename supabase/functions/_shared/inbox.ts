@@ -199,7 +199,7 @@ export async function hear(inc: Incoming, around: Around, deps: InboxDeps): Prom
 }
 
 export type Filed = { ideaId: string; title: string; by: 'word' | 'thread' | 'sense'; word: string | null };
-export type Told = { text: string | null; filed: Filed | null; deeds: Made[]; waiting: boolean };
+export type Told = { text: string | null; filed: Filed | null; deeds: Made[]; waiting: boolean; answer: string | null };
 
 /**
  * The folder of a note. The model's own answer first, then a word it shares with an idea, then the note before it.
@@ -222,6 +222,7 @@ export async function settleNote(id: string, inc: Incoming, said: Said | null, b
   // He moved it while Gemini listened: his folder stands.
   const free = await deps.update(id, {
     ...(heard === null ? {} : { body: heard.slice(0, MAX_BODY), transcribed: true }), words: stems(about).map((s) => s.stem),
+    ...(said?.answer ? { answer: said.answer } : {}),
   });
   const deeds = await deps.sort(id, by, said?.deeds ?? []);
   if (deeds === null) return null;
@@ -230,8 +231,9 @@ export async function settleNote(id: string, inc: Incoming, said: Said | null, b
   if (filed && !(await deps.route(id, {
     project: projectName(filed.title), idea_id: filed.ideaId, routed_by: filed.by, routed_word: filed.word,
   })) && !deeds.length) return null;
-  if (free || deeds.length) await deps.reply(replyFor(heard, filed, deeds), undoKeys(deeds));
-  return { text: heard, filed, deeds, waiting: false };
+  const answer = said?.answer ?? null;
+  if (free || deeds.length || answer) await deps.reply(replyFor(heard, filed, deeds, answer), undoKeys(deeds));
+  return { text: heard, filed, deeds, waiting: false, answer };
 }
 
 /** Step two, in the background: a model reads the note; if none answers, the note waits. */
@@ -245,7 +247,7 @@ export async function understandNote(id: string, inc: Incoming, deps: InboxDeps)
   if (said !== 'down') return settleNote(id, inc, said, 'gemini', deps);
   await deps.wait(id);
   await deps.reply(LINES.tell.waiting);
-  return { text: inc.kind === 'text' ? inc.text : null, filed: null, deeds: [], waiting: true };
+  return { text: inc.kind === 'text' ? inc.text : null, filed: null, deeds: [], waiting: true, answer: null };
 }
 
 /** Goes back to the notes nobody could sort when they came. Each has its own luck: one with a broken sound does not hold up the rest. */
@@ -271,7 +273,8 @@ export async function sortAgain(notes: { id: string; inc: Incoming; tries: numbe
 /** A button under the message for each thing that can still be taken back. */
 export const undoKeys = (deeds: Made[]): Keyboard => deeds.filter((d) => !d.undone).map((d) => [{ text: LINES.tell.undo(d.title), callback_data: `un:${d.id}` }]);
 
-function replyFor(heard: string | null, filed: Filed | null, deeds: Made[]): string {
+function replyFor(heard: string | null, filed: Filed | null, deeds: Made[], answer: string | null): string {
+  if (answer) return deeds.length ? `${answer}\n\n${replyFor(heard, filed, deeds, null)}` : answer;
   if (deeds.length) return LINES.tell.done(deeds, filed?.title ?? null, dayAt(Date.now()));
   if (heard === null) return filed ? LINES.bot.notUnderstoodFiled(filed.title) : LINES.bot.notUnderstood;
   if (!filed) return LINES.bot.unfiled(heard);

@@ -18,6 +18,7 @@ import { useFit } from './fitText.js';
 import { arrive, eat, squeeze, strike, toss, yank } from './toss.js';
 import { Day, ItemSheet } from './Day.jsx';
 import { Goal, Wins } from './Wins.jsx';
+import { Known } from './Known.jsx';
 import { tease } from './creature.js';
 import { closedPlay } from './told';
 
@@ -244,6 +245,7 @@ export function Now({ st, set, act }) {
       <div className="col">
         <Wins board={st.board} today={today.day} />
         <Goal s={run} onOpen={open({ tab: 'money', seg: 'income' })} />
+        <Known st={st} set={set} act={act} today={today.day} now={now} onOpen={to => open(to)()} />
 
         {shot && <><h2 className="part">Лучший шанс</h2><Shot o={shot} now={now} onTake={() => decide(true)} onSkip={() => decide(false)} /></>}
 

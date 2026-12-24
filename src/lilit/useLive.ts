@@ -11,16 +11,19 @@ import { toCard } from '../life/today';
 import { useNow } from '../life/useNow';
 import {
   dayOf, isKept, LATE_KEYS, mergeSettings, msOfDay, rowOfPatch, SERVER_KEYS, settingsPatch, toDraft, toFind, toHolding, toIdea, toIncomes, toNote,
-  studyRow, toOpp, toPlay, toSettings, toStats, toStudy, toTrack, toWeek, weekStart,
+  portraitRow, studyRow, toOpp, toPlay, toPortrait, toSettings, toStats, toStudy, toTrack, toWeek, weekStart,
   type Cat, type IdeaRow, type IncomeRow, type InvestmentRow, type LifeEvent, type PipeRow, type PostRow, type Rates, type ServerKey,
   type Settings,
 } from './live';
 import { rememberedAt } from './remember';
 import { LIVE, makeActs, type Acts, type Writer } from './acts';
 
-const STUDIES_SHOWN = 30;
+const STUDIES_SHOWN = 30, PORTRAITS_SHOWN = 2;
 // Claude takes a minute or a few; after that the slow refresh of everything else is enough.
-const STUDY_LOOK_MS = 6_000, STUDY_WATCH_MS = 20 * 60_000;
+const ASK_LOOK_MS = 6_000, ASK_WATCH_MS = 20 * 60_000;
+/** While something he asked a model for has no answer yet, the table is looked at again and again. */
+const whileAsked = (rows: { done_at: string | null; created_at: string }[] | undefined, now: number) =>
+  (rows?.some((s) => !s.done_at && now - Date.parse(s.created_at) < ASK_WATCH_MS) ? ASK_LOOK_MS : false);
 
 export type Config = { steps: Record<Cat, string[]>; rate: number; goal: { n: string; tjs: number; by: string } };
 
@@ -115,14 +118,20 @@ function useServer(now: Date) {
     queryKey: LIVE.studies,
     queryFn: async () => z.array(studyRow).parse(await unwrap(supabase.from('idea_studies')
       .select('id, idea_ids, wish, tries, created_at, answer, solver, done_at, idea_id').order('created_at', { ascending: false }).limit(STUDIES_SHOWN))),
-    refetchInterval: (q) => (q.state.data?.some((s) => !s.done_at && now.getTime() - Date.parse(s.created_at) < STUDY_WATCH_MS) ? STUDY_LOOK_MS : false),
+    refetchInterval: (q) => whileAsked(q.state.data, now.getTime()),
+  });
+  const portraits = useQuery({
+    queryKey: LIVE.portraits,
+    queryFn: async () => z.array(portraitRow).parse(await unwrap(supabase.from('portraits')
+      .select('id, tries, created_at, used, answer, solver, done_at').order('created_at', { ascending: false }).limit(PORTRAITS_SHOWN))),
+    refetchInterval: (q) => whileAsked(q.state.data, now.getTime()),
   });
   // What the queries fill, by the name of the tab. The board is not here: without it there is nothing to show.
   const parts = { 'Подачи': [opps, milestones, today, snoozes, pipe], 'Идеи': [notes, ideas], 'Деньги': [money, investments], 'Контент': [posts, events], 'Сегодня': [marks] };
   const lost = Object.entries(parts).filter(([, qs]) => qs.some((q) => q.error && q.data === undefined)).map(([name]) => name);
   return {
     opps: opps.data, milestones: milestones.data, today: today.data, snoozes: snoozes.data, notes: notes.data,
-    pipe: pipe.data, ideas: ideas.data, money: money.data, investments: investments.data, posts: posts.data, events: events.data, marks: marks.data, board: board.data, studies: studies.data,
+    pipe: pipe.data, ideas: ideas.data, money: money.data, investments: investments.data, posts: posts.data, events: events.data, marks: marks.data, board: board.data, studies: studies.data, portraits: portraits.data,
     // Settled: each of them has answered or given up.
     lost, settled: Object.values(parts).flat().every((q) => q.data !== undefined || q.error),
     dead: board.isError && board.data === undefined, stale: (board.isError || board.isPaused) && board.data !== undefined, boardAt: board.dataUpdatedAt,
@@ -188,11 +197,12 @@ function useMapped(cfg: Config, now: Date) {
   const shots = useMemo(() => s.opps && bestShots(s.opps, now.getTime())
     .map((o) => ({ ...toOpp(toCard(o, 'hack', now), o, rate), people: o.participants })), [s.opps, rate, now]);
   const studies = useMemo(() => s.studies?.map(toStudy), [s.studies]);
+  const portraits = useMemo(() => s.portraits?.map(toPortrait), [s.portraits]);
   const settings = useMemo(() => (s.money ? toSettings(saved ?? null, cfg) : undefined), [s.money, saved, cfg]);
 
   const server = useMemo(
-    () => ({ opps, decided, later, tracks, stats, notes, ideas, finds, incomes, play, holdings, drafts, week, settings, marks, board: s.board, shots, studies }),
-    [opps, decided, later, tracks, stats, notes, ideas, finds, incomes, play, holdings, drafts, week, settings, marks, s.board, shots, studies],
+    () => ({ opps, decided, later, tracks, stats, notes, ideas, finds, incomes, play, holdings, drafts, week, settings, marks, board: s.board, shots, studies, portraits }),
+    [opps, decided, later, tracks, stats, notes, ideas, finds, incomes, play, holdings, drafts, week, settings, marks, s.board, shots, studies, portraits],
   );
   return { server, lost: s.lost, settled: s.settled, dead: s.dead, stale: s.stale, boardAt: s.boardAt };
 }

@@ -1,17 +1,18 @@
 import { z } from 'zod';
 import { CORS, env, json, redactToken, serviceClient, withCors } from '../_shared/http.ts';
-import { callGemini } from '../_shared/gemini.ts';
+import { answerText, callGemini } from '../_shared/gemini.ts';
 import { audioMime, fileNote, toBase64, understandNote, type Incoming } from '../_shared/inbox.ts';
 import { inboxDb } from '../_shared/inboxDb.ts';
 import { incomingOf, noteFile, WAITING, type WaitingRow } from '../_shared/noteFiles.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
-import { askGemini, STUDY, type StudyRow } from '../_shared/studyDb.ts';
+import { askGemini, openAsk } from '../_shared/asks.ts';
 import { toldOf } from '../_shared/tellBot.ts';
 
 declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void };
 
 const MAX_TEXT = 4000;
 const MAX_VOICE_S = 600;
+const MAX_ASKED = 3000;
 const OLDEST_MS = 30 * 864e5;
 // The phone names a file "<owner id>/<random uuid>.<ext>", the only folder the buckets let it write to.
 const VOICE_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(webm|ogg|m4a|aac|mp3)$/;
@@ -23,6 +24,7 @@ const text = z.string().trim().min(1).max(MAX_TEXT);
 const body = z.union([
   z.object({ hear: z.guid() }),
   z.object({ study: z.guid() }),
+  z.object({ ask: z.string().trim().min(1).max(MAX_ASKED) }),
   z.object({ ...named, voice: z.object({ path: z.string().regex(VOICE_PATH), duration: z.number().int().min(1).max(MAX_VOICE_S), mime: z.string().max(60) }) }),
   z.object({ ...named, photo: z.object({ path: z.string().regex(PHOTO_PATH) }), text: text.optional() }),
   z.object({ ...named, text }),
@@ -58,17 +60,26 @@ Deno.serve(async (req) => {
       return withCors(json(fail('the sound did not open'), 502));
     }
   }
-  // His Mac sleeps, so Gemini studies the ideas he picked, and the app reads the answer from the table.
+  // His Mac sleeps, so Gemini answers what he asked, and the app reads the answer from the table.
   if ('study' in parsed.data) {
-    const { data, error } = await db.from('idea_studies').select(STUDY).eq('user_id', owner).eq('id', parsed.data.study).is('answer', null).maybeSingle();
-    if (error || !data) return withCors(json(fail('no such study waiting'), 404));
     try {
-      const work = askGemini(db, owner, data as StudyRow, callGemini);
+      const question = await openAsk(db, owner, parsed.data.study);
+      if (!question) return withCors(json(fail('no such question waiting'), 404));
+      const work = askGemini(db, owner, question, callGemini);
       EdgeRuntime.waitUntil(work.catch(() => null));
       return withCors(json(ok({ studied: Boolean(await work) })));
     } catch (e) {
       console.error('life-note: not studied', redactToken(e instanceof Error ? e.message : JSON.stringify(e)));
       return withCors(json(fail('not studied'), 502));
+    }
+  }
+  // A question from a card, while the minds on his Mac sleep. The card's facts and the rules are in the text already.
+  if ('ask' in parsed.data) {
+    try {
+      return withCors(json(ok({ text: answerText(await callGemini({ contents: [{ role: 'user', parts: [{ text: parsed.data.ask }] }] })) })));
+    } catch (e) {
+      console.error('life-note: no answer', redactToken(e instanceof Error ? e.message : JSON.stringify(e)));
+      return withCors(json(fail('no answer'), 502));
     }
   }
   const { id } = parsed.data;

@@ -13,7 +13,7 @@ const HINTS = ['Компания', 'Учёба', 'Английский', 'Чте
 const TITLE_MAX = 80;
 const HOURS = 48;
 
-const when = days => {
+export const when = days => {
   if (days.length === 7) return 'каждый день';
   if (days.length === 6) return `каждый день кроме ${DAYS[DAYS.findIndex((_, i) => !days.includes(i))].toLowerCase()}`;
   return days.join() === WORKDAYS.join() ? 'по будням' : days.map(d => DAYS[d].toLowerCase()).join(', ');

@@ -1,15 +1,17 @@
 import { useSyncExternalStore } from 'react';
 import { MINDS, hear, onPull, onSides, pull, reaches, type Mind, type Pull } from '../life/wire';
+import { supabase } from '../lib/supabase';
 import { askMac, onMac } from './mac';
 
 /*
- * His questions and what was answered. All the minds live on his Mac: the phone sends words there over the wire and gets words back.
+ * His questions and what was answered. The minds live on his Mac: the phone sends words there over the wire and gets words back.
+ * While the Mac sleeps Gemini answers alone, from the server.
  */
 
 type Asked = Extract<Pull, { kind: 'ask' }>;
 type Answer = Extract<Pull, { kind: 'answer' }>;
 export type Word = Pick<Answer, 'text' | 'over' | 'lost'>;
-export type Talk = { id: string; to: Asked['to']; q: string; at: number; words: Partial<Record<Mind, Word>> };
+export type Talk = { id: string; to: Asked['to'] | 'gemini'; q: string; at: number; words: Partial<Record<Mind, Word>> };
 type Talks = Readonly<Record<string, Talk>>;
 
 const KEY = 'lilit.talks';
@@ -18,6 +20,7 @@ const PROMPT_MAX = 3000;
 /** The slowest of them is cut off after eight minutes; past this nobody is coming back. */
 const LIMIT_MS = 10 * 60_000;
 export const HEARD_MS = 8_000;
+const CLOUD_MS = 110_000;
 const HOW = 'Ответь по-русски, до 120 слов, простым текстом без разметки. Говори конкретно: что сделать, с чего начать, где риск. Плохую затею назови плохой. В чём не уверен, так и скажи.';
 
 const recall = (): Talks => {
@@ -39,9 +42,17 @@ const plain = (text: string): string => text.replace(/\*\*|`+/g, '').replace(/^#
 
 export function ask(about: string, facts: string, to: Asked['to'], q: string): void {
   const id = crypto.randomUUID();
-  keep(about, { id, to, q, at: Date.now(), words: {} });
+  const awake = onMac() || reaches('mac');
+  keep(about, { id, to: awake ? to : 'gemini', q, at: Date.now(), words: {} });
   const what: Asked = { kind: 'ask', id, to, text: `${facts}\n\nЕго вопрос: ${q}\n\n${HOW}`.slice(-PROMPT_MAX) };
-  if (onMac()) askMac(what); else pull(what);
+  if (onMac()) askMac(what); else if (awake) pull(what); else void askCloud(id, what.text);
+}
+
+async function askCloud(id: string, text: string): Promise<void> {
+  const { data, error } = await supabase.functions.invoke<{ data: { text: string | null } | null }>('life-note', { body: { ask: text } });
+  if (error) console.warn('nobody answered', error.message);
+  const said = data?.data?.text ?? '';
+  take({ kind: 'answer', id, who: 'gemini', text: said, over: true, lost: !said });
 }
 
 function take({ id, who, text, over, lost }: Answer): void {
@@ -53,8 +64,10 @@ function take({ id, who, text, over, lost }: Answer): void {
 /** The Mac answers at once, with no words yet, that it has the question. Without that the question was lost on the way. */
 export const isHeard = (talk: Talk): boolean => !!talk.words.lilit;
 /** She speaks last, after everyone she has asked. */
-export const isThinking = (talk: Talk, now: number): boolean => !talk.words.lilit?.over && now - talk.at < (isHeard(talk) ? LIMIT_MS : HEARD_MS);
-export const askedOf = (talk: Talk): readonly Mind[] => (talk.to === 'all' ? MINDS : ['lilit']);
+export const isThinking = (talk: Talk, now: number): boolean => (talk.to === 'gemini'
+  ? !talk.words.gemini && now - talk.at < CLOUD_MS
+  : !talk.words.lilit?.over && now - talk.at < (isHeard(talk) ? LIMIT_MS : HEARD_MS));
+export const askedOf = (talk: Talk): readonly Mind[] => (talk.to === 'all' ? MINDS : [talk.to]);
 
 export const useTalk = (about: string): Talk | undefined => useSyncExternalStore(watch, () => talks[about]);
 /** Whether there is anyone to ask: the Mac is awake and she is on it. */

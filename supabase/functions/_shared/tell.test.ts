@@ -8,6 +8,7 @@ const around: Around = {
   ideas: [{ id: IDEA, title: 'Лилит' }],
   today: [{ key: 'body', title: 'Тренировка' }, { key: `item:${ITEM}`, title: 'Врач' }],
   tracks: [{ id: TRACK, title: 'RC Trust', steps: [{ id: STEP, title: 'Найти рефери' }] }],
+  known: ['Намазов отмечено сегодня: 2 из 5.'],
 };
 const told = (deeds: unknown[], project: string | null = null) => parseTold({ text: 'слова', project, deeds }, around, NOW);
 const facts = (deed: unknown) => told([deed])?.deeds[0]?.facts;
@@ -17,11 +18,16 @@ describe('tellPrompt', () => {
     const prompt = tellPrompt('voice', new Date(NOW), around);
     expect(prompt).toContain('четверг, 24 декабря 2026');
     expect(prompt).toContain('21:00');
-    for (const line of ['p:aaaaaaaa Лилит', 'd:body Тренировка', 'd:bbbbbbbb Врач', 't:cccccccc RC Trust', 's:dddddddd Найти рефери']) expect(prompt).toContain(line);
+    for (const line of ['p:aaaaaaaa Лилит', 'd:body Тренировка', 'd:bbbbbbbb Врач', 't:cccccccc RC Trust', 's:dddddddd Найти рефери', 'Намазов отмечено сегодня: 2 из 5.']) expect(prompt).toContain(line);
   });
 });
 
 describe('parseTold', () => {
+  it('keeps her answer to a question, even when there is nothing to do', () => {
+    expect(parseTold({ text: null, deeds: [], answer: ' Два. Лентяй. ' }, around, NOW)).toEqual({ text: null, ideaId: null, deeds: [], answer: 'Два. Лентяй.' });
+    expect(parseTold({ text: 'слова', deeds: [], answer: '' }, around, NOW)?.answer).toBeNull();
+  });
+
   it('sorts one breath into many things, in his order', () => {
     const said = told([
       { do: 'task', title: 'Тренировка', day: '2026-12-25', time: '18:00', days: null },

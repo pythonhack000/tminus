@@ -5,7 +5,7 @@ import { inboxDb } from '../_shared/inboxDb.ts';
 import { incomingOf, noteFile, WAITING, type WaitingRow } from '../_shared/noteFiles.ts';
 import { morningMessage, type MorningRow } from '../_shared/morning.ts';
 import { bookSlot, episodeMessage, freeSlot, leadOf, moveMessage, pastVoice, readBoard, slotsSent, type Msg } from '../_shared/moveBot.ts';
-import { dayPlan, dueSlot, nextMove, season, type Slot } from '../_shared/moves.ts';
+import { dayPlan, dueSlot, nextMove, sceneRow, season, type Slot } from '../_shared/moves.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { hoursOf } from '../_shared/prayer.ts';
 import { rewordSteps } from '../_shared/stepsRu.ts';
@@ -14,7 +14,8 @@ import { pickToday, takenThemes, type Candidate } from '../_shared/today.ts';
 import { ring } from '../_shared/tellBot.ts';
 import { LINES } from '../_shared/voice.ts';
 import { parseWeekPlan, weekRequest, type AtlasRef, type WeekNote } from '../_shared/weekIdeas.ts';
-import { askGemini, STUDY, type StudyRow } from '../_shared/studyDb.ts';
+import { askGemini, openAsks } from '../_shared/asks.ts';
+import { habits, LOOK_MS } from '../_shared/portrait.ts';
 
 type Db = ReturnType<typeof serviceClient>;
 
@@ -23,7 +24,10 @@ const KEPT_IDEAS = ['spark', 'research', 'building', 'launched'];
 const RADAR_ALL = 500;
 const WEEK_MS = 7 * 86400_000;
 const SORT_AT_ONCE = 5;
-const STUDY_AT_ONCE = 1; // it is slow, and the next run is ten minutes away
+const ASKS_AT_ONCE = 1; // it is slow, and the next run is ten minutes away
+// Claude on the Mac has the first go at a question.
+const MAC_MS = 10 * 60_000;
+const PORTRAIT_REST_MS = 5 * 86400_000;
 // What Google says when the money or the day's share is gone, or the key no longer opens the door.
 const REFUSED = /gemini (401|402|403|429)/, UNREAD = /gemini 400/;
 // Notes that got stuck within a day of each other are one outage, and he hears about it once.
@@ -109,18 +113,31 @@ async function sortWaiting(db: Db, owner: string, now: Date) {
   return done;
 }
 
-/** The studies the Mac did not get to. */
-async function studyWaiting(db: Db, owner: string) {
-  const { data, error } = await db.rpc('studies_to_do').eq('user_id', owner).order('tries').limit(STUDY_AT_ONCE).select(STUDY);
-  if (error) throw error;
-  let studied = 0;
-  for (const study of (data ?? []) as StudyRow[]) {
-    const answer = await askGemini(db, owner, study, callGemini);
-    if (!answer) continue;
-    studied += 1;
-    await sendTelegram(LINES.ideas.studied(answer.say, 'Gemini'));
+/** The questions the Mac did not get to. */
+async function answerWaiting(db: Db, owner: string, now: Date) {
+  let answered = 0;
+  for (const asked of await openAsks(db, owner, ASKS_AT_ONCE, new Date(now.getTime() - MAC_MS))) {
+    const told = await askGemini(db, owner, asked, callGemini);
+    if (!told) continue;
+    answered += 1;
+    await sendTelegram(told);
   }
-  return studied;
+  return answered;
+}
+
+/** Once a week a model looks at how he lives, if there is anything to look at and he has not asked for it himself lately. */
+async function weekPortrait(db: Db, owner: string, now: Date) {
+  const since = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  const [lately, past] = await Promise.all([
+    db.from('portraits').select('id').eq('user_id', owner).gte('created_at', since(PORTRAIT_REST_MS)).limit(1),
+    db.rpc('life_scenes', { p_since: since(LOOK_MS), p_user: owner }),
+  ]);
+  if (lately.error) throw lately.error;
+  if (past.error) throw past.error;
+  if (lately.data.length || !habits(sceneRow.array().parse(past.data), [], null, now.getTime()).enough) return false;
+  const { error } = await db.from('portraits').insert({ user_id: owner });
+  if (error) throw error;
+  return true;
 }
 
 /** Sorts the week's loose notes into the atlas: onto ideas he has, or into new sparks. */
@@ -158,7 +175,7 @@ async function weekIdeas(db: Db, owner: string, now: Date) {
 }
 
 // Called by cron: every morning at 08:00 Dushanbe, ?run=move every quarter of an hour, ?run=week and ?run=episode on Sunday evening,
-// ?run=ring every minute something is due, ?run=sort while a note or a study waits. By hand: ?run=reword.
+// ?run=ring every minute something is due, ?run=sort while a note or a question waits. By hand: ?run=reword.
 Deno.serve(async (req) => {
   const denied = checkKey(req, 'x-cron-key', 'CRON_KEY');
   if (denied) return denied;
@@ -168,8 +185,8 @@ Deno.serve(async (req) => {
   try {
     const run = new URL(req.url).searchParams.get('run');
     const jobs: Record<string, () => Promise<unknown>> = {
-      week: () => weekIdeas(db, owner, now), move: () => slotMove(db, owner, now.getTime()), episode: () => sayEpisode(db, owner, now.getTime()),
-      ring: () => ring(db, owner), sort: async () => ({ ...(await sortWaiting(db, owner, now)), studied: await studyWaiting(db, owner) }),
+      week: async () => ({ portrait: await weekPortrait(db, owner, now), ...(await weekIdeas(db, owner, now)) }), move: () => slotMove(db, owner, now.getTime()), episode: () => sayEpisode(db, owner, now.getTime()),
+      ring: () => ring(db, owner), sort: async () => ({ ...(await sortWaiting(db, owner, now)), answered: await answerWaiting(db, owner, now) }),
       reword: async () => ({ reworded: await rewordSteps(db, owner) }),
     };
     return json(ok(await (jobs[run ?? ''] ?? (() => morning(db, owner, now)))()));

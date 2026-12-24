@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Sorts the notes Gemini could not: words from the voice on this Mac, the sorting by Claude Code without tools.
-Studies the ideas he picked, too: there Claude may search the web, and nothing else.
+Answers what he asked about his ideas and himself, too: about ideas Claude may search the web, and nothing else.
 
 usage: life-home.py path/to/ear     (ear: prints the words of a sound file; one at a time, a second run leaves at once)
        life-home.py brief           (what he is at, for a new Claude session)
@@ -66,7 +66,7 @@ def sort(note, ear):
 
 
 def study(asked):
-    answer, searched = ask(asked["prompt"], [{"type": "text", "text": asked["matter"]}], "WebSearch", STUDY_S)
+    answer, searched = ask(asked["prompt"], [{"type": "text", "text": asked["matter"]}], "WebSearch" if asked["search"] else "", STUDY_S)
     links = dict.fromkeys(re.findall(r'https?://[^\s"\\<>]+', json.dumps(searched, ensure_ascii=False)))
     return post(action="study", id=asked["id"], answer=answer, links=[u for u in links if len(u) <= 2000][:LINKS])
 

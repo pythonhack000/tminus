@@ -31,13 +31,13 @@ function Answers({ talk, thinking }) {
   );
 }
 
-/** Вопрос прямо с карточки. Мозги живут на маке, поэтому, когда он спит, спрашивать некого. */
+/** Вопрос прямо с карточки. Мозги живут на маке, а пока он спит, за всех отвечает Gemini. */
 export function Ask({ about, facts, quick }) {
   const talk = useTalk(about), there = useMinds(), now = useNow().getTime();
   const [q, setQ] = useState('');
   const [, look] = useState(0);
   useEffect(() => {
-    if (!talk || isHeard(talk)) return undefined;
+    if (!talk || talk.to === 'gemini' || isHeard(talk)) return undefined;
     const id = setTimeout(() => look(n => n + 1), talk.at + HEARD_MS - Date.now() + 50);
     return () => clearTimeout(id);
   }, [talk]);
@@ -47,14 +47,13 @@ export function Ask({ about, facts, quick }) {
     <>
       <div className="sec">Спросить</div>
       {talk && <Answers talk={talk} thinking={thinking} />}
-      {!there && <p className="mute">Мозги живут на маке, а он спит. Разбуди его, и спрошу.</p>}
-      {there && !thinking && (
+      {!thinking && (
         <>
           <textarea className="field askfield" rows={2} aria-label="Вопрос" value={q} onChange={e => setQ(e.target.value)} placeholder="Что тебя тут ебёт?" />
           {q.trim() ? (
             <div className="btnrow">
-              <button className="btn" onClick={() => go('lilit')}>Лилит</button>
-              <button className="btn solid" onClick={() => go('all')}>Весь совет</button>
+              {there && <button className="btn" onClick={() => go('lilit')}>Лилит</button>}
+              <button className="btn solid" onClick={() => go('all')}>{there ? 'Весь совет' : 'Спросить Gemini, мак спит'}</button>
             </div>
           ) : (
             <div className="opt">{quick.map(w => <button key={w} onClick={() => { haptic('select'); setQ(w); }}>{w}</button>)}</div>

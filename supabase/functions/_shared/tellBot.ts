@@ -22,12 +22,12 @@ export async function undoDeed(db: SupabaseClient, owner: string, id: string, no
 /** What has become of a note so far. */
 export async function toldOf(db: SupabaseClient, owner: string, noteId: string): Promise<Told> {
   const { data, error } = await db.from('inbox_notes')
-    .select('body, transcribed, sorted_at, idea_id, routed_by, routed_word, ideas(title), note_deeds(id, kind, ref, title, facts, undone_at, created_at)')
+    .select('body, answer, transcribed, sorted_at, idea_id, routed_by, routed_word, ideas(title), note_deeds(id, kind, ref, title, facts, undone_at, created_at)')
     .eq('id', noteId).eq('user_id', owner).order('created_at', { referencedTable: 'note_deeds' }).single();
   if (error) throw error;
   const idea = data.ideas as unknown as { title: string } | null;
   return {
-    text: data.transcribed ? data.body : null, waiting: data.sorted_at === null,
+    text: data.transcribed ? data.body : null, waiting: data.sorted_at === null, answer: data.answer,
     filed: idea && { ideaId: data.idea_id, title: idea.title, by: data.routed_by, word: data.routed_word },
     deeds: data.note_deeds.map(({ undone_at, ...d }) => ({ ...(d as unknown as Made), undone: undone_at !== null })),
   };

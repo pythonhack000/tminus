@@ -1,4 +1,5 @@
 import { WEEK_PLAN, weekPlan, type WeekPlan } from '../../supabase/functions/_shared/moves';
+import { portrait, type Portrait as Seen } from '../../supabase/functions/_shared/portrait';
 import { studied, type Answer, type Solver } from '../../supabase/functions/_shared/study';
 import { sayStep } from '../../supabase/functions/_shared/voice';
 import { z } from 'zod';
@@ -21,10 +22,10 @@ export const dayOf = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone
 export const msOfDay = (day: string) => Date.parse(`${day}T00:00:00+05:00`);
 
 /** Keys the screens can open without: they start empty and fill when the server answers. */
-export const LATE_KEYS: readonly ServerKey[] = ['studies'];
+export const LATE_KEYS: readonly ServerKey[] = ['studies', 'portraits'];
 /** The store keys that come from the server; greeted and history stay on the phone. */
 export const SERVER_KEYS = [
-  'opps', 'decided', 'later', 'tracks', 'stats', 'notes', 'ideas', 'finds', 'incomes', 'play', 'holdings', 'drafts', 'week', 'settings', 'marks', 'board', 'shots', 'studies',
+  'opps', 'decided', 'later', 'tracks', 'stats', 'notes', 'ideas', 'finds', 'incomes', 'play', 'holdings', 'drafts', 'week', 'settings', 'marks', 'board', 'shots', 'studies', 'portraits',
 ] as const;
 export type ServerKey = (typeof SERVER_KEYS)[number];
 
@@ -270,6 +271,7 @@ export function toNote(n: NoteRow): Note {
     ...(n.routed_word ? { word: n.routed_word } : {}),
     ...(n.photo_path ? { photo: n.photo_path } : {}),
     ...(made.length ? { made } : {}),
+    ...(n.answer ? { answer: n.answer } : {}),
   };
 }
 
@@ -332,11 +334,22 @@ export const studyRow = z.object({
 });
 /** Ideas he gave to Claude. lost: nobody could answer, and nobody tries any more. made: the idea he took out of it. */
 export type Study = { id: string; ideas: string[]; wish: string; at: number; lost: boolean; doneAt?: number; by?: Solver; answer?: Answer; made?: string };
-const STUDY_TRIES = 6;
+const ASK_TRIES = 6;
 export const toStudy = (s: z.infer<typeof studyRow>): Study => ({
-  id: s.id, ideas: s.idea_ids, wish: s.wish, at: Date.parse(s.created_at), lost: !s.done_at && s.tries >= STUDY_TRIES,
+  id: s.id, ideas: s.idea_ids, wish: s.wish, at: Date.parse(s.created_at), lost: !s.done_at && s.tries >= ASK_TRIES,
   ...(s.answer && s.done_at ? { answer: s.answer, doneAt: Date.parse(s.done_at), by: s.solver ?? 'claude' } : {}),
   ...(s.idea_id ? { made: s.idea_id } : {}),
+});
+
+export const portraitRow = z.object({
+  id: z.string(), tries: z.number(), created_at: z.string(), used: z.array(z.number()),
+  answer: portrait.nullable().catch(null), solver: z.enum(['claude', 'gemini']).nullable(), done_at: z.string().nullable(),
+});
+/** What was made of how he lives. used: the places in answer.set he has taken. */
+export type Portrait = { id: string; at: number; lost: boolean; used: number[]; doneAt?: number; by?: Solver; answer?: Seen };
+export const toPortrait = (p: z.infer<typeof portraitRow>): Portrait => ({
+  id: p.id, at: Date.parse(p.created_at), lost: !p.done_at && p.tries >= ASK_TRIES, used: p.used,
+  ...(p.answer && p.done_at ? { answer: p.answer, doneAt: Date.parse(p.done_at), by: p.solver ?? 'claude' } : {}),
 });
 
 export const STREAM = { swarm: 'Swarm', prize: 'Призы', job: 'Работа', investment: 'Вложения', other: 'Прочее' } as const;

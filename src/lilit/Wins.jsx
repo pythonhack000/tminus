@@ -36,7 +36,7 @@ const nameOf = { // словами, а не датами: «21–27 декабр
 };
 
 /** Всё, что было раньше прошлого понедельника: свежие недели и так лежат на доске. */
-function useScenes(board, today) {
+export function useScenes(board, today) {
   const from = `${Number(today.slice(0, 4)) - 1}-01-01`;
   const { data = [], error } = useQuery({
     queryKey: [...LIVE.history, from],

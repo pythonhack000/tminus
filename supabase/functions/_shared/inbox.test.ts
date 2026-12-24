@@ -15,7 +15,7 @@ const textMsg = { message_id: 43, chat: { id: 1 }, date: 1_766_400_000, text: '�
 const BARBER: IdeaWords = { id: 'i1', title: 'Барберы', words: [] };
 const LILITH: IdeaWords = { id: 'i2', title: 'Лилит', words: [] };
 const SENT = new Date(1_766_400_000_000);
-const AROUND: Around = { ideas: [BARBER, LILITH], today: [{ key: 'body', title: 'Тренировка' }], tracks: [] };
+const AROUND: Around = { ideas: [BARBER, LILITH], today: [{ key: 'body', title: 'Тренировка' }], tracks: [], known: [] };
 
 const geminiSays = (json: unknown) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(json) }] } }] });
 
@@ -323,5 +323,15 @@ describe('toBase64', () => {
     const bytes = new Uint8Array(70_000).map((_, i) => i % 256);
     const back = Uint8Array.from(atob(toBase64(bytes)), (c) => c.charCodeAt(0));
     expect(back).toEqual(bytes);
+  });
+});
+
+describe('a question', () => {
+  it('is answered in place of being filed as a thought', async () => {
+    const { deps, calls } = fakeDeps({ gemini: async () => geminiSays({ text: 'Сколько заявок', deeds: [], answer: 'Две. Мало.' }) });
+    const told = await understandNote('n1', incomingFrom(textMsg)!, deps);
+    expect(told?.answer).toBe('Две. Мало.');
+    expect(calls.replies).toEqual(['Две. Мало.']);
+    expect(calls.updated[0]).toMatchObject({ answer: 'Две. Мало.' });
   });
 });

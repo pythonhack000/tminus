@@ -18,6 +18,7 @@ export const LIVE = {
   investments: ['life', 'investments'] as const,
   posts: ['life', 'posts'] as const,
   studies: ['life', 'studies'] as const,
+  portraits: ['life', 'portraits'] as const,
   events: ['life', 'week'] as const,
   marks: ['life', 'marks'] as const,
   board: ['life', 'board'] as const,
@@ -30,6 +31,7 @@ const REFRESH = {
   note: [['life', 'notes'], LIVE.ideas, LIVE.board],
   idea: [LIVE.ideas, LIVE.events],
   study: [LIVE.studies],
+  portrait: [LIVE.portraits],
   money: [LIVE.money, LIVE.events, LIVE.investments, LIVE.board],
   post: [LIVE.posts],
   settings: [LIVE.money, LIVE.board],
@@ -105,6 +107,12 @@ const into = (entry: Entry, currency: string, rate: number) => {
  */
 export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, before: Map<string, string | null>) {
   const trackOf = (oppId: string | undefined) => st().tracks.find((t) => t.id === oppId)?.trackId ?? null;
+  /** Somebody has to answer a question he just asked: Claude on the Mac, or Gemini when the Mac sleeps. */
+  const wake = (id: string, refresh: QueryKey[]) => {
+    if (onMac()) studyMac();
+    else if (reaches('mac')) pull({ kind: 'study' });
+    else void supabase.functions.invoke('life-note', { body: { study: id } }).then(() => w.refresh(refresh));
+  };
   // Settings changed in a row (typing a rate, then the theme) go out as one write once the screen is quiet.
   let unsaved: Partial<SettingsRow> = {};
   const decide = (item: Opp, status: 'want' | 'skip', then?: (trackId: string, owner: string) => Promise<unknown>) => {
@@ -233,7 +241,7 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error ?? 'note not saved');
       w.refresh(REFRESH.tell);
-      return data.data.told ?? { text: null, filed: null, deeds: [], waiting: true };
+      return data.data.told ?? { text: null, filed: null, deeds: [], waiting: true, answer: null };
     },
     /** Takes back one thing she made of a note; false when it can no longer be taken back. */
     untell: async (deed: string): Promise<boolean> => {
@@ -256,10 +264,15 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
     /** Claude on the Mac studies them. If the Mac sleeps, Gemini does, and the answer is waited for outside of the queue of writes. */
     study: (id: string, ideas: string[], wish: string) => w.run(['studies'], REFRESH.study, async () => {
       await unwrap(supabase.from('idea_studies').insert({ id, idea_ids: ideas, wish }));
-      if (onMac()) studyMac();
-      else if (reaches('mac')) pull({ kind: 'study' });
-      else void supabase.functions.invoke('life-note', { body: { study: id } }).then(() => w.refresh(REFRESH.study));
+      wake(id, REFRESH.study);
     }),
+    /** The same way round, about himself. */
+    portrait: (id: string) => w.run(['portraits'], REFRESH.portrait, async () => {
+      await unwrap(supabase.from('portraits').insert({ id }));
+      wake(id, REFRESH.portrait);
+    }),
+    /** Which of the offered changes he has taken. */
+    usePortrait: (id: string, used: number[]) => w.run(['portraits'], REFRESH.portrait, () => unwrap(supabase.from('portraits').update({ used }).eq('id', id))),
     /** Gone for good only once the undo is gone. */
     dropStudy: (id: string) => w.soon(`drop-study:${id}`, ['studies'], REFRESH.study, () => unwrap(supabase.from('idea_studies').delete().eq('id', id)), w.undoMs),
     keepStudy: (id: string) => w.cancel(`drop-study:${id}`),

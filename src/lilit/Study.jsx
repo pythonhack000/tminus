@@ -11,25 +11,33 @@ import { useMinds } from './minds.ts';
 export const MOST = 5;
 const WISH_MAX = 300;
 const NOTHING = 'Ни одну не делай';
-const WHO = { claude: 'Клод', gemini: 'Gemini' };
+export const WHO = { claude: 'Клод', gemini: 'Gemini' };
 const NEWS = [
   s => `${WHO[s.by]} прожевал твои идеи. Иди читай, {ты}, там без сахара.`,
   s => `Разбор готов. ${s.answer.mix ? 'Он сказал, что из этого делать, глянь.' : 'Советует не делать ничего из этого, {бля}. Почитай.'}`,
 ];
+const PORTRAIT_NEWS = [
+  s => `${WHO[s.by]} разобрал тебя по костям. Иди читай, {ты}, под победами.`,
+  s => `Я теперь знаю о тебе всё, {бля}. ${s.answer.set.length ? 'И что поменять, тоже.' : 'Менять, как ни странно, нечего.'}`,
+];
 
-/** Скажет, когда разбор готов, на какой бы вкладке он ни сидел. */
-export function StudyNews({ studies }) {
+/** Скажет, когда ответ готов, на какой бы вкладке он ни сидел. */
+function useNews(rows, name, lines) {
   const say = useSay();
   const known = useRef(null);
   useEffect(() => {
-    const done = studies.filter(s => s.answer), before = known.current;
-    known.current = new Set(studies.filter(s => !s.answer).map(s => s.id));
+    const done = rows.filter(s => s.answer), before = known.current;
+    known.current = new Set(rows.filter(s => !s.answer).map(s => s.id));
     const fresh = before && done.find(s => before.has(s.id));
     if (!fresh) return;
     haptic('success');
     tease('idea');
-    say(rot('study.done', NEWS, fresh), 2);
-  }, [studies, say]);
+    say(rot(name, lines, fresh), 2);
+  }, [rows, name, lines, say]);
+}
+export function AnswerNews({ studies, portraits }) {
+  useNews(studies, 'study.done', NEWS);
+  useNews(portraits, 'portrait.done', PORTRAIT_NEWS);
   return null;
 }
 

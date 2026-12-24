@@ -6,17 +6,14 @@ import { inboxDb } from '../_shared/inboxDb.ts';
 import { incomingOf, noteFile, WAITING, type WaitingRow } from '../_shared/noteFiles.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { jsonIn, parseTold, tellPrompt } from '../_shared/tell.ts';
-import { parseStudy, studyMatter, studyPrompt } from '../_shared/study.ts';
-import { missStudy, settleStudy, STUDY, studiedIdeas, type StudyRow } from '../_shared/studyDb.ts';
+import { askForMac, openAsk, openAsks, takeAnswer } from '../_shared/asks.ts';
 import { brief } from '../_shared/tellBot.ts';
 import { sendTelegram } from '../_shared/telegram.ts';
-import { LINES } from '../_shared/voice.ts';
 
 const TAKEN_AT_ONCE = 10;
 const ANSWER_MAX = 20_000;
 // Gemini has had its chance by then, unless it said at once that it could not.
 const LEFT_ALONE_MS = 10 * 60_000;
-const STUDY_TRIES = 6;
 const LINKS_MAX = 200, LINK_MAX = 2000;
 
 const body = z.discriminatedUnion('action', [
@@ -42,7 +39,6 @@ Deno.serve(async (req) => {
     if (error) throw error;
     return data && incomingOf(data as WaitingRow);
   };
-  const studies = () => db.from('idea_studies').select(STUDY).eq('user_id', owner).is('answer', null);
   try {
     if (asked.action === 'brief') return json(ok({ text: await brief(db, owner, now) }));
 
@@ -50,33 +46,23 @@ Deno.serve(async (req) => {
       const { data, error } = await waiting().or(`tries.gt.0,created_at.lt.${new Date(now - LEFT_ALONE_MS).toISOString()}`)
         .order('created_at').limit(TAKEN_AT_ONCE);
       if (error) throw error;
-      const open = await studies().lt('tries', STUDY_TRIES).order('created_at').limit(TAKEN_AT_ONCE);
-      if (open.error) throw open.error;
       const rows = (data ?? []) as WaitingRow[], around = rows.length ? await deps.around() : null;
       return json(ok({
         notes: around ? rows.map((row) => {
           const inc = incomingOf(row);
           return { id: row.id, kind: inc.kind, said: inc.text, prompt: tellPrompt(inc.kind, inc.at, around) };
         }) : [],
-        studies: await Promise.all((open.data as StudyRow[]).map(async (s) => {
-          const ideas = await studiedIdeas(db, owner, s.idea_ids);
-          return { id: s.id, prompt: studyPrompt(ideas.length, true), matter: studyMatter(ideas, s.wish) };
-        })),
+        studies: await Promise.all((await openAsks(db, owner, TAKEN_AT_ONCE)).map((a) => askForMac(db, owner, a))),
       }));
     }
 
     if (asked.action === 'study') {
-      const { data, error } = await studies().eq('id', asked.id).maybeSingle();
-      if (error) throw error;
-      if (!data) return json(fail('no such study waiting'), 404);
-      const study = data as StudyRow, answer = parseStudy(jsonIn(asked.answer), await studiedIdeas(db, owner, study.idea_ids), asked.links);
-      if (!answer) {
-        await missStudy(db, study);
-        return json(fail('the answer is not the JSON that was asked for'), 422);
-      }
-      const settled = await settleStudy(db, owner, study.id, answer, 'claude');
-      if (settled) await sendTelegram(LINES.ideas.studied(answer.say, 'Клод'));
-      return json(ok({ settled }));
+      const question = await openAsk(db, owner, asked.id);
+      if (!question) return json(fail('no such question waiting'), 404);
+      const { read, told } = await takeAnswer(db, owner, question, jsonIn(asked.answer), asked.links);
+      if (!read) return json(fail('the answer is not the JSON that was asked for'), 422);
+      if (told) await sendTelegram(told);
+      return json(ok({ settled: told !== null }));
     }
 
     const inc = await one(asked.id);

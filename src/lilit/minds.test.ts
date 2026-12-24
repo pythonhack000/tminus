@@ -4,7 +4,8 @@ import type { Pull } from '../life/wire';
 const sent: Pull[] = [];
 let phone = true;
 const eyes: (() => void)[] = [];
-vi.mock('../lib/supabase', () => ({ supabase: {} }));
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock('../lib/supabase', () => ({ supabase: { functions: { invoke } } }));
 vi.mock('../life/wire', async (original) => ({
   ...(await original<typeof import('../life/wire')>()),
   pull: (what: Pull) => { if (phone) sent.push(what); },
@@ -44,6 +45,16 @@ describe('a question from a card', () => {
     hear(answer(id, 'lilit', 'Второй раз'));
     expect(talkOf('idea-3').words.lilit.text).toBe('Слушай Grok.');
     expect(isThinking(talkOf('idea-3'), at)).toBe(false);
+  });
+
+  it('goes to Gemini on the server while the Mac sleeps', async () => {
+    phone = false;
+    invoke.mockResolvedValue({ data: { data: { text: '**Два** шага' } }, error: null });
+    ask('idea-9', 'Проект «Касса»', 'all', 'Ну?');
+    expect(isThinking(talkOf('idea-9'), Date.now())).toBe(true);
+    await vi.waitFor(() => expect(talkOf('idea-9').words.gemini).toEqual({ text: 'Два шага', over: true, lost: false }));
+    expect(invoke).toHaveBeenCalledWith('life-note', { body: { ask: expect.stringContaining('Касса') } });
+    expect(isThinking(talkOf('idea-9'), Date.now())).toBe(false);
   });
 
   it('is given up in seconds when the Mac did not hear it, and in minutes when nobody answers', () => {
