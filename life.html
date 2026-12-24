@@ -35,15 +35,17 @@
   </head>
   <body>
     <script>
-      /* Telegram opens the copy it has kept and fetches a new one only for the next time. So the page asks by itself whether it is the last one, and if it is not, goes for that. */
+      /* Telegram opens the copy it has kept and fetches a new one only for the next time. So the page asks by itself whether it is the last one, and if it is not, goes for that.
+         Right after a release the network can still hand out the old page under the new address: it moves only once the new one is really there, and has one more address for a copy that got stuck. */
       window.lifeFresh = async () => {
         const own = '__BUILD__';
         if (location.hostname === '127.0.0.1') return;
         const last = await fetch(`life-build.txt?${Date.now()}`, { cache: 'no-store' }).then(r => (r.ok ? r.text() : own), () => own);
-        const at = new URL(location.href);
-        if (last === own || at.searchParams.get('b') === last) return;
-        at.searchParams.set('b', last);
-        location.replace(at);
+        const at = new URL(location.href), tried = at.searchParams.get('b');
+        if (last === own || tried === `${last}-2`) return;
+        at.searchParams.set('b', tried === last ? `${last}-2` : last);
+        const page = await fetch(at, { cache: 'reload' }).then(r => r.text(), () => '');
+        if (page.includes(`'${last}'`)) location.replace(at);
       };
       lifeFresh();
     </script>
