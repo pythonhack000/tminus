@@ -51,10 +51,19 @@ describe('the portrait', () => {
     expect(parsePortrait(raw, board)).toEqual({
       say: raw.say, see: [raw.see[0]],
       set: [
-        { do: 'plan', area: 'body', n: 2, why: 'Три не выходит.' }, { do: 'item', title: 'Написать клиенту', days: [1, 3], time: '21:00', why: 'Ты тут живой.' },
+        { do: 'plan', area: 'body', n: 2, why: 'Три не выходит.' }, { do: 'item', title: 'Написать клиенту', days: [1, 3], time: '21:00', goal: null, why: 'Ты тут живой.' },
         { do: 'drop', track: TRACK, title: 'Name That LLM', why: 'Стоит.' },
       ],
     });
+  });
+
+  it('ties a thing to a goal he has, by its name', () => {
+    const goals = [{ id: 'g1', title: 'IELTS 7.5', by: null, at: null, done: 0 }];
+    const goalOf = (goal: string) => {
+      const [first] = parsePortrait({ ...raw, set: [{ do: 'item', title: 'Говорить вслух', days: [1], time: null, goal, why: 'Пусто под ней.' }] }, { ...board, goals })?.set ?? [];
+      return first?.do === 'item' ? first.goal : undefined;
+    };
+    expect([goalOf('ielts 7.5'), goalOf('Машина')]).toEqual(['IELTS 7.5', null]);
   });
 
   it('is nothing without a single observation', () => {

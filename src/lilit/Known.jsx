@@ -40,7 +40,7 @@ function Hours({ hours, peak, onHour }) {
 }
 
 const headOf = c => (c.do === 'plan' ? `${PLAN[c.area]}: ${c.n} в неделю` : c.do === 'item' ? c.title : `Отпусти «${c.title}»`);
-const subOf = c => (c.do === 'item' ? `${c.days ? cap(when(c.days)) : 'Один раз'}${c.time ? ` в ${c.time}` : ''}. ` : '') + c.why;
+const subOf = c => (c.do === 'item' ? `${c.days ? cap(when(c.days)) : 'Один раз'}${c.time ? ` в ${c.time}` : ''}${c.goal ? `, к цели «${c.goal}»` : ''}. ` : '') + c.why;
 
 function Change({ c, taken, onTake }) {
   const button = useRef(null);
@@ -103,7 +103,7 @@ export function Known({ st, set, act, today, now, onOpen }) {
       set.settings({ weekPlan });
       set.board(b => ({ ...b, plan: weekPlan }));
     } else {
-      const item = { id: crypto.randomUUID(), title: c.title, days: c.days, on: c.days ? null : today, time: c.time };
+      const item = { id: crypto.randomUUID(), title: c.title, days: c.days, on: c.days ? null : today, time: c.time, goal: st.board.goals.find(g => g.title === c.goal)?.id ?? null };
       set.board(b => ({ ...b, items: [...b.items, item] }));
       act.item(item);
     }

@@ -94,7 +94,7 @@ const change = z.discriminatedUnion('do', [
   z.object({ do: z.literal('plan'), area: weekPlan.keyof(), n: z.number().int().min(0).max(20), why: line(200) }),
   z.object({
     do: z.literal('item'), title: line(ITEM_MAX), days: z.array(z.number().int().min(0).max(6)).max(7).nullable(),
-    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(), why: line(200),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(), goal: z.string().nullish(), why: line(200),
   }),
   z.object({ do: z.literal('drop'), track: z.string(), title: z.string().default(''), why: line(200) }),
 ]);
@@ -132,7 +132,7 @@ export const portraitPrompt = `Ты смотришь, как живёт один
 Верни строго JSON:
 {"say": "главное о нём одной фразой", "see": ["наблюдение с числом из данных"], "set": [
   {"do": "plan", "area": "hack|intern|job|grant|body|film|biz|money", "n": сколько в неделю, "why": "..."},
-  {"do": "item", "title": "дело, до 60 знаков", "days": [0-6, 0 это понедельник] или null для одного раза, "time": "ЧЧ:ММ" или null, "why": "..."},
+  {"do": "item", "title": "дело, до 60 знаков", "days": [0-6, 0 это понедельник] или null для одного раза, "time": "ЧЧ:ММ" или null, "goal": "title цели из goals, к которой ведёт" или null, "why": "..."},
   {"do": "drop", "track": "id из taken", "why": "..."}]}
 
 Что значат данные:
@@ -153,7 +153,7 @@ export function parsePortrait(raw: unknown, board: Board): Portrait | null {
   const plan = board.plan ?? WEEK_PLAN;
   const set = read.data.set.flatMap((c): Change[] => {
     if (c.do === 'plan') return plan[c.area] === c.n ? [] : [c];
-    if (c.do === 'item') return board.items.some((i) => i.title.toLowerCase() === c.title.toLowerCase()) ? [] : [{ ...c, days: c.days?.length ? [...new Set(c.days)].sort() : null }];
+    if (c.do === 'item') return board.items.some((i) => i.title.toLowerCase() === c.title.toLowerCase()) ? [] : [{ ...c, goal: board.goals.find((g) => g.at === null && g.title.toLowerCase() === c.goal?.trim().toLowerCase())?.title ?? null, days: c.days?.length ? [...new Set(c.days)].sort() : null }];
     const track = board.tracks.find((t) => short(t.id) === short(c.track));
     return track ? [{ ...c, track: track.id, title: track.title }] : [];
   });
