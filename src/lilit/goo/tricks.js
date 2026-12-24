@@ -11,7 +11,7 @@ window.LilitTricks = (() => {
     HOME = 0.45,
     SKIN = 0.22,
     MEMORY = 26,
-    RARE = ['bird', 'gulp', 'laugh', 'double', 'fig'],
+    RARE = ['bird', 'crank', 'gulp', 'laugh', 'double', 'fig'],
     SUITS = 0.8,
     ASKED = ['word', 'count'],
     CHATTY = 1.2,
@@ -939,7 +939,7 @@ window.LilitTricks = (() => {
 
   /** What suits which mood of its. */
   const FITS = {
-    anger: ['tantrum', 'box', 'double', 'bird', 'boo', 'ram', 'slap', 'spit', 'bite', 'swarm'],
+    anger: ['tantrum', 'box', 'double', 'bird', 'crank', 'boo', 'ram', 'slap', 'spit', 'bite', 'swarm'],
     fright: ['sneeze', 'shake', 'under', 'burrow', 'swarm', 'rocket', 'balloon', 'drip'],
     interest: ['periscope', 'peek', 'whack', 'mimic', 'pester', 'tripod', 'grope', 'fish'],
     hunger: ['shark', 'gulp', 'feint', 'bite', 'centipede'],

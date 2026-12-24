@@ -23,7 +23,7 @@ function Desk({ rootRef }) {
   useEffect(() => {
     const tell = what => { const acts = DEEDS[what]?.acts; if (acts) teaseMac(acts); };
     const root = rootRef.current, press = e => tell(deedOf(e.target)?.what);
-    settle({ tease: tell, mute() {}, say() {}, show: () => false, where: () => null, carry: () => false, swallow() {} });
+    settle({ tease: tell, mute() {}, say() {}, show: () => false, where: () => null, carry: () => false, cross: () => false, tug: () => false, swallow() {} });
     root.addEventListener('click', press);
     return () => { root.removeEventListener('click', press); settle(null); };
   }, [rootRef]);

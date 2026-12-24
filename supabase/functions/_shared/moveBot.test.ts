@@ -25,7 +25,7 @@ describe('moveMessage', () => {
     expect(moveMessage(move({ key: 'pick:job', kind: 'pick', cat: 'job' }), SEASON, '', APP).keyboard[0]).toHaveLength(1);
   });
   it('leaves no slot of a line unfilled', () => {
-    const kinds = ['step', 'work', 'track', 'pick', 'body', 'film', 'biz', 'money', 'post', 'idea'] as const;
+    const kinds = ['step', 'work', 'track', 'pick', 'body', 'film', 'biz', 'money', 'post', 'idea', 'own'] as const;
     for (const kind of kinds) for (const why of ['next', 'back'] as const) {
       const { text } = moveMessage(move({ kind, why, what: 'x', of: 'y' }), SEASON, '', APP);
       expect(text).not.toMatch(/[{}]|undefined|null/);
@@ -44,11 +44,11 @@ describe('clips', () => {
 
 describe('the Sunday episode', () => {
   const now = Date.parse('2026-12-27T20:30:00+05:00');
-  const board = (scenes: Board['scenes']): Board => ({ tracks: [], scenes, skips: [], plan: null, voice: 'loud', filmed: true, cash: [], goal: null });
+  const board = (scenes: Board['scenes']): Board => ({ tracks: [], scenes, skips: [], items: [], plan: null, voice: 'loud', filmed: true, cash: [], goal: null });
   it('leads with the biggest thing that happened', () => {
     const at = Date.parse('2026-12-23T18:00:00+05:00');
     const { text, keyboard } = episodeMessage(board([
-      { kind: 'body', at, title: null, cat: null }, { kind: 'won', at: at + 1, title: 'SafeWay', cat: 'hackathon' },
+      { kind: 'body', at, title: null, cat: null, item: null }, { kind: 'won', at: at + 1, title: 'SafeWay', cat: 'hackathon', item: null },
     ]), now);
     expect(text).toContain('Серия 1. 2 сцены');
     expect(text).toContain('Ср: тело; SafeWay');
@@ -62,7 +62,7 @@ describe('the Sunday episode', () => {
   it('settles the promise in the last one, whichever way it went', () => {
     const last = Date.parse('2027-02-28T20:30:00+05:00');
     const said = (sum: number) => {
-      const b = { ...board([{ kind: 'body', at: last - 1000, title: null, cat: null }]), cash: [{ sum, currency: 'TJS', day: '2027-02-20' }] };
+      const b = { ...board([{ kind: 'body', at: last - 1000, title: null, cat: null, item: null }]), cash: [{ sum, currency: 'TJS', day: '2027-02-20' }] };
       expect(season(b, last)).toMatchObject({ n: 10, total: 10 });
       return episodeMessage(b, last).text;
     };

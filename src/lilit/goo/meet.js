@@ -119,7 +119,7 @@ window.LilitMeet = (() => {
           [6.2, 'word', 'anger'],
         ],
         life: 9.6,
-        bye: ['bird', 'shake'],
+        bye: ['crank', 'shake'],
       },
     },
     null,

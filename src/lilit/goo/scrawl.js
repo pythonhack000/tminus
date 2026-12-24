@@ -2,12 +2,15 @@
 (() => {
   const { STAY, tools } = window.LilitTricks,
     { TALL: POINTS = 78, TAU, clamp, mix, any, pick, ease, hump, span } = window.LilitKit,
-    { written, choose, cut, LETTERS } = window.LilitLetters,
+    { written, choose, cut, LETTERS, TALL } = window.LilitLetters,
+    HALF = TALL / 2,
     { N, soar, far, between, off, lump, rise, gone, arc } = tools,
     R = 430;
   const [BIG, BROAD] = POINTS < 50 ? [2.5, 10.4] : [1.7, 8.2],
-    STRAY = 6,
+    STRAY = 7,
     SHY = 1.15,
+    WRITES = 0.6,
+    STARTS = 0.12,
     PACE = 19; // the size of a word against that of its letters and how wide it gets at the most, more on a phone where it is small itself; how far off its middle can be; how near the pointer has to be for a letter to lean away, in R; the fastest a letter goes, in R a second
   const back = x => {
     const v = clamp(x) - 1;
@@ -16,7 +19,8 @@
 
   /* How the letters get out of the lump: for letter i of n at the time t, how far it is out (0 to 1), and by how much it is off its place, in R. */
   const COMES = {
-    swell: { took: () => 0.6, at: t => ({ g: ease(t / 0.6), y: 0 }) },
+    /* The body is the pen: it goes along the word and leaves itself behind in it, stroke after stroke, until there is nothing left of it but the word. */
+    writes: { took: n => 0.5 + 0.17 * n, at: () => ({ g: 1, y: 0 }), pen: true },
     punch: {
       took: n => 0.2 + n * 0.13 + 0.62,
       hits: n => span(n - 1, (_, i) => 0.2 + i * 0.13 + 0.3),
@@ -49,7 +53,7 @@
     drunk: (t, l, i) => ({ x: 0.1 * Math.sin(t * 2.1 + i), a: 0.2 * Math.sin(t * 2.6 + i * 1.3), y: 0.06 * Math.sin(t * 3.2 + i * 2) }),
   };
   const GOES = {
-    sinks: () => ({}),
+    slurps: () => ({}), // it takes the word back the way it wrote it
     domino: (g, l, i, n) => ({ a: 1.45 * ease(g * 2.2 - i / n) ** 2, foot: true }),
     gulp: (g, l, i, n, first) => {
       const v = ease(g * 1.9 - (i ? (i - 1) / n : 0));
@@ -68,19 +72,20 @@
       [x0, y0, x1, y1] = desk.screen,
       n = letters.length,
       size = Math.min(BIG, BROAD / wide, ((x1 - x0) / R - 1) / wide, (((y1 - y0) / R) * 0.5) / tall),
-      half = [((wide * size) / 2 + 0.4) * R, ((tall * size) / 2 + 0.55) * R],
+      half = [((wide * size) / 2 + 0.4) * R, ((tall * size) / 2 + 0.85) * R],
       c = [clamp(x[0], x0 + half[0], x1 - half[0]), clamp(x[1], y0 + (0.55 - top * size) * R, y1 - half[1])];
     if (far(c, x) > STRAY) return null;
-    const comes = COMES[pick(Object.keys(COMES))],
+    const comes = Math.random() < WRITES ? COMES.writes : COMES[pick(Object.keys(COMES))],
       ways = about === 'anger' ? ['rage'] : about === 'music' ? ['stomp', 'heart'] : Object.keys(DOES),
       does = DOES[pick(ways)],
-      leaves = GOES[pick(Object.keys(GOES))],
+      goes = pick(Object.keys(GOES).filter(k => comes.pen || k !== 'slurps')),
+      leaves = GOES[goes],
       begin = comes.took(n),
       stays = (desk.haste < 1 ? 1.7 : 2.4) + 0.07 * n,
       end = begin + stays,
       life = end + 0.95,
-      thick = size ** 0.7 * R,
-      rim = thick * 0.27,
+      thick = size * R,
+      rim = thick * 0.2,
       lean = letters.map(() => [0, 0]);
     let last = 0;
     const drops = [...strokes]
@@ -88,7 +93,7 @@
         .slice(0, 7)
         .filter(() => Math.random() < 0.5)
         .map(([a, b, p, q, i]) => ({ i, from: b > q ? [a, b] : [p, q], long: any(0.16, 0.42), late: begin + any(0, 0.7) })),
-      heavy = strokes.map(() => any(0.88, 1.14)),
+      heavy = strokes.map(() => any(0.94, 1.08)),
       seats = lump(x, N, 0);
     /** Where a point of a letter is, and how much of it is out. The edge of the screen is hard: a letter that jumps against it is squashed. */
     const put = (u, v, i, t) => {
@@ -103,12 +108,12 @@
         flat = (inn.flat ?? 0) + (d.flat ?? 0) * on;
       let X = (u - l.x) * s * (1 + 0.16 * flat),
         Y = (v - l.y) * s;
-      if (o.foot) Y -= 0.67;
+      if (o.foot) Y -= HALF;
       Y *= 1 + (o.long ?? 0) * (Y > 0 ? 1 : 0.3);
-      if (flat) Y = mix(Y, 0.67 - (0.67 - Y) * 0.72, flat);
-      if (inn.low) Y = mix(Y, 0.67, clamp(inn.low)) - 0.25 * Math.min(inn.low, 0) * (0.67 - Y);
+      if (flat) Y = mix(Y, HALF - (HALF - Y) * 0.72, flat);
+      if (inn.low) Y = mix(Y, HALF, clamp(inn.low)) - 0.25 * Math.min(inn.low, 0) * (HALF - Y);
       [X, Y] = [X * Math.cos(a) - Y * Math.sin(a), X * Math.sin(a) + Y * Math.cos(a)];
-      if (o.foot) Y += 0.67;
+      if (o.foot) Y += HALF;
       const p = off(
         c,
         (l.x + X + (d.x ?? 0) * on + (o.x ?? 0)) * size + lean[i][0] + 0.025 * Math.sin(t * 5 + v * 3),
@@ -116,12 +121,35 @@
       );
       return { p: [clamp(p[0], x0 + rim, x1 - rim), clamp(p[1], y0 + rim, y1 - rim)], g: inn.g, s: s * (1 - (o.thin ?? 0)) };
     };
-    const stroke = ([a, b, p, q, i], k, t) => {
+    const stroke = ([a, b, p, q, i, from, to], k, t) => {
       const A = put(a, b, i, t),
         B = put(p, q, i, t),
-        w = v => thick * heavy[k % N] * (0.138 + (0.07 * (v - letters[i].y)) / 1.35) * Math.max(A.s, 0.4);
-      return { g: A.g, i, at: [...A.p, w(b), ...B.p, w(q), 0.04 * R] };
-    }; // it runs down: every letter is heavier below
+        w = v => thick * heavy[k % N] * v * Math.max(A.s, 0.4);
+      return { g: A.g, i, at: [...A.p, w(from), ...B.p, w(to), 0.04 * R] };
+    };
+    /* The clock of the pen: it stands still while the word does, and runs back faster than it came. */
+    const inked = t => (goes === 'slurps' && t > end ? begin * (1 - (t - end) / (life - end)) : t),
+      each = (begin - STARTS - 0.12) / N,
+      drawn = (k, t) => clamp((inked(t) - STARTS - k * each) / (each * 2.2)),
+      ready = letters.map((_, i) => STARTS + (strokes.findLastIndex(s => s[4] === i) + 2) * each);
+    const nib = [...x];
+    const writes = (t, dt) => {
+      const left = strokes.findIndex((_, k) => drawn(k, t) < 1),
+        all = strokes.map((s, k) => stroke(s, k, t).at);
+      if (left < 0) return all;
+      const now = all[left],
+        p = ease(drawn(left, t));
+      for (const j of [0, 1]) nib[j] += (mix(now[j], now[j + 3], p) - nib[j]) * clamp(dt * 26);
+      const body = lump(nib, N - left, t, { size: 1.12 });
+      return all.map((at, k) => {
+        const f = ease(drawn(k, t));
+        if (f === 1) return at;
+        const rest = body[Math.max(k - left, 0)];
+        if (!f) return rest;
+        const wet = [at[0], at[1], at[2] * 1.15, mix(at[0], at[3], f), mix(at[1], at[4], f), mix(at[2], at[5], f) * 1.15, at[6]];
+        return wet.map((v, j) => mix(rest[j], v, clamp(f * 2.5)));
+      });
+    };
     return {
       life,
       said: word,
@@ -141,6 +169,7 @@
             push = d < reach ? 0.55 * (1 - d / reach) : 0;
           for (const j of [0, 1]) lean[i][j] += ((push && d ? ((m[j] - ptr[j]) / R / d) * push : 0) - lean[i][j]) * clamp(dt * 11);
         });
+        if (comes.pen) return writes(t, dt);
         return strokes.map((s, k) => {
           const { g, at } = stroke(s, k, t);
           return at.map((v, j) => mix(seats[k][j] ?? 0, v, g));
@@ -151,8 +180,8 @@
         return [
           ...rest
             .map((s, k) => stroke(s, k, t))
-            .filter(q => q.g > 0.85 && t < end + 0.5)
-            .map(({ at: [a, b, r, p, q] }) => ({ a: [a, b], b: [p, q], w: (r / R) * 0.98, web: 0.01, both: true, taut: true })),
+            .filter(q => q.g > 0.85 && t < end + 0.5 && (!comes.pen || inked(t) > ready[q.i]))
+            .map(({ at: [a, b, r, p, q, z] }) => ({ a: [a, b], b: [p, q], w: ((r + z) / 2 / R) * 0.98, web: 0.01, both: true, taut: true })),
           ...(out < 0.06
             ? []
             : [
@@ -163,7 +192,7 @@
                 }),
                 ...drops.map(({ from, long, late, i }) => {
                   const a = put(...from, i, t).p;
-                  return { a, b: off(a, 0.01, (thick / R) * 0.13 + long * out * ease((t - late) / 1.6)), w: 0.02, web: 0.075, both: true };
+                  return { a, b: off(a, 0.01, 0.06 + long * out * ease((t - late) / 1.6)), w: 0.022, web: 0.05, both: true };
                 }),
               ]),
         ];
@@ -177,7 +206,7 @@
       size = POINTS < 50 ? 2.6 : 1.7,
       c = [clamp(desk.x[0], x0 + size * R, x1 - size * R), clamp(desk.x[1], y0 + (size * 0.7 + 0.5) * R, y1 - (size * 0.7 + 0.5) * R)];
     if (far(c, desk.x) > STRAY) return null;
-    const figures = ['3', '2', '1'].map(f => cut(LETTERS[f], N)),
+    const figures = ['3', '2', '1'].map(f => cut(LETTERS[f][1], N)),
       beat = 0.95,
       begin = 0.35,
       life = begin + beat * 3 + 0.45;
@@ -196,11 +225,11 @@
           boom = rise(t, begin + beat * 3 - 0.05, begin + beat * 3 + 0.1),
           k = size * (1 + 0.24 * hump(p - 0.1, 0.1) - 0.1 * p) * (1 - 0.45 * boom),
           rest = lump(c, N, t, { size: 1 + 0.3 * boom }),
-          put = (q, a, b, w) => [...off(c, (q[a] - 0.5) * 0.86 * k, (q[b] - 0.5) * 1.35 * k), w * k * R];
+          put = (q, a, b, w) => [...off(c, (q[a] - 0.5) * 0.8 * k, (q[b] - 0.5) * TALL * k), w * k * R];
         return figures[i].map((q, n) => {
           const was = figures[Math.max(i - 1, 0)][n],
             s = q.map((v, j) => mix(was[j], v, g));
-          return [...put(s, 0, 1, 0.115), ...put(s, 2, 3, 0.125), 0.04 * R].map((v, j) => mix(v, rest[n][j], boom));
+          return [...put(s, 0, 1, 0.15), ...put(s, 2, 3, 0.15), 0.04 * R].map((v, j) => mix(v, rest[n][j], boom));
         });
       },
     };

@@ -1,6 +1,6 @@
 import type { Button, Keyboard } from './bot.ts';
 import type { serviceClient } from './http.ts';
-import { answers, boardRow, dayAt, episode, firstAfterBreak, HABITS, nextMove, posted, season, type Board, type Habit, type Move, type SceneKind, type Season, type Slot } from './moves.ts';
+import { answers, boardRow, dayAt, dayPlan, dayScore, episode, firstAfterBreak, HABITS, nextMove, posted, season, type Board, type Habit, type Move, type SceneKind, type Season, type Slot } from './moves.ts';
 import { LINES, pickBy } from './voice.ts';
 
 /** What the bot says and does about moves. The rules live in moves.ts; here are the messages and the rows. */
@@ -53,12 +53,12 @@ export async function slotsSent(db: Db, owner: string, now: number): Promise<Set
   return new Set((data ?? []).map((r) => r.slot as string));
 }
 
-/** What he hears after a scene is in: its number, and a word about coming back. */
+/** What he hears after a scene is in: how the day stands, and a word about coming back. */
 async function sceneSaid(db: Db, owner: string, now: number, kind: SceneKind): Promise<Msg> {
-  const ep = episode(await readBoard(db, owner, now), now), last = ep.scenes.findLast((s) => s.kind === kind);
+  const board = await readBoard(db, owner, now), last = episode(board, now).scenes.findLast((s) => s.kind === kind);
   if (!last) return { text: LINES.move.stale, keyboard: [] };
   return {
-    text: [LINES.move.closed(last.kind, ep.scenes.length, ep.n), last.back ? LINES.move.back : ''].filter(Boolean).join(' '),
+    text: [LINES.move.closed(last.kind, dayScore(dayPlan(board, now))), last.back ? LINES.move.back : ''].filter(Boolean).join(' '),
     keyboard: [[{ text: LINES.move.more, callback_data: 'mv:more:' }]],
   };
 }
@@ -78,6 +78,13 @@ export async function closeMove(db: Db, owner: string, key: string, now: number)
     const { error } = await db.from('scenes').insert({ user_id: owner, kind: 'work', note: `${track.title}: ${track.step?.title}`.slice(0, CAPTION_MAX) });
     if (error) throw error;
     return sceneSaid(db, owner, now, 'work');
+  }
+  const item = kind === 'own' && board.items.find((i) => i.id === id);
+  if (item) {
+    if (board.scenes.some((s) => s.item === id && dayAt(s.at) === dayAt(now))) return { text: LINES.move.stale, keyboard: [] };
+    const { error } = await db.from('scenes').insert({ user_id: owner, kind: 'own', note: item.title, item_id: id });
+    if (error) throw error;
+    return sceneSaid(db, owner, now, 'own');
   }
   const habit = kind === 'post' ? kind : HABITS.find((h) => h === kind);
   if (!habit) return { text: LINES.move.stale, keyboard: [] };

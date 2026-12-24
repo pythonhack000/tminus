@@ -1,3 +1,5 @@
+@font-face{font-family:'Roboto Flex';src:url('/fonts/flex-cyrillic-ext.woff2') format('woff2');font-weight:400 1000;font-stretch:25% 100%;font-display:swap;unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+@font-face{font-family:Onest;src:url('/fonts/onest-cyrillic-ext.woff2') format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
@@ -449,7 +451,6 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .frames{display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;gap:3px}
 .frames i{display:grid;place-items:center;height:26px;border-radius:5px;background:var(--inv-bg);color:var(--inv-fg)}
 .frames i svg{width:16px;height:16px}
-.frames i.back{height:44px}
 .frames em{font-style:normal;text-align:center}
 .reelday{text-align:center}
 .takes{margin:12px 0 0;padding:0;list-style:none;font-size:14px;line-height:1.45;color:var(--mute)}
@@ -458,21 +459,79 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .takes b{color:var(--text);font-weight:600}
 .toend{margin-top:12px;font-size:14px;line-height:1.45;color:var(--mute);text-wrap:pretty}
 
-/* Сезон: клетка на серию, последняя с кубком */
-.season{display:grid;gap:10px;width:100%;text-align:left;padding:2px 0 20px}
-.season .cells{display:flex;gap:3px}
-.season .cells i{flex:1;display:grid;place-items:center;height:28px;border-radius:5px;font:normal 12px/1 Onest,sans-serif;font-variant-numeric:tabular-nums;background:var(--surface2);color:var(--mute)}
-.season .cells .past{background:var(--mute);color:var(--bg)}
-.season .cells .on{background:var(--inv-bg);color:var(--inv-fg);font-weight:600}
-.season .cells svg{width:16px;height:16px}
-.seasonrow{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--mute)}
-.seasonrow b{font-weight:600;color:var(--text)}
+/* День списком: кадр закрывает дело, черту по словам ведёт она */
+@property --cut{syntax:'<percentage>';inherits:false;initial-value:100%}
+.today .prayers{margin-bottom:10px}
+.dayn .num{font-size:24px;color:var(--text)}
+.tasks{list-style:none}
+.task{display:grid;grid-template-columns:56px 1fr auto;align-items:center;min-height:62px;border-bottom:1px solid var(--line)}
+.taskbox{align-self:stretch;display:grid;place-items:center start}
+.taskbox i{display:grid;place-items:center;width:40px;height:32px;border-radius:5px;box-shadow:inset 0 0 0 1.5px var(--faint);color:var(--mute);transition:background-color .15s,color .15s,scale .12s}
+.taskbox svg{width:18px;height:18px}
+.taskbox:active i{scale:.9}
+.task.now .taskbox i{box-shadow:inset 0 0 0 1.5px var(--text);color:var(--text)}
+.task.done .taskbox i{background:var(--inv-bg);color:var(--inv-fg);box-shadow:none}
+.task .taskbox i.away{visibility:hidden}
+.task:has(i.away) .cut{--cut:0%}
+.taskname{align-self:stretch;display:grid;align-content:center;gap:2px;padding:10px 12px 10px 0;text-align:left;min-width:0}
+.taskname b{font-weight:600;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
+.taskname .sub{font-size:13px;line-height:1.35;color:var(--mute);overflow-wrap:anywhere}
+.done .cut{background:linear-gradient(currentColor,currentColor) 0 58%/var(--cut) 2.5px no-repeat}
+.task.done .taskname,.task.waved{color:var(--mute)}
+.task.waved .taskbox i{box-shadow:inset 0 0 0 1.5px var(--line)}
+.taskn{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.taskadd{display:grid;grid-template-columns:56px 1fr;align-items:center;width:100%;min-height:52px;text-align:left;font-size:15px;color:var(--mute)}
+.taskadd svg{margin-left:10px}
+
+.ownfield{margin-top:14px;font-size:18px}
+.ownhints{margin:12px -20px 0}
+.weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:16px}
+.weekdays button{height:44px;border-radius:5px;background:var(--surface2);font-size:14px;color:var(--mute);transition:background-color .15s,color .15s}
+.weekdays .on{background:var(--inv-bg);color:var(--inv-fg)}
+.owndays{margin-top:10px;font-size:14px}
+.ownlist{list-style:none;margin-top:22px;border-top:1px solid var(--line)}
+.ownlist .line{width:100%;text-align:left}
+.ownlist svg{color:var(--mute)}
+
+/* Победы: неделя, месяц, год */
+.wins .seg{margin-bottom:8px}
+.spanrow{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;margin-bottom:6px}
+.spanrow .iconbtn:disabled{opacity:.25}
+.month{display:grid;grid-template-columns:repeat(7,1fr);gap:4px 0}
+.monthday{font-size:12px;color:var(--mute);text-align:center;padding-bottom:4px}
+.month button{position:relative;height:42px;margin-inline:2px;border-radius:5px;font-size:14px;font-variant-numeric:tabular-nums;background:color-mix(in srgb,var(--inv-bg) var(--fill),var(--surface2))}
+.month button:is([data-n='3'],[data-n='4']){color:var(--inv-fg)}
+.month button:disabled{background:none;color:var(--faint)}
+.month .on{outline:2px solid var(--text);outline-offset:2px;z-index:1}
+.month .now{font-weight:700}
+.month .taken{margin-inline:0;border-radius:0;background:var(--inv-bg);color:var(--inv-fg)}
+.month .taken[data-day='0']{border-radius:5px 0 0 5px}
+.month .taken[data-day='6']{border-radius:0 5px 5px 0}
+.year{display:grid;grid-template-columns:repeat(6,1fr);gap:14px 6px}
+.year button{display:grid;gap:6px;font-size:12px;color:var(--mute);text-align:center}
+.year button:disabled{opacity:.45;cursor:default}
+.yearweeks{display:flex;align-items:flex-end;gap:2px;height:56px}
+.yearweeks i{position:relative;flex:1;height:100%;border-radius:3px;background:var(--surface2);overflow:hidden}
+.yearweeks i::after{content:'';position:absolute;inset:0;background:var(--mute);transform-origin:0 100%;transform:scaleY(var(--part))}
+.yearweeks .full::after{background:var(--inv-bg)}
+.trophies li{display:flex;align-items:center;gap:10px;color:var(--text)}
+.trophies svg{width:18px;height:18px;flex:none}
+.tallies{list-style:none;margin-top:18px}
+.tallies li{display:grid;grid-template-columns:128px 1fr 64px;align-items:center;gap:12px;min-height:34px;font-size:14px;color:var(--mute)}
+.tallies i{height:6px;border-radius:3px;background:var(--surface2);overflow:hidden}
+.tallies i b{display:block;height:100%;background:var(--mute);transform-origin:0 50%}
+.tallies .free i{visibility:hidden}
+.tallies em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.tallies .full{color:var(--text)}
+.tallies .full i b{background:var(--inv-bg)}
+.season{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;width:100%;text-align:left;margin-top:14px;padding:16px 0;border-block:1px solid var(--line);font-size:14px;color:var(--mute)}
+.season b{font-weight:600;color:var(--text)}
 
 /* Пока слово загрузки летит на место заголовка, настоящего не видно, а остальное встаёт вокруг него. */
 [data-splash=open] .movet{visibility:hidden}
 @media (prefers-reduced-motion:no-preference){
-  [data-splash=open] :is(.head,.season){animation:fromtop .32s cubic-bezier(.2,.9,.3,1) both}
-  [data-splash=open] :is(.moveh,.move .btnrow,.move~*,.col+.col,.tabs){animation:frombelow .36s cubic-bezier(.2,.9,.3,1) both}
+  [data-splash] .head{animation:fromtop .32s cubic-bezier(.2,.9,.3,1) both}
+  [data-splash] :is(.moveh,.move .btnrow,.move~*,.col+.col,.tabs){animation:frombelow .36s cubic-bezier(.2,.9,.3,1) both}
   @keyframes fromtop{from{opacity:0;translate:0 -26px}}
   @keyframes frombelow{from{opacity:0;translate:0 34px}}
 }
@@ -488,7 +547,6 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 /* Кадр в полёте от кнопки к своему дню; место для него уже стоит пустым. */
 .tossed{position:fixed;left:0;top:0;z-index:58;display:grid;place-items:center;border-radius:5px;background:var(--inv-bg);color:var(--inv-fg);pointer-events:none}
 .tossed svg{width:16px;height:16px}
-.frames i.away{visibility:hidden}
 
 /* Сценарий серии: три куска по двадцать секунд */
 .script .part{margin-top:0}
@@ -517,8 +575,8 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
   .app{--rail:224px;--gutter:56px}
   .tabs{padding-inline:16px}
   .tabs button{display:flex;align-items:center;gap:14px;height:50px;padding:0 16px;font-size:16px}
-  .now{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,.85fr);gap:0 72px;align-content:start}
-  .now>.col{max-width:720px}
+  .scroll.now{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,.85fr);gap:0 72px;align-content:start}
+  .scroll.now>.col{max-width:720px}
   .col+.col>.parthead:first-child .part{margin-top:0}
   .movet{font-size:clamp(76px,8.6cqw,128px);letter-spacing:-.012em}
   .movet.small{font-size:clamp(56px,6cqw,84px)}

@@ -3,7 +3,7 @@ import { callGemini } from '../_shared/gemini.ts';
 import { redactToken } from '../_shared/inbox.ts';
 import { morningMessage, type MorningRow } from '../_shared/morning.ts';
 import { bookSlot, episodeMessage, freeSlot, leadOf, moveMessage, pastVoice, readBoard, slotsSent, type Msg } from '../_shared/moveBot.ts';
-import { dueSlot, nextMove, season, type Slot } from '../_shared/moves.ts';
+import { dayPlan, dueSlot, nextMove, season, type Slot } from '../_shared/moves.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { hoursOf } from '../_shared/prayer.ts';
 import { sendTelegram, sendVoice } from '../_shared/telegram.ts';
@@ -45,7 +45,7 @@ async function morning(db: Db, owner: string, now: Date) {
     return { picks: stored?.length ?? 0, move: null };
   }
   const first = moveMessage(move, season(board, at), leadOf('morning', at), env('LIFE_APP_URL'));
-  const key = await sayOnce(db, owner, at, 'morning', move.key, { text: `${msg.text}\n\n${first.text}`, keyboard: first.keyboard });
+  const key = await sayOnce(db, owner, at, 'morning', move.key, { text: [msg.text, LINES.move.day(dayPlan(board, at)), first.text].join('\n\n'), keyboard: first.keyboard });
   return { picks: stored?.length ?? 0, move: key };
 }
 

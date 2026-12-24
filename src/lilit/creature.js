@@ -11,4 +11,8 @@ export const mouth = (text, level) => { being?.say(text, level); };
 export const where = () => being?.where() ?? null;
 // Швырнуть кадр: { from, to, put, landed }, точки экрана. false: руки заняты или её нет, кидай сам.
 export const carry = what => being?.carry(what) ?? false;
+// Вычеркнуть строку: at(доля) точка на ней, put(доля) рисует черту. false: проводи черту сам.
+export const cross = what => being?.cross(what) ?? false;
+// Дёрнуть за вещь: at(сила) где держит, put(сила) двигает её. false: не до того, тогда и не надо.
+export const tug = what => being?.tug(what) ?? false;
 export const swallow = () => { being?.swallow(); };

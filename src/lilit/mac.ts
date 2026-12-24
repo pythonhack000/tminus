@@ -1,4 +1,4 @@
-import { episode, nextMove, season, type Board } from '../../supabase/functions/_shared/moves';
+import { dayPlan, dayScore, episode, nextMove, season, type Board } from '../../supabase/functions/_shared/moves';
 import { LINES, sayTjs } from '../life/voice';
 
 type Port = { postMessage: (message: object) => void };
@@ -22,11 +22,11 @@ export type Standing = {
 
 /** How things stand, for her menu and for the moment when Claude works and he only waits. */
 export function standing(board: Board, now: number): Standing {
-  const move = nextMove(board, now), { rest, got, n, total } = season(board, now);
+  const move = nextMove(board, now), { rest, got } = season(board, now), day = dayScore(dayPlan(board, now));
   const last = episode(board, now).scenes.reduce<Board['scenes'][number] | null>((a, b) => (a && a.at > b.at ? a : b), null);
   return {
     move: move && { key: move.key, title: LINES.move.title(move) },
-    season: `Серия ${Math.min(n, total)} из ${total}. ${rest ? `Осталось ${sayTjs(rest)}` : `Цель взята: ${sayTjs(got)}`}`,
+    season: `За день ${day.done} из ${day.of}. ${rest ? `До цели ${sayTjs(rest)}` : `Цель взята: ${sayTjs(got)}`}`,
     last: last && { title: last.title ?? LINES.move.scene[last.kind], at: last.at },
     mute: board.voice === 'mute',
   };

@@ -9,24 +9,26 @@
     <title>Ебатория</title>
     <link rel="icon" type="image/png" href="/ebatoria-icon.png" />
     <link rel="apple-touch-icon" href="/ebatoria-icon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preload" as="image" type="image/webp" href="/hand.webp" fetchpriority="high" />
-    <!-- Not a plain stylesheet: that one would hold back the first frame until Google answers. -->
-    <link rel="preload" as="style" onload="this.rel='stylesheet'" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&display=swap" />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/flex-cyrillic.woff2" crossorigin />
     <style>
+      /* Our own copies: from here Google can take six seconds to answer, and the screen would jump when it does. */
+      @font-face{font-family:'Roboto Flex';src:url('/fonts/flex-cyrillic.woff2') format('woff2');font-weight:400 1000;font-stretch:25% 100%;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+      @font-face{font-family:'Roboto Flex';src:url('/fonts/flex-latin.woff2') format('woff2');font-weight:400 1000;font-stretch:25% 100%;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2192,U+2212}
+      @font-face{font-family:Onest;src:url('/fonts/onest-cyrillic.woff2') format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+      @font-face{font-family:Onest;src:url('/fonts/onest-latin.woff2') format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2192,U+2212}
       html,body,#root{height:100%;margin:0}
       body{background:#F3F3F0;color:#0D0D0C}
-      #splash{position:fixed;inset:0;z-index:90;overflow:hidden;background:#F3F3F0;color:#0D0D0C;pointer-events:none}
+      #splash{position:fixed;inset:0;z-index:90;overflow:hidden;background-color:#F3F3F0;color:#0D0D0C;pointer-events:none}
       /* The fingertip is at 63% of the sheet's cell: that is what stands under the word. */
       #splash canvas{--h:min(54vh,480px);position:absolute;bottom:calc(var(--h)*-.06);left:64%;height:var(--h);width:calc(var(--h)*.6765);margin-left:calc(var(--h)*-.426)}
-      #splash b{position:absolute;left:18px;top:186px;transform-origin:0 50%;font:900 64px/.9 'Roboto Flex',system-ui,sans-serif;font-variation-settings:'wght' 900,'wdth' 25;letter-spacing:-.03em;visibility:hidden}
+      #splash b{position:absolute;left:18px;top:106px;transform-origin:0 50%;font:900 64px/.9 'Roboto Flex',system-ui,sans-serif;font-variation-settings:'wght' 900,'wdth' 25;letter-spacing:-.03em;visibility:hidden}
       #splash b span{display:block;width:max-content;white-space:pre}
       /* Her bare nails are nearly the colour of the light page: there they get a line of ink. */
       #splash:not(.dark) canvas{filter:drop-shadow(0 0 .6px #14061f) drop-shadow(0 0 .6px #14061f)}
-      #splash.dark{background:#0A0A0A;color:#F1F1EE}
-      #splash.open{background:none}
-      @media (min-width:760px){#splash b{left:130px;top:200px}}
+      #splash.dark{background-color:#0A0A0A;color:#F1F1EE}
+      #splash.open{background-color:transparent;transition:background-color .2s ease-out}
+      @media (min-width:760px){#splash b{left:130px;top:124px}}
       @media (min-width:1040px){#splash b{left:278px;font-size:108px;letter-spacing:-.012em}#splash canvas{--h:min(66vh,680px);left:72%}}
       @media (prefers-color-scheme:dark){body{background:#0A0A0A;color:#F1F1EE}}
     </style>
@@ -70,9 +72,10 @@
         sheet.src = document.querySelector('link[as=image]').href;
 
         const ALONE = 0.5, ALONE_S = 2.4; // with no news at all it still folds this far, slower and slower: only the data brings the finger up
+        const FOLD_S = 0.6, HOLD_MS = 160; // the quickest she folds from palm to finger, and how long the finger stands there to be seen
         const DROP_MS = 460, WORD_MS = 260, AWAY_MS = 170;
         const w = { x: 0, v: 0 }, began = performance.now();
-        let much = 0.08, open = 0, loose = 0, was = began, over = false, title = null, same = false;
+        let much = 0.08, open = 0, loose = 0, was = began, over = false, title = null, same = false, folded = 0, up = 0;
 
         const finish = () => {
           over = true;
@@ -88,8 +91,10 @@
           hand.animate([{ transform: 'none' }, { transform: 'translateY(-5%)', offset: 0.3, easing: 'ease-in' }, { transform: 'translateY(104%)' }], { duration: DROP_MS, easing: 'ease-out', fill: 'forwards' });
           if (!same) {
             word.animate([{ transform: 'none' }, { transform: 'scaleX(0)' }], { duration: AWAY_MS, easing: 'cubic-bezier(.6,0,1,.5)', fill: 'forwards' });
-            document.documentElement.removeAttribute('data-splash');
-            title?.animate([25, 72, 54, 58].map(v => ({ fontVariationSettings: `'wght' 900,'wdth' ${v}`, opacity: v > 25 ? 1 : 0 })), { duration: 420, delay: AWAY_MS, fill: 'backwards', easing: 'ease-out' });
+            document.documentElement.dataset.splash = 'swap';
+            // By scale and not by the width axis: a wider letter would break the lines anew and push the screen about.
+            if (title) title.style.transformOrigin = '0 50%';
+            title?.animate([{ transform: 'scaleX(.4)', opacity: 0 }, { transform: 'scaleX(1.03)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 360, delay: AWAY_MS, fill: 'backwards', easing: 'ease-out' });
           }
         };
         const frame = now => {
@@ -101,20 +106,22 @@
           w.v += ((goal - w.x) * (loose ? 420 : 110) - w.v * (loose ? 22 : 15)) * dt;
           w.x += w.v * dt;
           wide(NARROW + (wdth - NARROW) * w.x);
-          fold(loose ? 1 : w.x);
+          folded = Math.min(folded + dt / FOLD_S, Math.max(w.x, open ? 1 : 0));
+          fold(folded);
+          if (folded === 1) up ||= now;
           if (loose && same) {
             const [a, b] = [title, word].map(el => el.getBoundingClientRect()), f = Math.min((now - loose) / WORD_MS, 1), at = word.style.translate.split(' ').map(parseFloat);
             word.style.translate = `${(at[0] || 0) + (a.left - b.left) * f}px ${(at[1] || 0) + (a.top - b.top) * f}px`;
           }
-          if (open && !loose && (w.x > 0.96 || now - open > 520)) letGo(now);
+          if (open && !loose && up && now - up > HOLD_MS) letGo(now);
           if (loose && now - loose > DROP_MS) finish();
         };
 
         window.ebatoriaSplash = {
           /** how much is here, 0 to 1; the theme of the chat, once it is known */
           load: (n, theme) => { if (theme && !last.theme) box.classList.toggle('dark', theme === 'dark'); much = Math.max(much, n); if (still) wide(NARROW + (wdth - NARROW) * much); },
-          /** the first screen stands under it */
-          open: () => { if (open || over) return; much = 1; open = performance.now(); if (still) finish(); },
+          /** The first screen stands under it. In a window that is still shut there are no frames and nobody to show her hand to. */
+          open: () => { if (open || over) return; much = 1; open = performance.now(); if (still || document.hidden) finish(); },
           /** there is something to say in its place */
           leave: () => { if (!over) finish(); },
         };

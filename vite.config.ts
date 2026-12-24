@@ -30,7 +30,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html}', 'hand.webp'],
+        globPatterns: ['**/*.{js,css,html}', 'hand.webp', 'fonts/{flex,onest}-{cyrillic,latin}.woff2'],
         navigateFallbackDenylist: [/^\/auth/, /^\/tminus\/record\//, /^\/tminus\/life/],
         runtimeCaching: [
           { urlPattern: /^https:\/\/fonts\.googleapis\.com\//, handler: 'StaleWhileRevalidate', options: { cacheName: 'font-styles' } },

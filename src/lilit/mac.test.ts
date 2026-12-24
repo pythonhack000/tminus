@@ -5,10 +5,10 @@ const NOON = Date.parse('2026-12-24T12:00:00+05:00');
 const board = (scenes: object[]) => boardRow.parse({ ...EMPTY, scenes });
 const EMPTY = { tracks: [], scenes: [], skips: [], filmed: true, cash: [], goal: null, plan: null, voice: 'loud' };
 
-test('tells the desk what the next move is and how far the season is', () => {
+test('tells the desk what the next move is, how the day stands and how far the goal is', () => {
   const now = standing(board([]), NOON);
   expect(now.move?.title).toBeTruthy();
-  expect(now.season).toMatch(/^Серия \d+ из \d+\. Осталось/);
+  expect(now.season).toMatch(/^За день 0 из \d+\. До цели/);
   expect(now.last).toBeNull();
 });
 

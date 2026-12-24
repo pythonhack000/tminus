@@ -3,7 +3,8 @@
   const { STAY, TRAVEL, tools } = window.LilitTricks,
     { TAU, clamp, mix, any, pick, sign, ease, hump, span } = window.LilitKit,
     { N, GOLD, soar, far, between, off, lump, rope, fat, inside, ledge, onTop, curled, cut } = tools,
-    R = 430;
+    R = 430,
+    BIRD = window.LilitKit.TALL < 50 ? 1.75 : 1.4; // how tall the hand is, in R: more on a phone, where the body is small itself
   const angle = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]),
     kept = ([x0, y0, x1, y1], p, pad) => [clamp(p[0], x0 + pad * R, x1 - pad * R), clamp(p[1], y0 + pad * R, y1 - pad * R)];
 
@@ -15,18 +16,38 @@
     [0.5, 0.56, 0.52, 0.57, 0.105],
     [0.27, 0.62, 0.4, 0.92, 0.125],
   ]);
-  const FIST = cut([
-    [-0.3, 0.55, 0.3, 0.55, 0.155],
-    [-0.3, 0.73, 0.28, 0.73, 0.155],
-    [-0.22, 0.91, 0.2, 0.91, 0.15],
-    [-0.32, 0.36, -0.32, 0.52, 0.125],
-    [0.14, 0.36, 0.15, 0.52, 0.12],
-    [0.36, 0.42, 0.36, 0.56, 0.11],
-    [-0.09, 0.42, -0.09, 0.02, 0.135],
-    [-0.09, 0.02, -0.08, -0.38, 0.118],
-    [-0.52, 0.7, -0.24, 0.52, 0.115],
-    [-0.12, 1.09, 0.12, 1.09, 0.16],
+  /* A woman's fist with one finger out of it: palm, wrist, three folded fingers, the finger joint by joint with a long nail, the thumb across. The last two numbers are how thick it is at both ends. */
+  const HAND = cut([
+    [-0.27, 0.6, 0.29, 0.6, 0.165, 0.16],
+    [-0.25, 0.8, 0.25, 0.8, 0.16, 0.155],
+    [-0.16, 0.99, 0.16, 0.99, 0.15, 0.145],
+    [-0.08, 1.2, 0.1, 1.2, 0.13, 0.13],
+    [-0.35, 0.34, -0.34, 0.58, 0.118, 0.112],
+    [0.15, 0.33, 0.15, 0.58, 0.12, 0.112],
+    [0.38, 0.41, 0.37, 0.62, 0.102, 0.095],
+    [-0.1, 0.46, -0.1, 0.1, 0.138, 0.118],
+    [-0.1, 0.1, -0.09, -0.24, 0.13, 0.108],
+    [-0.09, -0.24, -0.075, -0.5, 0.118, 0.092],
+    [-0.075, -0.5, -0.05, -0.86, 0.078, 0.014],
+    [-0.5, 0.86, -0.4, 0.66, 0.115, 0.11],
+    [-0.4, 0.66, -0.06, 0.6, 0.108, 0.088],
+    [-0.06, 0.6, 0.2, 0.54, 0.07, 0.014],
   ]);
+  const ROOT = 0.44; // where the finger leaves the fist
+  /** Where a hand so tall has room for its nail above and its wrist below, and `wide` of its height to the right. */
+  const raised = ([x0, y0, x1, y1], [x, y], tall, wide = 0.6) => [clamp(x, x0 + 0.62 * tall * R, x1 - wide * tall * R), clamp(y, y0 + 1.64 * tall * R, y1 - 0.85 * tall * R)];
+  /** The hand about c, so tall and leaning so far, its finger out by `up`, from 0 to 1. */
+  const hand = (c, { tall, lean = 0, up, lift = 0 }) => {
+    const co = Math.cos(lean),
+      si = Math.sin(lean),
+      at = (u, v) => {
+        const y = v < ROOT && Math.abs(u + 0.075) < 0.035 ? mix(ROOT, v, up) : v,
+          X = u * tall,
+          Y = (y - 0.55 - lift) * tall;
+        return off(c, X * co - Y * si, X * si + Y * co);
+      };
+    return HAND.map(([a, b, p, q, from, to]) => [...at(a, b), R * from * tall, ...at(p, q), R * to * tall, 0.02 * R]);
+  };
 
   Object.assign(STAY, {
     /** Calls you over: puts out one tendril and crooks the end of it, three times. */
@@ -319,29 +340,59 @@
     /** Shows you the finger. */
     bird(desk) {
       const { x } = desk,
-        c = kept(desk.screen, off(x, 0, desk.perch.kind === 'sit' && desk.perch.side === 'top' ? -0.35 : 0), 1.35),
-        life = 2.5;
-      if (far(c, x) > 1.3) return null;
+        tall = BIRD,
+        c = raised(desk.screen, x, tall),
+        life = 2.6;
+      if (far(c, x) > 2.4) return null;
       return {
         life,
-        firm: 5,
+        firm: 6,
         clean: true,
-        beats: [[0.62, 0.05]],
+        beats: [[0.62, 0.08]],
         shape: t => {
-          const up = soar((t - 0.45) / 0.17) * (1 - ease((t - life + 0.35) / 0.25)),
-            jab = 0.07 * Math.sin(t * 11) * hump(t - 1.35, 0.35),
-            lean = 0.1 * Math.sin(t * 2.7),
-            co = Math.cos(lean),
-            si = Math.sin(lean);
-          return FIST.map(([a, b, p, q, w]) => {
-            const s = (u, v) => {
-              const y = v < 0.42 && Math.abs(u + 0.09) < 0.05 ? mix(0.4, v, up) : v,
-                X = u * 1.3,
-                Y = (y - 0.42 - jab) * 1.3;
-              return off(c, X * co - Y * si, X * si + Y * co);
-            };
-            return [...s(a, b), R * w * 1.3, ...s(p, q), R * w * 1.3, (w < 0.13 ? 0.1 : 0.02) * R];
-          });
+          const up = soar((t - 0.45) / 0.16) * (1 - ease((t - life + 0.35) / 0.25)),
+            jab = 0.09 * Math.max(Math.sin((t - 0.9) * 9), 0) * hump(t - 1.35, 0.45);
+          return hand(c, { tall, lean: 0.1 * Math.sin(t * 2.7), up, lift: jab + 0.1 * hump(t - 0.6, 0.07) });
+        },
+      };
+    },
+    /** Winds the finger up: puts a crank into its own fist and turns it, and the finger comes out click by click. */
+    crank(desk) {
+      const { x } = desk,
+        tall = BIRD * 1.25,
+        c = raised(desk.screen, off(x, -0.3 * tall, 0), tall, 1.1),
+        clicks = 7,
+        click = 0.2,
+        begin = 0.55,
+        out = begin + clicks * click,
+        life = out + 1.75;
+      if (far(c, x) > 3.4) return null;
+      const axle = off(c, 0.62 * tall, 0.16 * tall),
+        turn = t => {
+          const p = clamp((t - begin) / click, 0, clicks),
+            i = Math.floor(p);
+          return i + ease((p - i) * 1.8);
+        };
+      return {
+        life,
+        firm: 7,
+        clean: true,
+        beats: [...span(clicks - 1, (_, i) => [begin + i * click, 0.03]), [out, 0.2]],
+        shape: t => {
+          const up = (turn(t) / clicks) ** 1.2 * (1 - ease((t - life + 0.35) / 0.25)),
+            shake = 0.035 * Math.sin(t * 40) * +(t > begin && t < out);
+          return hand(c, { tall, lean: 0.03 * Math.sin(t * 2.7) + shake, up, lift: 0.14 * hump(t - out, 0.08) + 0.07 * Math.max(Math.sin((t - out) * 11), 0) * hump(t - out - 0.6, 0.35) });
+        },
+        cords: t => {
+          const on = ease((t - 0.2) / 0.25) * (1 - ease((t - out - 0.1) / 0.25));
+          if (on < 0.1) return [];
+          const a = -Math.PI / 2 + (TAU * turn(t)) / 2,
+            knob = off(axle, Math.cos(a) * 0.3 * tall * on, Math.sin(a) * 0.3 * tall * on);
+          return [
+            { a: off(c, 0.3 * tall, 0.1 * tall), b: axle, w: 0.07, web: 0.12, both: true, taut: true },
+            { a: axle, b: knob, w: 0.07, web: 0.1, both: true, taut: true },
+            { a: knob, b: off(knob, 0.2 * tall * on, 0), w: 0.1, web: 0.12, both: true, taut: true },
+          ];
         },
       };
     },

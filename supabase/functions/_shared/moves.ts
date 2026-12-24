@@ -3,14 +3,14 @@ import { categoryOf } from './bot.ts';
 import { DUSHANBE_TZ } from './time.ts';
 
 /**
- * One move at a time. The app and the bot read the same board (move_board in the database) and ask the same function
- * what comes next, so he never hears one thing in the chat and sees another on the screen.
+ * The day as a list, and one move out of it at a time. The app and the bot read the same board (move_board in the database)
+ * and ask the same functions, so he never hears one thing in the chat and sees another on the screen.
  */
 
 const HOUR = 36e5;
 const DAY = 24 * HOUR;
 /** The Monday his first episode started. */
-const PILOT = '2026-12-21';
+export const STARTED = '2026-12-21';
 /** What the season is for until he sets his own sum and date, and the dollar until he sets his own rate. The app shows the same numbers. */
 export const SEASON = { tjs: 20000, by: '2027-03-01' };
 export const USD_RATE = 9.29;
@@ -19,7 +19,7 @@ export const HABITS = ['body', 'film', 'biz', 'money'] as const;
 export type Habit = (typeof HABITS)[number];
 export const SENDS = ['hack', 'intern', 'job', 'grant'] as const;
 export type Send = (typeof SENDS)[number];
-export type SceneKind = Habit | 'step' | 'work' | 'post' | 'sent' | 'won' | 'idea';
+export type SceneKind = Habit | 'step' | 'work' | 'post' | 'own' | 'sent' | 'won' | 'idea';
 
 const PLAN_MAX = 20;
 const perWeek = z.number().int().min(0).max(PLAN_MAX);
@@ -33,14 +33,22 @@ export const WEEK_PLAN: WeekPlan = { hack: 1, intern: 2, job: 3, grant: 1, body:
 const STEPS = 5;
 
 const at = z.string().transform((s) => Date.parse(s));
+export const sceneRow = z.object({
+  kind: z.enum(['body', 'film', 'biz', 'money', 'step', 'work', 'post', 'own', 'sent', 'won', 'idea']),
+  at, title: z.string().nullable(), cat: z.string().nullable(), item: z.string().nullable().default(null),
+});
+export type Scene = z.infer<typeof sceneRow>;
+/** His own thing: on these days of the week, or once from this day until it is done. */
+export const itemRow = z.object({ id: z.string(), title: z.string(), days: z.array(z.number().int()).nullable(), on: z.string().nullable() });
+export type Item = z.infer<typeof itemRow>;
 export const boardRow = z.object({
   tracks: z.array(z.object({
     id: z.string(), opp: z.string(), kind: z.string(), title: z.string(), deadline: at.nullable(), prize: z.boolean(),
+    took: at.nullable().default(null),
     step: z.object({ id: z.string(), title: z.string() }).nullable(),
   })),
-  scenes: z.array(z.object({
-    kind: z.enum(['body', 'film', 'biz', 'money', 'step', 'work', 'post', 'sent', 'won', 'idea']), at, title: z.string().nullable(), cat: z.string().nullable(),
-  })),
+  scenes: z.array(sceneRow),
+  items: z.array(itemRow).default([]),
   skips: z.array(z.string()),
   filmed: z.boolean(),
   cash: z.array(z.object({ sum: z.coerce.number(), currency: z.string(), day: z.string() })),
@@ -52,15 +60,14 @@ export const boardRow = z.object({
   voice: z.enum(['loud', 'quiet', 'mute']),
 });
 export type Board = z.infer<typeof boardRow>;
-export type Scene = Board['scenes'][number];
 
 /** Why this one: a deadline is close, he is back after a break, the week is short of it, or it is simply next. */
 export type Why = 'deadline' | 'back' | 'behind' | 'next';
 export type Move = {
   key: string;
-  kind: 'step' | 'work' | 'track' | 'pick' | 'idea' | 'post' | Habit;
+  kind: 'step' | 'work' | 'track' | 'pick' | 'idea' | 'post' | 'own' | Habit;
   why: Why;
-  /** The step, or the last thing worth telling the camera about. */
+  /** The step, his own thing, or the last thing worth telling the camera about. */
   what: string | null;
   /** The track it belongs to. */
   of: string | null;
@@ -79,7 +86,7 @@ const utc = (day: string) => Date.parse(`${day}T00:00:00Z`);
 /** 0 is Monday. */
 const weekday = (day: string) => (new Date(utc(day)).getUTCDay() + 6) % 7;
 export const mondayOf = (day: string) => new Date(utc(day) - weekday(day) * DAY).toISOString().slice(0, 10);
-export const episodeOf = (day: string) => Math.round((utc(mondayOf(day)) - utc(PILOT)) / (7 * DAY)) + 1;
+export const episodeOf = (day: string) => Math.round((utc(mondayOf(day)) - utc(STARTED)) / (7 * DAY)) + 1;
 
 const sendOf = (kind: string | null): Send => {
   const pile = categoryOf(kind ?? '');
@@ -87,7 +94,7 @@ const sendOf = (kind: string | null): Send => {
 };
 
 /** Notes come in bunches and one entry can sit in the catalogue twice; a scene is one per day for notes and one per title for what was sent. */
-function distinct(scenes: Scene[]): Scene[] {
+export function distinct(scenes: Scene[]): Scene[] {
   const seen = new Map<string, Scene>();
   for (const s of scenes) {
     const key = s.kind === 'idea' ? `idea ${dayAt(s.at)}` : s.kind === 'sent' || s.kind === 'won' ? `${s.kind} ${s.title}` : `${s.kind} ${s.at} ${s.title}`;
@@ -122,7 +129,7 @@ export function season(board: Board, now: number): Season {
   const sum = (rows: Board['cash']) => Math.round(rows.reduce((a, c) => a + c.sum * (rates[c.currency] ?? 0), 0));
   const got = sum(board.cash);
   return {
-    n: episodeOf(today), total: Math.max(Math.ceil((utc(by) - utc(PILOT)) / (7 * DAY)), 1), by, tjs, got,
+    n: episodeOf(today), total: Math.max(Math.ceil((utc(by) - utc(STARTED)) / (7 * DAY)), 1), by, tjs, got,
     week: sum(board.cash.filter((c) => c.day >= monday)), rest: Math.max(tjs - got, 0), over: today >= by,
   };
 }
@@ -148,6 +155,8 @@ const PAYS = 0.3;
 /** Each sitting at the desk today makes the next one less likely: a week is not only projects. */
 const TIRED = 0.7;
 const PROMISE = 1;
+/** His own things: he put them on the list himself, so they stand with the middle of it. */
+const OWN = 0.8;
 /** Until Wednesday the last episode still waits to be put out. */
 const POST_DAYS = 3;
 const POST = 1.6;
@@ -158,64 +167,187 @@ export function posted(board: Board, now: number): boolean {
   return board.scenes.some((s) => s.kind === 'post' && utc(dayAt(s.at)) >= sunday);
 }
 
-/** The one move for this minute, or null when he has waved everything away or done it all. */
-export function nextMove(board: Board, now: number): Move | null {
-  const today = dayAt(now), hour = Number(hourFmt.format(now)), ep = episode(board, now);
-  const daysLeft = 7 - weekday(today);
-  const doneToday = ep.scenes.filter((s) => dayAt(s.at) === today);
-  const skipped = new Set(board.skips);
-  const need = (id: keyof WeekPlan) => ep.left.find((x) => x.id === id)?.n ?? 0;
-  /** How pressing a weekly number is: capped, so one thing he keeps putting off does not fill the whole Sunday. */
-  const lag = (id: keyof WeekPlan) => Math.min(need(id) / daysLeft, 1) + 0.3;
-  const base = { what: null, of: null, opp: null, cat: null, left: null };
+const BASE = { what: null, of: null, opp: null, cat: null, left: null };
+type Scored = { move: Move; score: number };
+type Week = { ep: Episode; today: string; day: number; daysLeft: number; done: Episode['scenes']; plan: WeekPlan };
 
-  const open = board.tracks.map((t) => ({ ...t, cat: sendOf(t.kind), left: t.deadline === null ? null : (t.deadline - now) / HOUR }))
-    .filter((t) => t.left === null || t.left > 0);
-  const mine = open.filter((t) => !t.step || !WAITING.test(t.step.title));
-  const steps = ep.scenes.filter((s) => s.kind === 'step' || s.kind === 'work');
-  const pace = Math.min(Math.max(STEPS - steps.length, 0) / daysLeft, 1) * 0.6;
-  const sat = doneToday.filter((s) => s.kind === 'step' || s.kind === 'work').length;
-  const scored: { move: Move; score: number }[] = mine.map((t) => {
-    const touched = doneToday.some((s) => (s.kind === 'step' || s.kind === 'work') && s.title?.startsWith(`${t.title}: `));
-    const kind = !t.step ? 'track' : isBig(t.step.title) ? 'work' : 'step';
+function weekOf(board: Board, now: number): Week {
+  const today = dayAt(now), day = weekday(today), ep = episode(board, now);
+  return { ep, today, day, daysLeft: 7 - day, done: ep.scenes.filter((s) => s.day === day), plan: board.plan ?? WEEK_PLAN };
+}
+const need = (w: Week, id: keyof WeekPlan) => w.ep.left.find((x) => x.id === id)?.n ?? 0;
+/** How pressing a weekly number is: capped, so one thing he keeps putting off does not fill the whole Sunday. */
+const lag = (w: Week, id: keyof WeekPlan) => Math.min(need(w, id) / w.daysLeft, 1) + 0.3;
+const best = (a: Scored, b: Scored) => b.score - a.score;
+const isWork = (s: Scene) => s.kind === 'step' || s.kind === 'work';
+
+const openTracks = (board: Board, now: number) => board.tracks
+  .map((t) => ({ ...t, cat: sendOf(t.kind), left: t.deadline === null ? null : (t.deadline - now) / HOUR }))
+  .filter((t) => (t.left === null || t.left > 0) && (!t.step || !WAITING.test(t.step.title)));
+
+/** The next step of everything he has taken and not touched today, the most pressing first. */
+function trackMoves(board: Board, now: number, w: Week): Scored[] {
+  const pace = Math.min(Math.max(STEPS - w.ep.scenes.filter(isWork).length, 0) / w.daysLeft, 1) * 0.6;
+  const sat = w.done.filter(isWork).length;
+  return openTracks(board, now)
+    .filter((t) => !w.done.some((s) => isWork(s) && s.title?.startsWith(`${t.title}: `)))
+    .map((t): Scored => {
+      const kind = !t.step ? 'track' : isBig(t.step.title) ? 'work' : 'step';
+      return {
+        score: press(t.left) + (t.left !== null && t.left < SOON ? 0 : pace - sat * TIRED) + (t.prize || t.cat === 'job' ? PAYS : 0),
+        move: {
+          ...BASE, key: `${kind}:${t.step?.id ?? t.id}`, kind, why: t.left !== null && t.left < SOON ? 'deadline' : 'next',
+          what: t.step?.title ?? null, of: t.title, opp: t.opp, cat: t.cat, left: t.left,
+        },
+      };
+    }).sort(best);
+}
+
+/** What to look for in the stack: a kind the week is short of and nothing of is taken yet. */
+function pickMoves(board: Board, now: number, w: Week): Scored[] {
+  const mine = openTracks(board, now);
+  return SENDS.filter((cat) => need(w, cat) && !mine.some((t) => t.cat === cat))
+    .map((cat): Scored => ({ score: lag(w, cat) + (cat === 'hack' || cat === 'job' ? PAYS : 0), move: { ...BASE, key: `pick:${cat}`, kind: 'pick', why: 'behind', cat } }))
+    .sort(best);
+}
+
+/** The first thing he says on camera is the promise of the season, so it does not wait for its day. */
+const owesPromise = (board: Board, id: Habit) => id === 'film' && !board.filmed;
+const owesPost = (board: Board, now: number, w: Week) => w.ep.n > 1 && w.ep.before > 0 && w.day < POST_DAYS && !posted(board, now);
+
+export type Task = {
+  /** The key of its move; a finished one has a key nobody can press again. */
+  key: string;
+  kind: Move['kind'];
+  /** The track, the thing he sent, or his own title. */
+  of: string | null;
+  what: string | null;
+  opp: string | null;
+  cat: Send | null;
+  item: string | null;
+  /** How many of the week's number are behind him. */
+  week: { done: number; of: number } | null;
+  /** When he did it. */
+  at: number | null;
+  skipped: boolean;
+};
+
+/** When in the week each number falls due: three workouts are Monday, Wednesday and Friday, the money is Sunday. What he missed stays on the list. */
+const PHASE: Record<Habit | 'send', number> = { body: 0.99, send: 0.8, biz: 0.6, film: 0.2, money: 0 };
+const dueBy = (perWeek: number, id: Habit | 'send', day: number) => Math.floor((perWeek * (day + 1)) / 7 + PHASE[id]);
+
+/** Everything today asks of him, in the order of a day: desk, people, his own things, body and camera. Prayers are not here: they are his alone. */
+export function dayPlan(board: Board, now: number): Task[] {
+  const w = weekOf(board, now), skipped = new Set(board.skips);
+  const blank = { of: null, what: null, opp: null, cat: null, item: null, week: null, at: null, skipped: false };
+  const open = (m: Move, more: Partial<Task> = {}): Task => ({ ...blank, key: m.key, kind: m.kind, of: m.of, what: m.what, opp: m.opp, cat: m.cat, skipped: skipped.has(m.key), ...more });
+
+  const worked = w.done.filter(isWork).map((s): Task => {
+    const track = board.tracks.find((t) => s.title?.startsWith(`${t.title}: `)), cut = track ? track.title.length : (s.title ?? '').lastIndexOf(': ');
+    return { ...blank, key: `was:${s.at}`, kind: 'step', of: s.title?.slice(0, cut) || s.title, what: cut > 0 ? s.title!.slice(cut + 2) : null, opp: track?.opp ?? null, at: s.at };
+  });
+  const tracks = trackMoves(board, now, w).map((c) => c.move), burning = tracks.filter((m) => m.why === 'deadline').length;
+  const close = tracks.filter((m) => m.left !== null && m.left < WEEK).length;
+  const desk = [...worked, ...tracks.slice(0, Math.max(burning, (close > 1 ? 2 : 1) - worked.length)).map((m) => open(m))];
+
+  const sent = w.done.filter((s) => s.kind === 'sent').map((s): Task => ({ ...blank, key: `was:${s.at}`, kind: 'pick', of: s.title, cat: sendOf(s.cat), at: s.at }));
+  const took = board.tracks.filter((t) => t.took !== null && dayAt(t.took) === w.today)
+    .map((t): Task => ({ ...blank, key: `was:${t.id}`, kind: 'pick', of: t.title, opp: t.opp, cat: sendOf(t.kind), at: t.took }));
+  const sends = SENDS.reduce((n, cat) => n + w.plan[cat], 0), out = w.ep.scenes.filter((s) => s.kind === 'sent').length;
+  const picks = pickMoves(board, now, w).map((c) => c.move);
+  const refused = picks.find((m) => skipped.has(m.key)), wanted = out < dueBy(sends, 'send', w.day) ? refused ?? picks[0] : undefined;
+  const people = sent.length + took.length ? [...sent, ...took] : wanted ? [open(wanted)] : [];
+
+  const habit = (id: Habit): Task[] => {
+    const behind = w.ep.scenes.filter((s) => s.kind === id).length, was = w.done.find((s) => s.kind === id), week = { done: behind, of: w.plan[id] };
+    if (was) return [{ ...blank, key: id, kind: id, week, at: was.at }];
+    const due = need(w, id) > 0 && (behind < dueBy(w.plan[id], id, w.day) || owesPromise(board, id));
+    return due ? [{ ...blank, key: id, kind: id, week, skipped: skipped.has(id) }] : [];
+  };
+  const own = board.items.filter((i) => (i.days ? i.days.includes(w.day) : i.on !== null && i.on <= w.today)).map((i): Task => {
+    const key = `own:${i.id}`, was = w.done.find((s) => s.item === i.id);
+    return { ...blank, key, kind: 'own', of: i.title, item: i.id, at: was?.at ?? null, skipped: !was && skipped.has(key) };
+  });
+  const out7 = w.done.find((s) => s.kind === 'post');
+  const post: Task[] = out7 ? [{ ...blank, key: 'post', kind: 'post', at: out7.at }]
+    : owesPost(board, now, w) ? [{ ...blank, key: 'post', kind: 'post', what: String(w.ep.n - 1), skipped: skipped.has('post') }] : [];
+  return [...desk, ...people, ...habit('biz'), ...own, ...habit('body'), ...habit('film'), ...post, ...habit('money')];
+}
+
+/** The day's score: what he waved away does not count against him. */
+export function dayScore(tasks: Task[]): { done: number; of: number } {
+  const own = tasks.filter((t) => !t.skipped);
+  return { done: own.filter((t) => t.at !== null).length, of: own.length };
+}
+
+/** Every move he could make right now, the best first. */
+function allMoves(board: Board, now: number): Move[] {
+  const w = weekOf(board, now), hour = Number(hourFmt.format(now)), skipped = new Set(board.skips);
+  const story = [...w.ep.scenes].reverse().find((s) => s.title && s.kind !== 'film' && s.kind !== 'idea')?.title ?? null;
+  const habits = HABITS.filter((id) => need(w, id) && !w.done.some((s) => s.kind === id)).map((id): Scored => {
+    const promise = owesPromise(board, id);
     return {
-      score: press(t.left) + (t.left !== null && t.left < SOON ? 0 : pace - sat * TIRED) + (t.prize || t.cat === 'job' ? PAYS : 0) - (touched ? 1 : 0),
-      move: {
-        ...base, key: `${kind}:${t.step?.id ?? t.id}`, kind, why: t.left !== null && t.left < SOON ? 'deadline' : 'next',
-        what: t.step?.title ?? null, of: t.title, opp: t.opp, cat: t.cat, left: t.left,
-      },
+      score: lag(w, id) + (id === 'biz' ? PAYS : 0) + (promise ? PROMISE : 0),
+      move: { ...BASE, key: id, kind: id, why: need(w, id) >= w.daysLeft ? 'behind' : 'next', what: id === 'film' && !promise ? story : null, ...(promise ? { promise } : {}) },
     };
   });
-  for (const cat of SENDS) {
-    if (need(cat) && !mine.some((t) => t.cat === cat)) scored.push({ score: lag(cat) + (cat === 'hack' || cat === 'job' ? PAYS : 0), move: { ...base, key: `pick:${cat}`, kind: 'pick', why: 'behind', cat } });
-  }
-  const story = [...ep.scenes].reverse().find((s) => s.title && s.kind !== 'film' && s.kind !== 'idea')?.title ?? null;
-  for (const id of HABITS) {
-    if (need(id) && !doneToday.some((s) => s.kind === id)) {
-      const promise = id === 'film' && !board.filmed;
-      scored.push({
-        score: lag(id) + (id === 'biz' ? PAYS : 0) + (promise ? PROMISE : 0),
-        move: { ...base, key: id, kind: id, why: need(id) >= daysLeft ? 'behind' : 'next', what: id === 'film' && !promise ? story : null, ...(promise ? { promise } : {}) },
-      });
-    }
-  }
-  if (ep.n > 1 && ep.before > 0 && weekday(today) < POST_DAYS && !posted(board, now)) {
-    scored.push({ score: POST, move: { ...base, key: 'post', kind: 'post', why: 'next', what: String(ep.n - 1) } });
-  }
-  const idea: Move = { ...base, key: 'idea', kind: 'idea', why: 'next' };
-  if (!doneToday.some((s) => s.kind === 'idea')) scored.push({ score: 0.1, move: idea });
+  const own = dayPlan(board, now).filter((t) => t.kind === 'own' && t.at === null)
+    .map((t): Scored => ({ score: OWN, move: { ...BASE, key: t.key, kind: 'own', why: 'next', what: t.of } }));
+  const post: Scored[] = owesPost(board, now, w) ? [{ score: POST, move: { ...BASE, key: 'post', kind: 'post', why: 'next', what: String(w.ep.n - 1) } }] : [];
+  const idea: Scored[] = w.done.some((s) => s.kind === 'idea') ? [] : [{ score: 0.1, move: { ...BASE, key: 'idea', kind: 'idea', why: 'next' } }];
 
   const fits = FITS.find(([until]) => hour < until)?.[1] ?? [];
-  const ranked = scored.filter((c) => !skipped.has(c.move.key))
-    .map((c) => ({ ...c, score: c.score + (fits.includes(c.move.kind) ? FIT : 0) })).sort((a, b) => b.score - a.score);
-  const best = ranked[0]?.move ?? null;
-  if (!best || best.why === 'deadline') return best;
+  return [...trackMoves(board, now, w), ...pickMoves(board, now, w), ...habits, ...own, ...post, ...idea]
+    .filter((c) => !skipped.has(c.move.key))
+    .map((c) => ({ ...c, score: c.score + (fits.includes(c.move.kind) ? FIT : 0) })).sort(best).map((c) => c.move);
+}
 
-  const last = Math.max(0, ...board.scenes.map((s) => s.at));
-  const small = ranked.find((c) => c.move.kind === (hour < LATE_HOUR ? 'body' : 'idea')) ?? ranked.find((c) => c.move.kind === 'idea' || c.move.kind === 'body');
-  if (small && now - last > BREAK) return { ...small.move, why: 'back' };
-  if (small && skipped.size >= PICKY) return small.move;
-  return best;
+/** The moves behind the open lines of the day, the best first. */
+export function openMoves(board: Board, now: number): Move[] {
+  const open = new Set(dayPlan(board, now).filter((t) => t.at === null && !t.skipped).map((t) => t.key));
+  return allMoves(board, now).filter((m) => open.has(m.key));
+}
+
+/** The one move for this minute, or null when the day is closed or he has waved everything away. */
+export function nextMove(board: Board, now: number): Move | null {
+  const first = openMoves(board, now)[0];
+  if (!first || first.why === 'deadline') return first ?? null;
+  const hour = Number(hourFmt.format(now)), all = allMoves(board, now), last = Math.max(0, ...board.scenes.map((s) => s.at));
+  const small = all.find((m) => m.kind === (hour < LATE_HOUR ? 'body' : 'idea')) ?? all.find((m) => m.kind === 'idea' || m.kind === 'body');
+  if (small && now - last > BREAK) return { ...small, why: 'back' };
+  return small && board.skips.length >= PICKY ? small : first;
+}
+
+/** How much of the plan is behind him. A number done twice over does not make up for one that was not done. */
+export function share(rows: Tally[]): { done: number; of: number } {
+  return rows.reduce((a, t) => ({ done: a.done + Math.min(t.done, t.of), of: a.of + t.of }), { done: 0, of: 0 });
+}
+
+export const SPHERES = ['work', 'send', 'biz', 'body', 'film', 'money', 'own'] as const;
+export type Sphere = (typeof SPHERES)[number];
+/** `of` is what his week asks for over the same days; his own things have no number of their own. */
+export type Tally = { id: Sphere; done: number; of: number };
+
+const nextDay = (day: string, n = 1) => new Date(utc(day) + n * DAY).toISOString().slice(0, 10);
+export type Span = 'week' | 'month' | 'year';
+/** The first day of the span that holds this one, and the first day after it. */
+export function spanOf(span: Span, day: string): { from: string; until: string } {
+  if (span === 'week') return { from: mondayOf(day), until: nextDay(mondayOf(day), 7) };
+  const [year, month] = day.split('-').map(Number);
+  return span === 'year' ? { from: `${year}-01-01`, until: `${year + 1}-01-01` }
+    : { from: `${day.slice(0, 7)}-01`, until: new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10) };
+}
+
+/** What a week, a month or a year came to, against the weekly plan over as many days. Without a plan it only counts. */
+export function tally(scenes: Scene[], plan: WeekPlan | null, from: string, until: string): Tally[] {
+  const own = distinct(scenes).filter((s) => dayAt(s.at) >= from && dayAt(s.at) < until);
+  const weeks = plan ? (utc(until) - utc(from)) / (7 * DAY) : 0, p = plan ?? WEEK_PLAN;
+  const count = (kinds: SceneKind[]) => own.filter((s) => kinds.includes(s.kind)).length;
+  const row = (id: Sphere, kinds: SceneKind[], perWeek: number): Tally => ({ id, done: count(kinds), of: perWeek && weeks ? Math.max(Math.round(perWeek * weeks), 1) : 0 });
+  return [
+    row('work', ['step', 'work'], STEPS), row('send', ['sent'], SENDS.reduce((n, cat) => n + p[cat], 0)),
+    row('biz', ['biz'], p.biz), row('body', ['body'], p.body), row('film', ['film'], p.film), row('money', ['money'], p.money), row('own', ['own'], 0),
+  ].filter((t) => t.done || t.of);
 }
 
 export const SLOTS = ['noon', 'dusk', 'night'] as const;

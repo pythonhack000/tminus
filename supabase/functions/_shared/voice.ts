@@ -2,7 +2,7 @@
 // every jab built from his own numbers. A cleaner voice for other people is another object of the same
 // type passed in place of LILITH; nothing else in the code holds user-facing text.
 import type { Pile } from './today.ts';
-import type { Episode, Move, SceneKind, Season, Send } from './moves.ts';
+import type { Episode, Move, SceneKind, Season, Send, Sphere, Task } from './moves.ts';
 
 const ru = new Intl.PluralRules('ru');
 /** Russian plural: one, few, many (1 заметка, 2 заметки, 5 заметок). */
@@ -113,7 +113,7 @@ export const LILITH = {
     goal: (s: Season) => `${sayTjs(s.tjs)} к ${sayDay(s.by)}`,
     title: (m: Move): string => ({
       step: LILITH.move.steps[m.what ?? ''] ?? m.what ?? '', work: LILITH.move.steps[m.what ?? ''] ?? m.what ?? '', track: 'Отправь, что собрал', pick: LILITH.move.pick[m.cat ?? 'hack'], body: m.why === 'back' ? 'Выйди на десять минут' : 'Разомни тушу',
-      film: m.promise ? 'Пообещай на камеру' : 'Сними кусок', post: `Выложи серию ${m.what}`, biz: 'Напиши клиенту', money: 'Посчитай бабки', idea: 'Наговори мысль',
+      film: m.promise ? 'Пообещай на камеру' : 'Сними кусок', post: `Выложи серию ${m.what}`, biz: 'Напиши клиенту', money: 'Посчитай бабки', idea: 'Наговори мысль', own: m.what ?? '',
     })[m.kind],
     how: (m: Move, s: Season): string => ({
       step: `${m.of}. Один шаг, остальное не трогай.`,
@@ -125,10 +125,27 @@ export const LILITH = {
       film: m.promise ? `Двадцать секунд: кто ты и что у тебя будет ${LILITH.move.goal(s)}. Это первая серия. Кружок кидай мне в чат.` : `${m.what ? `Двадцать секунд на камеру: «${m.what}», как было и что бесило.` : 'Двадцать секунд на камеру: что сегодня делаешь и на хуя.'} Кружок кидай мне в чат.`,
       biz: 'Одно сообщение живому человеку, которому нужен сайт. Перекрашивать логотип не считается, {ты}.',
       money: 'Что пришло, что ушло и сколько лежит во вложениях. Впиши в «Деньги», пока сам себе не наврал.',
+      own: 'Сам вписал, я за язык не тянула. Делай.',
       idea: m.why === 'back' ? 'Двадцать секунд голосом: где пропадал. Ругать не буду. Ну, почти.' : 'Двадцать секунд голосом. Что в башке, то и неси.',
     })[m.kind],
     left: (hours: number) => (hours < 48 ? `Осталось ${Math.max(Math.floor(hours), 1)} ч, {бля}.` : ''),
-    scene: { step: 'шаг', work: 'подход', post: 'серия вышла', sent: 'подача', won: 'победа', idea: 'мысль', body: 'тело', film: 'съёмка', biz: 'клиент', money: 'деньги' } as Record<SceneKind, string>,
+    scene: { step: 'шаг', work: 'подход', post: 'серия вышла', sent: 'подача', won: 'победа', idea: 'мысль', body: 'тело', film: 'съёмка', biz: 'клиент', money: 'деньги', own: 'своё' } as Record<SceneKind, string>,
+    /** A line of the day: what part of his life it is, and what to do about it. */
+    row: (t: Task): { name: string; sub: string } => {
+      const step = LILITH.move.steps[t.what ?? ''] ?? t.what ?? 'Шаги закрыты, отправляй';
+      if (t.of && t.kind !== 'pick') return { name: t.of, sub: t.kind === 'own' ? '' : step };
+      const names: Partial<Record<Task['kind'], [string, string]>> = {
+        pick: ['Подача', t.of ?? LILITH.move.pick[t.cat ?? 'hack']], biz: ['Бизнес', 'Одно сообщение живому клиенту'], body: ['Тренировка', 'Зал, бег или полчаса пешком'],
+        film: ['Съёмка', 'Двадцать секунд на камеру'], money: ['Деньги', 'Что пришло и что ушло'], post: ['Блог', t.what ? `Выложи серию ${t.what}` : 'Серия вышла'],
+      };
+      const [name, sub] = names[t.kind] ?? ['', ''];
+      return { name, sub };
+    },
+    spheres: { work: 'Проекты', send: 'Подачи', biz: 'Бизнес', body: 'Тренировки', film: 'Съёмки', money: 'Подсчёт денег', own: 'Свои дела' } as Record<Sphere, string>,
+    day: (tasks: Task[]): string => ['На сегодня:', ...tasks.filter((t) => t.at === null && !t.skipped).map((t) => {
+      const { name, sub } = LILITH.move.row(t);
+      return `• ${name}${sub && t.kind !== 'own' ? `: ${sub}` : ''}`;
+    })].join('\n'),
     lead: {
       morning: ['Первый ход.', 'Начинаем с этого.', 'Утренний ход, {ты}.'],
       noon: ['Поел? Тогда ход.', 'Середина дня, {бля}. Вот твой ход.', 'Хватит листать. Ход.'],
@@ -138,10 +155,10 @@ export const LILITH = {
     toSelf: 'И наговори мне сейчас голосовое себе самому: на хуя тебе всё это. Пропадёшь на два дня, включу.',
     pastSelf: 'Это ты в воскресенье. Слушай сам себя, {ты}, раз меня не слушаешь.',
     did: 'Сделал', put: 'Выложил', sat: 'Отсидел', nah: 'Не сейчас', more: 'Ещё ход',
-    closed: (kind: SceneKind, n: number, ep: number) => `Сцена ${n} в серии ${ep}: ${LILITH.move.scene[kind]}. Записала.`,
+    closed: (kind: SceneKind, day: { done: number; of: number }) => `Записала: ${LILITH.move.scene[kind]}. ${day.done >= day.of ? 'День закрыт, {бля}, даже придраться не к чему.' : `За день ${day.done} из ${day.of}.`}`,
     back: 'Вернулся, {бля}. Это засчитываю жирнее всего остального.',
     stale: 'Этот ход уже закрыт.',
-    none: 'Ходов больше нет. Неделя закрыта, иди живи, {ты}.',
+    none: 'Ходов больше нет. День закрыт, иди живи, {ты}.',
     nothing: 'Всё отмёл, {ты}. Ладно, сегодня без меня. Завтра принесу новое.',
     season: (s: Season): string => {
       if (s.n >= s.total) {

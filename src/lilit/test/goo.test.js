@@ -102,7 +102,7 @@ test('a word has room on the phone, a lobe or a cord for every stroke, and does 
   for (let frame = 0; frame < 60; frame += 1) step();
   for (const [about, words] of Object.entries(WORDS)) {
     for (const word of words) {
-      const { strokes, rest } = written(word, LOBES), wanted = [...word.replaceAll(' ', '')].reduce((sum, c) => sum + LETTERS[c].length, 0);
+      const { strokes, rest } = written(word, LOBES), wanted = [...word.replaceAll(' ', '')].reduce((sum, c) => sum + LETTERS[c][1].length, 0);
       assert.equal(strokes.length, LOBES, `${word} leaves lobes with nothing to do`);
       assert.equal(rest.length, Math.max(wanted - LOBES, 0), `${word} loses strokes`);
     }

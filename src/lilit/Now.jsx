@@ -2,23 +2,27 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { motion } from 'motion/react';
 import { useNow } from '../life/useNow';
-import { ago, dayKey, fmtTime, hoursLeft, num, plural } from './data.js';
+import { ago, dayKey, hoursLeft, num, plural } from './data.js';
 import { prayersOf } from './day.js';
-import { episode, nextMove, sceneOf, season } from '../../supabase/functions/_shared/moves';
+import { dayPlan, dayScore, nextMove, sceneOf, season } from '../../supabase/functions/_shared/moves';
 import { LINES } from '../life/voice';
 import { opener, rot } from './lines.js';
 import { nowOf } from './now.js';
-import { I, LilitLine, SOFT, SPRING, haptic, useOpener, useSay } from './ui.jsx';
+import { LilitLine, SOFT, SPRING, haptic, useOpener, useSay } from './ui.jsx';
 import { useGo } from './Links.jsx';
 import { mkTrack } from './Track.jsx';
 import { rememberTitle } from './Splash.jsx';
-import { arrive, eat, squeeze, toss } from './toss.js';
+import { arrive, eat, squeeze, strike, toss, yank } from './toss.js';
+import { Day, ItemSheet } from './Day.jsx';
+import { Goal, Wins } from './Wins.jsx';
 import { tease } from './creature.js';
 
 const HOT_H = 48;
 const people = n => `${num(n)} ${plural(n, 'участник', 'участника', 'участников')}`;
-const MOVED = ['Записала. Кадр в ленте, следующий ход выше.', 'Сделал и не сдох, {ты}. Дальше.', 'Вот так бы каждый день, {бля}.'];
+const MOVED = ['Записала. Следующий ход выше.', 'Сделал и не сдох, {ты}. Дальше.', 'Вот так бы каждый день, {бля}.'];
 const WAVED = ['Ладно, вот другой.', 'Отмазался. Держи следующий, {ты}.'];
+const CLOSED = ['День закрыт, {бля}. Даже придраться не к чему.', 'Всё вычеркнула. Кто ты такой и куда дел моего лентяя?'];
+const IDLE = ['Ну? Я жду, {ты}.', 'Сидишь и пялишься, {бля}. Жми давай.', 'За уши тебя тянуть или сам встанешь?'];
 const TAKEN = ['Взял. Теперь делай, а не любуйся, {ты}.', 'Взял, {бля}. Первый шаг сегодня, не завтра.'];
 const PASSED = ['Мимо так мимо. Следующий давай.', 'Не твоё, поняла. Убрала нахуй.'];
 
@@ -37,42 +41,32 @@ function Row({ children, ...props }) {
   return <motion.button layout="position" className="line row" transition={SOFT} {...props}>{children}</motion.button>;
 }
 
-function Prayers({ prayers, onMark }) {
-  return (
-    <div className="prayers" role="group" aria-label="Намаз">
-      {prayers.map(p => (
-        <button key={p.id} className={`${p.done ? 'on' : ''}${p.next ? ' next' : ''}`} aria-pressed={p.done} onClick={() => onMark(p.id, !p.done)}>
-          <span>{p.name}</span><b>{fmtTime(p.at)}</b><i>{p.done && <I.tick />}</i>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 const BUTTON = { pick: 'Открыть стопку', track: 'Открыть', idea: 'Записать' };
 const LONG = 22, VERY_LONG = 44;
 
-const CELLS_MAX = 20;
+const DESK = ['step', 'work', 'track'];
+/** Имя строки дня. Не меняется, когда дело сделано: иначе она бы пересобралась и черта началась бы заново. */
+const rowId = t => `${DESK.includes(t.kind) ? 'desk' : t.kind}:${t.item ?? t.of ?? t.cat ?? ''}`;
 
-/** Сезон: одна цель и сколько серий до неё. Клетка на серию, в последней кубок. */
-function Season({ s, onOpen }) {
-  const ahead = s.total - s.n + 1;
-  if (s.over) {
-    return <button className="season" onClick={onOpen}><span className="seasonrow"><b>Сезон закончился: {num(s.got)} из {num(s.tjs)} сомони</b></span><span className="seasonrow">Новую цель и срок поставь в настройках.</span></button>;
-  }
+/** Ходов больше нет: либо день закрыт, либо он от всего отмахнулся. */
+function Closed({ score }) {
+  const full = score.done >= score.of;
   return (
-    <button className="season" onClick={onOpen}>
-      {s.total <= CELLS_MAX && <span className="cells" aria-hidden="true">{Array.from({ length: s.total }, (_, i) => <i key={i} className={i + 1 < s.n ? 'past' : i + 1 === s.n ? 'on' : ''}>{i + 1 === s.total ? <I.cup /> : i + 1}</i>)}</span>}
-      <span className="seasonrow"><b>{s.rest ? `Осталось ${num(s.rest)} сомони` : `Цель взята: ${num(s.got)} сомони`}</b><span>{ahead === 1 ? 'финал' : `${ahead} ${plural(ahead, 'серия', 'серии', 'серий')}`}</span></span>
-    </button>
+    <section className="move">
+      <h2 className="movet">{full ? 'День закрыт' : 'Всё отмёл'}</h2>
+      <p className="moveh">{full ? 'Завтра принесу новое. Иди живи.' : 'Список ниже ещё живой: ткни любое дело, и день не пропал.'}</p>
+    </section>
   );
 }
 
+const STIRS = ['pointerdown', 'wheel', 'touchmove', 'keydown'];
 const SAYS_MS = 800; // её строка сдвигает экран, поэтому ждёт, пока ход долетит
+const IDLE_MS = 9000; // столько он может смотреть на ход и ничего не трогать
+const BUSY_MS = 400; // она сама чем-то занята, спросить ещё раз
 const RESTS_MS = 1500; // к этому времени всё легло на места
 
 /** Один ход. Выбрала Лилит, ему остаётся сделать или отмахнуться. */
-function MoveCard({ move, s, came, onDid, onNah, onOpen }) {
+function MoveCard({ move, s, came, onIdle, onDid, onNah, onOpen }) {
   const text = useMemo(() => ({ title: LINES.move.title(move), how: LINES.move.how(move, s), left: move.left === null ? '' : LINES.move.left(move.left) }), [move.key, move.why, s.tjs, s.by]);
   const size = text.title.length > VERY_LONG ? ' tiny' : text.title.length > LONG ? ' small' : '';
   const opens = move.opp || BUTTON[move.kind];
@@ -86,6 +80,20 @@ function MoveCard({ move, s, came, onDid, onNah, onOpen }) {
     const id = setTimeout(() => rememberTitle(title.current, title.current?.closest('.app').dataset.theme), RESTS_MS);
     return () => clearTimeout(id);
   }, [text.title]);
+  // Один раз за ход. Тронул экран: значит, живой, отсчёт заново.
+  useEffect(() => {
+    let id = 0;
+    const wait = () => { clearTimeout(id); id = setTimeout(pull, IDLE_MS); };
+    const busy = () => { id = setTimeout(pull, BUSY_MS); };
+    const quit = () => { clearTimeout(id); STIRS.forEach(e => removeEventListener(e, wait, true)); };
+    const pull = () => {
+      const seen = !document.hidden && title.current.getBoundingClientRect().top > 0 && !document.querySelector('.sheet');
+      if (!seen) wait(); else if (yank(title.current, onIdle)) quit(); else busy();
+    };
+    STIRS.forEach(e => addEventListener(e, wait, { capture: true, passive: true }));
+    wait();
+    return quit;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <motion.section className="move" initial={came.current || document.getElementById('splash') ? false : { opacity: 0, x: 28 }} animate={{ opacity: 1, x: 0 }} transition={SPRING}>
       {move.why === 'back' && <p className="moveback">Два дня тебя не было. Долгов нет, начинаем с малого.</p>}
@@ -96,45 +104,6 @@ function MoveCard({ move, s, came, onDid, onNah, onOpen }) {
         <button className="btn solid" data-deed={BUTTON[move.kind] ? undefined : 'silent'} onClick={BUTTON[move.kind] ? onOpen : e => onDid(title.current, e.currentTarget)}>{BUTTON[move.kind] ?? (move.kind === 'work' ? LINES.move.sat : move.kind === 'post' ? LINES.move.put : LINES.move.did)}</button>
       </div>
     </motion.section>
-  );
-}
-
-const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-const SHOWN = 4;
-const FRAME = { step: I.tick, work: I.code, post: I.content, sent: I.arrow, won: I.cup, idea: I.ideas, body: I.body, film: I.play, biz: I.shop, money: I.money };
-const LEFT = {
-  hack: ['хакатон', 'хакатона', 'хакатонов'], intern: ['стажировка', 'стажировки', 'стажировок'], job: ['отклик', 'отклика', 'откликов'],
-  grant: ['школа или грант', 'школы или гранты', 'школ или грантов'], body: ['тренировка', 'тренировки', 'тренировок'], film: ['съёмка', 'съёмки', 'съёмок'],
-  biz: ['клиент', 'клиента', 'клиентов'], money: ['подсчёт денег', 'подсчёта денег', 'подсчётов денег'],
-};
-
-/** Неделя как монтажная лента: каждое сделанное дело это кадр своего дня. Пустой день просто пустой. */
-function Reel({ ep, today, flying }) {
-  const [day, setDay] = useState(today);
-  const own = ep.scenes.filter(s => s.day === day);
-  return (
-    <>
-      <div className="parthead"><h2 className="part">Серия {ep.n}</h2><span>{ep.scenes.length} {plural(ep.scenes.length, 'сцена', 'сцены', 'сцен')}{ep.before > 0 && `, в прошлой ${ep.before}`}</span></div>
-      <div className="reel" role="group" aria-label="Сцены по дням">
-        {DAYS.map((name, i) => {
-          const all = ep.scenes.filter(s => s.day === i);
-          return (
-            <button key={name} className={`${i === day ? 'on' : ''}${i > today ? ' ahead' : ''}`} aria-pressed={i === day} disabled={i > today} aria-label={`${name}: ${all.length}`} onClick={() => { haptic('select'); setDay(i); }}>
-              <span className="frames">
-                {all.length > SHOWN && <em>+{all.length - SHOWN}</em>}
-                {all.slice(-SHOWN).reverse().map((s, n) => {
-                  const Icon = FRAME[s.kind], away = flying && i === today && n === 0;
-                  return <motion.i key={s.kind + s.at + away} layout data-slot={away || undefined} className={[s.back && 'back', away && 'away'].filter(Boolean).join(' ')} initial={{ scale: 1.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={SPRING}><Icon /></motion.i>;
-                })}
-              </span>
-              <span className="reelday">{name}</span>
-            </button>
-          );
-        })}
-      </div>
-      {own.length > 0 && <ul className="takes">{own.map(s => <li key={s.kind + s.at}><b>{LINES.move.scene[s.kind]}</b>{s.title && ` ${s.title}`}</li>)}</ul>}
-      {ep.left.length > 0 && <p className="toend">До воскресенья: {ep.left.map(x => `${x.n} ${plural(x.n, ...LEFT[x.id])}`).join(', ')}.</p>}
-    </>
   );
 }
 
@@ -156,39 +125,61 @@ export function Now({ st, set, act }) {
   const now = useNow().getTime();
   const { hot, doing, waiting, silent } = useMemo(() => nowOf(st, now), [st, now]);
   const today = useMemo(() => prayersOf(st.marks, now), [st.marks, now]);
-  const ep = useMemo(() => episode(st.board, now), [st.board, now]);
   const move = useMemo(() => nextMove(st.board, now), [st.board, now]);
   const run = useMemo(() => season(st.board, now), [st.board, now]);
+  const tasks = useMemo(() => dayPlan(st.board, now).map(t => ({ ...t, id: rowId(t) })), [st.board, now]);
+  const score = dayScore(tasks);
   const [first] = hot;
-  const burns = hot.filter(h => h.id !== move?.opp);
+  const burns = hot.filter(h => h.id !== move?.opp && !tasks.some(t => t.opp === h.id));
   const shot = st.shots.find(o => !st.decided.includes(o.id));
   const open = to => () => { haptic('select'); go(to); };
   const place = h => open({ tab: h.tab, seg: h.seg, id: h.id, open: h.kind !== 'owed' });
 
   const came = useRef(null);
-  const [flying, setFlying] = useState(false);
+  const [flying, setFlying] = useState(null);
+  const [adding, setAdding] = useState(false);
   const mark = (what, on) => {
     haptic(on ? 'success' : 'light');
     set.marks(ms => (on ? [...ms, what] : ms.filter(m => m !== what)));
     act.mark(today.day, what, on);
   };
+  /** Дело сделано: сцена сразу на доске, сервер догонит. Вернёт имя его строки. */
+  const close = m => {
+    const title = sceneOf(m), item = m.kind === 'own' ? m.key.split(':')[1] : null;
+    set.board(b => ({ ...b, scenes: [...b.scenes, { kind: m.kind, at: Date.now(), title, cat: null, item }] }));
+    act.did(m.key, title);
+    return rowId({ ...m, item });
+  };
+  const rowOf = id => document.querySelector(`[data-task="${CSS.escape(id)}"]`);
+  const last = score.done + 1 === score.of;
+  const crossed = row => strike(row?.querySelector('.cut')).then(() => {
+    haptic('success');
+    if (last) tease('closed');
+    say(last ? rot('day.closed', CLOSED) : rot('move.did', MOVED), 2);
+  });
   const did = (heading, button) => {
     if (flying) return;
     haptic('light');
     came.current = {};
-    const title = sceneOf(move);
-    // Шаг прячется из ходов до ответа сервера, иначе он тут же предложит себя снова.
     const from = squeeze(heading, button);
-    flushSync(() => {
-      setFlying(true);
-      set.board(b => ({ ...b, skips: [...b.skips, move.key], scenes: [...b.scenes, { kind: move.kind, at: Date.now(), title, cat: null }] }));
-    });
-    act.did(move.key, title);
-    toss(from, document.querySelector('[data-slot]')).then(() => {
-      haptic('success');
-      setFlying(false);
-      say(rot('move.did', MOVED), 2);
-    });
+    let id;
+    flushSync(() => { id = close(move); setFlying(id); });
+    const row = rowOf(id);
+    row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    toss(from, row?.querySelector('[data-slot]')).then(() => { setFlying(null); return crossed(row); });
+  };
+  const tick = (t, row) => {
+    if (flying) return;
+    if (t.at !== null) {
+      haptic('light');
+      set.board(b => ({ ...b, scenes: b.scenes.filter(s => s.at !== t.at) }));
+      act.undid(t.key, today.day);
+      return;
+    }
+    haptic('light');
+    if (move?.key === t.key) came.current = {};
+    flushSync(() => { close(t); });
+    crossed(row);
   };
   const nah = heading => {
     haptic('light');
@@ -197,8 +188,19 @@ export function Now({ st, set, act }) {
     act.nah(today.day, move.key);
     setTimeout(() => say(rot('move.nah', WAVED), 2), SAYS_MS);
   };
-  const openMove = open(move?.kind === 'idea' ? { tab: 'ideas', seg: 'notes' }
-    : move?.kind === 'pick' ? { tab: 'opps', seg: 'stack', cat: move.cat } : { tab: 'opps', seg: 'pipe', id: move?.opp, open: true });
+  const placeOf = m => (m.kind === 'idea' ? { tab: 'ideas', seg: 'notes' }
+    : m.kind === 'pick' && !m.opp ? { tab: 'opps', seg: 'stack', cat: m.cat } : { tab: 'opps', seg: 'pipe', id: m.opp, open: true });
+  const openTask = t => (t.kind === 'own' ? () => setAdding(true) : t.kind === 'pick' || t.opp ? open(placeOf(t)) : undefined);
+  const deadlineOf = t => hoursLeft(st.tracks.find(x => x.id === t.opp)?.dl, now);
+  const saveItem = item => {
+    set.board(b => ({ ...b, items: b.items.some(i => i.id === item.id) ? b.items.map(i => (i.id === item.id ? item : i)) : [...b.items, item] }));
+    act.item(item);
+    setAdding(false);
+  };
+  const dropItem = id => {
+    set.board(b => ({ ...b, items: b.items.filter(i => i.id !== id) }));
+    act.dropItem(id);
+  };
   const decide = took => {
     haptic(took ? 'success' : 'light');
     set.decided(d => [...d, shot.id]);
@@ -227,21 +229,19 @@ export function Now({ st, set, act }) {
   return (
     <div className="scroll now">
       <div className="col">
-        <Season s={run} onOpen={open({ tab: 'money', seg: 'income' })} />
-        {move ? <MoveCard key={move.key} move={move} s={run} came={came} onDid={did} onNah={nah} onOpen={openMove} />
-          : <p className="calm">{ep.left.length ? 'Всё отмёл. Завтра принесу новое.' : 'Неделя закрыта. Иди живи.'}</p>}
-
+        {move ? <MoveCard key={move.key} move={move} s={run} came={came} onIdle={() => say(rot('move.idle', IDLE), 1)} onDid={did} onNah={nah} onOpen={open(placeOf(move))} />
+          : <Closed score={score} />}
         <LilitLine />
+        <Day tasks={tasks} score={score} move={move} flying={flying} prayers={today.prayers} leftOf={deadlineOf} onMark={mark} onTick={tick} onOpen={openTask} onAdd={() => setAdding(true)} />
+        {burns.length > 0 && <h2 className="part">Сроки</h2>}
         {burns.map(h => {
           const [big, sub] = HOT[h.kind](h);
           return <Row key={h.kind + h.id} data-hold={h.id} onClick={place(h)}><span className="grow"><b>{h.t}</b><span className="sub">{sub}</span></span><span className="amt">{big}</span></Row>;
         })}
       </div>
       <div className="col">
-        <Reel ep={ep} flying={flying} today={(new Date(`${today.day}T00:00:00Z`).getUTCDay() + 6) % 7} />
-
-        <h2 className="part">Намаз</h2>
-        <Prayers prayers={today.prayers} onMark={mark} />
+        <Wins board={st.board} today={today.day} />
+        <Goal s={run} onOpen={open({ tab: 'money', seg: 'income' })} />
 
         {shot && <><h2 className="part">Лучший шанс</h2><Shot o={shot} now={now} onTake={() => decide(true)} onSkip={() => decide(false)} /></>}
 
@@ -253,6 +253,7 @@ export function Now({ st, set, act }) {
           </Row>
         ))}
       </div>
+      <ItemSheet open={adding} items={st.board.items} today={today.day} onSave={saveItem} onDrop={dropItem} onClose={() => setAdding(false)} />
     </div>
   );
 }

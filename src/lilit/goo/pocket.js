@@ -2,6 +2,8 @@
 import { ANYWHERE, DEEDS, deedOf } from './deeds.js';
 import { Show } from './show.js';
 import { carry } from './carry.js';
+import { cross } from './cross.js';
+import { tug } from './tug.js';
 
 const { Stage } = window.LilitStage,
   { U, R } = window.LilitDesk,
@@ -390,14 +392,24 @@ export class Pocket {
   }
   /** It throws a thing for you. False if its hands are full: the thing then has to fly by itself. */
   carry({ from, to, put, landed }) {
+    return this.lend('carry', own => carry(this.desk, { from: own(from), to: own(to), put: at => put(own(at, -1)), landed }));
+  }
+  /** It strikes a line out. False again if it cannot: the stroke then has to run by itself. */
+  cross({ at, put, landed }) {
+    return this.lend('cross', own => cross(this.desk, { at: part => own(at(part)), put, landed }));
+  }
+  /** It pulls at a thing. False if it cannot: then nothing happens at all. */
+  tug({ at, put, landed }) {
+    return this.lend('yank', own => tug(this.desk, { at: pull => own(at(pull)), put, landed }));
+  }
+  lend(name, act) {
     if (!this.handy) return false;
     const { desk } = this,
-      { left, top } = this.root.getBoundingClientRect(),
-      own = ([x, y]) => [x - left, y - top];
+      { left, top } = this.root.getBoundingClientRect();
     this.wish = null;
     this.speech = [];
     desk.hands.drop();
-    desk.tricks.start('carry', carry(desk, { from: own(from), to: own(to), put: ([x, y]) => put([x + left, y + top]), landed }));
+    desk.tricks.start(name, act(([x, y], way = 1) => [x - left * way, y - top * way]));
     desk.turn('trick');
     return true;
   }

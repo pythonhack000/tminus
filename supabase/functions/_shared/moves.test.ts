@@ -1,13 +1,13 @@
-import { answers, dueSlot, episode, episodeOf, firstAfterBreak, nextMove, posted, season, type Board } from './moves';
+import { answers, dayPlan, dayScore, dueSlot, episode, episodeOf, firstAfterBreak, nextMove, openMoves, posted, season, share, spanOf, tally, type Board } from './moves';
 import { hoursOf } from './prayer';
 
 const D = 864e5, H = 36e5;
 const at = (day: string, time = '10:00') => Date.parse(`${day}T${time}:00+05:00`);
 const THU = at('2026-12-24');
-const scene = (kind: Board['scenes'][number]['kind'], when: number, title: string | null = null, cat: string | null = null) => ({ kind, at: when, title, cat });
+const scene = (kind: Board['scenes'][number]['kind'], when: number, title: string | null = null, cat: string | null = null) => ({ kind, at: when, title, cat, item: null });
 const track = (id: string, kind: string, left: number | null, step: string | null = 'Demo video') =>
-  ({ id, opp: `o-${id}`, kind, title: `T ${id}`, prize: false, deadline: left === null ? null : THU + left, step: step ? { id: `s-${id}`, title: step } : null });
-const board = (over: Partial<Board> = {}): Board => ({ tracks: [], scenes: [scene('idea', THU - 5 * H)], skips: [], plan: null, voice: 'loud', filmed: true, cash: [], goal: null, ...over });
+  ({ id, opp: `o-${id}`, kind, title: `T ${id}`, prize: false, took: null as number | null, deadline: left === null ? null : THU + left, step: step ? { id: `s-${id}`, title: step } : null });
+const board = (over: Partial<Board> = {}): Board => ({ tracks: [], scenes: [scene('idea', THU - 5 * H)], skips: [], items: [], plan: null, voice: 'loud', filmed: true, cash: [], goal: null, ...over });
 
 describe('nextMove', () => {
   it('puts a deadline inside two days above everything', () => {
@@ -47,6 +47,79 @@ describe('nextMove', () => {
   it('gives the camera the last thing that really happened', () => {
     const b = board({ scenes: [scene('step', THU - 3 * H, 'T a: CV')], skips: ['pick:job', 'pick:intern'] });
     expect(nextMove(b, at('2026-12-24', '21:30'))).toMatchObject({ kind: 'film', what: 'T a: CV' });
+  });
+});
+
+describe('dayPlan', () => {
+  const kinds = (b: Board, now: number) => dayPlan(b, now).map((t) => t.kind);
+  const every = { hack: 0, intern: 0, job: 0, grant: 0, body: 3, film: 2, biz: 2, money: 1 };
+  const MON = at('2026-12-28');
+  it('spreads the week: three workouts are Monday, Wednesday and Friday, the money is Sunday', () => {
+    const b = board({ plan: every, scenes: [] }), week: string[][] = [];
+    for (let d = 0; d < 7; d++) {
+      const today = kinds(b, MON + d * D);
+      week.push(today);
+      today.forEach((k) => b.scenes.push(scene(k as 'body', MON + d * D)));
+    }
+    expect(week).toEqual([['body'], ['biz'], ['body', 'film'], [], ['biz', 'body'], [], ['film', 'money']]);
+  });
+  it('keeps what he missed on the list until it is done', () => {
+    expect(kinds(board({ plan: every, scenes: [] }), MON + 5 * D)).toEqual(['biz', 'body', 'film']);
+  });
+  it('ticks what is done and stops asking for it', () => {
+    const b = board({ plan: every, scenes: [scene('body', MON)] }), [body] = dayPlan(b, MON + H);
+    expect(body).toMatchObject({ kind: 'body', at: MON, week: { done: 1, of: 3 } });
+    expect(dayScore(dayPlan(b, MON + H))).toEqual({ done: 1, of: 1 });
+    expect(nextMove(b, MON + H)).toBeNull();
+  });
+  it('has one project a day, two when both are due within a week, and every one that burns', () => {
+    const far = [track('a', 'hackathon', 12 * D), track('b', 'hackathon', 14 * D)], near = [track('a', 'hackathon', 5 * D), track('b', 'hackathon', 6 * D), track('c', 'hackathon', 20 * D)];
+    const desk = (tracks: Board['tracks']) => kinds(board({ tracks }), THU).filter((k) => k === 'step').length;
+    expect([desk(far), desk(near), desk([track('a', 'hackathon', 5 * H), track('b', 'hackathon', 9 * H), track('c', 'hackathon', 30 * H)])]).toEqual([1, 2, 3]);
+  });
+  it('shows the project he worked on as done, with the step apart from the name', () => {
+    const b = board({ tracks: [track('a', 'hackathon', 12 * D)], scenes: [scene('step', THU - H, 'T a: Repo: public')] });
+    expect(dayPlan(b, THU)[0]).toMatchObject({ kind: 'step', of: 'T a', what: 'Repo: public', opp: 'o-a', at: THU - H });
+  });
+  it('counts a card taken today as the search being done', () => {
+    const job = { ...track('j', 'job', null, null), took: THU - H };
+    expect(dayPlan(board({ tracks: [job] }), THU).find((t) => t.kind === 'pick')).toMatchObject({ of: 'T j', at: THU - H });
+  });
+  it('has his own things on their days, and a late one until it is done', () => {
+    const items = [{ id: 'w', title: 'Компания', days: [0, 3], on: null }, { id: 'o', title: 'Врач', days: null, on: '2026-12-22' }, { id: 'n', title: 'Не сегодня', days: [1], on: null }];
+    const b = board({ items, scenes: [{ ...scene('own', THU - H, 'Компания'), item: 'w' }] }), own = dayPlan(b, THU).filter((t) => t.kind === 'own');
+    expect(own.map((t) => [t.of, t.at !== null])).toEqual([['Компания', true], ['Врач', false]]);
+    expect(openMoves(b, THU).find((m) => m.kind === 'own')).toMatchObject({ key: 'own:o', what: 'Врач' });
+  });
+  it('leaves what he waved away out of the score and puts nothing in its place', () => {
+    const b = board({ skips: ['pick:job'] }), picks = dayPlan(b, THU).filter((t) => t.kind === 'pick');
+    expect(picks).toMatchObject([{ key: 'pick:job', skipped: true }]);
+    expect(dayScore(dayPlan(b, THU)).of).toBe(dayPlan(b, THU).length - 1);
+  });
+});
+
+describe('tally', () => {
+  const plan = { hack: 1, intern: 2, job: 3, grant: 1, body: 3, film: 0, biz: 2, money: 1 };
+  it('asks a month for as many weeks as it has', () => {
+    const december = spanOf('month', '2026-12-24'), january = spanOf('month', '2027-01-09');
+    expect([december, january]).toEqual([{ from: '2026-12-01', until: '2027-01-01' }, { from: '2027-01-01', until: '2027-02-01' }]);
+    const body = (s: typeof december) => tally([scene('body', THU)], plan, s.from, s.until).find((t) => t.id === 'body');
+    expect([body(december), body(january)]).toEqual([{ id: 'body', done: 1, of: 13 }, { id: 'body', done: 0, of: 13 }]);
+  });
+  it('only counts when there was no plan yet', () => {
+    expect(tally([scene('body', THU), scene('body', THU - D)], null, '2026-12-01', '2027-01-01')).toEqual([{ id: 'body', done: 2, of: 0 }]);
+  });
+  it('leaves out what he does not plan and did not do', () => {
+    const week = spanOf('week', '2026-12-24');
+    expect(week).toEqual({ from: '2026-12-21', until: '2026-12-28' });
+    expect(tally([], plan, week.from, week.until).map((t) => t.id)).toEqual(['work', 'send', 'biz', 'body', 'money']);
+    expect(tally([scene('own', THU, 'x')], plan, week.from, week.until).at(-1)).toEqual({ id: 'own', done: 1, of: 0 });
+  });
+  it('does not let three workouts pay for a missed client', () => {
+    expect(share([{ id: 'body', done: 6, of: 3 }, { id: 'biz', done: 0, of: 2 }, { id: 'own', done: 4, of: 0 }])).toEqual({ done: 3, of: 5 });
+  });
+  it('holds a year from January to January', () => {
+    expect(spanOf('year', '2026-12-24')).toEqual({ from: '2026-01-01', until: '2027-01-01' });
   });
 });
 

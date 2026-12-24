@@ -1,9 +1,10 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { KEYS, unwrap } from '../lib/queries';
 import { supabase } from '../lib/supabase';
+import type { Item } from '../../supabase/functions/_shared/moves';
 import type { Take } from './mic';
 import {
-  dayOf, kindOfHolding, kindOfStream, postKindOf, postStatusOf, statusOfWord,
+  dayOf, msOfDay, kindOfHolding, kindOfStream, postKindOf, postStatusOf, statusOfWord,
   type Draft, type Find, type Holding, type Idea, type Opp, type Play, type ServerKey, type SettingsRow, type Track,
 } from './live';
 
@@ -16,10 +17,11 @@ export const LIVE = {
   events: ['life', 'week'] as const,
   marks: ['life', 'marks'] as const,
   board: ['life', 'board'] as const,
+  history: ['life', 'history'] as const,
 };
 /** What each kind of write changes on the server, to be read again once it lands. */
 const REFRESH = {
-  track: [KEYS.opps, KEYS.milestones, LIVE.pipe, ['life', 'score'], LIVE.events, LIVE.money, LIVE.board, ['life', 'today']],
+  track: [KEYS.opps, KEYS.milestones, LIVE.pipe, ['life', 'score'], LIVE.events, LIVE.money, LIVE.board, LIVE.history, ['life', 'today']],
   snooze: [['life', 'snoozes']],
   note: [['life', 'notes'], LIVE.ideas, LIVE.board],
   idea: [LIVE.ideas, LIVE.events],
@@ -28,6 +30,7 @@ const REFRESH = {
   settings: [LIVE.money, LIVE.board],
   mark: [LIVE.marks],
   move: [LIVE.board],
+  scene: [LIVE.board, LIVE.history],
 } satisfies Record<string, QueryKey[]>;
 
 export type Writer = {
@@ -179,8 +182,21 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
       const [kind, id] = key.split(':');
       return w.run(['board', 'tracks'], REFRESH.track, () => unwrap(kind === 'step'
         ? supabase.from('milestones').update({ done_at: stamp(), source: 'manual' }).eq('id', id).is('done_at', null)
-        : supabase.from('scenes').insert({ kind, note: note?.slice(0, NOTE_MAX) ?? null })));
+        : supabase.from('scenes').insert({ kind, note: note?.slice(0, NOTE_MAX) ?? null, ...(kind === 'own' && { item_id: id }) })));
     },
+    /** Ticked by mistake: today's scene goes. One the bot keeps a film for has no note here to say so, and stays. */
+    undid: (key: string, day: string) => {
+      const [kind, id] = key.split(':');
+      return w.run(['board'], REFRESH.scene, async () => {
+        const today = supabase.from('scenes').delete().eq('kind', kind).is('tg_file_id', null).gte('at', new Date(msOfDay(day)).toISOString());
+        const gone = await unwrap<{ id: string }[]>((id ? today.eq('item_id', id) : today).select('id'));
+        if (!gone.length) throw new Error(`no scene of ${kind} to take back`);
+      });
+    },
+    /** His own thing on the list. It has its id from the phone, so it can be ticked before the server answers. */
+    item: ({ id, title, days, on }: Item) => w.run(['board'], REFRESH.move, () =>
+      unwrap(supabase.from('day_items').upsert({ id, title, days, on_day: on }, { onConflict: 'id' }))),
+    dropItem: (id: string) => w.run(['board'], REFRESH.move, () => unwrap(supabase.from('day_items').delete().eq('id', id))),
     /** Not now: the move is off the table until tomorrow, in the bot too. */
     nah: (day: string, key: string) => w.run(['board'], REFRESH.move, () =>
       unwrap(supabase.from('move_skips').upsert({ day, key }, { onConflict: 'user_id,day,key', ignoreDuplicates: true }))),

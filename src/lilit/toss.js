@@ -1,8 +1,10 @@
-import { carry, swallow, where } from './creature.js';
+import { carry, cross, swallow, tug, where } from './creature.js';
 
 const RISE = 90, ALONE_MS = 460, LOST_MS = 1300; // без сгустка кадр летит сам; если его бросили по дороге, он всё равно считается
 const EATEN_MS = 270, SQUEEZED_MS = 200, SPAT_MS = 420, SPAT_AFTER_MS = 330, NEXT_AFTER_MS = 520;
 const TABS_H = 104;
+const PULL = 22, LEAN = 3.5, GRIP = 10, SLIPS_MS = 420;
+const STROKE_AT = 0.56, ALONE_STROKE_MS = 260; // черта идёт чуть ниже середины строки, как по строчным буквам
 const WIDE = 58, NARROW = 25;
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const middle = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
@@ -34,9 +36,32 @@ export function eat(title) {
 export function arrive(title, mouth) {
   if (still()) return;
   for (const a of title.getAnimations()) a.cancel(); // иначе меряем заголовок посреди его же полёта
-  const from = { ...(mouth && { transform: toward(title, mouth) }), ...width(NARROW), opacity: 0 };
-  title.animate([from, { transform: 'none', ...width(WIDE + 9), opacity: 1, offset: 0.7 }, { transform: 'none', ...width(WIDE), opacity: 1 }],
+  // Раздвигается масштабом, а не осью ширины: от оси строки ломаются заново и экран под ними скачет.
+  if (!mouth) title.style.transformOrigin = '0 50%';
+  title.animate([{ transform: mouth ? toward(title, mouth) : 'scaleX(.4)', opacity: 0 }, { transform: mouth ? 'scale(1.04)' : 'scaleX(1.03)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }],
     { duration: SPAT_MS, delay: mouth ? SPAT_AFTER_MS : NEXT_AFTER_MS, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+}
+
+/** Он залип: она хватает заголовок и дёргает на себя, пока не соскользнёт. false: ей не до того. */
+export function yank(title, slipped) {
+  const mouth = where();
+  if (!mouth || still()) return false;
+  const text = document.createRange();
+  text.selectNodeContents(title);
+  const r = text.getBoundingClientRect(), hold = mouth.map((v, i) => [Math.min(Math.max(v, r.left + GRIP), r.right - GRIP), Math.min(Math.max(v, r.top + GRIP), r.bottom - GRIP)][i]);
+  const far = Math.hypot(mouth[0] - hold[0], mouth[1] - hold[1]), way = far > GRIP ? [(mouth[0] - hold[0]) / far, (mouth[1] - hold[1]) / far] : [0, -1];
+  const own = title.getBoundingClientRect(), lean = (hold[0] < r.left + r.width / 2 ? -1 : 1) * way[1] * LEAN;
+  title.style.transformOrigin = `${r.right - (hold[0] - r.left) - own.left}px ${r.bottom - own.top}px`; // держится за дальний угол
+  const pose = pull => `translate(${way[0] * PULL * pull}px,${way[1] * PULL * pull}px) rotate(${lean * pull}deg) scale(${1 + 0.05 * pull})`;
+  return tug({
+    at: pull => hold.map((v, i) => v + way[i] * PULL * 1.3 * pull),
+    put: pull => { title.style.transform = pull ? pose(pull) : ''; },
+    landed: () => {
+      title.style.transform = '';
+      title.animate([{ transform: pose(1) }, { transform: pose(-0.35), offset: 0.3 }, { transform: pose(0.16), offset: 0.58 }, { transform: 'none' }], { duration: SLIPS_MS, easing: 'ease-out' });
+      slipped();
+    },
+  });
 }
 
 /** «Сделал»: ход сжимается в кнопку. Вернёт, откуда полетит его кадр. */
@@ -44,6 +69,29 @@ export function squeeze(title, button) {
   const at = middle(button);
   if (!still()) shrink(title, at, SQUEEZED_MS);
   return at;
+}
+
+/** Точка на тексте: доля 0 у первой буквы, 1 за последней, через все его строки. */
+function along(text) {
+  const rows = [...text.getClientRects()], whole = rows.reduce((a, r) => a + r.width, 0);
+  return part => {
+    let rest = part * whole;
+    const row = rows.find(r => { if (rest <= r.width) return true; rest -= r.width; return false; }) ?? rows.at(-1);
+    return [row.left + Math.min(rest, row.width), row.top + row.height * STROKE_AT];
+  };
+}
+
+/** Она вычёркивает дело: рука ложится на первую букву и тащит черту до последней. Сбудется, когда дотащила. */
+export function strike(text) {
+  if (still() || !text) return Promise.resolve();
+  const put = part => text.style.setProperty('--cut', `${part * 100}%`);
+  put(0);
+  return new Promise(landed => {
+    const lost = setTimeout(landed, LOST_MS);
+    const done = () => { clearTimeout(lost); landed(); };
+    if (cross({ at: along(text), put, landed: done })) return;
+    text.animate([{ '--cut': '0%' }, { '--cut': '100%' }], { duration: ALONE_STROKE_MS, easing: 'cubic-bezier(.5,0,.2,1)' }).finished.then(done, done);
+  }).finally(() => text.style.removeProperty('--cut'));
 }
 
 /** Она хватает кадр и швыряет его в сегодняшний день. Сбудется, когда кадр лёг. */
