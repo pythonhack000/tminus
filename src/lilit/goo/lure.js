@@ -74,8 +74,9 @@
         top = desk.screen[1],
         way = sign(),
         comes = 9,
-        falls = 0.95,
-        life = 3.6,
+        leaves = 0.32,
+        falls = 1.2,
+        life = 3.85,
         from = [clamp(x + way * any(1, 2.4) * R, desk.screen[0] + R, desk.screen[2] - R), top - 1.6 * R],
         path = f => off(between(from, [x, y], f), 0.5 * way * Math.sin(Math.PI * f), 0);
       return {
@@ -90,27 +91,30 @@
           const stays = N - comes,
             u = t - falls,
             flat = u > 0 ? 0.34 * Math.exp(-u * 2.4) * Math.cos(u * 8.5) : 0;
+          const f0 = Math.max(t - leaves, 0) / (falls - leaves),
+            head = f0 ** 1.9,
+            long = 0.34 * clamp(f0),
+            here = 1 - rise(t, 0, leaves), // it is made of the same matter: that part of the body dwindles first, and only then is up there
+            comet = span(comes - 1, (_, k) => {
+              const f = k / comes,
+                a = path(clamp(head - long * f)),
+                b = path(clamp(head - long * (f + 1 / comes))),
+                r = mix(0.36, 0.05, f) * R * (here || rise(t, leaves, leaves + 0.2)) + 1;
+              return here ? [x, y, r, x, y, r, 0] : [...a, r, ...b, r * 0.86, 0.05 * R];
+            });
           if (u < 0) {
-            const head = clamp(t / falls) ** 1.9,
-              long = 0.34 * clamp(t / falls);
             return [
               ...lump([x, y + 0.1 * R * rise(t, falls - 0.3, falls)], stays, t, {
                 size: mix(1.25, 1.1, rise(t, 0, 0.4)),
                 a: 0,
                 long: 1 + 0.1 * rise(t, falls - 0.35, falls),
               }),
-              ...span(comes - 1, (_, k) => {
-                const f = k / comes,
-                  a = path(clamp(head - long * f)),
-                  b = path(clamp(head - long * (f + 1 / comes))),
-                  r = mix(0.36, 0.05, f) * R;
-                return [...a, r, ...b, r * 0.86, 0.05 * R];
-              }),
+              ...comet,
             ];
           }
           const whole = lump([x, y + 0.12 * R * flat], N - 6, t, { size: 1.15, a: 0, long: 1 + flat }),
             out = 1.5 * Math.sin(Math.PI * clamp(u / 1.5)) * gone(t, falls + 1.2, falls + 1.6);
-          return [
+          const after = [
             ...whole,
             ...span(5, (_, k) => {
               const a = -Math.PI * (0.12 + (0.76 * k) / 5),
@@ -119,6 +123,8 @@
               return [p[0], p[1], r, p[0], p[1] + 0.03 * R, r, 0.08 * R];
             }),
           ];
+          // what is still on its way down gets there first
+          return after.map((to, k) => (k < stays ? to : to.map((v, m) => mix(comet[k - stays][m], v, ease(u / 0.35)))));
         },
       };
     },

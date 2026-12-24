@@ -317,7 +317,6 @@ window.LilitFetch = (() => {
       body.s.lean.to = 0;
       body.doing = body.whim = null;
       desk.way = [];
-      desk.flow.stop();
       tricks.start('labour', labour(desk, C, (c - a) / (d - b), this.got));
       desk.turn('trick');
       return true;

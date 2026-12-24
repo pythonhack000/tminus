@@ -154,7 +154,7 @@ window.LilitDive = (() => {
       desk.pull(dt, at, 150, 0.8);
       for (const l of body.lobes) if (l.x) l.pass = act.at(l, desk.x);
       this.lift = act.lift(t);
-      this.push = act.push?.(t) ?? 0;
+      this.push = (act.push?.(t) ?? 0) * rise(t, 0, 0.14);
       this.bend(
         act.down ? [[...hole, 1.1, -0.9 * act.go(t) * (1 - ease((t - act.life * 0.55) / 0.4))]] : [[...hole, 1.1, 1.15 * this.push]],
         act.id,

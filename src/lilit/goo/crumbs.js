@@ -11,7 +11,8 @@ window.LilitCrumbs = (() => {
     SURGE = 3.4,
     DRAWN = 5,
     BENDS = 0.38,
-    FINE = 0.03; // scraps at once; tells the ink to keep the skin however thin it gets; seconds it lies there first; how near a pointer may come, in R; how hard the body swells round what it has taken in; how fast it sets out, how much it gains every second and the most it does, in R a second; how fast the surges come; how long it gets in a surge, in its own size; how far off the straight way it wanders; how finely its track is kept, in R
+    FINE = 0.03,
+    DEEP = 0.5; // scraps at once; tells the ink to keep the skin however thin it gets; seconds it lies there first; how near a pointer may come, in R; how hard the body swells round what it has taken in; how fast it sets out, how much it gains every second and the most it does, in R a second; how fast the surges come; how long it gets in a surge, in its own size; how far off the straight way it wanders; how finely its track is kept, in R; how deep in a lump thinner than itself is deep enough, against that
 
   class Crumbs {
     constructor(body) {
@@ -51,7 +52,7 @@ window.LilitCrumbs = (() => {
         a = Math.atan2(c.x[1] - l[1], c.x[0] - l[0]),
         p = [l[0] + Math.cos(a) * l[2] * 0.4, l[1] + Math.sin(a) * l[2] * 0.4],
         d = Math.hypot(p[0] - c.x[0], p[1] - c.x[1]) || 1;
-      if (body.depth(c.x) < -c.r && body.depth(this.back(c, c.long)) < 0) {
+      if (body.depth(c.x) < -Math.min(c.r * 0.7, l[2] * DEEP) && body.depth(this.back(c, c.long)) < 0) {
         c.in = true;
         c.l.v[2] += c.r * GULP;
         c.l.v[5] += c.r * GULP;
@@ -73,7 +74,8 @@ window.LilitCrumbs = (() => {
       c.x = [clamp(c.x[0] + c.v[0] * dt, x0 + c.r, x1 - c.r), clamp(c.x[1] + c.v[1] * dt, y0 + c.r, y1 - c.r)];
       const [last] = c.track;
       if (Math.hypot(c.x[0] - last[0], c.x[1] - last[1]) > R * FINE) c.track = [[...c.x], ...c.track].slice(0, 40);
-      c.long = mix(c.long, c.r * DRAWN * clamp(Math.hypot(...c.v) / R / 1.3), 1 - Math.exp(-dt * 3.2));
+      const home = body.depth(c.x) < 0; // then the rest is pulled in after the front, or a body on the run would never have it all
+      c.long = home ? c.long * Math.exp(-dt * 10) : mix(c.long, c.r * DRAWN * clamp(Math.hypot(...c.v) / R / 1.3), 1 - Math.exp(-dt * 3.2));
     }
     /** The place on its track so far behind the front. */
     back(c, far) {

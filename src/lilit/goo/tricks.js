@@ -9,6 +9,8 @@ window.LilitTricks = (() => {
   const FIRM = 3.4,
     IN = 0.22,
     HOME = 0.45,
+    GROWS = 0.16,
+    WETS = 6,
     SKIN = 0.22,
     MEMORY = 26,
     RARE = ['bird', 'crank', 'gulp', 'laugh', 'double', 'fig'],
@@ -18,7 +20,7 @@ window.LilitTricks = (() => {
     SPEAK = [35, 75],
     THIN = 2.3 / POINTS,
     HUM = 0.07,
-    QUICK = 30; // how much harder the matter is held to a shape than at rest; seconds it takes to get into an act and out of it; tells the ink that a cord keeps its skin; that many acts go by before one comes again; what is kept for when it means something, how much sooner it does a thing that suits the moment, what it does only when there is a reason, and the least of its haste that counts for words; seconds between two words it writes with its body; the thinnest a cord gets, in points against the size of R; how far a tight one trembles; the fastest any of it goes in an act, in R a second
+    QUICK = 30; // how much harder the matter is held to a shape than at rest; seconds it takes to get into an act and out of it, and a cord to grow; how fast its skin gets smooth and rough again, a second; tells the ink that a cord keeps its skin; that many acts go by before one comes again; what is kept for when it means something, how much sooner it does a thing that suits the moment, what it does only when there is a reason, and the least of its haste that counts for words; seconds between two words it writes with its body; the thinnest a cord gets, in points against the size of R; how far a tight one trembles; the fastest any of it goes in an act, in R a second
   const soar = x => 1 - (1 - clamp(x)) ** 3,
     far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) / R,
     between = (a, b, f) => [mix(a[0], b[0], f), mix(a[1], b[1], f)],
@@ -958,6 +960,10 @@ window.LilitTricks = (() => {
         suits: [],
         born: 0,
         off: 0,
+        cords: [],
+        grown: [],
+        wet: 0,
+        wetAt: 0,
         seats: [],
         places: [],
       });
@@ -1005,7 +1011,9 @@ window.LilitTricks = (() => {
     start(name, act) {
       const { desk } = this,
         { body } = desk;
-      Object.assign(this, { act, name, born: body.t, moved: 0, off: 0, beat: 0, wave: 0 });
+      if (body.flowing === desk.flow) desk.flow.snapOff();
+      this.leave();
+      Object.assign(this, { act, name, born: body.t, moved: 0, off: 0, beat: 0, wave: 0, cords: [], grown: [] });
       body.flowing = this;
       if (act.clean) {
         for (const q of body.strands.all) {
@@ -1044,8 +1052,11 @@ window.LilitTricks = (() => {
     }
     /** How smooth and wet its skin is just now: letters are read, and folds would get in the way. */
     get sleek() {
-      const to = this.act?.sleek ?? 0;
-      return this.off ? to * (1 - ease((this.desk.body.t - this.off) / HOME)) : to * ease(this.age / 0.6);
+      const { t } = this.desk.body,
+        to = this.off ? 0 : (this.act?.sleek ?? 0);
+      this.wet += (to - this.wet) * (1 - Math.exp((this.wetAt - t) * WETS));
+      this.wetAt = t;
+      return this.wet;
     }
     get age() {
       return this.desk.body.t - this.born;
@@ -1094,7 +1105,33 @@ window.LilitTricks = (() => {
       });
     }
     leave() {
-      if (this.act && !this.off) this.off = this.desk.body.t;
+      if (!this.act || this.off) return;
+      this.off = this.desk.body.t;
+      this.wane();
+    }
+    /** An act names its cords anew each time. One that was not there before grows out of the body, one that is no longer there is drawn in. */
+    throws(cords) {
+      const lost = this.cords.slice(cords.length);
+      if (lost.length) this.wane({}, lost);
+      this.grown = cords.map((_, k) => this.grown[k] ?? this.age);
+      cords.forEach((q, k) => this.cord(q, ease((this.age - this.grown[k]) / GROWS + 0.1)));
+      this.cords = cords;
+    }
+    /** Cut short, what it had drawn does not blink out: it gets thinner and is drawn in, whatever the body does next. */
+    wane(act = this.act, cords = this.cords) {
+      const { born } = this,
+        { body } = this.desk,
+        off = body.t;
+      if (!act.paint && !cords.length) return;
+      body.waning.push(() => {
+        const left = 1 - ease((body.t - off) / HOME);
+        if (left <= 0) return false;
+        body.free = act.open ? 1 : (body.cover ?? 1);
+        act.paint?.(body.t - born, body, left);
+        for (const q of cords) this.cord(q, left);
+        body.free = body.cover ?? 1;
+        return true;
+      });
     }
     lay(to, l) {
       const g = this.off ? 1 - ease((this.desk.body.t - this.off - this.ends[l.i]) / HOME) : ease(this.age / (this.act.slow ?? IN)),
@@ -1111,6 +1148,53 @@ window.LilitTricks = (() => {
       const own = this.group(k, n);
       return [0, 1].map(j => own.reduce((sum, l) => sum + (l.x[j] + l.x[j + 3]) / 2, 0) / own.length);
     }
+    /** left: how much of it there still is. */
+    cord({ a, b: end, w, web = 0.28, bow = 0, both, taut, line }, left = 1) {
+      const { body } = this.desk,
+        from = both ? a : this.desk.flow.root({ p: end, aside: 0 });
+      if (line) {
+        const { at, long: all } = line(from),
+          long = all * left;
+        if (long > 0.05)
+          body.chain(
+            joints(long).map(s => [
+              ...at(s / all),
+              R * left * Math.max(web * Math.exp(-s / 0.26) + w * (1 - 0.62 * (s / long) ** 2), THIN),
+              R * 0.05,
+              -SKIN,
+              body.whole,
+            ]),
+          );
+        return;
+      }
+      const b = [mix(from[0], end[0], left), mix(from[1], end[1], left)],
+        L = far(from, b);
+      if (L < 0.05) return;
+      const m = [(from[0] + b[0]) / 2 - (b[1] - from[1]) * bow, (from[1] + b[1]) / 2 + (b[0] - from[0]) * bow],
+        thin = w / Math.sqrt(1 + 0.5 * Math.max(L - 1, 0));
+      body.chain(
+        joints(L).map(s => {
+          const f = s / L,
+            hum = taut ? 0 : HUM * Math.sin(Math.PI * f) * Math.sin(s * 1.9 - body.t * 13) * R,
+            [x, y] = bend(from, m, b, f);
+          return [
+            x - ((b[1] - from[1]) / L / R) * hum,
+            y + ((b[0] - from[0]) / L / R) * hum,
+            R *
+              left *
+              Math.max(
+                web * (Math.exp(-Math.max(s - 0.3, 0) / 0.24) + (both ? Math.exp(-(L - s) / 0.18) * 0.8 : 0)) +
+                  thin * (both ? 1 : 1 - 0.6 * f ** 4) * (1 + 0.22 * Math.sin(s * 4 - body.t * 9)),
+                THIN,
+              ),
+            R * 0.04 * (1 - f),
+            -SKIN,
+            body.whole,
+          ];
+        }),
+      );
+      body.raw = 0;
+    }
     draw() {
       const { body } = this.desk;
       if (this.off) {
@@ -1119,53 +1203,12 @@ window.LilitTricks = (() => {
           body.flowing = null;
           if (!body.pieces.length) body.wounds = [];
           for (const l of body.lobes) l.grab = 1;
-        } else this.act.paint?.(this.age, body, 1 - ease((body.t - this.off) / HOME));
+        }
         return;
       }
       body.free = this.act.open ? 1 : (body.cover ?? 1); // arms that have come through lie on top of the window
       this.act.paint?.(this.age, body);
-      for (const { a, b, w, web = 0.28, bow = 0, both, taut, line } of this.act.cords?.(this.age, (k, n) => this.real(k, n)) ?? []) {
-        const from = both ? a : this.desk.flow.root({ p: b, aside: 0 });
-        if (line) {
-          const { at, long } = line(from);
-          if (long > 0.05)
-            body.chain(
-              joints(long).map(s => [
-                ...at(s / long),
-                R * Math.max(web * Math.exp(-s / 0.26) + w * (1 - 0.62 * (s / long) ** 2), THIN),
-                R * 0.05,
-                -SKIN,
-                body.whole,
-              ]),
-            );
-          continue;
-        }
-        const L = far(from, b);
-        if (L < 0.05) continue;
-        const m = [(from[0] + b[0]) / 2 - (b[1] - from[1]) * bow, (from[1] + b[1]) / 2 + (b[0] - from[0]) * bow],
-          thin = w / Math.sqrt(1 + 0.5 * Math.max(L - 1, 0));
-        body.chain(
-          joints(L).map(s => {
-            const f = s / L;
-            const hum = taut ? 0 : HUM * Math.sin(Math.PI * f) * Math.sin(s * 1.9 - body.t * 13) * R,
-              [x, y] = bend(from, m, b, f);
-            return [
-              x - ((b[1] - from[1]) / L / R) * hum,
-              y + ((b[0] - from[0]) / L / R) * hum,
-              R *
-                Math.max(
-                  web * (Math.exp(-Math.max(s - 0.3, 0) / 0.24) + (both ? Math.exp(-(L - s) / 0.18) * 0.8 : 0)) +
-                    thin * (both ? 1 : 1 - 0.6 * f ** 4) * (1 + 0.22 * Math.sin(s * 4 - body.t * 9)),
-                  THIN,
-                ),
-              R * 0.04 * (1 - f),
-              -SKIN,
-              body.whole,
-            ];
-          }),
-        );
-        body.raw = 0;
-      }
+      this.throws(this.act.cords?.(this.age, (k, n) => this.real(k, n)) ?? []);
       body.free = body.cover ?? 1;
     }
   }

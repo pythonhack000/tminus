@@ -639,8 +639,8 @@
         firm: 9,
         beats: [[wait + 0.1, 0.6]],
         shape: t => {
-          const small = rise(t, 0, 0.4) * gone(t, wait, wait + 0.06),
-            big = soar((t - wait) / 0.12) * gone(t, wait + 0.75, wait + 1.2),
+          const small = rise(t, 0, 0.4) * gone(t, wait, wait + 0.2),
+            big = soar((t - wait) / 0.3) * gone(t, wait + 0.75, wait + 1.2),
             ha = rise(t, wait + 1.2, wait + 1.3) * gone(t, life - 0.3, life),
             q = Math.sin(t * 24) * ha;
           return lump(off(x, 0.025 * Math.sin(t * 57) * small, 0.28 * small - 0.06 * Math.abs(q)), N, t, {
@@ -650,12 +650,12 @@
           });
         },
         cords: t => {
-          const big = soar((t - wait) / 0.13) * gone(t, wait + 0.75, wait + 1.15);
-          return big < 0.1
+          const big = soar((t - wait) / 0.34) * gone(t, wait + 0.75, wait + 1.15);
+          return big < 0.03
             ? []
             : span(arms - 1, (_, i) => {
                 const a = turn + (i * TAU) / arms,
-                  l = (0.95 + 1.05 * big) * (1 + 0.06 * Math.sin(i * 2.6));
+                  l = (0.3 + 1.7 * big) * (1 + 0.06 * Math.sin(i * 2.6));
                 return { b: off(x, Math.cos(a) * l, Math.sin(a) * l), w: 0.2, web: 0.36, bow: 0.16 * Math.sin(t * 19 + i * 2) };
               });
         },

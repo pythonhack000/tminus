@@ -10,7 +10,8 @@ window.LilitTwin = (() => {
     RISE = 0.3,
     SHY = 0.52,
     SCAR = 0.7,
-    GROWN = 3.5; // seconds it lags behind the hand; how often it may poke; how far it gets from the hole, how high it stands over it and how close it comes to the real one, in R; how long the meat takes to turn back into skin; its size against the pointer
+    GROWN = 3.5,
+    LEFT = 0.03; // seconds it lags behind the hand; how often it may poke; how far it gets from the hole, how high it stands over it and how close it comes to the real one, in R; how long the meat takes to turn back into skin; its size against the pointer; with less than this of it left it is gone
 
   class Twin {
     constructor(body, grip) {
@@ -152,10 +153,11 @@ window.LilitTwin = (() => {
       } // draws back, then strikes
       if (this.state === 'gulp') {
         this.fly(dt, home, 60 + 260 * old, 0.6);
-        if (Math.hypot(this.x[0] - home[0], this.x[1] - home[1]) < R * 0.12 || old > 0.9) {
-          this.turn('gone');
+        if (!this.big.to && this.big.x < LEFT) this.turn('gone');
+        else if (this.big.to && (Math.hypot(this.x[0] - home[0], this.x[1] - home[1]) < R * 0.12 || old > 0.9)) {
+          Object.assign(this.big, { to: 0, k: 90, z: 1 });
           body.kick(0.7, this.x);
-        }
+        } // it goes in where it came out, and there is less and less of it
       }
       this.was = press;
       this.tilt.to = clamp(((this.v[0] * 0.6 - this.v[1] * 0.1) / R) * 0.35, -0.7, 0.7) + 0.06 * Math.sin(t * 5);

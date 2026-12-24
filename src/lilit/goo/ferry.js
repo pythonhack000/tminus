@@ -208,7 +208,7 @@ window.LilitFerry = (() => {
     }
     begin(dir) {
       const { desk } = this,
-        { body, tricks, flow } = desk;
+        { body, tricks } = desk;
       if (!body.lobes[0].x) return;
       Object.assign(this, { on: true, dir, slid: 0, landed: undefined });
       desk.hands.drop();
@@ -217,7 +217,6 @@ window.LilitFerry = (() => {
       if (body.pieces.length) body.end(body.t);
       body.doing = body.whim = null;
       for (const q of body.strands.all) q.home();
-      flow.stop();
       desk.errand?.got();
       desk.meeting = desk.errand = null;
       desk.way = [];

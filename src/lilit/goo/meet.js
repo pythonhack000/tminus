@@ -247,14 +247,18 @@ window.LilitMeet = (() => {
         desk.turn('trick');
       }
     }
+    /** How far it still reaches over the edge it leans on: it draws that in once it is there. */
+    get gives() {
+      return R * 1.5 * (1 - ease(this.desk.age / 0.6));
+    }
     /** The edge stops it, so it is pressed flat there. */
     room([x0, x1, y0, y1]) {
       const { box, side, desk } = this;
       return this.id === undefined || !box || desk.stage !== 'sit' || !this.off || desk.perch.out > FLAT
         ? [x0, x1, y0, y1]
         : side === 'left'
-          ? [x0, box[0], y0, y1]
-          : [box[2], x1, y0, y1];
+          ? [x0, Math.min(box[0] + this.gives, x1), y0, y1]
+          : [Math.max(box[2] - this.gives, x0), x1, y0, y1];
     }
     leave() {
       const { desk } = this;

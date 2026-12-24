@@ -466,7 +466,7 @@ window.LilitLetters = (() => {
   };
   /** One of the words for the occasion, not one of the last few unless there is no other. */
   const choose = (about, said) => {
-    const all = WORDS[about],
+    const all = WORDS[about] ?? WORDS.idle,
       fresh = all.filter(w => !said.includes(w));
     return pick(fresh.length ? fresh : all);
   };

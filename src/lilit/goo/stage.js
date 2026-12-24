@@ -124,7 +124,7 @@ window.LilitStage = (() => {
         rings,
         dents: bends,
         shape: desk.tricks.outline,
-        amp: Math.max(voice[0] * 0.7, e.glow),
+        amp: Math.max(body.loud * 0.7, e.glow),
       };
       painter.draw(body, ink);
       for (const lot of body.over)

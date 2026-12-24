@@ -218,7 +218,7 @@ test('a scrap starts from something that was lying there in full view and ends i
     left.push(at);
     drop(at, ...rest);
   };
-  for (let frame = 0; frame < 300 * 60; frame += 1) {
+  for (let frame = 0; frame < 300 * 60 || (!left.length && frame < 900 * 60); frame += 1) {
     const e = { ...desk.step(FRAME), flow: desk.t, voice: [0, 11, 0.12, 0], still: false, view: [0, 0, 1, 1] };
     before = Array.from({ length: body.count }, (_, k) => body.cones.slice(k * SIZE, k * SIZE + 7));
     body.step(FRAME, e);
@@ -259,7 +259,7 @@ test('the snake, the spiral and the one that falls in from above keep all their 
 test('held under a still finger it takes that for a wish, and not when it is poked or carried off', () => {
   const press = (frames, move) => {
     const { desk, step } = wake();
-    for (let frame = 0; frame < 240 && desk.stage !== 'sit'; frame += 1) step();
+    for (let frame = 0; frame < 240 && (frame < 100 || desk.stage !== 'sit'); frame += 1) step();
     const at = desk.x.map(v => v / U);
     for (let frame = 0; frame < frames; frame += 1) {
       desk.feed({ p: [at[0] + move * frame, at[1]], b: 1, i: 0 });
@@ -354,4 +354,54 @@ test('it can be born in one place while it lives in the other, and come in later
   for (let frame = 0; frame < 30; frame += 1) step();
   assert.equal(desk.stage, 'dive');
   assert.ok(painted(body).every(Number.isFinite));
+});
+
+test('it lets itself down into an empty screen without a fright', () => {
+  const { desk, step } = wake();
+  const been = new Set();
+  for (let frame = 0; frame < 90; frame += 1) { step(); been.add(desk.stage); }
+  assert.ok(!been.has('shock'), [...been].join(' '));
+  assert.ok(desk.x[1] > 0);
+});
+
+test('what held it while it crawled is not there again the next time it sets out', () => {
+  const { desk, step } = wake(), crawls = f => {
+    desk.go({ kind: 'sit', side: f < 0.5 ? 'left' : 'right', f, out: 0.6 }, 'crawl');
+    for (let frame = 0; frame < 120 && desk.flow.cords.length < 2; frame += 1) step();
+    return desk.flow.cords;
+  };
+  for (let frame = 0; frame < 100; frame += 1) step();
+  assert.ok(crawls(0.95).length > 1);
+  const back = desk.t;
+  desk.recover();
+  for (let frame = 0; frame < 100; frame += 1) step();
+  desk.turn('sit');
+  assert.ok(crawls(0.05).every(q => q.born >= back));
+});
+
+test('the cords of an act that is cut short are drawn in, they do not blink out', () => {
+  const { body, desk, step } = wake();
+  for (let frame = 0; frame < 100; frame += 1) step();
+  const act = () => ({ life: 9, shape: () => body.lobes.map(l => [...l.x]), cords: () => [{ a: [...desk.x], b: [desk.x[0] + 900, desk.x[1]], w: 0.05 }] });
+  desk.tricks.start('test', act());
+  desk.turn('trick');
+  for (let frame = 0; frame < 30; frame += 1) step();
+  desk.turn('sit');
+  assert.equal(body.waning.length, 1);
+  step();
+  assert.equal(body.waning.length, 1);
+  for (let frame = 0; frame < 60; frame += 1) step();
+  assert.equal(body.waning.length, 0);
+});
+
+test('from under a card that is gone it shows little by little', () => {
+  const { body, desk, step } = wake();
+  for (let frame = 0; frame < 100; frame += 1) step();
+  for (const l of body.lobes) { l.low = new Set([CARD[0]]); l.sunk = l.sink = 1; }
+  desk.feed({ w: [] });
+  step();
+  assert.ok(body.lobes.every(l => l.sunk > 0.8), 'it was there at once');
+  for (let frame = 0; frame < 40; frame += 1) step();
+  assert.ok(body.lobes.every(l => !l.sunk && !l.low.size));
+  assert.equal(desk.depth.left.size, 0);
 });

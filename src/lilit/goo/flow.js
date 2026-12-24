@@ -144,6 +144,14 @@ window.LilitFlow = (() => {
       this.leaving = 0;
       this.cords = [];
     }
+    /** The same, but what it was holding on by can still be seen: it snaps and is drawn in. */
+    snapOff() {
+      const { body, cords } = this,
+        { t } = body;
+      for (const q of cords) q.off = t;
+      this.stop();
+      body.waning.push(() => this.cords_(cords).length > 0);
+    }
     leave() {
       if (!this.on || this.leaving) return;
       const { t } = this.body;
@@ -191,8 +199,7 @@ window.LilitFlow = (() => {
     }
     draw() {
       const { body, leaving, lumps } = this,
-        { t } = body,
-        least = mix(R * TIP, body.e.px * 1.1, body.e.fierce ?? 0);
+        { t } = body;
       if (leaving && !this.cords.length && lumps.every(c => t > c.fade + 0.55)) {
         this.on = false;
         this.leaving = 0;
@@ -200,13 +207,20 @@ window.LilitFlow = (() => {
         for (const l of body.lobes) l.grab = 1;
         return;
       }
-      const mid = this.middle();
-      this.cords = this.cords.filter(q => q.cut < 1);
-      for (const q of this.cords) {
+      this.cords = this.cords_(this.cords);
+    }
+    /** Draws them and gives back those that still hold. */
+    cords_(cords) {
+      const { body } = this,
+        least = mix(R * TIP, body.e.px * 1.1, body.e.fierce ?? 0),
+        mid = this.middle(),
+        left = cords.filter(q => q.cut < 1);
+      for (const q of left) {
         body.free = q.lead.code ?? 1;
         this.cord(q, mid, least);
       }
       body.free = body.cover ?? 1;
+      return left;
     }
     cord(q, mid, least) {
       const { body } = this,

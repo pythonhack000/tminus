@@ -23,6 +23,8 @@ window.LilitDesk = (() => {
     TWICE = 0.45,
     KEPT = 0.42, // seconds under a finger that does not move, after which that is no poke but a wish of its own
     HUNG = 1.9,
+    LETS = 1.1,
+    COMES = 2.5,
     FALL = 26,
     SWING = 13; // seconds without a hand on the machine; seconds after a key during which it keeps still; seconds without a move of yours after which it dares to lie on a window; a press shorter than this is a poke; two pokes within this are a word with it; how far it can lag behind a window before it falls off; how hard it falls and how hard it is drawn back when it hangs, in R a second a second
   const THROUGH = 0.8,
@@ -34,6 +36,7 @@ window.LilitDesk = (() => {
     REACH = [1.15, 2.5]; // how often it goes through a window when it could go round its edge; how often it gets about by a trick; a place nearer than this, in R, is hardly another place; seconds of peace between two tricks; seconds of the pointer's way it remembers; how near a thing has to be to be touched from where it sits, in R
   const DOORWAY = 1.25,
     STEP_IN = 1.6; // how far from the edges of a window it goes down through it for good, and how far from there it may start, in R
+  const WARMS = 5; // how fast a mood lights it up and lets it go dark again, a second
   const OVER = 5.5,
     ELSEWHERE = 9; // thrown at an edge faster than this, in R a second, it goes over it to your other screen; seconds it stays there when nobody calls it back
   const MOODS = {
@@ -105,7 +108,7 @@ window.LilitDesk = (() => {
     free = ({ doing, pieces, grip }) => !pieces.length && grip.mode === 'rest' && doing !== 'pinch';
 
   class Desk {
-    /** haste: how long it stays in one place, 1 on a desk, less where you look in for a minute. deep: how fond it is of going through the glass. tilt: where down is, when what it lives on is held in a hand. */
+    /** haste: how long it stays in one place, 1 on a desk, less where you look in for a minute. lazy: how much it minds a long way. deep: how fond it is of going through the glass. tilt: where down is, when what it lives on is held in a hand. */
     constructor(body) {
       this.hands = new Hands(this);
       this.flow = new Flow(body);
@@ -141,9 +144,12 @@ window.LilitDesk = (() => {
         first: null,
         busy: false,
         haste: 1,
+        lazy: -0.03,
         deep: 1,
         tilt: 0,
         hand: null,
+        glow: 0,
+        think: 0,
         buried: 0,
         hitAt: -9,
         told: null,
@@ -296,9 +302,13 @@ window.LilitDesk = (() => {
       return (
         e &&
         (perch.kind === 'hang'
-          ? [e.p[0] + Math.sin(this.angle) * perch.rope * R * this.far, e.p[1] + Math.cos(this.angle) * perch.rope * R * this.far]
+          ? [e.p[0] + Math.sin(this.angle) * this.hangs(perch) * R * this.far, e.p[1] + Math.cos(this.angle) * this.hangs(perch) * R * this.far]
           : [e.p[0] + e.n[0] * perch.out * R * this.far, e.p[1] + e.n[1] * perch.out * R * this.far])
       );
+    }
+    /** How far below its edge it hangs, in R: when it lets itself down it begins above it. */
+    hangs({ rope, from }) {
+      return from === undefined ? rope : mix(-2, rope, ease((this.t - from) / LETS));
     }
     /** How much of a place is taken away from it by windows that stand in front. */
     covered(perch, at) {
@@ -310,6 +320,14 @@ window.LilitDesk = (() => {
       const own = this.windows.find(w => w.id !== DOCK);
       return own ? (FEEL.filter(([u, v]) => this.topAt([x + u * R, y + v * R]) === own).length / FEEL.length) * SHY : 0;
     }
+    /** Where to spread out something so many units wide and high: at p, unless the shell knows a better place, or null when it knows there is none. */
+    clear(p) {
+      return p;
+    }
+    /** Places only the shell knows of, where it is in nobody's way. */
+    nooks() {
+      return [];
+    }
     /** Every place it could be at now, and the one it fancies. near: rather close by; rather: the window it would like best; only: no other window will do, and it keeps off the face of that one; up: not below one. */
     choose({ near = 0, rather, only, up } = {}) {
       const { p, i } = this.world,
@@ -320,7 +338,7 @@ window.LilitDesk = (() => {
         low = () => Math.random() < BELOW,
         tight = ([a, b, c, d]) => ({ top: b - y0, left: a - x0, right: x1 - c }),
         sunk = this.past.filter(sunken).length,
-        fits = ([x, y]) => x > x0 + R * 0.3 && x < x1 - R * 0.3 && y > y0 + R * 0.55 && y < y1 - R * 0.75;
+        fits = ([x, y]) => x > x0 + R * 0.28 && x < x1 - R * 0.28 && y > y0 + R * 0.55 && y < y1 - R * 0.75;
       const angle = this.angle;
       this.angle = 0;
       const add = (perch, love = 0) => {
@@ -338,7 +356,7 @@ window.LilitDesk = (() => {
           any(0, 1) +
             love -
             again * 0.45 -
-            far(at, this.x) * (near ? 0.3 : -0.03) -
+            far(at, this.x) * (near ? 0.3 : this.lazy) -
             (!near && far(at, this.x) < STEP ? 0.6 : 0) -
             (ptr && far(ptr, at) < 1.7 ? 0.8 : 0) +
             (perch.id !== undefined && perch.id === rather ? 0.6 : 0) -
@@ -383,6 +401,7 @@ window.LilitDesk = (() => {
       if (only === undefined && !up)
         for (const f of NOOKS)
           for (const side of ['left', 'right']) add({ kind: 'sit', side, f, on, nook: true, out: any(0.42, 0.55) }, 0.12);
+      if (only === undefined) for (const perch of this.nooks()) add(perch, 0.1);
       this.angle = angle;
       return all.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
     }
@@ -501,6 +520,7 @@ window.LilitDesk = (() => {
     /** Lets go of everything it was in the middle of. */
     recover() {
       this.tricks.act = null;
+      this.flow.stop();
       this.body.flowing = null;
       for (const l of this.body.lobes) l.grab = 1;
       this.fright();
@@ -728,7 +748,7 @@ window.LilitDesk = (() => {
         return this.fright(this.falls.length > 2 ? 'anger' : 'fright');
       }
       this.pull(dt, at, 58, 0.58); // pulled out from under it
-      this.hands.step(perch);
+      if (body.lobes[0].x) this.hands.step(perch);
       if (this.meeting) return this.meeting.sit();
       if (this.errand) return;
       if (this.busy || this.down) {
@@ -829,7 +849,8 @@ window.LilitDesk = (() => {
         this.perch = { kind: 'face', id: own.id, f: clamp((x[0] - a) / (c - a), 0.1, 0.9), g: clamp((x[1] - b) / (d - b), 0.1, 0.9) };
       }
       this.hands.drop();
-      this.grabbed = null;
+      this.errand?.got();
+      this.grabbed = this.meeting = this.errand = null;
       this.turn('sit');
       this.hands.take(this.perch);
       this.rode = null;
@@ -857,10 +878,27 @@ window.LilitDesk = (() => {
     }
     /** Lets itself down from the top of the screen. */
     arrive() {
-      this.perch = { kind: 'hang', side: 'top', f: any(0.3, 0.8), rope: any(1.3, 2) };
-      const [x] = this.spot(this.perch);
-      this.shift([x, this.screen[1] - R]);
+      this.perch = { kind: 'hang', side: 'top', f: any(0.3, 0.8), rope: any(1.3, 2), from: this.t };
+      this.angle = 0;
+      this.gather();
+      this.shift(this.spot(this.perch));
       this.settle();
+    }
+    /** Whether the edges of the screen are open to it: while it is away, and for as long after that as some of it is still on the way in. */
+    comes(away) {
+      const { t, screen } = this;
+      if (away) this.awayAt = t;
+      return away || (t - this.awayAt < COMES && this.body.lobes.some(({ x }) => x && (x[0] < screen[0] || x[0] > screen[2] || x[1] < 0 || x[1] > screen[3])));
+    }
+    /** Nobody sees it: it may be in one lump at once, however far it was drawn out. */
+    gather() {
+      for (const l of this.body.lobes)
+        if (l.x)
+          for (const j of [0, 3]) {
+            const d = [0, 1].map(k => l.x[j + k] - this.x[k]),
+              near = Math.min((R * 0.5) / (Math.hypot(...d) || 1), 1);
+            for (const k of [0, 1]) l.x[j + k] = this.x[k] + d[k] * near;
+          }
     }
     /** All of it to another place, as it is. */
     shift(to) {
@@ -925,7 +963,7 @@ window.LilitDesk = (() => {
     /** Back in this place at full speed. v: units a second. */
     burst(at, v) {
       Object.assign(this, { indoors: false, out: 0, gone: false });
-      this.flow.on = false;
+      this.flow.stop();
       this.body.flowing = null;
       for (const l of this.body.lobes) {
         l.low = new Set();
@@ -1049,11 +1087,14 @@ window.LilitDesk = (() => {
         this.tricks.leave();
         for (const q of body.strands.all) q.home();
         if (this.gone) {
+          this.errand?.got();
+          this.meeting = this.errand = null;
           this.was = [...this.x];
           this.turn('sit');
           this.exit = world.full ? [this.x[0] < x1 / 2 ? x0 - R * 1.8 : x1 + R * 1.8, this.x[1]] : this.x.map((v, j) => v + Math.sign(this.v[j]) * (Math.abs(this.v[j]) > R * OVER ? 4 : 1) * R);
-        } else {
-          this.flow.on = false;
+        } else if (body.lobes.some(({ x: l }) => l && l[0] > x0 - R && l[0] < x1 + R && l[1] > y0 - R && l[1] < y1 + R)) this.go(this.choose({ near: 1 }), 'crawl');
+        else {
+          this.flow.stop();
           body.flowing = null;
           this.back();
         }
@@ -1092,6 +1133,9 @@ window.LilitDesk = (() => {
       const shake = m.shake ? R * 0.016 * Math.sin(t * 86) : 0,
         lively = this.stage === 'sit' || this.stage === 'pounce';
       this.fierce += (+(this.mood === 'anger' || this.mood === 'hunger') - this.fierce) * (1 - Math.exp(-dt * 4));
+      const warms = 1 - Math.exp(-dt * WARMS);
+      this.glow += ((m.glow ?? 0) - this.glow) * warms;
+      this.think += ((m.think ?? 0) - this.think) * warms;
       this.ptr = ptr;
       this.depth.step(dt);
       return {
@@ -1103,13 +1147,13 @@ window.LilitDesk = (() => {
         hurry: 2.4,
         finger: !!world.finger,
         press: !!(world.b & 1) && !!this.grabbed,
-        think: m.think ?? 0,
-        glow: m.glow ?? 0,
+        think: this.think,
+        glow: this.glow,
         fierce: this.fierce,
         auto: lively && !m.shake && !this.busy && !this.meeting && !this.errand && !this.depth.hidden,
         calm: this.typing,
         room:
-          this.gone || this.ferry.on
+          this.comes(!!this.gone || this.ferry.on)
             ? [-9 * R, x1 + 9 * R, -9 * R, y1 + 9 * R]
             : this.meeting
               ? this.meeting.room([x0, x1, 0, y1])

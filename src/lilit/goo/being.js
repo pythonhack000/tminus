@@ -15,7 +15,8 @@ window.LilitBeing = (() => {
     ROAM = 1.7,
     SMALLEST = 4,
     BOTH = 0.4,
-    TOUCH = 0.06; // seconds of quiet between two things it does; pokes at one spot before it comes off; a press longer than this is a push, not a poke; tells the ink that stretched flesh keeps its skin: there is meat only where it was torn; seconds between two rolls of the paws; how long the pieces haul on each other before they close; how far one can stray, in R; lobes a piece needs to be torn once more; a raw side that lies this much along a new tear is left on both halves; lumps no farther from each other than this are one, in R
+    TOUCH = 0.06,
+    GLIMMER = 16; // seconds of quiet between two things it does; pokes at one spot before it comes off; a press longer than this is a push, not a poke; tells the ink that stretched flesh keeps its skin: there is meat only where it was torn; seconds between two rolls of the paws; how long the pieces haul on each other before they close; how far one can stray, in R; lobes a piece needs to be torn once more; a raw side that lies this much along a new tear is left on both halves; lumps no farther from each other than this are one, in R; how fast the light inside follows a voice, a second
   const HABITS = [...Array(6).fill('whim'), ...Array(4).fill('tear'), 'paws', 'paws', 'drum', 'bridge', 'toss', 'hang'],
     GAMES = ['paw', 'yank', 'shake', 'trap'],
     WALLS = [
@@ -136,6 +137,8 @@ window.LilitBeing = (() => {
         tease: 0,
         away: null,
         twin: null,
+        waning: [],
+        loud: 0,
         whim: null,
         gap: 9,
         near: false,
@@ -500,6 +503,7 @@ window.LilitBeing = (() => {
       for (const c of this.over) c.count = 0;
       const s = this.s,
         now = this.t;
+      this.loud += (e.voice[0] - this.loud) * (1 - Math.exp(-dt * GLIMMER));
       if (now > this.mood) {
         this.mood = now + any(1.5, 5);
         s.pace.to = any(0.5, 1.9);
@@ -532,6 +536,7 @@ window.LilitBeing = (() => {
       for (const w of this.wounds) w.step(dt);
       for (const c of this.cores) c.draw(dt);
       this.flowing?.draw();
+      this.waning = this.waning.filter(draw => draw());
       this.glue?.step(dt);
       this.stick(dt);
       this.grip.step(dt);
@@ -1375,10 +1380,10 @@ window.LilitBeing = (() => {
       s.py.step(dt);
     }
     /** What the painter needs to know. */
-    look({ voice, ptr }) {
+    look() {
       const { x, y, R } = this.e,
         { s, flow, grip } = this,
-        loud = voice[0],
+        loud = this.loud,
         small = (k, p) => [x + R * 0.55 * Math.sin(flow * k + p), y + R * 0.5 * Math.cos(flow * k * 1.3 + p * 2)],
         [a, b] = [small(0.31, 0), small(0.23, 2.4)],
         c = ease(grip.coat * 1.3 - 0.2);

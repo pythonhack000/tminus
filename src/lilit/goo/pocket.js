@@ -4,6 +4,7 @@ import { Show } from './show.js';
 import { carry } from './carry.js';
 import { cross } from './cross.js';
 import { tug } from './tug.js';
+import { covered, filled, linesOf } from './page.js';
 
 const { Stage } = window.LilitStage,
   { U, R } = window.LilitDesk,
@@ -23,21 +24,26 @@ const LESS = 0.72,
   TAP = 350, // milliseconds; a longer press is a hold
   CARD = 64; // over a card that part is smaller, and a button with a side under so many points it leaves alone: a tap there is meant for the button
 const small = button => !!button && Math.min(button.offsetWidth, button.offsetHeight) < CARD;
-const FEEL = [
-  [0, 0],
-  [0.7, 0],
-  [-0.7, 0],
-  [0, 0.7],
-  [0, -0.7],
-]; // where it feels what it lies on
-const DEAR = { control: 0.34, words: 0.26 }; // what it costs to lie on a button and on words, at each of those points
-const HASTE = 0.35; // you look in for a minute, so it does not sit about as long as on the desk
+const DEAR = 3.2, // what it costs to lie on words and buttons with all of it
+  BODY = 0.85, // how much of it hides what is under it, in its own size
+  READ = 0.3, // seconds for which it remembers where the words are
+  FREE = 0.12,
+  CROWDED = 0.45, // with no more than this part of it on words a place is a good one, and with more than that it is in the way
+  TUCKED = 0.3, // how far from the side of the screen its middle is when it squeezes itself against it, in R
+  SIDES = Array.from({ length: 12 }, (_, k) => 0.06 + 0.08 * k),
+  TRIES = 24,
+  WALK = 0.008,
+  FULL = 0.3, // so many heights it tries for a word it writes, what every R on the way there costs, and with more than this part of its place written over it keeps the word to itself
+  GRID = 0.5, // how close together the places are that it looks at on a card, in its own size
+  MAKES_ROOM = 0.7; // seconds it takes to notice, once your finger is off the screen
+const HASTE = 0.5, // you look in for a minute, so it does not sit about as long as on the desk
+  LAZY = 0.14; // and there are words between two places here, so it would rather not go far
 const DEEP = 2.6; // there is one card and little else, so it goes through that more often than through a window
 const STIR = 0.7,
   LOOK = 3,
   CHECK = 0.2; // seconds things keep moving after a touch; otherwise it looks at them every third frame; seconds between two checks of what is under it
 const CALL = 0.45,
-  STILL = 12; // a finger held still that long, in seconds and within so many points, calls it over
+  STILL = 12; // a finger held still that long, in seconds and within so many points, calls it over; a mouse is always lying still somewhere
 const LOUD = 0.22; // how hard his voice shakes it
 const GONE = 2.5; // seconds it needs to slip out over the side
 const LATE = 1 / 40,
@@ -53,8 +59,9 @@ const SENSE = 60,
   SPAN = 1.2; // ms between two readings of the sensor; a phone lying on a table has no down on its screen; m/s² that count as a shake, and so many of them within so many seconds tear it apart
 
 const WISH = 6,
+  ARRIVES = 0.4,
   SPEAKS = 0.6,
-  MUM = 3, // seconds a deed is worth doing; how often the answer is a word; seconds it writes nothing after a line of hers was on the screen
+  MUM = 3, // seconds a deed is worth doing; seconds it is given to get where it is going first; how often the answer is a word; seconds it writes nothing after a line of hers was on the screen
   REACH = 2.6,
   CURIOUS = [2, 6]; // how far off a button can be for it to poke at that one too, in R; seconds between two such pokes
 
@@ -64,8 +71,6 @@ const CORNER = 140; // points; with less room than this on the left of the pane 
 const PANE = -2, // the whole page as one sheet of glass: it goes down through that and comes up through it
   STAYS = 4, // seconds it stays where you are looking on
   PATIENCE_OUT = 1.6; // seconds it may take to finish what it is at before it has to go
-
-const readable = el => [...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.data.trim());
 
 export class Pocket {
   /** onPoke(twice), onHold(), onShake() and onDeed(what) are told what you did to it or with the app; onThrown() whether there is another screen to go to when you throw it over the edge.
@@ -100,8 +105,11 @@ export class Pocket {
       nosy: 0,
     });
     this.desk.haste = HASTE;
+    this.desk.lazy = LAZY;
+    this.desk.clear = (...where) => this.clearing(...where);
     this.desk.deep = DEEP;
-    this.desk.dear = at => this.dear(at);
+    this.desk.dear = at => DEAR * this.covers(at);
+    this.desk.nooks = () => this.nooks();
     this.desk.beyond = onThrown;
     this.door = new Door(this.desk, glass);
     palm.style.width = palm.style.height = `${PALM * TALL}px`;
@@ -178,7 +186,7 @@ export class Pocket {
     this.stirred = t;
     this.seen = performance.now();
     if (this.grip && (!point || Math.hypot(point[0] - this.grip.at[0], point[1] - this.grip.at[1]) > STILL)) this.grip = null;
-    if (!point) this.held = null;
+    if (!point || !this.finger) this.held = null;
     else if (!this.held || Math.hypot(point[0] - this.held.from[0], point[1] - this.held.from[1]) > STILL)
       this.held = { from: point, since: t };
   }
@@ -322,14 +330,35 @@ export class Pocket {
     });
   }
 
-  /** Words can be read and buttons pressed only where it is not. */
-  dear([x, y]) {
-    const { left, top } = this.root.getBoundingClientRect();
-    return FEEL.reduce((sum, [u, v]) => {
-      const el = document.elementsFromPoint(x / U + u * TALL + left, y / U + v * TALL + top).find(q => q !== this.palm);
-      if (!el) return sum;
-      return sum + (el.closest(CONTROLS) ? DEAR.control : readable(el) ? DEAR.words : 0);
-    }, 0);
+  /** Words can be read and buttons pressed only where it is not: how much of it would lie on them there. */
+  covers([x, y]) {
+    return covered(this.words, [x / U, y / U], TALL * BODY);
+  }
+  get words() {
+    const { t } = this.desk;
+    if (!this.lines || t - this.read > READ) Object.assign(this, { read: t, lines: linesOf(this.root, CONTROLS) });
+    return this.lines;
+  }
+  /** The place for a word of its own where it hides the least of what is written here; null when it would hide too much anywhere. */
+  clearing([x, y], [w, h], [top, bottom]) {
+    const box = v => [x - w, v - h, x + w, v + h].map(q => q / U),
+      cost = v => filled(this.words, box(v)) + (WALK * Math.abs(v - y)) / R;
+    const best = Array.from({ length: TRIES + 1 }, (_, k) => top + ((bottom - top) * k) / TRIES).reduce((a, b) => (cost(b) < cost(a) ? b : a), y);
+    return filled(this.words, box(best)) < FULL ? [x, best] : null;
+  }
+  /** The places on this page where nothing is written: along the sides, where it can squeeze in, and the empty parts of the cards. */
+  nooks() {
+    const { desk } = this,
+      on = desk.windows[0]?.id,
+      step = TALL * GRID * U,
+      bare = desk.windows.flatMap(({ id, box: [a, b, c, d] }) => {
+        const spots = [];
+        for (let x = a + step; x < c - step / 2; x += step)
+          for (let y = b + step; y < d - step / 2; y += step)
+            if (desk.topAt([x, y])?.id === id && this.covers([x, y]) < FREE) spots.push({ kind: 'face', id, f: (x - a) / (c - a), g: (y - b) / (d - b) });
+        return spots;
+      });
+    return [...SIDES.flatMap(f => ['left', 'right'].map(side => ({ kind: 'sit', side, f, on, out: TUCKED }))), ...bare];
   }
 
   live(dt) {
@@ -391,9 +420,22 @@ export class Pocket {
     palm.style.transform = `translate(${(x - half).toFixed(1)}px,${(y - half).toFixed(1)}px) scale(${this.over ? LESS : 1})`;
     if (desk.t < this.checked) return;
     this.checked = desk.t + CHECK;
+    this.makeRoom();
     const { left, top } = this.root.getBoundingClientRect();
     this.over = this.under([x + left, y + top]);
     palm.hidden = !this.down && (desk.depth.hides(desk.x) || small(this.over));
+  }
+
+  /** What you are looking at has come to lie under it: it gets off. */
+  makeRoom() {
+    const { desk } = this,
+      { t } = desk,
+      idle = desk.stage === 'sit' && !desk.busy && !desk.meeting && !desk.body.pieces.length && !this.touch && !this.wish && !this.showing;
+    if (!idle || desk.depth.hides(desk.x) || this.covers(desk.x) < CROWDED) this.crowded = null;
+    else if (t - (this.crowded ??= t) > MAKES_ROOM) {
+      this.crowded = null;
+      desk.next = t;
+    }
   }
 
   /** A line of hers has come up: it goes to the plate the line stands on, and every word runs through it. */
@@ -619,10 +661,13 @@ export class Pocket {
     if (this.lined) wish.word = false;
     const now = !wish.go && desk.stage === 'trick';
     if (desk.body.pieces.length) desk.body.until = Math.min(desk.body.until, desk.body.t);
-    const free = now || desk.stage === 'sit' || (!!wish.over && desk.stage === 'crawl'); // what you wait for is played on the way, too
+    const free = now || desk.stage === 'sit' || (desk.stage === 'crawl' && (!!wish.over || t > wish.till - WISH + ARRIVES)); // what you wait for is played on the way, too, and anything else when the way is long
     if (!free || desk.body.pieces.length || desk.grabbed || t < wish.next) return;
     wish.next = t + CHECK;
-    if (wish.over && desk.body.flowing === desk.flow) desk.body.flowing = null; // it breaks off its way there
+    if (desk.stage === 'crawl' && desk.body.flowing === desk.flow) {
+      desk.flow.snapOff();
+      desk.body.flowing = null;
+    } // it breaks off its way there
     if (wish.go) desk.go();
     else {
       const names = wish.word ? ['word'] : [...[...wish.acts].sort(() => any(-1, 1)), ...ANYWHERE];

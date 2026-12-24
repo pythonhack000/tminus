@@ -9,6 +9,7 @@ window.LilitDepth = (() => {
     STEPS = 63,
     SINK = 0.16,
     MELT = 0.45,
+    FADES = 0.26,
     LAP = 0.8,
     DOOR = 0.3,
     OUT = [0.26, 0.66],
@@ -19,7 +20,7 @@ window.LilitDepth = (() => {
     LEAP = 3,
     HIDDEN = 0.3,
     ROOMY = 2.4,
-    SETTLED = 0.05; // so many windows can lie over it at once; how finely the way down is counted; seconds a lump takes to go under an edge, and to soak straight through a window when there is no way round; the part of a lump that may still lie over an edge when it goes under it; the least room past an edge that will do as a way out and how far out it goes there, in R; seconds it waits at an edge for its last lumps, and seconds after which a lump that is on the wrong side soaks through when most of it has got past; how close to a window it has to be to go round its edge first, in R; how far from an edge it goes through the glass and how far it leaps to get there, in R; with more of it than this under the glass it does not come apart: nobody would know the pieces for its own; a pane narrower or lower than this, in R, cannot hide it: it goes over that one
+    SETTLED = 0.05; // so many windows can lie over it at once; how finely the way down is counted; seconds a lump takes to go under an edge, and to soak straight through a window when there is no way round, or for a window to close over it or to be gone from over it; the part of a lump that may still lie over an edge when it goes under it; the least room past an edge that will do as a way out and how far out it goes there, in R; seconds it waits at an edge for its last lumps, and seconds after which a lump that is on the wrong side soaks through when most of it has got past; how close to a window it has to be to go round its edge first, in R; how far from an edge it goes through the glass and how far it leaps to get there, in R; with more of it than this under the glass it does not come apart: nobody would know the pieces for its own; a pane narrower or lower than this, in R, cannot hide it: it goes over that one
   const outside = ([x0, y0, x1, y1], x, y) => {
     const u = Math.abs(x - (x0 + x1) / 2) - (x1 - x0) / 2,
       v = Math.abs(y - (y0 + y1) / 2) - (y1 - y0) / 2;
@@ -29,11 +30,11 @@ window.LilitDepth = (() => {
 
   class Depth {
     constructor(desk) {
-      Object.assign(this, { desk, over: [], shares: [], soak: false, dive: new window.LilitDive.Dive(desk) });
+      Object.assign(this, { desk, over: [], shares: [], left: new Map(), soak: false, dive: new window.LilitDive.Dive(desk) });
       desk.body.free = desk.body.cover = 1;
     }
     box(id) {
-      return this.desk.windows.find(w => w.id === id)?.box;
+      return (this.desk.windows.find(w => w.id === id) ?? this.left.get(id))?.box;
     }
     /** Whether there is room for it under a window. */
     roomy(id) {
@@ -65,11 +66,14 @@ window.LilitDepth = (() => {
       return l => (act.veil(age, seats[l.i]) ? under : out);
     }
 
-    /** You have brought a window to the front, or sent one back: it falls over it at once, wherever it is. */
+    /** You have brought a window to the front, sent one back or shut it: that happens to it wherever it is. What lay over it and is gone stays there for as long as it takes it to show. */
     shuffle(change) {
       const { desk } = this,
-        was = this.above(desk.perch);
+        was = this.above(desk.perch),
+        before = desk.windows;
       change();
+      for (const w of before)
+        if (w.id !== DOCK && !desk.windows.some(q => q.id === w.id) && desk.body.lobes.some(l => l.low?.has(w.id))) this.left.set(w.id, w);
       const now = this.above(desk.perch),
         { act, off } = desk.tricks;
       if (desk.busy || desk.grabbed || (act?.over && !off)) return;
@@ -78,14 +82,14 @@ window.LilitDepth = (() => {
         for (const id of now)
           if (!was.includes(id)) {
             l.low.add(id);
-            l.sunk = l.sink = 1;
+            l.rush = true;
           }
-        for (const id of was) if (!now.includes(id)) l.low.delete(id);
+        for (const id of was) if (!now.includes(id) && !this.left.has(id)) l.low.delete(id);
       }
     }
     /** Whether a lump can change sides of a window without anyone seeing it do that: it is past the edge, or another window hides the place. */
     clear(l, id) {
-      if (this.soak || this.quick || l.stray > STRAY) return true;
+      if (this.soak || this.quick || l.stray > STRAY || this.left.has(id)) return true;
       const box = this.box(id);
       if (!box) return true;
       const { x } = l;
@@ -119,7 +123,9 @@ window.LilitDepth = (() => {
         l.sink = 1;
       } else if (low.size) l.sink = +(less.length < low.size);
       if (l.sink) less.forEach(id => low.delete(id));
-      l.sunk = clamp(l.sunk + (l.sink ? dt : -dt) / (this.quick ? THROUGH : this.soak || l.stray > STRAY ? MELT : SINK));
+      if (less.some(id => this.left.has(id))) l.rush = true;
+      l.sunk = clamp(l.sunk + (l.sink ? dt : -dt) / (l.rush ? FADES : this.quick ? THROUGH : this.soak || l.stray > STRAY ? MELT : SINK));
+      if (l.sunk === l.sink) l.rush = false;
       if (!l.sunk && !l.sink) low.clear();
     }
     step(dt) {
@@ -147,7 +153,8 @@ window.LilitDepth = (() => {
       lobes.forEach((l, i) => {
         l.stray = wrong[i] && few ? (l.stray ?? 0) + dt : l.sunk > 0 && l.sunk < 1 ? l.stray : 0;
       });
-      this.over = desk.windows.filter(({ id }) => lobes.some(l => l.low.has(id))).slice(0, MOST);
+      for (const id of this.left.keys()) if (!lobes.some(l => l.low.has(id)) || desk.windows.some(w => w.id === id)) this.left.delete(id);
+      this.over = [...desk.windows, ...this.left.values()].filter(({ id }) => lobes.some(l => l.low.has(id))).slice(0, MOST);
       this.shares = this.over.map(({ id }) => lobes.reduce((sum, l) => sum + (l.low.has(id) ? l.sunk : 0), 0) / lobes.length);
       const votes = new Map();
       for (const l of lobes) {

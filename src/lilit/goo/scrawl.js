@@ -43,8 +43,9 @@
       n = letters.length,
       size = Math.min(BIG, BROAD / wide, ((x1 - x0) / R - 0.9) / wide, (((y1 - y0) / R) * 0.5) / tall),
       half = [((wide * size) / 2 + 0.3) * R, ((tall * size) / 2 + 0.7) * R],
-      c = [clamp(x[0], x0 + half[0], x1 - half[0]), clamp(x[1], y0 + (0.5 - top * size) * R, y1 - half[1])];
-    if (far(c, x) > STRAY) return null;
+      room = [y0 + (0.5 - top * size) * R, y1 - half[1]],
+      c = desk.clear([clamp(x[0], x0 + half[0], x1 - half[0]), clamp(x[1], ...room)], half, room);
+    if (!c || far(c, x) > STRAY) return null;
     const pen = Math.random() < WRITES,
       ways = about === 'anger' ? ['rage'] : about === 'music' ? ['stomp', 'heart', 'hips'] : Object.keys(DOES),
       does = DOES[pick(ways)],
@@ -90,7 +91,7 @@
         a = (d.a ?? 0) * on,
         s = 1 + (d.size ?? 0) * on,
         low = pen ? 0 : 1 - ease((t - 0.45 - i * 0.05) / 0.85),
-        g = back || t < end ? 0 : ease((t - end) / (LEAVES - 0.2) + 0.15 - (0.15 * Math.abs(l.x)) / (wide / 2)),
+        g = back || t < end ? 0 : ease(((t - end) / (LEAVES - 0.2)) * 1.15 - (0.15 * Math.abs(l.x)) / (wide / 2)),
         [ca, sa] = [Math.cos(a), Math.sin(a)],
         lift = pen || t > begin ? 0 : 0.12 * Math.sin(Math.PI * clamp((t - 0.9 - i * 0.05) / 0.7));
       return (u, v) => {
