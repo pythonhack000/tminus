@@ -2,18 +2,32 @@ import { dayPlan, dayScore, episode, nextMove, season, type Board } from '../../
 import { LINES, sayTjs } from '../life/voice';
 
 type Port = { postMessage: (message: object) => void };
-/** What the shell may ask of this page: news, something for the other screen, and the two things she can do for him by hand. */
-type Orders = { refresh: (all: boolean) => void; pull: (what: unknown) => void; did: (key: string) => void; idea: (text: string) => void };
+/** What the one on the desk would have said or done there, if she were not in here. offer: a poke at her now means yes. */
+type Asked = { say?: string; offer?: boolean; acts?: string[]; about?: string };
+/** What the shell may ask of this page: news, something for the other screen, and the two things she can do for him by hand.
+    enter: she comes in from the desk, up through the glass at that place; false: there is no room for her here. leave: she is wanted outside. */
+type Orders = {
+  refresh: (all: boolean) => void; pull: (what: unknown) => void; did: (key: string) => void; idea: (text: string) => void;
+  enter: (at: Point) => boolean; leave: (now: boolean) => void; inside: (asked: Asked) => void;
+};
+type Point = [number, number];
 type Shell = { webkit?: { messageHandlers?: { ebatoria?: Port } }; ebatoria?: Partial<Orders> };
 
 const shell = window as unknown as Shell;
 const port = (): Port | undefined => shell.webkit?.messageHandlers?.ebatoria;
 
-/** On the Mac this page stands in a window of the desk Lilit: she has a body there already and does not need a second one here. */
+/** On the Mac this page stands in a window of the desk Lilit. There is one of her: while the window is in front she lives in here, and on the desk the rest of the time. */
 export const onMac = (): boolean => !!port();
 
 /** What was felt on the phone, for the one on the desk. */
 export const feelMac = (felt: { kind: 'poke' | 'jump' } | { phone: boolean }): void => port()?.postMessage({ felt });
+
+/** Whether she can live in this window at all. */
+export const roomMac = (room: boolean): void => port()?.postMessage({ room });
+/** She has gone out of here at this place of the page; speed, in points a second: he has flung her out. */
+export const leftMac = (at: Point, speed?: Point): void => port()?.postMessage({ left: at, speed: speed ?? null });
+/** He has said yes to what she offered. */
+export const agreeMac = (): void => port()?.postMessage({ agreed: true });
 
 /** What she does about a button, by the names of her tricks. */
 export const teaseMac = (acts: string[]): void => port()?.postMessage({ tease: acts });

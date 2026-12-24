@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.window = globalThis;
-for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'seal', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'rude', 'odd', 'helix', 'lure', 'roam', 'scrawl', 'glue', 'dive', 'depth', 'meet', 'fetch', 'pass', 'ferry', 'desk', 'tongue', 'stage']) {
+for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'seal', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'rude', 'odd', 'helix', 'lure', 'roam', 'scrawl', 'glue', 'dive', 'depth', 'meet', 'fetch', 'pass', 'ferry', 'desk', 'door', 'tongue', 'stage']) {
   await import(`../goo/${part}.js`);
 }
 const { Pocket } = await import('../goo/pocket.js');
@@ -16,7 +16,7 @@ const RIGHT = [...DEEDS.right.acts, 'word'];
 /** Seconds from a swipe to the right until its answer begins, with a line of hers up; null when there is none. */
 function answered(before) {
   const body = new Being(), desk = new Desk(body), voice = [0, 11, 0.12, 0];
-  const pocket = Object.assign(Object.create(Pocket.prototype), { desk, stage: { voice }, speech: [], next: 0, wish: null, muted: false, lined: true, plate: PLATE[0] });
+  const pocket = Object.assign(Object.create(Pocket.prototype), { desk, stage: { voice }, speech: [], next: 0, wish: null, muted: false, door: { shut: false }, lined: true, plate: PLATE[0] });
   desk.feed({ s: [420, 715], top: 0, w: [PLATE, CARD, VERBS], full: false, finger: true, b: 0, p: null, i: 9, k: 99 });
   const step = () => { body.step(FRAME, { ...desk.step(FRAME), flow: desk.t, voice, still: false, view: [0, 0, 1, 1] }); };
   for (let n = 0; n < 300; n += 1) step();

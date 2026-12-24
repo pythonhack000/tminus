@@ -31,6 +31,8 @@ window.LilitDesk = (() => {
     TRAIL = 2.4,
     FLOWING = ['crawl', 'stalk'],
     REACH = [1.15, 2.5]; // how often it goes through a window when it could go round its edge; how often it gets about by a trick; a place nearer than this, in R, is hardly another place; seconds of peace between two tricks; seconds of the pointer's way it remembers; how near a thing has to be to be touched from where it sits, in R
+  const DOORWAY = 1.25,
+    STEP_IN = 1.6; // how far from the edges of a window it goes down through it for good, and how far from there it may start, in R
   const OVER = 5.5,
     ELSEWHERE = 9; // thrown at an edge faster than this, in R a second, it goes over it to your other screen; seconds it stays there when nobody calls it back
   const MOODS = {
@@ -123,6 +125,8 @@ window.LilitDesk = (() => {
         since: 0,
         t: 0,
         out: 0,
+        indoors: false,
+        sunk: null,
         next: 0,
         huntAt: any(9, 18),
         lookAt: any(4, 7),
@@ -194,7 +198,10 @@ window.LilitDesk = (() => {
     turn(stage) {
       if (!FLOWING.includes(stage)) this.flow.leave();
       if (stage !== 'trick') this.tricks.leave();
-      if (stage !== 'dive') this.depth.dive.leave();
+      if (stage !== 'dive') {
+        this.depth.dive.leave();
+        this.sunk = null;
+      }
       this.depth.forced = false;
       this.stage = stage;
       this.since = this.t;
@@ -485,7 +492,10 @@ window.LilitDesk = (() => {
     dive(dt) {
       const through = this.depth.dive.step(dt);
       if (through === null) return this.fright();
-      if (through) this.go(this.perch, 'on');
+      if (!through) return;
+      const { sunk } = this;
+      this.go(this.perch, 'on');
+      sunk?.([...this.x]);
     }
     /** Lets go of everything it was in the middle of. */
     recover() {
@@ -842,17 +852,21 @@ window.LilitDesk = (() => {
     /** Lets itself down from the top of the screen. */
     arrive() {
       this.perch = { kind: 'hang', side: 'top', f: any(0.3, 0.8), rope: any(1.3, 2) };
-      const [x] = this.spot(this.perch),
-        y = this.screen[1] - R;
+      const [x] = this.spot(this.perch);
+      this.shift([x, this.screen[1] - R]);
+      this.settle();
+    }
+    /** All of it to another place, as it is. */
+    shift(to) {
+      const d = to.map((v, k) => v - this.x[k]);
       for (const l of this.body.lobes)
         if (l.x)
           for (const j of [0, 3]) {
-            l.x[j] += x - this.x[0];
-            l.x[j + 1] += y - this.x[1];
+            l.x[j] += d[0];
+            l.x[j + 1] += d[1];
           }
-      this.x = [x, y];
+      this.x = [...to];
       this.v = [0, 0];
-      this.settle();
     }
     /** Back after a film: it comes up through the window where it went away, or lets itself down from the top. */
     back() {
@@ -861,14 +875,8 @@ window.LilitDesk = (() => {
         { lobes } = this.body,
         { dive } = this.depth;
       if (!w || w.id === DOCK || !dive.fits(w.box, was)) return this.arrive();
-      const d = was.map((v, k) => v - this.x[k]);
-      this.x = [...was];
-      this.v = [0, 0];
+      this.shift(was);
       for (const l of lobes) {
-        for (const j of [0, 3]) {
-          l.x[j] += d[0];
-          l.x[j + 1] += d[1];
-        }
         l.low = new Set([w.id]);
         l.sunk = l.sink = 1;
       }
@@ -880,6 +888,47 @@ window.LilitDesk = (() => {
       };
       this.turn('dive');
       dive.begin(was, [], false, w.id);
+    }
+    /** Down through a window and out of this place: gone(at) is told where. If it is not over that window yet it goes there first. false: ask again. */
+    sink(id, gone) {
+      const { x, body, perch, stage } = this,
+        w = this.windows.find(q => q.id === id),
+        stuck = this.grabbed || this.busy || this.meeting || this.errand || this.ferry.on || body.pieces.length;
+      if (!w || this.gone || stuck || stage !== 'sit') return false;
+      const all = this.screen,
+        lo = [0, 1].map(k => Math.max(w.box[k], all[k]) + DOORWAY * R),
+        hi = [0, 1].map(k => Math.min(w.box[k + 2], all[k + 2]) - DOORWAY * R);
+      if (lo[0] > hi[0] || lo[1] > hi[1]) return false;
+      const to = x.map((v, k) => clamp(v, lo[k], hi[k])),
+        [f, g] = [0, 1].map(k => (to[k] - w.box[k]) / (w.box[k + 2] - w.box[k]));
+      if (far(to, x) > STEP_IN && !(perch.kind === 'face' && perch.id === id)) {
+        this.go({ kind: 'face', id, f, g }, 'crawl');
+        return false;
+      }
+      this.hands.drop();
+      this.perch = { kind: 'face', low: true, id, f, g };
+      this.turn('dive');
+      this.depth.dive.begin(to, [id], true, id);
+      this.sunk = gone;
+      return true;
+    }
+    /** Back in this place, up through the window that lies there. */
+    rise(at) {
+      Object.assign(this, { was: at, indoors: false, out: 0, gone: true });
+    }
+    /** Back in this place at full speed. v: units a second. */
+    burst(at, v) {
+      Object.assign(this, { indoors: false, out: 0, gone: false });
+      this.flow.on = false;
+      this.body.flowing = null;
+      for (const l of this.body.lobes) {
+        l.low = new Set();
+        l.sunk = l.sink = 0;
+      }
+      this.shift(at);
+      this.turn('fly');
+      this.v = [...v];
+      this.body.kick(0.6);
     }
     /** Down through the window it is on, and up again a while later somewhere else. */
     dip() {
@@ -987,7 +1036,7 @@ window.LilitDesk = (() => {
       this.hand = at;
       if (this.stage === 'born') this.arrive();
       this.ferry.mind();
-      const away = !!world.full || t < this.out;
+      const away = !!world.full || t < this.out || (this.indoors && !!body.lobes[0].x); // before its first frame it has no body yet to be away with
       if (away !== !!this.gone && !this.ferry.on) {
         this.gone = away;
         this.hands.drop();
@@ -1003,6 +1052,10 @@ window.LilitDesk = (() => {
           this.back();
         }
       } // a film or a talk fills the screen: it slips out over the side and waits there
+      if (this.indoors && this.gone && this.x[0] < x1 + R * 3) {
+        this.exit = [x1 + R * 6, y0 + R];
+        this.shift(this.exit);
+      } // it is in its other place, and none of it may be seen here
       if (world.apart !== !!this.loose) {
         this.loose = world.apart;
         if (this.loose && !this.gone) this.loosened();

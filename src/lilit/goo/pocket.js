@@ -8,7 +8,8 @@ import { tug } from './tug.js';
 const { Stage } = window.LilitStage,
   { U, R } = window.LilitDesk,
   { sound } = window.LilitTongue;
-const { TALL, TEMPO, any, clamp } = window.LilitKit;
+const { TALL, TEMPO, any, clamp } = window.LilitKit,
+  { Door } = window.LilitDoor;
 
 // What it can sit on, by layer from the front. An open sheet takes the place of everything under it.
 const SHELVES = [
@@ -57,14 +58,18 @@ const WISH = 6,
 const DESKTOPS = ['macos', 'tdesktop']; // where Telegram runs next to the one that lives on the desk
 const CORNER = 140; // points; with less room than this on the left of the pane they meet on the right
 
+const PANE = -2, // the whole page as one sheet of glass: it goes down through that and comes up through it
+  PATIENCE_OUT = 1.6; // seconds it may take to finish what it is at before it has to go
+
 const readable = el => [...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.data.trim());
 
 export class Pocket {
-  /** onPoke(twice), onShake() and onDeed(what) are told what you did to it or with the app; onThrown() whether there is another screen to go to when you throw it over the edge. */
-  constructor({ glass, palm, root, onPoke, onShake, onDeed, onThrown }) {
+  /** onPoke(twice), onShake() and onDeed(what) are told what you did to it or with the app; onThrown() whether there is another screen to go to when you throw it over the edge.
+      onAway(what): for a page that it only visits. It is not here until it is told to enter, and what it would have done here is done where it is. */
+  constructor({ glass, palm, root, onPoke, onShake, onDeed, onThrown, onAway }) {
     this.stage = new Stage(glass);
     this.desk = this.stage.desk;
-    Object.assign(this, { glass, palm, root, onPoke, onShake, onDeed });
+    Object.assign(this, { glass, palm, root, onPoke, onShake, onDeed, onAway });
     Object.assign(this, {
       ids: new WeakMap(),
       rounds: new WeakMap(),
@@ -94,6 +99,11 @@ export class Pocket {
     this.desk.deep = DEEP;
     this.desk.dear = at => this.dear(at);
     this.desk.beyond = onThrown;
+    this.door = new Door(this.desk, glass);
+    palm.style.width = palm.style.height = `${PALM * TALL}px`;
+    this.desk.indoors = !!onAway;
+    glass.hidden = !!onAway;
+    if (onAway) this.sharpen(SHARP.indexOf(2));
     this.stage.also = dt => this.live(dt);
     this.off = new AbortController();
     this.listen();
@@ -138,7 +148,7 @@ export class Pocket {
       passive,
     );
     this.root.addEventListener('click', e => this.pressed(e.target), { ...passive, capture: true });
-    palm.addEventListener('contextmenu', e => e.preventDefault(), { signal });
+    for (const type of ['contextmenu', 'mousedown']) palm.addEventListener(type, e => e.preventDefault(), { signal }); // no menu, and no text gets marked while you drag it
     glass.addEventListener(
       'webglcontextlost',
       e => {
@@ -193,6 +203,7 @@ export class Pocket {
       this.onDeed(deed.what);
       return;
     }
+    if (this.door.shut) return;
     const { desk } = this,
       { left, top } = this.root.getBoundingClientRect(),
       r = deed.el.getBoundingClientRect(),
@@ -265,6 +276,7 @@ export class Pocket {
       { left, top, width, height } = this.root.getBoundingClientRect(),
       w = [];
     this.lined = false;
+    if (this.pane) w.push([PANE, 0, 0, width, height, '', 0]);
     for (const el of this.shelves()) {
       const r = el.getBoundingClientRect(),
         y = r.top - top;
@@ -305,12 +317,14 @@ export class Pocket {
     if (this.beat % LOOK === 0 || t - this.stirred < STIR) this.look();
     if (desk.gone) {
       this.palm.hidden = true;
-      if (this.muted && t - this.left > GONE) {
+      if ((this.muted && t - this.left > GONE) || desk.indoors) {
         stage.hold = true;
         this.glass.hidden = true;
       }
       return;
     }
+    if (this.pane && desk.stage !== 'dive' && !this.door.shut) this.settle();
+    if (this.going) this.sink();
     if (
       held &&
       !held.heard &&
@@ -384,9 +398,7 @@ export class Pocket {
   /** Where it is, in points of the page; null when there is nothing of it to be seen. */
   where() {
     const { desk } = this;
-    if (this.muted || desk.gone || this.stage.hold || desk.stage === 'born') return null;
-    const { left, top } = this.root.getBoundingClientRect();
-    return [desk.x[0] / U + left, desk.x[1] / U + top];
+    return this.muted || desk.gone || this.door.shut || this.stage.hold || desk.stage === 'born' ? null : this.place();
   }
   get handy() {
     const { desk } = this;
@@ -427,6 +439,77 @@ export class Pocket {
     desk.turn('trick');
   }
 
+  /** In from the desk, up through the glass. at: a place of this page, in points. */
+  enter(at) {
+    const { left, top } = this.root.getBoundingClientRect();
+    Object.assign(this, { pane: true, going: null, wish: null, speech: [] });
+    this.stage.hold = this.glass.hidden = false;
+    this.look();
+    this.door.rise([at[0] - left, at[1] - top].map(v => v * U));
+  }
+  /** It has come up: the sheet of glass is taken away, and it looks for a place among the cards. */
+  settle() {
+    const { desk } = this;
+    this.pane = false;
+    this.look();
+    if (desk.perch?.id === PANE) desk.go(desk.choose({ near: 1 }));
+  }
+  /** Out to the desk. gone(at) is told where it went down. now: the page is being shut, there is no time to do it nicely. */
+  exit(gone, now) {
+    if (this.door.shut) return;
+    if (now || !this.where()) {
+      const at = this.place();
+      this.door.close();
+      this.going = null;
+      this.pane = false;
+      gone(at);
+      return;
+    }
+    this.going ??= { gone, since: this.desk.t };
+  }
+  sink() {
+    const { desk, going } = this,
+      { t } = desk,
+      late = t - going.since > PATIENCE_OUT;
+    if (late && desk.stage === 'trick') desk.turn('sit');
+    if (desk.stage !== 'sit' || desk.grabbed) return;
+    if (late) Object.assign(desk, { busy: false, meeting: null, errand: null });
+    Object.assign(this, { wish: null, speech: [], showing: null });
+    const was = desk.perch,
+      [x0, y0, x1, y1] = desk.screen;
+    desk.perch = { kind: 'face', id: PANE, f: (desk.x[0] - x0) / (x1 - x0), g: (desk.x[1] - y0) / (y1 - y0) };
+    this.pane = true;
+    this.look();
+    if (this.door.sink(PANE, () => {
+      this.pane = false;
+      going.gone(this.place());
+    })) {
+      this.going = null;
+      return;
+    }
+    desk.perch = was;
+    this.pane = false;
+    this.look();
+  }
+  /** Flung over the side of the window: from here on it flies outside. v: points a second. */
+  flung() {
+    const { desk } = this,
+      v = desk.v.map(q => (q / U) * TEMPO),
+      place = this.place();
+    this.door.close();
+    this.glass.hidden = true;
+    return { place, v };
+  }
+  /** Where it is on the page, in points, whether it can be seen or not. */
+  place() {
+    const { left, top } = this.root.getBoundingClientRect(),
+      { x } = this.desk;
+    return [x[0] / U + left, x[1] / U + top];
+  }
+  /** One of its numbers, asked for from outside; about: what the word is about, when it is to be one. */
+  perform(acts, about) {
+    this.wish = { acts: acts.filter(name => name !== 'word'), says: about, word: acts.includes('word'), till: this.desk.t + WISH, next: 0 };
+  }
   /** Back from your other screen, down from the top. */
   home() {
     this.desk.out = Math.min(this.desk.out, this.desk.t);
@@ -436,6 +519,10 @@ export class Pocket {
     const { desk } = this,
       deed = DEEDS[what];
     if (this.muted) return;
+    if (this.door.shut) {
+      this.onAway?.(what);
+      return;
+    }
     this.stirred = desk.t;
     desk.body.kick(deed.kick);
     if (deed.mood) desk.feels(deed.mood);

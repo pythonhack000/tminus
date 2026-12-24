@@ -1,11 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { rot } from './lines.js';
 import { haptic, useSay } from './ui.jsx';
-import { home, hush, settle, show, stir, tease } from './creature.js';
+import { home, hush, settle, show, stir, tease, where } from './creature.js';
 import { BACK, BORED, CLAUDE, NEWS, POKED, SHAKEN, TOUCHED, TWICE, VISIT } from './chatter.js';
 import { BURN, burning } from './burn.js';
-import { feelMac, onMac, teaseMac } from './mac';
+import { agreeMac, answerMac, feelMac, leftMac, onMac, roomMac, teaseMac } from './mac';
 import { DEEDS, SHARED, deedOf } from './goo/deeds.js';
 import { onPull, onSides, pull, reaches } from '../life/wire';
 
@@ -15,41 +15,56 @@ const AGAIN_MS = 3 * 6e4; // тычок за тычком ведёт дальш�
 const LULL_MS = [40e3, 85e3], AWAY_MS = 5 * 6e4; // столько он сидит и ничего не трогает, прежде чем она влезет; столько его не было, чтоб она заметила
 
 const TOUCHED_MS = 9e4; // за столько про чужие тычки она говорит один раз
+const OFFER_MS = 40e3; // столько тычок в неё значит «да» на то, что она предложила
 const LANDS_MS = 1400; // вернулась и ещё падает сверху, говорить рано
 
 const share = what => { if (SHARED.includes(what)) pull({ kind: 'deed', what }); };
 
-// Лилит без тела: живёт поверх карточек, держится за них и за палец. Без WebGL2 и при выключенной анимации её просто нет.
+// Лилит живёт поверх карточек, держится за них и за палец. Без WebGL2 и при выключенной анимации её просто нет.
 export function Goo(props) {
-  return onMac() ? <Desk rootRef={props.rootRef} /> : <Body {...props} />;
+  const still = useReducedMotion();
+  if (!still) return <Body {...props} />;
+  return onMac() ? <Desk rootRef={props.rootRef} /> : null;
 }
 
-// На маке тело уже ползает по столу, отсюда ему только рассказывают, что нажато.
-function Desk({ rootRef }) {
+const tellDesk = what => { const acts = DEEDS[what]?.acts; if (acts) teaseMac(acts); };
+
+// На маке её зовут с телефона через стол: там знают, где она сейчас.
+function useDesk() {
   useEffect(() => {
-    const tell = what => { const acts = DEEDS[what]?.acts; if (acts) teaseMac(acts); };
-    const press = e => { const what = deedOf(e.target)?.what; if (what) { tell(what); share(what); } };
-    const root = rootRef.current;
-    const deaf = onPull(felt => { if (felt.kind === 'deed') tell(felt.what); else if (felt.kind !== 'claude') feelMac(felt); });
+    if (!onMac()) return undefined;
+    const deaf = onPull(felt => { if (felt.kind === 'deed') stir(felt.what); else if (felt.kind !== 'claude') feelMac(felt); });
     const blind = onSides(() => feelMac({ phone: reaches('phone') }));
-    settle({ tease: tell, onDeed: share, mute() {}, say() {}, show: () => false, where: () => null, carry: () => false, cross: () => false, tug: () => false, swallow() {} });
+    return () => { deaf(); blind(); };
+  }, []);
+}
+
+// Анимации выключены: в окно она не лезет, но на столе знает, что тут нажато.
+function Desk({ rootRef }) {
+  useDesk();
+  useEffect(() => {
+    const press = e => { const what = deedOf(e.target)?.what; if (what) { tellDesk(what); share(what); } };
+    const root = rootRef.current;
+    settle({ tease: tellDesk, onDeed: share, mute() {}, say() {}, show: () => false, where: () => null, carry: () => false, cross: () => false, tug: () => false, swallow() {} });
     root.addEventListener('click', press);
-    return () => { root.removeEventListener('click', press); deaf(); blind(); settle(null); };
+    return () => { root.removeEventListener('click', press); settle(null); };
   }, [rootRef]);
   return null;
 }
 
 function Body({ rootRef, muted, st, onAim }) {
-  const reduced = useReducedMotion();
+  useDesk();
   const say = useSay();
+  const [awake, setAwake] = useState(false);
   const glass = useRef(null), palm = useRef(null), being = useRef(null), poke = useRef(null), shake = useRef(null), thrown = useRef(null);
-  const led = useRef({ at: 0, ids: [] });
+  const led = useRef({ at: 0, ids: [] }), offered = useRef(0);
   const sayNow = useRef(say);
   useEffect(() => { sayNow.current = say; }, [say]);
 
   poke.current = twice => {
     haptic(twice ? 'heavy' : 'light');
     pull({ kind: 'poke' });
+    if (offered.current > Date.now()) { offered.current = 0; agreeMac(); return; }
     const next = !twice && !rootRef.current.querySelector('.sheet,.detail') && nextToShow();
     if (!next) { say(rot(twice ? 'goo.twice' : 'goo.poke', twice ? TWICE : POKED), 2); return; }
     const button = rootRef.current.querySelector(`[data-tab=${next.tab}]`);
@@ -72,8 +87,13 @@ function Body({ rootRef, muted, st, onAim }) {
 
   shake.current = () => { haptic('error'); say(rot('goo.shaken', SHAKEN), 3); };
 
-  // Швырнул за край: она летит на мак, если он на связи, и возвращается с новостями оттуда.
+  // Швырнул за край: из окна она вылетает на стол, а с телефона летит на мак, если он на связи, и возвращается с новостями оттуда.
   thrown.current = () => {
+    if (onMac()) {
+      const { place, v } = being.current.flung();
+      leftMac(place, v);
+      return true;
+    }
     if (!reaches('mac')) return false;
     haptic('heavy');
     pull({ kind: 'jump' });
@@ -81,7 +101,7 @@ function Body({ rootRef, muted, st, onAim }) {
   };
   // Что случилось с ней на маке.
   const touched = useRef(0);
-  useEffect(() => onPull(felt => {
+  useEffect(() => onMac() ? undefined : onPull(felt => {
     if (felt.kind === 'deed') stir(felt.what);
     if (felt.kind === 'jump') { haptic('heavy'); stir('visit'); setTimeout(() => sayNow.current(rot('goo.visit', VISIT), 2), LANDS_MS); }
     if (felt.kind === 'poke') {
@@ -97,14 +117,13 @@ function Body({ rootRef, muted, st, onAim }) {
 
   // Сама лезет с разговором: от скуки, пока он залип, и когда он пропадал. За открытой шторкой молчит, там он занят.
   useEffect(() => {
-    if (reduced) return undefined;
-    const root = rootRef.current;
+    const root = rootRef.current, elsewhere = () => onMac() && !where();
     let lull = 0, left = 0;
     const wait = () => {
       clearTimeout(lull);
       lull = setTimeout(() => {
         const tab = root.querySelector('[data-tab].on')?.dataset.tab;
-        if (!document.hidden && BORED[tab] && !root.querySelector('.sheet,.detail')) {
+        if (!document.hidden && !elsewhere() && BORED[tab] && !root.querySelector('.sheet,.detail')) {
           tease('bored');
           sayNow.current(rot(`goo.bored.${tab}`, BORED[tab]), 1);
         }
@@ -113,7 +132,7 @@ function Body({ rootRef, muted, st, onAim }) {
     };
     const seen = () => {
       if (document.hidden) { left = Date.now(); return; }
-      if (left && Date.now() - left > AWAY_MS) { tease('back'); sayNow.current(rot('goo.back', BACK), 1); }
+      if (!elsewhere() && left && Date.now() - left > AWAY_MS) { tease('back'); sayNow.current(rot('goo.back', BACK), 1); }
       wait();
     };
     const off = new AbortController();
@@ -121,10 +140,9 @@ function Body({ rootRef, muted, st, onAim }) {
     document.addEventListener('visibilitychange', seen, { signal: off.signal });
     wait();
     return () => { clearTimeout(lull); off.abort(); };
-  }, [reduced, rootRef]);
+  }, [rootRef]);
 
   useEffect(() => {
-    if (reduced) return undefined;
     let gone = false;
     const id = setTimeout(async () => {
       try {
@@ -133,18 +151,35 @@ function Body({ rootRef, muted, st, onAim }) {
         being.current = new Pocket({
           glass: glass.current, palm: palm.current, root: rootRef.current,
           onPoke: twice => poke.current(twice), onShake: () => shake.current(), onDeed: share, onThrown: () => thrown.current(),
+          onAway: onMac() ? tellDesk : undefined,
         });
         settle(being.current);
-        hush(muted);
+        setAwake(true);
       } catch (e) {
         console.warn('goo stays home', e instanceof Error ? e.message : e);
       }
     }, WAKE_MS);
-    return () => { gone = true; clearTimeout(id); being.current?.leave(); being.current = null; settle(null); };
-  }, [reduced, rootRef]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => hush(muted), [muted]);
+    return () => { gone = true; clearTimeout(id); being.current?.leave(); being.current = null; settle(null); setAwake(false); };
+  }, [rootRef]);
 
-  if (reduced) return null;
+  useEffect(() => {
+    if (!awake) return undefined;
+    if (!onMac()) { hush(muted); return undefined; }
+    const out = now => being.current.exit(at => leftMac(at), now);
+    answerMac({
+      enter: at => { if (muted) return false; being.current.enter(at); return true; },
+      leave: out,
+      inside: ({ say: text, offer, acts, about }) => {
+        if (text) sayNow.current(text, 2);
+        if (offer) offered.current = Date.now() + OFFER_MS;
+        if (acts) being.current.perform(acts, about);
+      },
+    });
+    roomMac(!muted);
+    if (muted) out(false);
+    return () => roomMac(false);
+  }, [awake, muted]);
+
   return (
     <>
       <canvas ref={glass} className="goo" aria-hidden="true" />

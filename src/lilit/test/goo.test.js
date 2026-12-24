@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.window = globalThis;
-for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'seal', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'rude', 'odd', 'helix', 'lure', 'roam', 'scrawl', 'glue', 'dive', 'depth', 'meet', 'fetch', 'pass', 'ferry', 'desk']) {
+for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'seal', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'rude', 'odd', 'helix', 'lure', 'roam', 'scrawl', 'glue', 'dive', 'depth', 'meet', 'fetch', 'pass', 'ferry', 'desk', 'door']) {
   await import(`../goo/${part}.js`);
 }
 const { Being } = window.LilitBeing, { Desk, U } = window.LilitDesk, { SIZE } = window.LilitGoo;
@@ -269,4 +269,45 @@ test('thrown at the edge it goes over to the other screen when there is one, and
   desk.out = desk.t;
   for (let frame = 0; frame < 120; frame += 1) step();
   assert.ok(!desk.gone);
+});
+
+test('it goes down through the window of the app, is gone from the desk, and comes up where it is let out', t => {
+  let seed = 11;
+  t.mock.method(Math, 'random', () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; });
+  const { body, desk, step } = wake(), HOUSE = CARD[0];
+  let at = null;
+  for (let frame = 0; frame < 1200 && !at; frame += 1) { desk.sink(HOUSE, place => { at = place; }); step(); }
+  assert.ok(at, 'it never got through');
+  assert.equal(desk.topAt(at).id, HOUSE);
+  desk.indoors = true;
+  for (let frame = 0; frame < 30; frame += 1) step();
+  assert.ok(body.box(0)[0] > PHONE[0] * U, 'a part of it is still on the desk');
+  desk.rise(at);
+  for (let frame = 0; frame < 240; frame += 1) step();
+  assert.ok(desk.x[0] / U < PHONE[0] && desk.x[1] / U < PHONE[1], 'it did not come back');
+  assert.ok(painted(body).every(Number.isFinite));
+});
+
+test('flung out of the app it flies on from that place at that speed', () => {
+  const { body, desk, step } = wake();
+  for (let frame = 0; frame < 60; frame += 1) step();
+  desk.indoors = true;
+  for (let frame = 0; frame < 30; frame += 1) step();
+  desk.burst([100 * U, 400 * U], [900 * U, 0]);
+  step();
+  assert.equal(desk.stage, 'fly');
+  for (let frame = 0; frame < 6; frame += 1) step();
+  assert.ok(desk.x[0] > 150 * U && desk.x[0] < PHONE[0] * U, `it is at ${desk.x[0] / U}`);
+  assert.ok(painted(body).every(Number.isFinite));
+});
+
+test('it can be born in one place while it lives in the other, and come in later', () => {
+  const { body, desk, step } = wake();
+  desk.indoors = true;
+  for (let frame = 0; frame < 120; frame += 1) step();
+  assert.ok(desk.gone);
+  desk.rise([195 * U, 300 * U]);
+  for (let frame = 0; frame < 30; frame += 1) step();
+  assert.equal(desk.stage, 'dive');
+  assert.ok(painted(body).every(Number.isFinite));
 });

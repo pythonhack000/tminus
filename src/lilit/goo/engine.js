@@ -33,6 +33,7 @@ import './fetch.js';
 import './pass.js';
 import './ferry.js';
 import './desk.js';
+import './door.js';
 import './tongue.js';
 import './stage.js';
 import './show.js';
