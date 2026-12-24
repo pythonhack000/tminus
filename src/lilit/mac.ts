@@ -1,7 +1,5 @@
-import type { QueryClient } from '@tanstack/react-query';
 import { episode, nextMove, season, type Board } from '../../supabase/functions/_shared/moves';
 import { LINES, sayTjs } from '../life/voice';
-import { LIVE } from './acts';
 
 type Port = { postMessage: (message: object) => void };
 type Shell = { webkit?: { messageHandlers?: { ebatoria?: Port } }; ebatoria?: { refresh: (all: boolean) => void } };
@@ -37,6 +35,6 @@ export function standing(board: Board, now: number): Standing {
 export const tellMac = (board: Board, now: number): void => port()?.postMessage({ standing: standing(board, now) });
 
 /** The window is mostly closed, and then nothing in the page asks for news by itself: the shell does. */
-export function answerMac(qc: QueryClient): void {
-  if (onMac()) shell.ebatoria = { refresh: (all) => { void qc.invalidateQueries(all ? undefined : { queryKey: LIVE.board }); } };
+export function answerMac(refresh: (all: boolean) => void): void {
+  if (onMac()) shell.ebatoria = { refresh };
 }

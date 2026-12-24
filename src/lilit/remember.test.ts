@@ -3,11 +3,12 @@ import { keep, recall } from './remember';
 
 const KEY = ['life', 'snoozes'];
 const client = () => new QueryClient();
+const signIn = (id: string) => localStorage.setItem('sb-x-auth-token', JSON.stringify({ user: { id } }));
 
 beforeEach(() => {
   localStorage.clear();
   vi.useFakeTimers();
-  localStorage.setItem('sb-x-auth-token', '{}');
+  signIn('one');
 });
 afterEach(() => vi.useRealTimers());
 
@@ -32,6 +33,13 @@ describe('the last screen', () => {
     const qc = client();
     expect(recall(qc)).toBe(false);
     expect(qc.getQueryData(KEY)).toBeUndefined();
+    expect(localStorage.getItem('ebatoria.data')).toBeNull();
+  });
+  it('stays hidden from another owner', () => {
+    saved();
+    signIn('two');
+    expect(recall(client())).toBe(false);
+    expect(localStorage.getItem('ebatoria.data')).toBeNull();
   });
   it('is not shown after a week', () => {
     saved();

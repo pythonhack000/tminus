@@ -12,6 +12,7 @@ import { tease } from './creature.js';
 import { useLifeSession } from '../life/session';
 import { currentTheme, paintFrame } from '../life/telegram';
 import { useLive } from './useLive';
+import { LIVE } from './acts';
 import { GoCtx } from './Links.jsx';
 import { Now } from './Now.jsx';
 import { Splash } from './Splash.jsx';
@@ -193,7 +194,7 @@ function Screens({ st, set, act, sayRef }) {
 const queries = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 2 } } });
 const RECALLED = recall(queries);
 keep(queries);
-answerMac(queries);
+answerMac(all => { queries.invalidateQueries(all ? undefined : { queryKey: LIVE.board }); });
 if (onMac()) document.documentElement.dataset.mac = '';
 const tg = window.Telegram?.WebApp;
 tg?.ready();

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { LAST } from '../life/kept';
 
 // Саму загрузку рисует life.html, пока скрипт едет. Отсюда ей говорят, сколько приехало и когда отпустить.
 const splash = () => window.ebatoriaSplash;
@@ -18,8 +19,6 @@ export function Splash({ loaded = 0, children }) {
     </main>
   );
 }
-
-const LAST = 'ebatoria.last';
 
 /** Запоминает заголовок так, как он лёг на экран: в следующий раз загрузка начнётся с него. */
 export function rememberTitle(el, theme) {

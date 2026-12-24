@@ -1,8 +1,13 @@
 import { dehydrate, hydrate, type QueryClient } from '@tanstack/react-query';
+import { forget, KEPT } from '../life/kept';
 
-const KEPT = 'ebatoria.data', SHAPE = 1;
+const SHAPE = 2;
 const SAVE_MS = 1200, TOO_OLD_MS = 7 * 864e5;
-const signedIn = () => Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k));
+/** Whose session is saved here, or null. */
+const owner = (): string | null => {
+  const key = Object.keys(localStorage).find((k) => /^sb-.+-auth-token$/.test(k));
+  return key ? JSON.parse(localStorage.getItem(key)!).user?.id ?? null : null;
+};
 
 const pack = (_: string, v: unknown) => (v instanceof Map ? { $map: [...v] } : v);
 const unpack = (_: string, v: unknown) => {
@@ -17,13 +22,15 @@ const unpack = (_: string, v: unknown) => {
 export function recall(qc: QueryClient): boolean {
   try {
     const kept = JSON.parse(localStorage.getItem(KEPT) ?? 'null', unpack);
-    if (!signedIn() || kept?.shape !== SHAPE || Date.now() - kept.at > TOO_OLD_MS) return false;
+    if (!kept) return false;
+    const who = owner();
+    if (!who || kept.who !== who || kept.shape !== SHAPE || Date.now() - kept.at > TOO_OLD_MS) { forget(); return false; }
     // Marked as old, so that every query asks again even when he comes back a second later.
     hydrate(qc, { ...kept.state, queries: kept.state.queries.map((q: { state: object }) => ({ ...q, state: { ...q.state, dataUpdatedAt: 0 } })) });
     return true;
   } catch (e) {
     console.warn('last screen not recalled', e instanceof Error ? e.message : e);
-    localStorage.removeItem(KEPT);
+    forget();
     return false;
   }
 }
@@ -34,8 +41,10 @@ export function keep(qc: QueryClient): () => void {
   const save = () => {
     timer = 0;
     try {
+      const who = owner();
+      if (!who) return;
       const state = dehydrate(qc, { shouldDehydrateMutation: () => false });
-      localStorage.setItem(KEPT, JSON.stringify({ shape: SHAPE, at: Date.now(), state }, pack));
+      localStorage.setItem(KEPT, JSON.stringify({ shape: SHAPE, who, at: Date.now(), state }, pack));
     } catch (e) {
       // Full storage: the app only opens slower next time.
       console.warn('last screen not kept', e instanceof Error ? e.message : e);
