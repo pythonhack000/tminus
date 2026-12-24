@@ -1,6 +1,6 @@
 import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { effectiveDeadline, fail, ok } from '../_shared/opportunity.ts';
-import { digest, digestKeyboard, dueReminders, type RemindItem } from '../_shared/reminders.ts';
+import { digest, digestKeyboard, dueReminders, stepItems, type RemindItem } from '../_shared/reminders.ts';
 import { intoApp, sendTelegram } from '../_shared/telegram.ts';
 import { scoutMissed } from '../_shared/watchdog.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -52,11 +52,7 @@ Deno.serve(async (req) => {
     const title = fields.title ?? t.opportunity.title;
     // Submitted applications only remind about their open milestones, not the closed application deadline.
     const deadline = t.status === 'submitted' ? [] : [{ key: `track:${t.id}`, title, dueAt: effectiveDeadline(fields, t.opportunity.apply_deadline) }];
-    const steps = t.milestones
-      .filter((m) => !m.done_at)
-      // The due date is in the key, so moving a step's deadline starts its reminders over.
-      .map((m) => ({ key: `milestone:${m.id}:${m.due_at}`, title: `${title}: ${m.title}`, dueAt: m.due_at, step: { id: m.id, title: m.title } }));
-    return [...deadline, ...steps];
+    return [...deadline, ...stepItems(title, t.status === 'submitted', t.milestones.filter((m) => !m.done_at))];
   });
 
   const now = new Date();

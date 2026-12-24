@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { digestKeyboard, dueReminders } from './reminders';
+import { digest, digestKeyboard, dueReminders, stepItems } from './reminders';
 import { heardAs, LILITH } from './voice';
 
 const H = 3600 * 1000;
@@ -76,5 +76,27 @@ describe('digestKeyboard', () => {
       [{ text: 'Готово: Demo video', callback_data: 'tick:b' }],
       [{ text: 'Готово: Blog posts', callback_data: 'tick:a' }],
     ]);
+  });
+});
+
+describe('stepItems', () => {
+  const open = [
+    { id: 'a', title: 'Results announced', due_at: '2026-12-30T20:00:00Z' },
+    { id: 'b', title: 'Optional: edit submission before deadline', due_at: '2026-12-27T07:45:00Z' },
+    { id: 'c', title: 'Send the receipt', due_at: '2026-12-27T07:45:00Z' },
+  ];
+
+  it('drops optional steps once it is sent in', () => {
+    expect(stepItems('FinTech', true, open).map((i) => i.title)).toEqual(['FinTech', 'FinTech: Send the receipt']);
+    expect(stepItems('FinTech', false, open)).toHaveLength(3);
+  });
+
+  it('tells of results once, the day before, with no alarm and no button', () => {
+    const items = stepItems('FinTech', true, open.slice(0, 1));
+    expect(dueReminders(items, new Date('2026-12-28T00:00:00Z'), new Set())).toEqual([]);
+    const due = dueReminders(items, new Date('2026-12-30T00:00:00Z'), new Set());
+    expect(digest(due)).not.toMatch(heardAs(LILITH.bot.burns));
+    expect(digest(due)).toContain('FinTech');
+    expect(digestKeyboard(due)).toEqual([]);
   });
 });

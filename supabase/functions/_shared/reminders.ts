@@ -5,11 +5,29 @@ import { LINES, plural } from './voice.ts';
 /** Hours before a deadline at which one reminder is sent: 7d, 3d, 1d, 6h. */
 export const THRESHOLDS_H = [168, 72, 24, 6] as const;
 
+/** News he can only wait for gets one word, the day before. */
+const CALM_H = [24] as const;
+
 const HOUR = 3600 * 1000;
 
 type Step = { id: string; title: string };
-export type RemindItem = { key: string; title: string; dueAt: string | null; step?: Step };
-export type Reminder = { key: string; threshold: number; text: string; step?: Step };
+/** calm: nothing for him to do there, the day itself is the news. */
+export type RemindItem = { key: string; title: string; dueAt: string | null; step?: Step; calm?: boolean };
+export type Reminder = { key: string; threshold: number; text: string; step?: Step; calm?: boolean };
+
+const RESULTS = 'Results announced', OPTIONAL = /^optional\b/i;
+type Open = { id: string; title: string; due_at: string | null };
+
+/** The steps of a track that are worth a reminder. Once it is sent in, what is left is optional or a matter of waiting. */
+export function stepItems(track: string, submitted: boolean, open: Open[]): RemindItem[] {
+  return open.flatMap((m): RemindItem[] => {
+    // The due date is in the key, so moving a step's deadline starts its reminders over.
+    const key = `milestone:${m.id}:${m.due_at}`;
+    if (m.title === RESULTS) return [{ key, title: track, dueAt: m.due_at, calm: true }];
+    if (submitted && OPTIONAL.test(m.title)) return [];
+    return [{ key, title: `${track}: ${m.title}`, dueAt: m.due_at, step: { id: m.id, title: m.title } }];
+  });
+}
 
 function phrase(hoursLeft: number): string {
   const days = Math.floor(hoursLeft / 24);
@@ -24,15 +42,16 @@ function phrase(hoursLeft: number): string {
  * At most one message per item per run, so a sleeping cron never sends a burst.
  */
 export function dueReminders(items: RemindItem[], now: Date, sent: ReadonlySet<string>): Reminder[] {
-  return items.flatMap((item) => {
+  return items.flatMap((item): Reminder[] => {
     if (!item.dueAt) return [];
     const hoursLeft = (Date.parse(item.dueAt) - now.getTime()) / HOUR;
     if (!(hoursLeft > 0)) return [];
-    const crossed = THRESHOLDS_H.filter((t) => hoursLeft <= t);
+    const crossed = (item.calm ? CALM_H : THRESHOLDS_H).filter((t) => hoursLeft <= t);
     if (!crossed.length) return [];
     const threshold = Math.min(...crossed);
     const key = `${item.key}:${threshold}`;
     if (sent.has(key)) return [];
+    if (item.calm) return [{ key, threshold, calm: true, text: LINES.bot.results(item.title, sayDushanbe(item.dueAt)) }];
     const text = `${item.title}: ${phrase(hoursLeft)}, до ${sayDushanbe(item.dueAt)}`;
     return [{ key, threshold, text, ...(item.step ? { step: item.step } : {}) }];
   });
@@ -48,5 +67,6 @@ export function digestKeyboard(reminders: Reminder[]): Keyboard {
 /** One Telegram message for a whole run, most urgent line first. */
 export function digest(reminders: Reminder[]): string | null {
   if (!reminders.length) return null;
-  return [LINES.bot.burns, ...tightestFirst(reminders).map((r) => r.text)].join('\n');
+  const burning = tightestFirst(reminders.filter((r) => !r.calm)), waiting = reminders.filter((r) => r.calm);
+  return [...(burning.length ? [LINES.bot.burns, ...burning.map((r) => r.text)] : []), ...waiting.map((r) => r.text)].join('\n');
 }

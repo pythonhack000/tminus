@@ -889,12 +889,12 @@ window.LilitDesk = (() => {
       this.turn('dive');
       dive.begin(was, [], false, w.id);
     }
-    /** Down through a window and out of this place: gone(at) is told where. If it is not over that window yet it goes there first. false: ask again. */
-    sink(id, gone) {
+    /** Down through a window and out of this place: gone(at) is told where. If it is not over that window yet it goes there first. now: it leaves off in the middle of a number. false: ask again. */
+    sink(id, gone, now) {
       const { x, body, perch, stage } = this,
         w = this.windows.find(q => q.id === id),
         stuck = this.grabbed || this.busy || this.meeting || this.errand || this.ferry.on || body.pieces.length;
-      if (!w || this.gone || stuck || stage !== 'sit') return false;
+      if (!w || this.gone || stuck || (stage !== 'sit' && !(now && stage === 'trick'))) return false;
       const all = this.screen,
         lo = [0, 1].map(k => Math.max(w.box[k], all[k]) + DOORWAY * R),
         hi = [0, 1].map(k => Math.min(w.box[k + 2], all[k + 2]) - DOORWAY * R);

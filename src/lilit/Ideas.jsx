@@ -426,7 +426,7 @@ export function Ideas({ st, set, act, aim }) {
         {seg === 'finds' && <Finds st={st} set={set} act={act} match={match} />}
       </div>
       <Overlay>
-        <Recorder onDone={addVoice} onCancel={() => say(SAY.voiceCancel, 2)} onTap={() => say('Держи кнопку, а не тыкай. Пишу, пока держишь.', 1)} />
+        {seg !== 'finds' && <Recorder onDone={addVoice} onCancel={() => say(SAY.voiceCancel, 2)} onTap={() => say('Держи кнопку, а не тыкай. Пишу, пока держишь.', 1)} />}
       </Overlay>
       <Sheet open={!!ideaId} onClose={() => setIdeaId(null)} label="Идея">
         <IdeaSheet idea={st.ideas.find(i => i.id === ideaId)} notes={st.notes} onPost={post} onPatch={patch} onStatus={status} onCount={count} onBuild={build}

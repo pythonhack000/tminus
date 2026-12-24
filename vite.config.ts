@@ -2,6 +2,15 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { loadEnv, type Plugin } from 'vite';
+
+/** Tells the Mini App which build it is, and leaves the number of the last one beside it: see lifeFresh in life.html. */
+const stamp = (build: string): Plugin => ({
+  name: 'stamp',
+  apply: 'build',
+  transformIndexHtml: (html) => html.replaceAll('__BUILD__', build),
+  generateBundle() { this.emitFile({ type: 'asset', fileName: 'life-build.txt', source: build }); },
+});
 
 export default defineConfig({
   base: '/tminus/',
@@ -14,6 +23,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    stamp(loadEnv('production', '.', 'GITHUB_').GITHUB_SHA?.slice(0, 12) ?? String(Date.now())),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],

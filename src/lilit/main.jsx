@@ -211,8 +211,19 @@ function Screens({ st, set, act, sayRef }) {
 const queries = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 2 } } });
 const RECALLED = recall(queries);
 keep(queries);
+// Окно на маке и свёрнутая телега живут днями. Вернулся к ним: берём свежую сборку, если он ничего не пишет и не держит открытым.
+const BACK_MS = 10 * 6e4;
+let leftAt = Date.now();
+const freshen = () => {
+  const busy = document.querySelector('.sheet,.detail') || document.activeElement?.matches('input,textarea');
+  if (!busy) void window.lifeFresh();
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) leftAt = Date.now();
+  else if (Date.now() - leftAt > BACK_MS) freshen();
+});
 answerMac({
-  refresh: all => { queries.invalidateQueries(all ? undefined : { queryKey: LIVE.board }); },
+  refresh: all => { if (all) freshen(); queries.invalidateQueries(all ? undefined : { queryKey: LIVE.board }); },
   pull: what => { const said = pullSchema.safeParse(what); if (said.success) pull(said.data); },
 });
 // На другом экране что-то сделано: когда оно доедет до базы, показываем и тут.

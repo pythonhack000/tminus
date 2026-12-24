@@ -11,8 +11,8 @@ window.LilitDoor = (() => {
       return !!this.fading || this.desk.indoors;
     }
     /** Down through a pane. gone(at): it is below, at this place. false: it cannot just now, ask again. */
-    sink(id, gone) {
-      return !this.shut && this.desk.sink(id, at => (this.fade(), gone(at)));
+    sink(id, gone, now) {
+      return !this.shut && this.desk.sink(id, at => (this.fade(), gone(at)), now);
     }
     fade() {
       this.glass.style.opacity = 0;
