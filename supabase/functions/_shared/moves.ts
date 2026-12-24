@@ -32,10 +32,15 @@ const at = z.string().transform((s) => Date.parse(s));
 export const sceneRow = z.object({
   kind: z.enum(['body', 'film', 'biz', 'money', 'step', 'work', 'post', 'own', 'sent', 'won', 'idea', 'pray']),
   at, title: z.string().nullable(), cat: z.string().nullable(), item: z.string().nullable().default(null),
-}).transform((s) => (s.kind === 'own' && WORKOUT.test(s.title ?? '') ? { ...s, kind: 'body' as const } : s));
+}).transform((s) => (s.kind === 'own' ? { ...s, kind: habitIn(s.title ?? '') ?? s.kind } : s));
 export type Scene = z.infer<typeof sceneRow>;
-/** «Тренировка в шесть» that he put on the list himself is the workout of that day, not a second one. */
-const WORKOUT = /^(тренировка|зал|спортзал|качалка|пробежка|бег)(\s|$)/i;
+/** «Тренировка в шесть» that he put on the list himself is the workout of that day, not a second one. So are his own words for clients and filming. */
+const OWN_WORDS: Partial<Record<Habit, RegExp>> = {
+  body: /^(тренировка|зал|спортзал|качалка|пробежка|бег)(\s|$)/i,
+  biz: /^((на)?писать|(по)?звонить|ответить)\s.*клиент/i,
+  film: /^(снять|снимать|съ[её]мка)(\s|$)/i,
+};
+const habitIn = (title: string) => HABITS.find((id) => OWN_WORDS[id]?.test(title));
 /** His own thing: on these days of the week, or once from this day until it is done. */
 export const itemRow = z.object({ id: z.string(), title: z.string(), days: z.array(z.number().int()).nullable(), on: z.string().nullable(), time: z.string().nullable().default(null), goal: z.string().nullish() });
 export type Item = z.infer<typeof itemRow>;
@@ -291,7 +296,8 @@ export function dayPlan(board: Board, now: number): Task[] {
   const out7 = w.done.find((s) => s.kind === 'post');
   const post: Task[] = out7 ? [{ ...blank, key: 'post', kind: 'post', at: out7.at }]
     : owesPost(board, now, w) ? [{ ...blank, key: 'post', kind: 'post', what: String(w.ep.n - 1), skipped: skipped.has('post') }] : [];
-  return [...desk, ...people, ...habit('biz'), ...own, ...(mine.some((i) => WORKOUT.test(i.title)) ? [] : habit('body')), ...habit('film'), ...post, ...habit('money')];
+  const named = mine.map((i) => habitIn(i.title)), rest = (id: Habit) => (named.includes(id) ? [] : habit(id));
+  return [...desk, ...people, ...rest('biz'), ...own, ...rest('body'), ...rest('film'), ...post, ...rest('money')];
 }
 
 /** The day's score: what he waved away does not count against him. */
@@ -306,15 +312,16 @@ export function dayScore(tasks: Task[], prayed: number): { done: number; of: num
 function allMoves(board: Board, now: number): Move[] {
   const w = weekOf(board, now), hour = Number(hourFmt.format(now)), skipped = new Set(board.skips);
   const story = [...w.ep.scenes].reverse().find((s) => s.title && s.kind !== 'film' && s.kind !== 'idea')?.title ?? null;
+  const press = (id: Habit) => lag(w, id) + (id === 'biz' ? PAYS : 0) + (owesPromise(board, id) ? PROMISE : 0);
   const habits = HABITS.filter((id) => need(w, id) && !w.done.some((s) => s.kind === id)).map((id): Scored => {
     const promise = owesPromise(board, id);
     return {
-      score: lag(w, id) + (id === 'biz' ? PAYS : 0) + (promise ? PROMISE : 0),
+      score: press(id),
       move: { ...BASE, key: id, kind: id, why: need(w, id) >= w.daysLeft ? 'behind' : 'next', what: id === 'film' && !promise ? story : null, ...(promise ? { promise } : {}) },
     };
   });
   const own = dayPlan(board, now).filter((t) => t.kind === 'own' && t.at === null)
-    .map((t): Scored => ({ score: OWN, move: { ...BASE, key: t.key, kind: 'own', why: 'next', what: t.of } }));
+    .map((t): Scored => ({ score: Math.max(OWN, ...HABITS.filter((id) => id === habitIn(t.of ?? '') && need(w, id)).map(press)), move: { ...BASE, key: t.key, kind: 'own', why: 'next', what: t.of } }));
   const post: Scored[] = owesPost(board, now, w) ? [{ score: POST, move: { ...BASE, key: 'post', kind: 'post', why: 'next', what: String(w.ep.n - 1) } }] : [];
   const idea: Scored[] = w.done.some((s) => s.kind === 'idea') ? [] : [{ score: 0.1, move: { ...BASE, key: 'idea', kind: 'idea', why: 'next' } }];
 

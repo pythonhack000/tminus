@@ -98,6 +98,16 @@ describe('dayPlan', () => {
     expect(plan.some((t) => t.kind === 'body')).toBe(false);
     expect(sceneRow.parse({ kind: 'own', at: '2026-12-24T13:00:00Z', title: 'Тренировка с Алишером', cat: null, item: 'b' })).toMatchObject({ kind: 'body', item: 'b' });
   });
+  it('takes his own words for clients and filming as the weekly number, and as pressing as it is', () => {
+    const items = [{ id: 'c', title: 'Написать клиентам', days: [3], on: null, time: null }, { id: 'f', title: 'Снять ролик про блог', days: [3], on: null, time: null }, { id: 'r', title: 'Почитать', days: [3], on: null, time: null }];
+    const b = board({ items }), plan = dayPlan(b, THU);
+    expect(plan.some((t) => t.kind === 'biz' || t.kind === 'film')).toBe(false);
+    const own = openMoves(b, THU).filter((m) => m.kind === 'own').map((m) => m.what);
+    expect(own[0]).toBe('Написать клиентам');
+    expect(own.at(-1)).toBe('Почитать');
+    const kindOf = (title: string) => sceneRow.parse({ kind: 'own', at: '2026-12-24T13:00:00Z', title, cat: null }).kind;
+    expect(['Позвонить клиенту', 'Съёмка', 'Написать маме', 'Почитать про клиентов'].map(kindOf)).toEqual(['biz', 'film', 'own', 'own']);
+  });
   it('leaves what he waved away out of the score and puts nothing in its place', () => {
     const b = board({ skips: ['pick:job'] }), picks = dayPlan(b, THU).filter((t) => t.kind === 'pick');
     expect(picks).toMatchObject([{ key: 'pick:job', skipped: true }]);
