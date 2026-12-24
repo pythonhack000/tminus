@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
+import { checkKey, env, json, redactToken, serviceClient } from '../_shared/http.ts';
 import { callGemini } from '../_shared/gemini.ts';
-import { redactToken, settleNote, toBase64 } from '../_shared/inbox.ts';
+import { settleNote, toBase64 } from '../_shared/inbox.ts';
 import { inboxDb } from '../_shared/inboxDb.ts';
 import { incomingOf, noteFile, WAITING, type WaitingRow } from '../_shared/noteFiles.ts';
 import { fail, ok } from '../_shared/opportunity.ts';

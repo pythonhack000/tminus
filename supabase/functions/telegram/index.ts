@@ -1,9 +1,9 @@
 import { parseUpdate, type Keyboard } from '../_shared/bot.ts';
 import { statsLine, weekLoad, type Stats } from '../_shared/load.ts';
 import { awaiting, awaitingMessage, funnelMessage, RESPONSES, type AppTrack, type FunnelRow } from '../_shared/apply.ts';
-import { env, json, safeEqualHeader, serviceClient } from '../_shared/http.ts';
+import { env, json, redactToken, safeEqualHeader, serviceClient } from '../_shared/http.ts';
 import { callGemini } from '../_shared/gemini.ts';
-import { fileByReaction, fileNote, moveByReply, redactToken, understandNote } from '../_shared/inbox.ts';
+import { fileByReaction, fileNote, moveByReply, understandNote } from '../_shared/inbox.ts';
 import { inboxDb } from '../_shared/inboxDb.ts';
 import { clipScene, closeMove, moveMessage, readBoard, skipMove } from '../_shared/moveBot.ts';
 import { nextMove, season } from '../_shared/moves.ts';

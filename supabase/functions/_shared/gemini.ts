@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { env } from './http.ts';
+import { env, redactToken } from './http.ts';
 
 // The second one hears and sees too, and is asked when the first is busy, silent or gone.
 export const MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
@@ -13,7 +13,7 @@ async function ask(model: string, body: unknown): Promise<unknown> {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(ANSWERS_WITHIN_MS),
   });
-  if (!res.ok) throw new Error(`gemini ${res.status}: ${await res.text()}`);
+  if (!res.ok) throw new Error(`gemini ${res.status}: ${redactToken(await res.text())}`); // it may quote the key
   return res.json();
 }
 
@@ -23,7 +23,7 @@ export async function callGemini(body: unknown): Promise<unknown> {
   try {
     return await ask(first, body);
   } catch (e) {
-    console.warn(`${first} did not answer:`, e instanceof Error ? e.message.slice(0, 200) : e);
+    console.warn(`${first} did not answer:`, redactToken(e instanceof Error ? e.message : String(e)).slice(0, 200));
     return ask(second, body);
   }
 }

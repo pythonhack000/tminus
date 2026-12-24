@@ -1,4 +1,5 @@
 import { answerJson } from './gemini.ts';
+import { redactToken } from './http.ts';
 import type { Keyboard } from './bot.ts';
 import { dayAt } from './moves.ts';
 import { matchTitle, routeNote, stems, type IdeaWords, type Prior } from './route.ts';
@@ -154,9 +155,6 @@ const HEARD_MIME: Record<string, string> = {
 
 /** The type to send a recording to Gemini as; null when it is not a sound Gemini hears. */
 export const audioMime = (mime: string): string | null => HEARD_MIME[mime.split(';')[0].trim().toLowerCase()] ?? null;
-
-/** Strips the Telegram bot token and Google API keys from text bound for logs or a response. */
-export const redactToken = (text: string) => text.replace(/bot\d+:[\w-]+/g, 'bot<token>').replace(/AIza[\w-]{35}/g, '<key>');
 
 export function toBase64(bytes: Uint8Array): string {
   const CHUNK = 0x8000;

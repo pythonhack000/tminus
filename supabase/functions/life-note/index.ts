@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { CORS, env, json, serviceClient, withCors } from '../_shared/http.ts';
+import { CORS, env, json, redactToken, serviceClient, withCors } from '../_shared/http.ts';
 import { callGemini } from '../_shared/gemini.ts';
-import { audioMime, fileNote, redactToken, toBase64, understandNote, type Incoming } from '../_shared/inbox.ts';
+import { audioMime, fileNote, toBase64, understandNote, type Incoming } from '../_shared/inbox.ts';
 import { inboxDb } from '../_shared/inboxDb.ts';
 import { incomingOf, noteFile, WAITING, type WaitingRow } from '../_shared/noteFiles.ts';
 import { fail, ok } from '../_shared/opportunity.ts';

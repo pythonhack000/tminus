@@ -1,11 +1,10 @@
-import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
+import { checkKey, env, json, redactToken, serviceClient } from '../_shared/http.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { rankRadar } from '../_shared/bot.ts';
 import { applicationNote, closeNote, progressBody, progressNote, starterSignal, type IdeaRu } from '../_shared/progress.ts';
 import { intoApp, sendTelegram } from '../_shared/telegram.ts';
 import { pickOpportunity } from '../_shared/pick.ts';
 import { stripEmoji, stripEmojiOrNull } from '../_shared/ideas/text.ts';
-import { redactToken } from '../_shared/inbox.ts';
 import { rewordSteps } from '../_shared/stepsRu.ts';
 import { normalizeUrl, titleKey } from '../_shared/ideas/scout.ts';
 

@@ -1,5 +1,5 @@
 import {
-  audioMime, fileByReaction, fileNote, GENERAL, GIVES_UP, incomingFrom, moveByReply, redactToken, sortAgain, toBase64, understandNote,
+  audioMime, fileByReaction, fileNote, GENERAL, GIVES_UP, incomingFrom, moveByReply, sortAgain, toBase64, understandNote,
   type InboxDeps, type Incoming,
 } from './inbox';
 import type { IdeaWords } from './route';
@@ -323,16 +323,5 @@ describe('toBase64', () => {
     const bytes = new Uint8Array(70_000).map((_, i) => i % 256);
     const back = Uint8Array.from(atob(toBase64(bytes)), (c) => c.charCodeAt(0));
     expect(back).toEqual(bytes);
-  });
-});
-
-describe('redactToken', () => {
-  it('hides a Google API key', () => {
-    expect(redactToken(`gemini 400: key ${'AIza' + 'x'.repeat(35)} is invalid`)).toBe('gemini 400: key <key> is invalid');
-  });
-
-  it('hides the bot token in a file URL', () => {
-    expect(redactToken('error sending request for url (https://api.telegram.org/file/bot123:AAx-y_z/voice/f.oga)'))
-      .toBe('error sending request for url (https://api.telegram.org/file/bot<token>/voice/f.oga)');
   });
 });

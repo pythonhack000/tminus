@@ -9,6 +9,9 @@ export const env = (name: string): string => {
   return value;
 };
 
+/** Strips the Telegram bot token and Google API keys from text bound for logs or a response. */
+export const redactToken = (text: string): string => text.replace(/bot\d+:[\w-]+/g, 'bot<token>').replace(/AIza[\w-]{35}|AQ\.[\w-]{20,}/g, '<key>');
+
 export const json = <T>(body: Envelope<T>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 

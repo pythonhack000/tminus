@@ -28,4 +28,13 @@ describe('callGemini', () => {
     answers(busy(), new Response('quota', { status: 429 }));
     await expect(callGemini({})).rejects.toThrow('gemini 429: quota');
   });
+
+  it('never repeats the key it was given', async () => {
+    const key = `AIza${'x'.repeat(35)}`, bad = () => new Response(`key ${key} is invalid`, { status: 400 });
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    answers(bad(), bad());
+    await expect(callGemini({})).rejects.toThrow('gemini 400: key <key> is invalid');
+    expect(JSON.stringify(warned.mock.calls)).not.toContain(key);
+    warned.mockRestore();
+  });
 });
