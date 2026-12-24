@@ -27,6 +27,9 @@ async function tg(method: string, body: Record<string, unknown>): Promise<boolea
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
+  }).catch((e) => {
+    // A failed connection names the URL, and the URL carries the token.
+    throw new Error(`telegram ${method}: ${redactToken(e instanceof Error ? e.message : String(e))}`);
   });
   if (!res.ok) console.error(`telegram ${method} ${res.status}: ${await res.text()}`);
   return res.ok;
@@ -260,10 +263,9 @@ Deno.serve(async (req) => {
     await tg('answerCallbackQuery', { callback_query_id: action.callbackId, text: answer });
     return json(ok({ handled: action.op }));
   } catch (e) {
-    const message = e instanceof Error ? e.message : JSON.stringify(e);
-    console.error('telegram: handler failed', message);
+    console.error('telegram: handler failed', redactToken(e instanceof Error ? e.message : JSON.stringify(e)));
     if ('callbackId' in action) await tg('answerCallbackQuery', { callback_query_id: action.callbackId, text: LINES.bot.failed });
     // 200 so Telegram does not retry the same update forever.
-    return json(ok({ error: message }));
+    return json(ok({ error: 'handler failed' }));
   }
 });
