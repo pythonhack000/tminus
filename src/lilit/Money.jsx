@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { GOAL, RATE, SAY, STREAMS, TZ, dayKey, fmtDate, num } from './data.js';
-import { Glyph, I, LilitLine, Mix, Num, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
+import { I, LilitLine, SOFT, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
 import { SwipeRow } from './controls.jsx';
 import { LinkChips } from './Links.jsx';
-import { thisMonth } from './live';
-import { HoldingSheet, Invest, ValueSheet, isStuck, takenSince, toTjs, valueOf } from './Invest.jsx';
+import { River, Months } from './River.jsx';
+import { flowOf, monthsOf } from './river.js';
+import { HoldingSheet, Invest, ValueSheet, isStuck, takenIn, toTjs, valueOf } from './Invest.jsx';
+import { Phrase } from './Phrase.jsx';
+import { amountOf, spaced } from './phrase.js';
 import { lossLine, opener, rot } from './lines.js';
 import { tease } from './creature.js';
 import { Tank } from './Tank.jsx';
 import { mondayOf } from '../../supabase/functions/_shared/moves';
 
 const WEEK_MS = 6048e5;
-const STREAM_ICON = { Swarm: 'code', 'Призы': 'cup', 'Работа': 'briefcase', 'Вложения': 'growth' };
+const STREAM_ICON = { Swarm: 'code', 'Призы': 'cup', 'Работа': 'briefcase', 'Вложения': 'growth', 'Прочее': 'spark' };
 const ADD_LINES = {
   'Крипта': ['Крипта. Всё, ты инвестор из телеграм-канала, поздравляю, {бля}.', 'Записала монеты. Цену вбивай сам, я на биржу не хожу.'],
   'Золото': ['Золото. Как бабушка, только без серёг. Уважаю, {бля}.', 'Граммы записала. Цену грамма обновляй, когда мимо ювелирки идёшь.'],
@@ -24,47 +27,30 @@ const ADD_LINES = {
 const DAY_MS = 864e5;
 const UNDO_MS = 5000;
 const SETTLE_MS = 80;
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '⌫'];
-const monthTitle = ms => {
-  const m = new Intl.DateTimeFormat('ru-RU', { month: 'long', timeZone: TZ }).format(new Date(ms));
-  return m[0].toUpperCase() + m.slice(1);
-};
+const NOTES_SHOWN = 4;
+const monthTitle = month => new Intl.DateTimeFormat('ru-RU', { month: 'long', timeZone: TZ }).format(new Date(`${month}-15T12:00:00+05:00`));
 const plus = i => (i.tjs === null ? `+${i.raw} без курса` : `+${num(i.tjs)}`);
-const spaced = d => (d ? Number(d).toLocaleString('ru-RU') : '0');
 
+const sumSay = cur => v => (cur === 'usd' ? `$${spaced(v)}` : `${spaced(v)} сомони`);
+const FROM = { Swarm: 'Swarm', 'Призы': 'приз', 'Работа': 'работа', 'Вложения': 'вложения' };
 
-function IncomeSheet({ preset, onSave }) {
-  const [digits, setDigits] = useState(preset?.digits ?? '');
-  const [cur, setCur] = useState(preset?.cur ?? 'tjs');
-  const [stream, setStream] = useState(preset?.stream ?? 'Swarm');
-  const [note, setNote] = useState(preset?.note ?? '');
-  const saveRef = useRef(null);
-  const press = k => {
-    haptic('select');
-    if (k === '⌫') setDigits(d => d.slice(0, -1));
-    else setDigits(d => (d + k).replace(/^0+/, '').slice(0, 9));
-  };
-  const amount = Number(digits || 0);
+function IncomeSheet({ preset, notes, onSave }) {
+  const [start] = useState(() => ({ sum: preset?.digits ?? '', cur: preset?.cur ?? 'tjs', stream: preset?.stream ?? '', note: preset?.note ?? '' }));
+  const parts = [
+    'Пришло ', {
+      id: 'sum', kind: 'num', empty: 'сколько', say: (v, all) => sumSay(all.cur)(v), units: [['tjs', 'Сомони'], ['usd', 'Доллары']], unit: 'cur',
+      hint: v => { const n = amountOf(v.sum); return !n ? '' : v.cur === 'usd' ? `≈ ${num(n * RATE)} сомони` : `≈ $${num(n / RATE)}`; },
+    },
+    ', это ', { id: 'stream', kind: 'pick', empty: 'откуда', say: v => FROM[v] ?? v, options: STREAMS.map(s => [s, s]) },
+    ', за ', { id: 'note', kind: 'word', empty: 'что', ph: 'сайт для кофейни', optional: true, hints: notes }, '.',
+  ];
   return (
     <>
       <h2>{preset?.title ?? 'Новый доход'}</h2>
-      <motion.div className="amtshow" key={cur} initial={{ opacity: 0.4, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={SPRING}>
-        {cur === 'usd' ? '$' : ''}{spaced(digits)}{cur === 'tjs' ? ' сом' : ''}
-      </motion.div>
-      <div className="opt">
-        <button className={cur === 'tjs' ? 'on' : ''} onClick={() => setCur('tjs')}>Сомони</button>
-        <button className={cur === 'usd' ? 'on' : ''} onClick={() => setCur('usd')}>Доллары</button>
-      </div>
-      <div className="sec">Откуда</div>
-      <div className="opt">{STREAMS.map(s => <button key={s} className={stream === s ? 'on' : ''} onClick={() => { haptic('select'); setStream(s); }}>{s}</button>)}</div>
-      <input className="field" style={{ marginTop: 12 }} value={note} onChange={e => setNote(e.target.value)} placeholder="За что, коротко" />
-      <div className="keypad">
-        {KEYS.map(k => <motion.button key={k} className="key" whileTap={{ scale: 0.9 }} transition={SPRING} onClick={() => press(k)} aria-label={k === '⌫' ? 'Стереть' : k}>{k}</motion.button>)}
-      </div>
-      <button ref={saveRef} className="btn solid" style={{ width: '100%', marginTop: 12 }} disabled={!amount}
-        onClick={() => onSave({ stream, note: note.trim(), tjs: cur === 'usd' ? amount * RATE : amount, amount, cur }, saveRef.current, cur === 'usd' ? `+$${num(amount)}` : `+${num(amount)}`)}>
-        Записать
-      </button>
+      <Phrase parts={parts} start={start} save="Записать" deed="silent" onSave={(v, el) => {
+        const amount = amountOf(v.sum), usd = v.cur === 'usd';
+        onSave({ stream: v.stream, note: v.note.trim(), tjs: usd ? amount * RATE : amount, amount, cur: v.cur }, el, usd ? `+$${num(amount)}` : `+${num(amount)}`);
+      }} />
     </>
   );
 }
@@ -74,6 +60,8 @@ export function Money({ st, set, act, aim }) {
   const fly = useFly();
   const [seg, setSeg] = useState('income');
   const [cur, setCur] = useState('tjs');
+  const [month, setMonth] = useState(() => dayKey(Date.now()).slice(0, 7));
+  const [only, setOnly] = useState(null);
   const [sheet, setSheet] = useState(null);
   const [adding, setAdding] = useState(null);
   const [valuing, setValuing] = useState(null);
@@ -86,18 +74,15 @@ export function Money({ st, set, act, aim }) {
     return () => clearTimeout(id);
   }, [aim]);
 
-  const month = thisMonth(st.incomes, Date.now());
-  const total = month.rated.reduce((a, i) => a + i.tjs, 0);
-  const shown = cur === 'tjs' ? num(total) : `$${num(total / RATE)}`;
-  const byStream = STREAMS.map((s, i) => ({ k: s, pat: i, icon: STREAM_ICON[s], v: month.rated.filter(x => x.stream === s).reduce((a, x) => a + x.tjs, 0) }));
-  const invested = takenSince(st.holdings, `${dayKey(Date.now()).slice(0, 7)}-01`);
+  const months = monthsOf(st.incomes, dayKey(Date.now()));
+  const flow = flowOf(st.incomes, month, STREAMS, takenIn(st.holdings, month));
+  const shown = cur === 'tjs' ? num(flow.total) : `$${num(flow.total / RATE)}`;
   // The cushion fills from every month, the header counts only this one.
   const saved = st.incomes.reduce((a, i) => a + (i.tjs ?? 0), 0);
   const pct = Math.min(100, (saved / GOAL.tjs) * 100);
   const rest = Math.max(0, GOAL.tjs - saved);
   const monday = mondayOf(dayKey(Date.now()));
   const week = st.incomes.reduce((a, i) => (dayKey(i.date) >= monday ? a + (i.tjs ?? 0) : a), 0);
-  const sample = st.incomes.some(i => i.id === 'i1' || i.id === 'i2');
   const overdue = st.play.filter(p => p.due && p.due < Date.now());
 
   useOpener('money', st.greeted, set.greeted, () => {
@@ -115,6 +100,8 @@ export function Money({ st, set, act, aim }) {
     const got = entry.tjs / RATE;
     const rest = (prize?.usd ?? 0) - got;
     setSheet(null);
+    setMonth(dayKey(Date.now()).slice(0, 7));
+    setOnly(null);
     setTimeout(() => {
       fly(el, '[data-total]', label);
       tease('money');
@@ -148,35 +135,13 @@ export function Money({ st, set, act, aim }) {
         <Segmented id="money" value={seg} onChange={setSeg} items={[{ v: 'income', l: 'Доходы' }, { v: 'invest', l: 'Вложения', n: st.holdings.length }]} />
         {seg === 'income' && (
           <>
-            <div className="total">
-              <div className="row2" style={{ marginBottom: 10 }}>
-                <span>{monthTitle(Date.now())}, всего</span>
-                <button className="cur" onClick={() => { haptic('select'); setCur(c => (c === 'tjs' ? 'usd' : 'tjs')); }}>
-                  {cur === 'tjs' ? 'сомони' : 'доллары'} <I.swap />
-                </button>
-              </div>
-              <div data-total><Num value={shown} /></div>
-              <div className="sample">{cur === 'tjs' ? `≈ $${num(total / RATE)}` : `≈ ${num(total)} сомони`} · курс {String(RATE).replace('.', ',')}{sample ? ' · Swarm и приз джема для примера' : ''}</div>
-              {month.unrated.length > 0 && <div className="sample">+ {month.unrated.map(i => i.raw).join(', ')} без курса</div>}
-            </div>
-            {total > 0 && <Mix parts={byStream} />}
-            {byStream.filter(s => s.v > 0).map(s => (
-              <div key={s.k} className="line">
-                <Glyph icon={s.icon} />
-                <span className="grow">{s.k}</span>
-                <span className="mute" style={{ fontSize: 13 }}>{total ? Math.round((s.v / total) * 100) : 0}%</span>
-                <span className="amt">{num(s.v)}</span>
-              </div>
-            ))}
-            {invested > 0 && (
-              <button className="line flow" onClick={() => { haptic('select'); setSeg('invest'); }}>
-                <Glyph icon="growth" />
-                <span className="grow">Ушло во вложения<span className="sub">на руках осталось {num(Math.max(0, total - invested))}</span></span>
-                <span className="amt">−{num(invested)}</span>
-              </button>
-            )}
+            <River month={month} flow={flow} name={monthTitle(month)} shown={shown} unit={cur === 'tjs' ? 'сомони' : 'долларов'} icons={STREAM_ICON} only={only} onOnly={setOnly}
+              onUnit={() => { haptic('select'); setCur(c => (c === 'tjs' ? 'usd' : 'tjs')); }} onOutlet={id => (id === 'invest' ? setSeg('invest') : document.querySelector('.goal')?.scrollIntoView({ block: 'center', behavior: 'smooth' }))} />
+            {flow.unrated.length > 0 && <p className="rate">И ещё {flow.unrated.map(i => i.raw).join(', ')}: курса не знаю, поставь в настройках.</p>}
+            <button className="btn solid wide" onClick={() => setSheet({})}><I.plus /> Пришли деньги</button>
+            {months.length > 1 && <Months months={months} value={month} onPick={m => { setMonth(m); setOnly(null); }} />}
             <Tank saved={saved} week={week} />
-            {st.play.length > 0 && <div className="sec">В игре</div>}
+            {st.play.length > 0 && <div className="sec">Тебе должны</div>}
             {st.play.map(p => {
               const late = p.due && p.due < Date.now();
               const sub = late ? `Просрочили на ${Math.ceil((Date.now() - p.due) / DAY_MS)} дн. Пинай организаторов.`
@@ -188,7 +153,7 @@ export function Money({ st, set, act, aim }) {
                 </motion.div>
               );
             })}
-            {(st.incomes.length > 0 || gone) && <div className="sec row2"><span>История</span><span>влево, чтобы удалить</span></div>}
+            {(st.incomes.length > 0 || gone) && <div className="sec row2"><span>{only ?? 'Что приходило'}</span><span>влево, чтобы удалить</span></div>}
             <AnimatePresence initial={false}>
               {gone && (
                 <motion.div key="gone" className="line gone" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={SOFT}>
@@ -196,7 +161,7 @@ export function Money({ st, set, act, aim }) {
                   <button className="btn sm" data-deed="undo" onClick={restore}>Вернуть</button>
                 </motion.div>
               )}
-              {st.incomes.map(i => (
+              {st.incomes.filter(i => !only || (i.stream === only && i.date.startsWith(month))).map(i => (
                 <SwipeRow key={i.id} onDelete={() => remove(i)}>
                   <div className="line" data-hold={i.id}>
                     <div className="grow"><div>{i.stream}{i.note ? `, ${i.note}` : ''}</div><div className="mute" style={{ fontSize: 13 }}>{fmtDate(i.date)}</div><LinkChips st={st} kind="income" id={i.id} /></div>
@@ -205,7 +170,6 @@ export function Money({ st, set, act, aim }) {
                 </SwipeRow>
               ))}
             </AnimatePresence>
-            <button className="btn solid" style={{ width: '100%', marginTop: 18 }} onClick={() => setSheet({})}><I.plus /> Доход</button>
           </>
         )}
         {seg === 'invest' && (
@@ -214,7 +178,7 @@ export function Money({ st, set, act, aim }) {
         )}
       </div>
       <Sheet open={!!sheet} onClose={() => setSheet(null)} label="Доход" tall>
-        <IncomeSheet key={JSON.stringify(sheet)} preset={sheet} onSave={save} />
+        <IncomeSheet key={JSON.stringify(sheet)} preset={sheet} onSave={save} notes={[...new Set(st.incomes.map(i => i.note).filter(Boolean))].slice(0, NOTES_SHOWN)} />
       </Sheet>
       <Sheet open={!!valuing} onClose={() => setValuing(null)} label="Вложение">
         <ValueSheet key={valuing} h={st.holdings.find(h => h.id === valuing)}

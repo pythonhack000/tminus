@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useAnimate, useMotionTemplate, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
-import { CATS, SAY, STEPS, fmtDl, hoursLeft, left, num } from './data.js';
-import { GLIDE, I, LilitLine, Overlay, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
+import { CATS, EST, NEEDS, SAY, STEPS, bigLeft, fmtDl, hoursLeft, num } from './data.js';
+import { GLIDE, I, LilitLine, Overlay, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useFold, useOpener, useSay } from './ui.jsx';
 import { tease } from './creature.js';
 import { opener, rot, swear } from './lines.js';
-import { ARM, FitBars, Verdict } from './Verdict.jsx';
-import { Pipeline, Stats, TrackSheet, isLive, missTally, mkTrack, tickStep } from './Track.jsx';
-import { backAt, verdict } from './fit.js';
+import { ARM, Verdict } from './Verdict.jsx';
+import { Pipeline, Stats, hoursWord, isLive, missTally, mkTrack, tickStep } from './Track.jsx';
+import { TrackSheet } from './TrackSheet.jsx';
+import { Days } from './Days.jsx';
+import { daysPlan } from './days.js';
+import { backAt, fit, verdict } from './fit.js';
 import { Links } from './Links.jsx';
 import { looseWorks } from './links.js';
 
-const WINDOW_H = 30 * 24;
 const DIR = { yes: 'right', no: 'left', later: 'later' };
 
 export function useNow(ms = 30000) {
@@ -25,17 +27,19 @@ export function useNow(ms = 30000) {
 const without = (m, id) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id));
 const until = dl => (dl ? `до ${fmtDl(dl)}` : 'без срока');
 
-function TimeLeft({ dl, now }) {
-  const frac = Math.max(0.03, Math.min(1, hoursLeft(dl, now) / WINDOW_H));
+const planOf = (item, now) => { const f = fit(item, now); return daysPlan({ hours: f.need, wait: f.wait, dl: item.dl }, now); };
+
+function TimeLeft({ item, now, legend }) {
+  const h = hoursLeft(item.dl, now);
   return (
     <div className="dl">
-      <b>{left(dl, now)}</b>
-      <div className="timebar"><motion.i initial={{ scaleX: 0 }} animate={{ scaleX: frac }} transition={SOFT} /></div>
-      {dl && <span>{until(dl)}</span>}
+      <b>{!item.dl ? 'Без срока' : h <= 0 ? 'Закрыто' : bigLeft(h)}</b>{item.dl && <span>{until(item.dl)}</span>}
+      <Days plan={planOf(item, now)} legend={legend} />
     </div>
   );
 }
 
+// Сверху вниз ответы на его вопросы: что дадут, что это, почему ему, что сделать и сколько на это дней.
 function CardFace({ item, now, leadStyle, kindStyle }) {
   return (
     <div className="face">
@@ -44,7 +48,8 @@ function CardFace({ item, now, leadStyle, kindStyle }) {
       <div className="sub">{item.sub}</div>
       <h3>{item.t}</h3>
       <div className="meta">{item.f.map(f => <span key={f} className="tag">{f}</span>)}</div>
-      <TimeLeft dl={item.dl} now={now} />
+      <div className="needs">{item.s && <p>{item.s}</p>}<p><b>Нужно:</b> {NEEDS[item.cat]}</p></div>
+      <TimeLeft item={item} now={now} />
     </div>
   );
 }
@@ -169,14 +174,13 @@ function Deck({ items, now, x, cmd, onDecide, onOpen, emptyText, onReset }) {
 }
 
 function Detail({ open, now, onClose, onDecide }) {
-  const { item, rect } = open;
-  const still = useMotionValue(0);
-  const from = `inset(${rect.top}px ${rect.right}px ${rect.bottom}px ${rect.left}px round 26px)`;
+  const { item, card } = open;
+  const still = useMotionValue(0), x = useMotionValue(0), y = useMotionValue(0);
+  const box = useRef(null), inside = useRef(null), ghost = useRef(null);
+  useFold({ box, inside, ghost, x, y, home: card });
   return (
-    <motion.div className="detail" role="dialog" aria-label={item.t}
-      initial={{ clipPath: from }} animate={{ clipPath: 'inset(0px 0px 0px 0px round 0px)' }}
-      exit={{ clipPath: from, transition: { duration: 0.56, ease: GLIDE } }} transition={SOFT}>
-      <motion.div initial={{ y: 22, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...SOFT, delay: 0.08 }}>
+    <motion.div ref={box} className="detail" role="dialog" aria-label={item.t} style={{ x, y }}>
+      <div ref={inside} className="detailbody">
         <div className="row2">
           <button className="iconbtn" onClick={onClose} aria-label="Назад"><I.back /></button>
           <span>{item.kind}</span>
@@ -188,14 +192,15 @@ function Detail({ open, now, onClose, onDecide }) {
         <div className="meta" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 12 }}>{item.f.map(f => <span key={f} className="tag">{f}</span>)}</div>
         <div className="lilit" style={{ marginTop: 18 }}><div className="slab l2"><b>Л</b><span>{item.s}</span></div></div>
         <div className="sec">Успею?</div>
-        <div className="box2"><TimeLeft dl={item.dl} now={now} /><div style={{ marginTop: 14 }}><FitBars item={item} now={now} /></div></div>
-        <div className="sec">Что нужно для подачи</div>
+        <div className="box2"><TimeLeft item={item} now={now} legend /></div>
+        <div className="sec">Что сделать</div>
         {STEPS[item.cat].map((s, i) => (
-          <div key={s} className="check"><span className="box" style={{ fontSize: 12, fontWeight: 600 }}>{i + 1}</span><span className="lbl">{s}</span></div>
+          <div key={s} className="check"><span className="box" style={{ fontSize: 12, fontWeight: 600 }}>{i + 1}</span><span className="lbl">{s}</span><span className="hrs">{hoursWord(EST[item.cat].h[i])}</span></div>
         ))}
         <a className="btn" style={{ width: '100%', margin: '18px 0 22px', textDecoration: 'none' }} href={item.u} target="_blank" rel="noopener noreferrer"><I.link /> Открыть страницу</a>
         <Verdict id="detail" item={item} now={now} dragX={still} onPick={v => onDecide(item, DIR[v])} />
-      </motion.div>
+      </div>
+      <div ref={ghost} className="detailface" aria-hidden="true"><div className="card"><CardFace item={item} now={now} leadStyle={{ fontVariationSettings: "'wght' 820, 'wdth' 66" }} /></div></div>
     </motion.div>
   );
 }
@@ -205,6 +210,8 @@ const HOT_H = 48;
 const ARM_DOWN = 96;
 const FLICK_V = 600;
 const FLICK_MIN = 40;
+const TAKEN_MS = 7000;
+const FOLDED_MS = 520; // подробности сложились в карту, теперь летит сама карта
 
 const intoView = el => el?.scrollIntoView({ block: 'nearest', inline: 'center' });
 
@@ -218,6 +225,12 @@ export function Opps({ st, set, act, aim }) {
   const [open, setOpen] = useState(null);
   const [trackId, setTrackId] = useState(null);
   const [cmd, setCmd] = useState(null);
+  const [taken, setTaken] = useState(null);
+  useEffect(() => {
+    if (!taken) return undefined;
+    const id = setTimeout(() => setTaken(null), TAKEN_MS);
+    return () => clearTimeout(id);
+  }, [taken]);
 
   const snoozed = id => (st.later[id] ?? 0) > now;
   const fresh = st.opps.filter(o => !st.decided.includes(o.id));
@@ -274,6 +287,7 @@ export function Opps({ st, set, act, aim }) {
       set.tracks(ts => (ts.some(t => t.id === item.id) ? ts : [plan, ...ts]));
       act.take(item, plan);
     }
+    setTaken(dir === 'right' ? { id: item.id, step: STEPS[item.cat][0].toLowerCase(), open: () => { haptic('select'); setTaken(null); setSeg('pipe'); setTrackId(item.id); } } : null);
     if (dir === 'left') act.skip(item);
     const last = pool.length === 1 && cat !== 'later' && dir !== 'later';
     const lines = { right: SAY.yes, left: SAY.no, later: SAY.later }[dir];
@@ -282,6 +296,7 @@ export function Opps({ st, set, act, aim }) {
   const undo = () => {
     if (!lastH) return;
     haptic('select');
+    setTaken(null);
     set.history(h => h.slice(0, -1));
     if (lastH.dir === 'later') set.later(m => without(m, lastH.id));
     else set.decided(d => d.filter(id => id !== lastH.id));
@@ -289,14 +304,10 @@ export function Opps({ st, set, act, aim }) {
     act.undo(lastH);
     say(SAY.undo, 1);
   };
-  const openDetail = (item, el) => {
-    const root = el.closest('.app').getBoundingClientRect();
-    const r = el.getBoundingClientRect();
-    setOpen({ item, rect: { top: r.top - root.top, right: root.right - r.right, bottom: root.bottom - r.bottom, left: r.left - root.left } });
-  };
+  const openDetail = (item, card) => setOpen({ item, card });
   const fromDetail = (item, dir) => {
     setOpen(null);
-    setTimeout(() => setCmd({ dir, n: Date.now() }), 320);
+    setTimeout(() => setCmd({ dir, n: Date.now() }), FOLDED_MS);
   };
   const update = (id, fn) => {
     const was = st.tracks.find(t => t.id === id);
@@ -333,7 +344,7 @@ export function Opps({ st, set, act, aim }) {
             </div>
             <Deck items={items} now={now} x={dragX} cmd={cmd} onDecide={decide} onOpen={openDetail} emptyText={emptyText} onReset={null} />
             <Verdict id="deck" item={items[0]} now={now} dragX={dragX} onPick={v => setCmd({ dir: DIR[v], n: Date.now() })}
-              undo={lastH ? { fn: undo, label: undoName } : null} />
+              undo={lastH ? { fn: undo, label: undoName } : null} taken={taken} />
           </>
         )}
         {seg === 'pipe' && <Pipeline tracks={st.tracks} now={now} onOpen={setTrackId} onTick={tick} />}
@@ -357,11 +368,11 @@ export function Opps({ st, set, act, aim }) {
             fly(el, '[data-tab=content]', '+ разбор');
             say(rot('review', ['Разбор в Контенте. Честный пост про слив заходит лучше хвастовства, проверено, {бля}.', 'Закинула черновик разбора. Допиши «что сделаю иначе», а не «мне не повезло», {ты}.']), 2);
           }}
-          onResult={(t, usd, due) => {
-            if (!usd) return;
+          onWon={(t, usd, due) => {
             set.stats(s => ({ ...s, won: s.won + 1 }));
-            set.play(ps => [{ id: t.id, n: t.t, what: `Выиграл $${num(usd)}`, usd, due, track: t.id }, ...ps.filter(p => p.id !== t.id)]);
             act.win(t, usd, due);
+            if (!usd) return;
+            set.play(ps => [{ id: t.id, n: t.t, what: `Выиграл $${num(usd)}`, usd, due, track: t.id }, ...ps.filter(p => p.id !== t.id)]);
           }} />
       </Sheet>
     </>

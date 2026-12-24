@@ -1,8 +1,9 @@
 import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, animate, motion, useDragControls, useMotionTemplate, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
+import { AnimatePresence, animate, motion, useDragControls, useMotionTemplate, useMotionValue, usePresence, useReducedMotion, useTransform } from 'motion/react';
 import { swear } from './lines.js';
-import { mouth, swallow, where } from './creature.js';
+import { mouth, nudge, swallow, where } from './creature.js';
+import { WHOLE, foldOf, homeRect, justPressed } from './fold.js';
 import './goo/tongue.js';
 
 // Всё едет мягко и без отскока: затухание не ниже 2√жёсткости.
@@ -19,17 +20,73 @@ export function useBorn(box) {
     if (at && home) el.style.transformOrigin = `${at[0] - home.left - el.offsetLeft}px ${at[1] - home.top - el.offsetTop}px`;
   }, [box]);
 }
-// Окно закрывается к ней в рот: сначала сужается, потом уходит всё. Когда её не видно, съезжает вниз.
+const FOLD = { duration: 0.5, ease: [0.3, 0, 0.1, 1] }, SINK = { duration: 0.44, ease: [0.4, 0, 0.6, 1] };
+const FADES = [0, 0.76, 1], MOUTH = 40;
+const shiftOf = el => { const { e, f } = new DOMMatrix(getComputedStyle(el).transform); return [e, f]; };
+// Вышло из неё, к ней в рот и уходит: края сходятся к её губам, буквы никто не плющит. Когда её не видно, съезжает вниз.
 export const GONE = {
   gone: box => {
     const at = where(), el = box.current;
-    if (!at || !el) return { y: '100%', opacity: [1, 1, 0], transition: { ...SHEET, opacity: { duration: 0.5 } } };
-    const r = el.getBoundingClientRect();
-    el.style.transformOrigin = `${at[0] - r.left}px ${at[1] - r.top}px`;
-    if (!box.fed) box.fed = setTimeout(() => { box.fed = 0; swallow(); haptic('light'); }, SINK_S * 1000);
-    return { scaleX: [1, 0.42, 0.02], scaleY: [1, 0.86, 0.02], opacity: [1, 1, 0.4], transition: { duration: SINK_S, ease: GLIDE, times: [0, 0.5, 1] } };
+    if (!at || !el) return { y: '100%', opacity: [1, 1, 0], transition: { ...SINK, opacity: { ...SINK, times: FADES } } };
+    const fold = foldOf(el.getBoundingClientRect(), { left: at[0] - MOUTH / 2, top: at[1] - MOUTH / 2, width: MOUTH, height: MOUTH }), [x, y] = shiftOf(el);
+    if (!box.fed) box.fed = setTimeout(() => { box.fed = 0; swallow(); haptic('light'); }, FOLD.duration * 1000);
+    return { clipPath: [WHOLE, fold.clip], x: x + fold.x, y: y + fold.y, opacity: [1, 1, 0], transition: { ...FOLD, opacity: { ...FOLD, times: FADES } } };
   },
 };
+
+const LANDS = [{ scale: 1 }, { scale: 0.975 }, { scale: 1 }], LANDS_MS = 420;
+/**
+ * Окно box растёт из home и складывается обратно; inside проявляется уже внутри. Дома нет, тогда снизу и вниз.
+ * ghost: лицо того, что нажали. Оно тает, пока окно растёт, и встаёт на место, когда окно сложилось.
+ */
+export function useFold({ box, inside, ghost, x, y, home }) {
+  const [here, gone] = usePresence();
+  const reduced = useReducedMotion();
+  const from = useRef(home), once = useRef(false);
+  useLayoutEffect(() => {
+    const el = box.current, r = el.getBoundingClientRect(), dx = x.get(), dy = y.get(), again = once.current;
+    once.current = true;
+    if (here && again) from.current = justPressed() ?? from.current;
+    const to = homeRect(from.current), fold = to && foldOf(r, to), runs = [];
+    const run = (...what) => { const a = animate(...what); runs.push(a); return a; };
+    const face = (opacity, how) => {
+      if (!ghost?.current) return;
+      if (fold) Object.assign(ghost.current.style, Object.fromEntries(Object.entries(fold.place).map(([k, v]) => [k, `${v}px`])));
+      run(ghost.current, { opacity }, how);
+    };
+    if (reduced) {
+      run(el, { opacity: here ? [0, 1] : 0 }, { duration: 0.2 }).then(() => { if (!here) gone(); });
+    } else if (here) {
+      if (!again) {
+        inside.current.style.opacity = 0;
+        x.set(fold?.x ?? 0);
+        y.set(fold ? fold.y : r.height);
+        el.style.transform = `translate(${x.get()}px,${y.get()}px)`; // значения доедут только к следующему кадру, а окно не должно мелькнуть
+        if (fold) el.style.clipPath = fold.clip;
+      }
+      run(x, 0, SOFT);
+      run(y, 0, fold ? SOFT : SHEET);
+      run(el, { opacity: 1 }, { duration: 0.1 });
+      if (fold || again) run(el, { clipPath: WHOLE }, SOFT).then(() => { el.style.clipPath = ''; });
+      face(0, { duration: 0.24 });
+      run(inside.current, { opacity: 1, y: again ? 0 : [22, 0] }, { ...SOFT, delay: again ? 0 : 0.08 });
+    } else {
+      run(inside.current, { opacity: 0 }, { duration: 0.2 });
+      if (fold) {
+        face(1, { duration: 0.24, delay: 0.1 });
+        run(x, dx + fold.x, FOLD);
+        run(y, dy + fold.y, FOLD);
+        if (!ghost) run(el, { opacity: [1, 1, 0] }, { ...FOLD, times: FADES });
+        run(el, { clipPath: [WHOLE, fold.clip] }, FOLD).then(() => {
+          from.current.animate(LANDS, { duration: LANDS_MS, easing: 'cubic-bezier(.3,0,.2,1)' });
+          nudge(from.current);
+          gone();
+        });
+      } else run(y, r.height + 40, SINK).then(gone);
+    }
+    return () => { for (const a of runs) a.stop(); };
+  }, [here]); // eslint-disable-line react-hooks/exhaustive-deps
+}
 const OPENER_DELAY_MS = 350;
 const READ_MS = 3000, LETTER_MS = 40; // столько реплика висит, и ещё по столько на букву
 const BREATH_S = 0.3; // вдох перед первым словом, тот же, что в say() у goo/pocket.js
@@ -173,11 +230,28 @@ let deep = 0;
 // Тянуть вниз можно за всю шапку шторки, а не за одну полоску.
 const GRIPS = '.grab,.sheetbody>h2:first-child';
 
-export function Sheet({ open, onClose, label, children, tall = false }) {
+function SheetBox({ onClose, label, children, tall }) {
   const controls = useDragControls();
-  const box = useRef(null);
-  const y = useMotionValue(0);
+  const box = useRef(null), body = useRef(null);
+  const x = useMotionValue(0), y = useMotionValue(0);
   const radius = useTransform(y, [0, 160], [30, 44]);
+  const [home] = useState(justPressed);
+  useFold({ box, inside: body, x, y, home });
+  return (
+    <motion.section ref={box} className={`sheet${tall ? ' tall' : ''}`} role="dialog" aria-modal="true" aria-label={label}
+      style={{ x, y, borderTopLeftRadius: radius, borderTopRightRadius: radius }}
+      drag="y" dragControls={controls} dragListener={false}
+      dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.04, bottom: 0.7 }}
+      onPointerDown={e => { if (e.target.closest(GRIPS)) controls.start(e); }}
+      onDragEnd={(_, info) => { if (info.offset.y > 110 || info.velocity.y > 650) onClose(); }}>
+      <LilitLine float />
+      <div className="grab"><i /></div>
+      <div ref={body} className="sheetbody">{children}</div>
+    </motion.section>
+  );
+}
+
+export function Sheet({ open, onClose, label, children, tall = false }) {
   // Пока шторка открыта, всё за ней отходит назад.
   useEffect(() => {
     if (!open) return undefined;
@@ -199,17 +273,7 @@ export function Sheet({ open, onClose, label, children, tall = false }) {
         <>
           <motion.div key="scrim" className="scrim" onClick={onClose}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.36, ease: GLIDE }} />
-          <motion.section key="sheet" ref={box} variants={GONE} custom={box} className={`sheet${tall ? ' tall' : ''}`} role="dialog" aria-modal="true" aria-label={label}
-            style={{ y, borderTopLeftRadius: radius, borderTopRightRadius: radius }}
-            initial={{ y: '100%' }} animate={{ y: 0 }} exit="gone" transition={SHEET}
-            drag="y" dragControls={controls} dragListener={false}
-            dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.04, bottom: 0.7 }}
-            onPointerDown={e => { if (e.target.closest(GRIPS)) controls.start(e); }}
-            onDragEnd={(_, info) => { if (info.offset.y > 110 || info.velocity.y > 650) onClose(); }}>
-            <LilitLine float />
-            <div className="grab"><i /></div>
-            <div className="sheetbody">{children}</div>
-          </motion.section>
+          <SheetBox key="sheet" onClose={onClose} label={label} tall={tall}>{children}</SheetBox>
         </>
       )}
     </AnimatePresence>

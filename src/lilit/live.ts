@@ -352,13 +352,6 @@ export function toIncomes(rows: IncomeRow[], rates: Rates): Income[] {
   });
 }
 
-/** This month by the Dushanbe calendar, split into what adds up in somoni and what has no rate yet. */
-export function thisMonth(incomes: Income[], now: number): { rated: (Income & { tjs: number })[]; unrated: Income[] } {
-  const month = dayOf(now).slice(0, 7);
-  const mine = incomes.filter((i) => i.date.startsWith(month));
-  return { rated: mine.filter((i): i is Income & { tjs: number } => i.tjs !== null), unrated: mine.filter((i) => i.tjs === null) };
-}
-
 /** Prizes won and not paid yet, each with what is still owed in dollars. */
 export function toPlay(rows: IncomeRow[], rate: number): Play[] {
   return rows.filter((r) => r.kind === 'prize' && !r.arrived).map((r) => {

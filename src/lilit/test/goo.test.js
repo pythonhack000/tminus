@@ -256,6 +256,25 @@ test('the snake, the spiral and the one that falls in from above keep all their 
   }
 });
 
+test('held under a still finger it takes that for a wish, and not when it is poked or carried off', () => {
+  const press = (frames, move) => {
+    const { desk, step } = wake();
+    for (let frame = 0; frame < 240 && desk.stage !== 'sit'; frame += 1) step();
+    const at = desk.x.map(v => v / U);
+    for (let frame = 0; frame < frames; frame += 1) {
+      desk.feed({ p: [at[0] + move * frame, at[1]], b: 1, i: 0 });
+      step();
+    }
+    desk.feed({ b: 0 });
+    step();
+    return desk;
+  };
+  const poked = press(6, 0), held = press(40, 0), carried = press(40, 4);
+  assert.ok(!poked.kept && poked.touched);
+  assert.ok(held.kept && !held.touched);
+  assert.ok(!carried.kept);
+});
+
 test('what you asked for is played on the screen, wherever on the phone it sits', t => {
   dice(t, 13);
   const { desk, step } = wake(), { STAY } = window.LilitTricks, [w, h] = PHONE.map(v => v * U), EDGE = 60;

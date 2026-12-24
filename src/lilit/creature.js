@@ -28,6 +28,8 @@ export const cross = what => being?.cross(what) ?? false;
 // Дёрнуть за вещь: at(сила) где держит, put(сила) двигает её. false: не до того, тогда и не надо.
 export const tug = what => being?.tug(what) ?? false;
 export const swallow = () => { being?.swallow(); };
+// Окно сложилось обратно: сидит на этом месте, так её тряхнёт.
+export const nudge = el => { being?.nudge?.(el); };
 // Он говорит в приложение, вот так громко (0..1): она дрожит от голоса и тянется туда, где он говорит.
 export const hear = (level, at) => { being?.hear?.(level, at); };
 // Слушает она: how это held, пока он держит её пальцем, free после тычка и drop, если передумал. Кто пишет звук, тот и подписывается.

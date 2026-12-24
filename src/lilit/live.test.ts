@@ -2,7 +2,7 @@ import type { Milestone, MyOpportunity } from '../lib/types';
 import { WEEK_PLAN } from '../../supabase/functions/_shared/moves';
 import type { TodayCard } from '../life/today';
 import {
-  mergeSettings, rowOfPatch, settingsPatch, thisMonth, toDraft, toHolding, toIdea, toIncomes, toNote, toOpp, toPlay, toSettings,
+  mergeSettings, rowOfPatch, settingsPatch, toDraft, toHolding, toIdea, toIncomes, toNote, toOpp, toPlay, toSettings,
   toFind, toStats, toTrack, toWeek, weekStart, type IdeaRow, type IncomeRow, type PipeRow, type SettingsRow,
 } from './live';
 
@@ -219,18 +219,7 @@ describe('money', () => {
     expect(eur).toMatchObject({ tjs: null, raw: '100 €' });
   });
 
-  it('counts this month by the Dushanbe calendar and keeps unrated money apart', () => {
-    const rows = toIncomes([
-      income({ id: 'dec', received_on: '2026-12-01' }), income({ id: 'nov', received_on: '2026-11-30' }),
-      income({ id: 'eur', received_on: '2026-12-05', currency: 'EUR' }),
-    ], { USD: RATE });
-    const month = thisMonth(rows, Date.parse('2026-12-31T22:00:00+05:00'));
-    expect(month.rated.map((i) => i.id)).toEqual(['dec']);
-    expect(month.unrated.map((i) => i.id)).toEqual(['eur']);
-    expect(thisMonth(rows, Date.parse('2026-12-31T20:00:00Z')).rated).toEqual([]);
-  });
-
-    it('reads an investment in the shape of its kind', () => {
+  it('reads an investment in the shape of its kind', () => {
     expect(toHolding({
       id: 'h1', title: 'BTC', kind: 'crypto', amount: 900, currency: 'USD', invested_on: '2026-12-01', qty: 0.01, price: 95000,
       marks: [{ at: '2026-12-01', price: 90000 }, { at: '2026-12-20', price: 95000 }], rate: null, till: null, source: 'income',

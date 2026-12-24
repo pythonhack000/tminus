@@ -471,6 +471,11 @@ export class Pocket {
     desk.turn('trick');
     return true;
   }
+  /** Something has landed under it. */
+  nudge(el) {
+    const { desk } = this;
+    if (this.where() && desk.perch?.id === this.id(el)) desk.body.kick(0.4);
+  }
   /** It climbs onto that card, so what it does next is done there. */
   mount(el) {
     const { desk } = this;

@@ -9,6 +9,9 @@ import { LINES } from '../life/voice';
 import { LIVE } from './acts';
 import { num, plural } from './data.js';
 import { FRAME, things } from './Day.jsx';
+import { Lived, Month, Year } from './Heap.jsx';
+import { bestDay, weights } from './heap.js';
+import { stir } from './creature.js';
 import { GLIDE, I, SOFT, SPRING, Segmented, haptic } from './ui.jsx';
 
 const SPANS = [{ v: 'week', l: 'Неделя' }, { v: 'month', l: 'Месяц' }, { v: 'year', l: 'Год' }];
@@ -16,7 +19,6 @@ const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 const NAMES = { week: 'Неделя', month: 'Месяц', year: 'Год' };
 const SHOWN = 4; // столько кадров влезает в день, остальные числом
-const FULL_DAY = 4; // с четырёх дел клетка месяца залита целиком
 const DAY_MS = 864e5;
 
 const utc = day => new Date(`${day}T00:00:00Z`);
@@ -79,39 +81,6 @@ function Week({ days, by, today, day, onDay }) {
   );
 }
 
-/** Строка месяца это неделя. Взятая неделя слипается в один брусок. */
-function Month({ days, by, today, day, taken, onDay }) {
-  return (
-    <div className="month" role="group" aria-label="Дни месяца">
-      {DAYS.map(d => <span key={d} className="monthday">{d}</span>)}
-      {days.map((d, i) => {
-        const n = by.get(d)?.length ?? 0;
-        return (
-          <button key={d} style={{ gridColumn: i ? undefined : weekday(d) + 1, '--fill': `${(Math.min(n, FULL_DAY) / FULL_DAY) * 100}%` }} data-n={Math.min(n, FULL_DAY)} data-day={weekday(d)}
-            className={`${d === day ? 'on' : ''}${taken(d) ? ' taken' : ''}${d === today ? ' now' : ''}`} aria-pressed={d === day} disabled={d > today} aria-label={`${dayMonth(d)}: ${things(n)}`} onClick={() => onDay(d)}>{Number(d.slice(8))}</button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Год: в месяце столбик на неделю, высота это доля сделанного от плана. */
-function Year({ year, weeks, today, onMonth }) {
-  return (
-    <div className="year">
-      {MONTHS.map((m, i) => {
-        const id = `${year}-${String(i + 1).padStart(2, '0')}`, own = weeks.filter(w => w.month === id);
-        return (
-          <button key={m} disabled={id > today.slice(0, 7) || !own.some(w => w.part > 0)} aria-label={`${m}: взято недель ${own.filter(w => w.part >= 1).length}`} onClick={() => onMonth(`${id}-01`)}>
-            <span className="yearweeks" aria-hidden="true">{own.map(w => <i key={w.from} className={w.part >= 1 ? 'full' : ''} style={{ '--part': w.part }} />)}</span>
-            <span>{m.slice(0, 3)}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 function Tally({ t }) {
   const part = t.of ? Math.min(t.done / t.of, 1) : 0;
   return (
@@ -123,11 +92,26 @@ function Tally({ t }) {
   );
 }
 
+const SIZE = { week: 0, month: 1, year: 2 };
+const NEAR = 2.1, FAR = 0.36;
+// Шаг назад: картинка мельчает и уходит на своё место среди других. Шаг вперёд: разрастается из того, на что нажал.
+const ZOOM = {
+  enter: ({ step, x }) => ({ opacity: 0, scale: step > 0 ? NEAR : step < 0 ? FAR : 1, originX: x, originY: 0.8 }),
+  here: { opacity: 1, scale: 1 },
+  leave: ({ step, x }) => ({ opacity: 0, scale: step > 0 ? FAR : step < 0 ? NEAR : 1, originX: x, originY: 0.8 }),
+};
+const ZOOMS = { duration: 0.5, ease: [0.3, 0, 0.1, 1] };
+/** Чем кадр группы отзовётся в ней самой. */
+const ACTS = { work: 'step', send: 'step', won: 'money', biz: 'strike', body: 'workout', film: 'draft', idea: 'spark', money: 'income', own: 'strike', pray: 'strike' };
+const middleOf = el => { const r = el.getBoundingClientRect(), box = el.parentElement.getBoundingClientRect(); return (r.left + r.width / 2 - box.left) / box.width; };
+
 /** Победы за неделю, месяц и год: одни и те же сделанные дела, только шаг назад крупнее. */
 export function Wins({ board, today }) {
   const [span, setSpan] = useState('week');
   const [anchor, setAnchor] = useState(today);
   const [picked, setPicked] = useState(null);
+  const [only, setOnly] = useState(null);
+  const [zoom, setZoom] = useState({ step: 0, x: 0.5 });
   const { scenes: lived, error } = useScenes(board, today);
   const prayed = usePrayed(board, today);
   // День, где все пять, получает свой кадр.
@@ -149,34 +133,49 @@ export function Wins({ board, today }) {
   }, [scenes, plan, prayedIn]);
 
   const days = daysOf(from, until);
-  // Неделя принадлежит месяцу своего четверга, как в календаре.
-  const weeks = span === 'year' ? days.filter(d => weekday(d) === 3).map(d => ({ from: d, month: d.slice(0, 7), part: partOf(d) })) : [];
+  const inside = useMemo(() => scenes.filter(s => s.day >= from && s.day < until), [scenes, from, until]);
+  const best = span === 'week' ? null : bestDay(inside);
   const day = picked ?? (span === 'week' && from <= today && today < until ? today : null);
   const own = day ? by.get(day) ?? [] : [];
-  const trophies = span === 'week' ? [] : scenes.filter(s => s.day >= from && s.day < until && (s.kind === 'won' || (s.kind === 'money' && s.title)));
+  const trophies = span === 'week' ? [] : inside.filter(s => s.kind === 'won' || (s.kind === 'money' && s.title)).sort((a, b) => b.at - a.at);
   const first = scenes[0]?.day ?? STARTED;
-  const move = to => { haptic('select'); setAnchor(to); setPicked(null); };
+  const move = to => { haptic('select'); setZoom({ step: 0, x: 0.5 }); setAnchor(to); setPicked(null); setOnly(null); };
+  // На шаг назад прежняя картинка съёживается туда, где её неделя или месяц стоит среди других.
+  const look = (to, day, x) => {
+    const place = to === 'year' ? (Number(day.slice(5, 7)) - 0.5) / 12 : Math.min((Number(day.slice(8)) - 0.5) / 31, 1);
+    setZoom({ step: SIZE[to] - SIZE[span], x: x ?? place });
+    setSpan(to);
+    setAnchor(day);
+    setPicked(null);
+    setOnly(null);
+  };
+  const into = to => (day, el) => { haptic('select'); look(to, day, middleOf(el)); };
+  const choose = id => { haptic('select'); setOnly(id); if (id) stir(ACTS[id]); };
   const pick = d => { haptic('select'); setPicked(d); };
 
   return (
     <section className="wins">
       <div className="parthead"><h2 className="part">Победы</h2><span>{!of ? things(rows.reduce((a, t) => a + t.done, 0)) : done >= of ? `${NAMES[span]} ${span === 'week' ? 'взята' : 'взят'}` : `${Math.round((done / of) * 100)}% плана`}</span></div>
-      <Segmented id="wins" items={SPANS} value={span} onChange={v => { setSpan(v); setPicked(null); }} />
+      <Segmented id="wins" items={SPANS} value={span} onChange={v => look(v, anchor)} />
       <div className="spanrow">
         <button className="iconbtn" aria-label="Раньше" disabled={from <= first} onClick={() => move(shift(from, -1))}><I.back /></button>
         <b>{nameOf[span]({ from, until })}</b>
         <button className="iconbtn" aria-label="Позже" disabled={until > today} onClick={() => move(until)}><I.back style={{ transform: 'scaleX(-1)' }} /></button>
       </div>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={span + from} initial={{ opacity: 0, scaleX: 0.97 }} animate={{ opacity: 1, scaleX: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.26, ease: GLIDE }}>
-          {span === 'week' && <Week days={days} by={by} today={today} day={day} onDay={pick} />}
-          {span === 'month' && <Month days={days} by={by} today={today} day={day} taken={d => partOf(d) >= 1} onDay={pick} />}
-          {span === 'year' && <Year year={from.slice(0, 4)} weeks={weeks} today={today} onMonth={d => { setSpan('month'); move(d); }} />}
-        </motion.div>
-      </AnimatePresence>
+      <div className="spanbox">
+        <AnimatePresence mode="popLayout" initial={false} custom={zoom}>
+          <motion.div key={span + from} custom={zoom} variants={ZOOM} initial="enter" animate="here" exit="leave" transition={{ ...ZOOMS, opacity: { duration: 0.26, ease: GLIDE } }}>
+            {span === 'week' && <Week days={days} by={by} today={today} day={day} onDay={pick} />}
+            {span === 'month' && <Month from={from} until={until} today={today} scenes={inside} taken={d => partOf(d) >= 1} only={only} onWeek={into('week')} />}
+            {span === 'year' && <Year year={from.slice(0, 4)} today={today} scenes={inside} only={only} onMonth={into('month')} />}
+          </motion.div>
+        </AnimatePresence>
+      </div>
       {day && <ul className="takes">{own.length ? own.map(s => <li key={s.kind + s.at}><b>{LINES.move.scene[s.kind]}</b>{s.title && ` ${s.title}`}</li>) : <li>{day === today ? 'Сегодня пока пусто.' : `${cap(dayMonth(day))}: пусто.`}</li>}</ul>}
-      {trophies.length > 0 && <ul className="takes trophies">{trophies.map(s => <li key={s.kind + s.at}><I.cup /><b>{s.title}</b></li>)}</ul>}
-      <ul className="tallies">{rows.map(t => <Tally key={t.id} t={t} />)}</ul>
+      {span === 'week' ? <ul className="tallies">{rows.map(t => <Tally key={t.id} t={t} />)}</ul>
+        : <Lived groups={weights(inside, prayedIn(from, until))} only={only} onOnly={choose} />}
+      {trophies.length > 0 && <ul className="takes trophies">{trophies.map(s => <li key={s.kind + s.at}><I.cup /><b>{s.title}</b><time>{dayMonth(s.day)}</time></li>)}</ul>}
+      {best && <button className="line row best" data-deed="silent" onClick={() => { haptic('select'); look('week', best.day); setPicked(best.day); }}><span className="grow">Лучший день: {dayMonth(best.day)}</span><b>{things(best.n)}</b></button>}
       {error && <p className="toend">Старые недели не загрузились, показываю последние две.</p>}
     </section>
   );

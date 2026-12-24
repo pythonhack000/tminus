@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useMotionTemplate, useTransform } from 'motion/react';
-import { fit, verdict, WORK_H } from './fit.js';
+import { verdict } from './fit.js';
 import { I, SOFT, SPRING } from './ui.jsx';
 
 export const ARM = 110;
@@ -23,8 +23,9 @@ function Word({ id, v, label, on, dragX, disabled, onPick }) {
   );
 }
 
-// Под стопкой приговор: Лилит уже выбрала и объясняет в часах, ты соглашаешься или споришь.
-export function Verdict({ id, item, now, dragX, onPick, undo }) {
+// Под стопкой приговор: Лилит уже выбрала и объясняет в днях, ты соглашаешься или споришь.
+// Взял карточку, и на том же месте видно, куда она делась и с чего начать.
+export function Verdict({ id, item, now, dragX, onPick, undo, taken }) {
   const pick = item ? verdict(item, now) : null;
   return (
     <div className="verdict">
@@ -33,7 +34,11 @@ export function Verdict({ id, item, now, dragX, onPick, undo }) {
       </div>
       <div className="vwhy">
         <AnimatePresence mode="popLayout" initial={false}>
-          {pick && (
+          {taken ? (
+            <motion.button key={`took${taken.id}`} className="took" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={SOFT} onClick={taken.open}>
+              <span><b>Взял. Первый шаг:</b> {taken.step}</span><I.arrow />
+            </motion.button>
+          ) : pick && (
             <motion.span key={item.id} className="vtext" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={SOFT}>
               <b>Л</b>{pick.why}
             </motion.span>
@@ -41,24 +46,6 @@ export function Verdict({ id, item, now, dragX, onPick, undo }) {
         </AnimatePresence>
         {undo && <button className="vundo" onClick={undo.fn} aria-label={`Вернуть ${undo.label}`}><I.undo /></button>}
       </div>
-    </div>
-  );
-}
-
-export function FitBars({ item, now }) {
-  const f = fit(item, now);
-  const top = Math.max(f.need, item.dl ? f.avail : 0, 1);
-  return (
-    <div className="fit">
-      <div className="fr"><span>Работы по шагам</span><b>~{Math.round(f.need)} ч</b></div>
-      <div className="fb"><motion.i className="pat0" initial={{ scaleX: 0 }} animate={{ scaleX: f.need / top }} transition={{ ...SOFT, delay: 0.15 }} /></div>
-      {item.dl ? (
-        <>
-          <div className="fr"><span>Влезет до дедлайна, по {WORK_H} ч в день</span><b>~{Math.round(f.avail)} ч</b></div>
-          <div className="fb"><motion.i className="pat1" initial={{ scaleX: 0 }} animate={{ scaleX: f.avail / top }} transition={{ ...SOFT, delay: 0.3 }} /></div>
-        </>
-      ) : <div className="fr"><span>Срока нет</span></div>}
-      {f.wait > 0 && <div className="fr"><span>И ещё {f.wait} дн ждать, пока люди напишут рекомендации</span></div>}
     </div>
   );
 }

@@ -205,10 +205,10 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
     /** Not now: the move is off the table until tomorrow, in the bot too. */
     nah: (day: string, key: string) => w.run(['board'], REFRESH.move, () =>
       unwrap(supabase.from('move_skips').upsert({ day, key }, { onConflict: 'user_id,day,key', ignoreDuplicates: true }))),
-    /** A submitted track won: the prize becomes a waiting income with the day they promised to pay. */
-    win: (t: Track, usd: number, due: number) => w.run(['tracks', 'stats', 'play'], REFRESH.track, async () => {
+    /** A submitted track won: a prize in money becomes a waiting income with the day they promised to pay. */
+    win: (t: Track, usd: number, due: number | null) => w.run(['tracks', 'stats', 'play'], REFRESH.track, async () => {
       const { trackId } = await idsOf(t);
-      await unwrap(supabase.rpc('life_track_move', { p_track: trackId, p_to: 'won', p_prize_usd: usd, p_due: dayOf(due) }));
+      await unwrap(supabase.rpc('life_track_move', { p_track: trackId, p_to: 'won', p_prize_usd: usd, p_due: due ? dayOf(due) : null }));
     }),
 
     /**
