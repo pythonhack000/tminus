@@ -273,7 +273,7 @@ function FilePick({ note, ideas, onPick }) {
 export function Ideas({ st, set, act, aim }) {
   const say = useSay();
   const fly = useFly();
-  const [seg, setSeg] = useState(aim?.seg ?? 'notes');
+  const [seg, setSeg] = useState(aim?.seg ?? (st.notes.length || !st.finds.length ? 'notes' : 'finds')); // пустую вкладку первой не показываем
   const [q, setQ] = useState('');
   const [ideaId, setIdeaId] = useState(null);
   const [writing, setWriting] = useState(false);
@@ -438,7 +438,7 @@ export function Ideas({ st, set, act, aim }) {
       <Sheet open={writing} onClose={() => setWriting(false)} label="Новая запись">
         <h2>Запиши мысль</h2>
         <textarea className="draft" autoFocus value={text} onChange={e => setText(e.target.value)} placeholder="Пиши как есть, хоть с ошибками. Папку я сама найду" style={{ marginTop: 12 }} />
-        <div className="btnrow"><button className="btn solid" data-deed="save" onClick={addText} disabled={!text.trim()}>Сохранить</button></div>
+        <div className="btnrow"><button className="btn solid" data-deed="idea" onClick={addText} disabled={!text.trim()}>Сохранить</button></div>
       </Sheet>
     </>
   );

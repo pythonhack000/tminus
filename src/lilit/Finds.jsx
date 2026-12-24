@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { rot } from './lines.js';
 import { I, SOFT, Sheet, haptic, useFly, useSay } from './ui.jsx';
+import { arrive, eat } from './toss.js';
+import { tease, where } from './creature.js';
 
 const PLAN = ['Что сделать', 'Кому', 'Где болит', 'Сколько платят', 'Первая версия'];
 const UNDO_MS = 5000;
@@ -31,9 +33,31 @@ function FindSheet({ f, onTake, onDrop }) {
       {f.u && <a className="btn sm" style={{ marginTop: 14, textDecoration: 'none' }} href={f.u} target="_blank" rel="noopener noreferrer"><I.link /> Откуда взяла</a>}
       <div className="btnrow">
         <button className="btn" data-deed="drop" onClick={() => onDrop(f)}>Нахуй</button>
-        <button ref={take} className="btn solid" data-deed="right" onClick={() => onTake(f, take.current)}>Беру</button>
+        <button ref={take} className="btn solid" data-deed="silent" onClick={() => onTake(f, take.current)}>Беру</button>
       </div>
     </>
+  );
+}
+
+const LONG = 30, VERY_LONG = 60;
+
+/** Одна находка на весь экран. Отказ она сжирает и выплёвывает следующую. */
+function Offer({ f, came, onTake, onDrop, onOpen }) {
+  const title = useRef(null);
+  // came: чем кончилась прошлая. Первая на экране встаёт сама.
+  useLayoutEffect(() => { if (came.current) arrive(title.current, came.current.mouth); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const size = f.t.length > VERY_LONG ? ' tiny' : f.t.length > LONG ? ' small' : '';
+  const what = f.plan[0]?.startsWith(f.t) ? f.plan[1] : f.plan[0];
+  return (
+    <section className="move offer" data-hold={f.id}>
+      <h2 ref={title} className={`movet${size}`} onClick={() => onOpen(f.id)}>{f.t}</h2>
+      <p className="moveh">{what ?? f.pitch}</p>
+      {f.pay && <p className="offerpay">{f.pay}</p>}
+      <div className="btnrow">
+        <button className="btn" data-deed="silent" onClick={() => onDrop(f, title.current)}>Нахуй</button>
+        <button className="btn solid" data-deed="silent" onClick={() => onTake(f, title.current)}>Беру</button>
+      </div>
+    </section>
   );
 }
 
@@ -43,11 +67,14 @@ export function Finds({ st, set, act, match }) {
   const fly = useFly();
   const [openId, setOpenId] = useState(null);
   const [gone, setGone] = useState(null);
-  const timer = useRef(0);
+  const timer = useRef(0), came = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
   const without = id => set.finds(xs => xs.filter(x => x.id !== id));
 
   const take = (f, el) => {
+    haptic('success');
+    tease('idea');
+    came.current = {};
     fly(el, '[data-seg=atlas]', '+ идея');
     setOpenId(null);
     without(f.id);
@@ -55,8 +82,9 @@ export function Finds({ st, set, act, match }) {
     act.takeFind(f);
     say(rot('find.take', TAKEN), 2);
   };
-  const drop = f => {
+  const drop = (f, title) => {
     haptic('medium');
+    came.current = { mouth: title && eat(title) };
     setOpenId(null);
     without(f.id);
     act.dropFind(f.id);
@@ -67,11 +95,12 @@ export function Finds({ st, set, act, match }) {
   };
   const restore = () => {
     haptic('select');
+    came.current = { mouth: where() };
     act.keepFind(gone.id);
     set.finds(xs => [gone, ...xs]);
     setGone(null);
   };
-  const shown = st.finds.filter(f => match(`${f.t} ${f.pitch}`));
+  const [first, ...shown] = st.finds.filter(f => match(`${f.t} ${f.pitch}`));
 
   return (
     <>
@@ -82,6 +111,9 @@ export function Finds({ st, set, act, match }) {
             <button className="btn sm" data-deed="undo" onClick={restore}>Вернуть</button>
           </motion.div>
         )}
+      </AnimatePresence>
+      {first && <Offer key={first.id} f={first} came={came} onTake={take} onDrop={drop} onOpen={setOpenId} />}
+      <AnimatePresence initial={false}>
         {shown.map(f => (
           <motion.button layout key={f.id} data-hold={f.id} className="idea find" onClick={() => setOpenId(f.id)}
             initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -60 }} transition={SOFT}>
@@ -91,7 +123,7 @@ export function Finds({ st, set, act, match }) {
           </motion.button>
         ))}
       </AnimatePresence>
-      {!shown.length && <p className="mute" style={{ padding: '24px 0' }}>Всё разобрал. Притащу ещё, как найду, блядь.</p>}
+      {!first && <p className="mute" style={{ padding: '24px 0' }}>Всё разобрал. Притащу ещё, как найду, блядь.</p>}
       <Sheet open={!!openId} onClose={() => setOpenId(null)} label="Находка" tall>
         <FindSheet f={st.finds.find(f => f.id === openId)} onTake={take} onDrop={drop} />
       </Sheet>

@@ -439,6 +439,10 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .movet{font-family:'Roboto Flex',Onest,sans-serif;font-size:clamp(50px,17cqw,70px);line-height:.9;letter-spacing:-.03em;font-variation-settings:'wght' 900,'wdth' 58;margin:0 0 14px -2px;text-wrap:balance;overflow-wrap:break-word}
 .movet.small{font-size:clamp(38px,12cqw,50px);line-height:.94}
 .movet.tiny{font-size:28px;line-height:1.02;letter-spacing:-.015em;font-variation-settings:'wght' 780,'wdth' 74}
+.offer{margin-top:22px}
+.offer .movet{cursor:pointer}
+.offer .btnrow{margin-top:18px}
+.offerpay{margin-top:12px;font-family:'Roboto Flex',Onest,sans-serif;font-size:26px;line-height:1.05;font-variation-settings:'wght' 820,'wdth' 70}
 .moveh{color:var(--mute);line-height:1.4;max-width:34em;text-wrap:pretty}
 
 /* Серия: лента недели */
