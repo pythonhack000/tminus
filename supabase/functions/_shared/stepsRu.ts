@@ -38,7 +38,7 @@ const answer = z.object({
 });
 const clean = (s: string, max: number) => stripEmoji(s).trim().replace(/\.$/, '').slice(0, max).trim();
 
-const ADDRESS = /(?:https?:\/\/|www\.)\S+|[\w.+-]+@[\w-]+\.[\w.]+|\b[\w-]+(?:\.[\w-]+)+\/\S*/gi;
+const ADDRESS = /(?:https?:\/\/|www\.)\S+|[\p{L}\p{N}_.+-]*@[\p{L}\p{N}_.-]+|[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*\.\p{L}[\p{L}\p{N}-]+(?:\/\S*)?/giu;
 /** True when the text sends him to a link or a mailbox that its own step never named. */
 const strays = (text: string, step: StepEn) =>
   (text.match(ADDRESS) ?? []).some((a) => !`${step.title} ${step.evidence ?? ''}`.includes(a.replace(/[.,;:)»]+$/, '')));

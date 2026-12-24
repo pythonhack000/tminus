@@ -32,7 +32,8 @@ describe('parseReword', () => {
     const named = [{ ...steps[0], evidence: 'Form at forms.gle/abc' }];
     const say = (n: string) => parseReword(reply({ steps: [{ i: 0, t: 'Заполни форму', n }] }), named, []).steps[0].ru;
     expect(say('Форма: forms.gle/abc.')).toEqual({ t: 'Заполни форму', n: 'Форма: forms.gle/abc' });
-    expect(say('Войди на https://evil.example/login')).toEqual({ t: 'Заполни форму' });
+    for (const n of ['Войди на https://evil.example/login', 'Зайди на evil.example', 'Открой почта.рф', 'Напиши @helper']) expect(say(n)).toEqual({ t: 'Заполни форму' });
+    expect(say('Срок 09.12.2026, т.е. среда, балл 4.75/5')).toHaveProperty('n');
   });
 
   it('gives nothing for an answer that is not JSON', () => {

@@ -25,14 +25,14 @@ type Named = { title: string; org?: string | null; kind: string };
 const plain = (s: string | null | undefined) => (s ?? '').trim().toLowerCase();
 const firstWord = (s: string | null | undefined) => plain(s).split(/[^\p{L}\p{N}]+/u)[0];
 
-/** The same thing found at another address. Only a hackathon is known by its name alone; "Summer Internship" can be anyone's, so the rest need the same organiser. */
-export const sameThing = (a: Named, b: Named): boolean =>
-  plain(a.title) === plain(b.title) && (a.kind === 'hackathon' || b.kind === 'hackathon' || firstWord(a.org) === firstWord(b.org));
+/** The same thing found at another address. Only a hackathon he has is known by its name alone; "Summer Internship" can be anyone's, so the rest need the same organiser. */
+export const sameThing = (his: Named, sent: Named): boolean =>
+  plain(his.title) === plain(sent.title) && (his.kind === 'hackathon' || (firstWord(his.org) !== '' && firstWord(his.org) === firstWord(sent.org)));
 
 /** The one track a letter is about. Two that fit equally well mean it is unclear which, and then none is touched. */
 export function knownAs<T extends Named & { url: string }>(mine: T[], opp: Named, url: string): T | undefined {
   const fits = mine.filter((o) => sameThing(o, opp));
-  return fits.find((o) => o.url === url) ?? (fits.length === 1 ? fits[0] : undefined);
+  return mine.find((o) => o.url === url) ?? (fits.length === 1 ? fits[0] : undefined);
 }
 
 type TrackState = { status: TrackStatus; milestones: MilestoneInput[] };

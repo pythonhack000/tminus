@@ -9,6 +9,8 @@ describe('sameThing', () => {
 
   it('knows an event by its name whoever wrote the letter', () => {
     expect(sameThing(hack, { ...hack, title: ' hackthefashion ', org: 'Devpost', kind: 'other' })).toBe(true);
+    expect(sameThing({ ...hack, kind: 'other' }, { ...hack, org: 'Devpost' })).toBe(false);
+    expect(sameThing({ ...hack, kind: 'other', org: null }, { ...hack, org: null })).toBe(false);
   });
 
   it('takes the same job title at another company for another job', () => {
