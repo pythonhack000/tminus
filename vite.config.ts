@@ -30,9 +30,11 @@ export default defineConfig({
         ],
       },
       workbox: {
+        globPatterns: ['**/*.{js,css,html}', 'hand.webp'],
         navigateFallbackDenylist: [/^\/auth/, /^\/tminus\/record\//, /^\/tminus\/life/],
         runtimeCaching: [
           { urlPattern: /^https:\/\/fonts\.googleapis\.com\//, handler: 'StaleWhileRevalidate', options: { cacheName: 'font-styles' } },
+          { urlPattern: 'https://telegram.org/js/telegram-web-app.js', handler: 'StaleWhileRevalidate', options: { cacheName: 'telegram' } },
           { urlPattern: /^https:\/\/fonts\.gstatic\.com\//, handler: 'CacheFirst', options: { cacheName: 'fonts', expiration: { maxEntries: 30, maxAgeSeconds: 365 * 24 * 60 * 60 }, cacheableResponse: { statuses: [0, 200] } } },
         ],
       },

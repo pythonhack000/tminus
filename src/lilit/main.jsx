@@ -196,6 +196,7 @@ const RECALLED = recall(queries);
 keep(queries);
 answerMac(all => { queries.invalidateQueries(all ? undefined : { queryKey: LIVE.board }); });
 if (onMac()) document.documentElement.dataset.mac = '';
+await window.telegramReady;
 const tg = window.Telegram?.WebApp;
 tg?.ready();
 tg?.expand();

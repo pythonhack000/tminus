@@ -11,31 +11,35 @@
     <link rel="apple-touch-icon" href="/ebatoria-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preload" as="image" type="image/webp" href="/hand.webp" fetchpriority="high" />
     <!-- Not a plain stylesheet: that one would hold back the first frame until Google answers. -->
     <link rel="preload" as="style" onload="this.rel='stylesheet'" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&display=swap" />
     <style>
       html,body,#root{height:100%;margin:0}
       body{background:#F3F3F0;color:#0D0D0C}
       #splash{position:fixed;inset:0;z-index:90;overflow:hidden;background:#F3F3F0;color:#0D0D0C;pointer-events:none}
-      #splash canvas{position:absolute;inset:0;width:100%;height:100%}
+      /* The fingertip is at 63% of the sheet's cell: that is what stands under the word. */
+      #splash canvas{--h:min(54vh,480px);position:absolute;bottom:calc(var(--h)*-.06);left:64%;height:var(--h);width:calc(var(--h)*.6765);margin-left:calc(var(--h)*-.426)}
       #splash b{position:absolute;left:18px;top:186px;transform-origin:0 50%;font:900 64px/.9 'Roboto Flex',system-ui,sans-serif;font-variation-settings:'wght' 900,'wdth' 25;letter-spacing:-.03em;visibility:hidden}
       #splash b span{display:block;width:max-content;white-space:pre}
+      /* Her bare nails are nearly the colour of the light page: there they get a line of ink. */
+      #splash:not(.dark) canvas{filter:drop-shadow(0 0 .6px #14061f) drop-shadow(0 0 .6px #14061f)}
       #splash.dark{background:#0A0A0A;color:#F1F1EE}
       #splash.open{background:none}
       @media (min-width:760px){#splash b{left:130px;top:200px}}
-      @media (min-width:1040px){#splash b{left:278px;font-size:108px;letter-spacing:-.012em}}
+      @media (min-width:1040px){#splash b{left:278px;font-size:108px;letter-spacing:-.012em}#splash canvas{--h:min(66vh,680px);left:72%}}
       @media (prefers-color-scheme:dark){body{background:#0A0A0A;color:#F1F1EE}}
     </style>
   </head>
   <body>
     <div id="root"></div>
-    <div id="splash" role="status" aria-label="Загружаю"><canvas></canvas><b aria-hidden="true"></b></div>
+    <div id="splash" role="status" aria-label="Загружаю"><b aria-hidden="true"></b><canvas></canvas></div>
     <script>
-      /* The wait. His last move lies there squeezed, the goo holds its lines by the ends and pulls them as wide as there is data.
-         When all of it is in, the goo is flung off and the word stays: it is the headline of the first screen. */
+      /* The wait. His last move lies there squeezed and grows as wide as there is data, while her hand folds into the finger.
+         When all of it is in, the hand drops and the word stays: it is the headline of the first screen. */
       (() => {
-        const box = document.getElementById('splash'), glass = box.querySelector('canvas'), word = box.querySelector('b');
-        const NARROW = 25, ROOM = 60, TIP = 24, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const box = document.getElementById('splash'), word = box.querySelector('b');
+        const NARROW = 25, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
         let last = null;
         try { last = JSON.parse(localStorage.getItem('ebatoria.last')); } catch { /* the first time ever */ }
         if (last?.wide !== innerWidth) last = { theme: last?.theme };
@@ -49,80 +53,26 @@
         const FONT_MS = 900;
         Promise.race([document.fonts.load('900 64px "Roboto Flex"', 'Е'), new Promise(f => setTimeout(f, FONT_MS))]).finally(() => { word.style.visibility = 'visible'; });
 
-        const FRAG = `precision highp float;
-uniform vec2 S;uniform float T,Q;uniform vec3 B[6];uniform vec4 C[4];uniform float G[4];
-float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
-float hash(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
-float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-float body(vec2 p){
-  float d=1e4;
-  for(int i=0;i<6;i++)d=smin(d,length(p-B[i].xy)-B[i].z,22.);
-  for(int i=0;i<4;i++){if(G[i]<=0.)continue;vec2 a=C[i].xy,b=C[i].zw,v=b-a;float t=clamp(dot(p-a,v)/max(dot(v,v),1.),0.,1.);
-    float bow=sin(t*3.14)*4.*sin(T*5.+float(i)*2.),thin=.42+.58*pow(abs(2.*t-1.),1.6);
-    d=smin(d,length(p-a-v*t-vec2(-v.y,v.x)/max(length(v),1.)*bow)-G[i]*thin,15.);}
-  return d+(noise(p*.07+T*.6)-.5)*3.5;}
-void main(){
-  vec2 p=vec2(gl_FragCoord.x,S.y*Q-gl_FragCoord.y)/Q;
-  float d=body(p);
-  if(d>1.2){gl_FragColor=vec4(0);return;}
-  vec2 e=vec2(1.5,0),g=vec2(body(p+e)-body(p-e),body(p+e.yx)-body(p-e.yx))/3.;
-  float deep=clamp(-d/26.,0.,1.);
-  vec2 q=p*.021+g*.5;q+=vec2(noise(q*2.+T*.22),noise(q*2.+9.-T*.18))*1.5;
-  float folds=sin(q.x*5.2+q.y*7.4+noise(q*1.7)*6.);
-  vec3 n=normalize(vec3(g*(1.-deep)*1.5+vec2(folds,-folds)*.28,.62));
-  float lit=clamp(dot(n,normalize(vec3(-.5,-.75,.6))),0.,1.);
-  vec3 ink=mix(vec3(.12,.035,.33),vec3(.435,.2,.93),smoothstep(-.75,.35,folds)*(.45+.7*lit));
-  ink+=vec3(.835,.75,1.)*pow(lit,22.)*.85;
-  ink=mix(vec3(.07,.02,.2),ink,smoothstep(0.,3.2,-d));
-  float a=smoothstep(.7,-.7,d);
-  gl_FragColor=vec4(ink*a,a);
-}`;
-        const paint = still ? null : (() => {
-          const gl = glass.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false });
-          if (!gl) return null;
-          const program = gl.createProgram();
-          for (const [type, code] of [[gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}'], [gl.FRAGMENT_SHADER, FRAG]]) {
-            const shader = gl.createShader(type);
-            gl.shaderSource(shader, code);
-            gl.compileShader(shader);
-            gl.attachShader(program, shader);
-          }
-          gl.bindAttribLocation(program, 0, 'p');
-          gl.linkProgram(program);
-          if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { console.warn('splash', gl.getProgramInfoLog(program)); return null; }
-          gl.useProgram(program);
-          gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-          gl.enableVertexAttribArray(0);
-          gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-          const at = Object.fromEntries(['S', 'T', 'Q', 'B', 'C', 'G'].map(k => [k, gl.getUniformLocation(program, k)]));
-          const q = Math.min(devicePixelRatio, 2);
-          glass.width = innerWidth * q;
-          glass.height = innerHeight * q;
-          gl.viewport(0, 0, glass.width, glass.height);
-          gl.uniform2f(at.S, innerWidth, innerHeight);
-          gl.uniform1f(at.Q, q);
-          gl.enable(gl.SCISSOR_TEST);
-          return (t, balls, cords, grips) => {
-            gl.uniform1f(at.T, t);
-            gl.uniform3fv(at.B, balls);
-            gl.uniform4fv(at.C, cords);
-            gl.uniform1fv(at.G, grips);
-            // Only the place round the goo is painted: a cheap phone cannot afford the whole screen.
-            const xs = [], ys = [];
-            for (let i = 0; i < balls.length; i += 3) { xs.push(balls[i] - ROOM, balls[i] + ROOM); ys.push(balls[i + 1] - ROOM, balls[i + 1] + ROOM); }
-            grips.forEach((g, i) => { if (g > 0) { xs.push(cords[i * 4 + 2] - TIP); ys.push(cords[i * 4 + 3] - TIP, cords[i * 4 + 3] + TIP); } });
-            const left = Math.max(Math.min(...xs), 0), low = Math.min(Math.max(...ys), innerHeight);
-            gl.scissor(left * q, (innerHeight - low) * q, Math.max(Math.min(Math.max(...xs), innerWidth) - left, 0) * q, Math.max(low - Math.max(Math.min(...ys), 0), 0) * q);
-            gl.drawArrays(gl.TRIANGLES, 0, 3);
-          };
-        })();
+        // The hand folds as the data comes: an open palm at nothing, the finger at all of it. One sheet, five frames in a row.
+        const FRAMES = 20, ROW = 5, CELL = [460, 680];
+        const hand = box.querySelector('canvas'), pen = hand.getContext('2d'), sheet = new Image();
+        [hand.width, hand.height] = CELL;
+        let shown = -1;
+        const fold = part => {
+          const k = Math.min(Math.max(Math.round(part * (FRAMES - 1)), 0), FRAMES - 1);
+          if (k === shown || !sheet.naturalWidth) return;
+          if (shown < 0) hand.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: still ? 0 : 340, easing: 'cubic-bezier(.2,1.1,.4,1)' });
+          shown = k;
+          pen.clearRect(0, 0, ...CELL);
+          pen.drawImage(sheet, (k % ROW) * CELL[0], Math.floor(k / ROW) * CELL[1], ...CELL, 0, 0, ...CELL);
+        };
+        sheet.onload = () => { if (still) fold(1); };
+        sheet.src = document.querySelector('link[as=image]').href;
 
-        const HEAVE = 0.62, HEAVED = 7, LET_GO = 0.22, GONE = 0.75;
-        const spring = (o, goal, k, c, dt) => { o.v += ((goal - o.x) * k - o.v * c) * dt; o.x += o.v * dt; };
-        const w = { x: 0, v: 0 }, x = { x: innerWidth + 90, v: 0 }, y = { x: 210, v: 0 };
-        let much = 0.08, open = 0, loose = 0, was = performance.now(), over = false, title = null, same = false;
-        const size = [27, 20, 17, 14, 12, 10];
+        const ALONE = 0.5, ALONE_S = 2.4; // with no news at all it still folds this far, slower and slower: only the data brings the finger up
+        const DROP_MS = 460, WORD_MS = 260, AWAY_MS = 170;
+        const w = { x: 0, v: 0 }, began = performance.now();
+        let much = 0.08, open = 0, loose = 0, was = began, over = false, title = null, same = false;
 
         const finish = () => {
           over = true;
@@ -135,50 +85,29 @@ void main(){
           document.documentElement.dataset.splash = 'open';
           title = document.querySelector('.movet');
           same = !!title && title.textContent.replace(/\s+/g, ' ') === lines.join(' ');
-          w.v += 5;
-          x.v += 900;
-          y.v -= 760;
+          hand.animate([{ transform: 'none' }, { transform: 'translateY(-5%)', offset: 0.3, easing: 'ease-in' }, { transform: 'translateY(104%)' }], { duration: DROP_MS, easing: 'ease-out', fill: 'forwards' });
           if (!same) {
-            word.animate([{ transform: 'none' }, { transform: 'scaleX(0)' }], { duration: 170, easing: 'cubic-bezier(.6,0,1,.5)', fill: 'forwards' });
+            word.animate([{ transform: 'none' }, { transform: 'scaleX(0)' }], { duration: AWAY_MS, easing: 'cubic-bezier(.6,0,1,.5)', fill: 'forwards' });
             document.documentElement.removeAttribute('data-splash');
-            title?.animate([25, 72, 54, 58].map(v => ({ fontVariationSettings: `'wght' 900,'wdth' ${v}`, opacity: v > 25 ? 1 : 0 })), { duration: 420, easing: 'ease-out' });
+            title?.animate([25, 72, 54, 58].map(v => ({ fontVariationSettings: `'wght' 900,'wdth' ${v}`, opacity: v > 25 ? 1 : 0 })), { duration: 420, delay: AWAY_MS, fill: 'backwards', easing: 'ease-out' });
           }
         };
         const frame = now => {
           if (over) return;
           requestAnimationFrame(frame);
-          const dt = Math.min((now - was) / 1000, 1 / 30), t = now / 1000;
+          const dt = Math.min((now - was) / 1000, 1 / 30), alone = ALONE * (1 - Math.exp((began - now) / 1000 / ALONE_S));
           was = now;
-          const pull = loose ? 0 : Math.max(Math.sin((t / HEAVE) * Math.PI), 0) ** 3;
-          spring(w, much, loose ? 420 : 150, loose ? 22 : 17, dt);
-          wide(NARROW + (wdth - NARROW) * w.x + pull * HEAVED);
-          const ends = rows.map(row => row.getBoundingClientRect());
-          const right = Math.max(...ends.map(r => r.right)), mid = (ends[0].top + ends.at(-1).bottom) / 2;
-          if (loose) {
-            x.x += x.v * dt;
-            y.x += y.v * dt;
-            y.v += 900 * dt;
-            if (same) {
-              const [a, b] = [title, word].map(el => el.getBoundingClientRect()), f = Math.min((now - loose) / 260, 1);
-              const was = word.style.translate.split(' ').map(parseFloat);
-              word.style.translate = `${(was[0] || 0) + (a.left - b.left) * f}px ${(was[1] || 0) + (a.top - b.top) * f}px`;
-            }
-          } else {
-            spring(x, Math.min(right + 78, innerWidth - 24) + pull * 20, 120, 15, dt);
-            spring(y, mid + Math.sin(t * 1.7) * 9 + 14, 90, 13, dt);
+          const goal = Math.max(much, alone);
+          w.v += ((goal - w.x) * (loose ? 420 : 110) - w.v * (loose ? 22 : 15)) * dt;
+          w.x += w.v * dt;
+          wide(NARROW + (wdth - NARROW) * w.x);
+          fold(loose ? 1 : w.x);
+          if (loose && same) {
+            const [a, b] = [title, word].map(el => el.getBoundingClientRect()), f = Math.min((now - loose) / WORD_MS, 1), at = word.style.translate.split(' ').map(parseFloat);
+            word.style.translate = `${(at[0] || 0) + (a.left - b.left) * f}px ${(at[1] || 0) + (a.top - b.top) * f}px`;
           }
-          const hold = loose ? Math.max(1 - (now - loose) / 1000 / LET_GO, 0) : Math.min(Math.max((innerWidth + 40 - x.x) / 60, 0), 1);
-          paint?.(t % 600, size.flatMap((r, i) => {
-            const a = i * 2.4 + t * (0.5 + i * 0.13), far = i ? 17 + i * 3.4 : 0;
-            return [x.x + Math.cos(a) * far * (1 + pull * 0.4), y.x + Math.sin(a) * far * (1.15 - pull * 0.3), r];
-          }), [0, 1, 2, 3].flatMap(i => {
-            const r = ends[i];
-            if (!r) return [0, 0, 0, 0];
-            const tip = [r.right - 3, (r.top + r.bottom) / 2 + 2];
-            return [x.x, y.x, x.x + (tip[0] - x.x) * hold, y.x + (tip[1] - y.x) * hold];
-          }), [0, 1, 2, 3].map(i => (ends[i] && hold > 0.02 ? 6.5 : 0)));
-          if (open && !loose && (w.x > 0.9 || now - open > 420)) letGo(now);
-          if (loose && now - loose > GONE * 1000) finish();
+          if (open && !loose && (w.x > 0.96 || now - open > 520)) letGo(now);
+          if (loose && now - loose > DROP_MS) finish();
         };
 
         window.ebatoriaSplash = {
@@ -193,8 +122,17 @@ void main(){
         else requestAnimationFrame(frame);
       })();
     </script>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <script>ebatoriaSplash.load(0.2, window.Telegram?.WebApp?.initData && Telegram.WebApp.colorScheme);</script>
+    <script>
+      /* telegram.org can take seconds to answer, so nothing waits for it but the start of the app, and outside Telegram nobody asks it. */
+      window.telegramReady = (() => {
+        const inside = /tgWebApp/.test(location.hash) || 'TelegramWebviewProxy' in window || sessionStorage.getItem('__telegram__initParams');
+        if (!inside) return Promise.resolve();
+        return new Promise(done => {
+          const script = Object.assign(document.createElement('script'), { src: 'https://telegram.org/js/telegram-web-app.js', onload: done, onerror: done });
+          document.head.append(script);
+        }).then(() => ebatoriaSplash.load(0.2, window.Telegram?.WebApp?.initData && Telegram.WebApp.colorScheme));
+      })();
+    </script>
     <script type="module" src="/src/lilit/main.jsx"></script>
   </body>
 </html>

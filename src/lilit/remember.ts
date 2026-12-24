@@ -22,9 +22,10 @@ const unpack = (_: string, v: unknown) => {
 export function recall(qc: QueryClient): boolean {
   try {
     const kept = JSON.parse(localStorage.getItem(KEPT) ?? 'null', unpack);
-    if (!kept) return false;
     const who = owner();
-    if (!who || kept.who !== who || kept.shape !== SHAPE || Date.now() - kept.at > TOO_OLD_MS) { forget(); return false; }
+    if (!who) { forget(); return false; }
+    if (!kept) return false;
+    if (kept.who !== who || kept.shape !== SHAPE || Date.now() - kept.at > TOO_OLD_MS) { forget(); return false; }
     // Marked as old, so that every query asks again even when he comes back a second later.
     hydrate(qc, { ...kept.state, queries: kept.state.queries.map((q: { state: object }) => ({ ...q, state: { ...q.state, dataUpdatedAt: 0 } })) });
     return true;
