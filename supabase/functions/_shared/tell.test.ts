@@ -49,6 +49,15 @@ describe('parseTold', () => {
     expect(facts({ do: 'task', title: 'Хлеб', day: 'завтра', time: '25:99' })).toEqual({ day: '2026-12-24' });
   });
 
+  it('knows an hour that passed while the note was on its way from one he meant for tomorrow', () => {
+    const call = (time: string, day?: string) => parseTold({ text: 'слова', deeds: [{ do: 'task', title: 'Звонок', time, day }] }, around, NOW, Date.parse('2026-12-24T19:30:00+05:00'))?.deeds[0].facts;
+    expect(call('20:30')).toEqual({ day: '2026-12-24', time: '20:30', late: true });
+    expect(call('20:30', '2026-12-24')).toEqual({ day: '2026-12-24', time: '20:30', late: true });
+    expect(call('19:00')).toEqual({ day: '2026-12-25', time: '19:00' });
+    expect(call('22:00')).toEqual({ day: '2026-12-24', time: '22:00' });
+    expect(call('20:30', '2026-12-26')).toEqual({ day: '2026-12-26', time: '20:30' });
+  });
+
   it('takes the days of the week over a date', () => {
     expect(facts({ do: 'task', title: 'Английский', day: '2026-12-25', days: [2, 0, 2], time: '07:00' })).toEqual({ days: [0, 2], time: '07:00' });
   });
@@ -91,6 +100,10 @@ describe('what she says about it', () => {
     expect(text).toContain('• Тренировка: завтра в 18:00, напомню');
     expect(text).toContain('× Сайт: убрала');
     expect(text).toContain('в «Лилит»');
+  });
+
+  it('does not promise an hour that is over', () => {
+    expect(LINES.tell.where(made({ facts: { day: '2026-12-24', time: '20:30', late: true } }), '2026-12-24')).toBe('было на 20:30, напомню прямо сейчас');
   });
 
   it('counts the days in his words', () => {

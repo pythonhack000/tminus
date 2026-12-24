@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Sorts the notes Gemini could not: words from the voice on this Mac, the sorting by Claude Code without tools.
 
-usage: life-home.py path/to/ear     (ear: prints the words of a sound file)
+usage: life-home.py path/to/ear     (ear: prints the words of a sound file; one at a time, a second run leaves at once)
        life-home.py brief           (what he is at, for a new Claude session)
 """
 import base64
+import fcntl
 import json
 import os
 import subprocess
@@ -63,10 +64,15 @@ def main():
     if sys.argv[1] == "brief":
         print(post(action="brief")["text"])
         return
+    turn = open(Path(tempfile.gettempdir(), "life-home.lock"), "w")
+    try:
+        fcntl.flock(turn, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return
     for note in post(action="waiting")["notes"]:
         try:
             print(note["id"], sort(note, os.path.abspath(sys.argv[1])))
-        except (subprocess.SubprocessError, RuntimeError, StopIteration) as e:
+        except (subprocess.SubprocessError, OSError, RuntimeError, StopIteration, ValueError) as e:
             print(note["id"], "still waits:", type(e).__name__, file=sys.stderr)
 
 

@@ -1,6 +1,6 @@
 import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { callGemini } from '../_shared/gemini.ts';
-import { hear, redactToken, settleNote } from '../_shared/inbox.ts';
+import { GIVES_UP, redactToken, sortAgain } from '../_shared/inbox.ts';
 import { inboxDb } from '../_shared/inboxDb.ts';
 import { incomingOf, noteFile, WAITING, type WaitingRow } from '../_shared/noteFiles.ts';
 import { morningMessage, type MorningRow } from '../_shared/morning.ts';
@@ -21,9 +21,11 @@ const TAKEN = ['want', 'drafting', 'in_progress', 'submitted', 'accepted', 'reje
 const KEPT_IDEAS = ['spark', 'research', 'building', 'launched'];
 const RADAR_ALL = 500;
 const WEEK_MS = 7 * 86400_000;
-// A note younger than this may still be in the hands of the function that took it.
-const FRESH_MS = 3 * 60_000;
 const SORT_AT_ONCE = 5;
+// What Google says when the money or the day's share is gone, or the key no longer opens the door.
+const REFUSED = /gemini (401|402|403|429)/, UNREAD = /gemini 400/;
+// Notes that got stuck within a day of each other are one outage, and he hears about it once.
+const OUTAGE_MS = 86400_000;
 const dushanbeDay = (now: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dushanbe' }).format(now);
 
 /** Fixes today's portion (unless the Mini App already did) and tells him how many per pile. */
@@ -87,22 +89,22 @@ async function sayEpisode(db: Db, owner: string, now: number) {
   return { episode: await sayOnce(db, owner, now, 'episode', 'film', episodeMessage(board, now)) && season(board, now).n };
 }
 
-/** Goes back to the notes nobody could sort when they came. Stops at the first one Gemini does not answer: it is still down. */
+/** Tries the waiting notes again. When the hour of tries is over he hears why it is stuck, once for a whole outage. */
 async function sortWaiting(db: Db, owner: string, now: Date) {
-  const deps = inboxDb(db, owner, { reply: sendTelegram, fileBytes: noteFile(db), gemini: callGemini });
-  const { data, error } = await db.from('inbox_notes').select(WAITING).eq('user_id', owner).is('sorted_at', null)
-    .lt('created_at', new Date(now.getTime() - FRESH_MS).toISOString()).order('created_at').limit(SORT_AT_ONCE);
+  let why = '';
+  const deps = inboxDb(db, owner, {
+    reply: sendTelegram, fileBytes: noteFile(db),
+    gemini: (body) => callGemini(body).catch((e) => { why = String(e); throw e; }),
+  });
+  const { data, error } = await db.rpc('notes_to_sort').eq('user_id', owner).order('tries').order('created_at').limit(SORT_AT_ONCE).select(WAITING);
   if (error) throw error;
-  let sorted = 0;
-  for (const row of (data ?? []) as WaitingRow[]) {
-    const inc = incomingOf(row), said = await hear(inc, await deps.around(), deps);
-    if (said === 'down') {
-      await deps.wait(row.id);
-      break;
-    }
-    if (await settleNote(row.id, inc, said, 'gemini', deps)) sorted++;
-  }
-  return { sorted, waiting: (data ?? []).length - sorted };
+  const done = await sortAgain(((data ?? []) as WaitingRow[]).map((r) => ({ id: r.id, tries: r.tries, inc: incomingOf(r) })), deps);
+  if (!done.gaveUp) return done;
+  const left = await db.from('inbox_notes').select('tries, created_at').eq('user_id', owner).is('sorted_at', null);
+  if (left.error) throw left.error;
+  const given = left.data.filter((n) => n.tries >= GIVES_UP && now.getTime() - Date.parse(n.created_at) < OUTAGE_MS);
+  if (given.length === done.gaveUp) await sendTelegram(LINES.tell.gaveUp(left.data.length, REFUSED.test(why) ? 'broke' : !why || UNREAD.test(why) ? 'odd' : 'down'));
+  return done;
 }
 
 /** Sorts the week's loose notes into the atlas: onto ideas he has, or into new sparks. */

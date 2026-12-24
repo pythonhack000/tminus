@@ -1,17 +1,31 @@
 import { z } from 'zod';
 import { env } from './http.ts';
 
-export const MODEL = 'gemini-3.8-flash';
+// The second one hears and sees too, and is asked when the first is busy, silent or gone.
+export const MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+// Both have to fit into the time a function may run.
+const ANSWERS_WITHIN_MS = 50_000;
 
-/** One generateContent call with the project key; the caller parses and validates the answer. */
-export async function callGemini(body: unknown): Promise<unknown> {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+async function ask(model: string, body: unknown): Promise<unknown> {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(ANSWERS_WITHIN_MS),
   });
   if (!res.ok) throw new Error(`gemini ${res.status}: ${await res.text()}`);
   return res.json();
+}
+
+/** One generateContent call with the project key; the caller parses and validates the answer. */
+export async function callGemini(body: unknown): Promise<unknown> {
+  const [first, second] = MODELS;
+  try {
+    return await ask(first, body);
+  } catch (e) {
+    console.warn(`${first} did not answer:`, e instanceof Error ? e.message.slice(0, 200) : e);
+    return ask(second, body);
+  }
 }
 
 const reply = z.object({ candidates: z.array(z.object({ content: z.object({ parts: z.array(z.object({ text: z.string() })).min(1) }) })).min(1) });

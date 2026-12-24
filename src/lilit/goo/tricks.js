@@ -13,7 +13,7 @@ window.LilitTricks = (() => {
     MEMORY = 26,
     RARE = ['bird', 'crank', 'gulp', 'laugh', 'double', 'fig'],
     SUITS = 0.8,
-    ASKED = ['word', 'count'],
+    ASKED = ['word', 'count', 'lift', 'clock', 'feast', 'bars', 'climb', 'hatch'],
     CHATTY = 1.2,
     SPEAK = [35, 75],
     THIN = 2.3 / POINTS,

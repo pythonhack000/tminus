@@ -362,6 +362,8 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .told li{display:flex;align-items:center;gap:8px;transition:opacity .4s}
 .told li+li{border-top:1px solid var(--line)}
 .told li.gone{opacity:.45}
+.told li .kicon{transition:scale .5s cubic-bezier(.2,.8,.2,1),color .4s}
+.told li.now .kicon{scale:1.3;color:var(--acc)}
 .told li.gone b{text-decoration:line-through}
 .told li .iconbtn{background:none;border-color:transparent}
 .toldgo{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:10px 0;text-align:left}

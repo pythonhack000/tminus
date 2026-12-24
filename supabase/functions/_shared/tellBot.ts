@@ -38,6 +38,7 @@ export async function ring(db: SupabaseClient, owner: string): Promise<{ rang: n
   const { data, error } = await db.rpc('life_ring', { p_user: owner });
   if (error) throw error;
   const due = (data ?? []) as { id: string; title: string; was: string }[];
+  let refused: unknown = null;
   for (const { id, title, was } of due) {
     try {
       await sendTelegram(`${title}\n${pickBy(`${id} ${was}`, LINES.tell.ring)}`, [[
@@ -45,10 +46,10 @@ export async function ring(db: SupabaseClient, owner: string): Promise<{ rang: n
       ]]);
     } catch (e) {
       const kept = await db.from('day_items').update({ rings_at: was }).eq('id', id);
-      if (kept.error) throw kept.error;
-      throw e;
+      refused = kept.error ?? e;
     }
   }
+  if (refused) throw refused;
   return { rang: due.length };
 }
 

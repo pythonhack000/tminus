@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
       if (!inc.fileId) return json(fail('the note has no file'), 404);
       return json(ok({ mime: inc.mime, data: toBase64((await noteFile(db)(inc.fileId)).bytes) }));
     }
-    const said = parseTold(jsonIn(asked.answer), await deps.around(), now);
+    const said = parseTold(jsonIn(asked.answer), await deps.around(), now, inc.at.getTime());
     if (!said) return json(fail('the answer is not the JSON that was asked for'), 422);
     const told = await settleNote(asked.id, inc, said, 'claude', deps);
     return json(ok({ settled: told !== null, deeds: told?.deeds.length ?? 0 }));

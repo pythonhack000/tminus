@@ -18,6 +18,8 @@ export const DEED_KINDS = ['task', 'done', 'step', 'income', 'invest', 'idea', '
 export type DeedKind = (typeof DEED_KINDS)[number];
 export type Facts = {
   day?: string | null; time?: string | null; days?: number[] | null;
+  /** The hour passed while the note was on its way here, so she rings at once. */
+  late?: boolean;
   step?: string; item?: string; habit?: string; track?: string; of?: string;
   amount?: number; currency?: string; from?: string; what?: string; qty?: number; source?: 'income' | 'own';
   pitch?: string; text?: string;
@@ -120,11 +122,18 @@ function dayFor(asked: string | null | undefined, at: string | null | undefined,
   return at && wanted === today && at <= hourFmt.format(now) ? later(today, 1) : wanted;
 }
 
-function deedOf(d: Answered, a: Around, now: number): Deed | null {
+/** True when the hour was still ahead as he spoke and is over by now. */
+const missed = (asked: string | null | undefined, at: string, now: number, saidAt: number) => {
+  const meant = Date.parse(`${asked ?? dayAt(saidAt)}T${at}:00+05:00`);
+  return meant > saidAt && meant <= now;
+};
+
+function deedOf(d: Answered, a: Around, now: number, saidAt: number): Deed | null {
   const by = (kind: string) => (id: string) => 'ref' in d && d.ref === `${kind}:${short(id)}`;
   switch (d.do) {
     case 'task': {
       const days = [...new Set(d.days ?? [])].sort();
+      if (!days.length && d.time && missed(d.day, d.time, now, saidAt)) return { kind: 'task', title: d.title, facts: { day: dayAt(now), time: d.time, late: true } };
       return { kind: 'task', title: d.title, facts: { ...(days.length ? { days } : { day: dayFor(d.day, d.time, now) }), ...(d.time ? { time: d.time } : {}) } };
     }
     case 'done': {
@@ -150,13 +159,13 @@ function deedOf(d: Answered, a: Around, now: number): Deed | null {
 }
 
 /** The answer of a model as things to do. What it got wrong is dropped one by one; null when it is no answer at all. */
-export function parseTold(raw: unknown, a: Around, now: number): Said | null {
+export function parseTold(raw: unknown, a: Around, now: number, saidAt = now): Said | null {
   const outer = whole.safeParse(raw);
   if (!outer.success) return null;
   const { text, project, deeds } = outer.data;
   const known = (deeds ?? []).slice(0, DEEDS_MAX).flatMap((d) => {
     const one = answered.safeParse(d);
-    const deed = one.success ? deedOf(one.data, a, now) : null;
+    const deed = one.success ? deedOf(one.data, a, now, saidAt) : null;
     if (!deed) console.warn('tell: dropped', one.success ? one.data.do : one.error.issues.map((i) => `${i.path.join('.')} ${i.code}`).join(', '));
     return deed ? [deed] : [];
   });

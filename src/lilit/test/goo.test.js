@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.window = globalThis;
-for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'seal', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'rude', 'odd', 'helix', 'lure', 'roam', 'scrawl', 'glue', 'dive', 'depth', 'meet', 'fetch', 'pass', 'ferry', 'desk', 'door']) {
+for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'seal', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'rude', 'odd', 'helix', 'chores', 'lure', 'roam', 'scrawl', 'glue', 'dive', 'depth', 'meet', 'fetch', 'pass', 'ferry', 'desk', 'door']) {
   await import(`../goo/${part}.js`);
 }
 const { Being } = window.LilitBeing, { Desk, U } = window.LilitDesk, { SIZE } = window.LilitGoo;
@@ -245,7 +245,7 @@ test('the snake, the spiral and the one that falls in from above keep all their 
   desk.windows = [{ id: 7, box: [0.05 * PHONE[0] * U, 0.6 * PHONE[1] * U, 0.95 * PHONE[0] * U, 0.8 * PHONE[1] * U] }];
   desk.perch = { id: 7, kind: 'sit', side: 'top', f: 0.5, out: 0.6 };
   desk.x = [PHONE[0] * U * 0.5, 0.6 * PHONE[1] * U - 250];
-  for (const name of ['kiss', 'helix', 'visit']) {
+  for (const name of ['kiss', 'helix', 'visit', 'lift', 'clock', 'feast', 'bars', 'climb', 'hatch']) {
     const act = STAY[name](desk);
     assert.ok(act, `${name} finds no room`);
     for (let at = 0; at < act.life; at += 0.1) {
@@ -254,6 +254,31 @@ test('the snake, the spiral and the one that falls in from above keep all their 
       assert.ok(lumps.flat().every(Number.isFinite) && lumps.every(q => q[2] > 0 && q[5] > 0), `${name} breaks at ${at.toFixed(1)}`);
     }
   }
+});
+
+test('what you asked for is played on the screen, wherever on the phone it sits', t => {
+  dice(t, 13);
+  const { desk, step } = wake(), { STAY } = window.LilitTricks, [w, h] = PHONE.map(v => v * U), EDGE = 60;
+  for (let frame = 0; frame < 60; frame += 1) step();
+  for (const place of [[0, 0], [w, 0], [0, h], [w, h], [w / 2, h / 2]]) {
+    desk.x = place;
+    for (const name of ['lift', 'clock', 'feast', 'bars', 'climb', 'hatch']) {
+      const act = STAY[name](desk, undefined, undefined, '18:00');
+      for (let at = 0.4; at < act.life; at += 0.05) {
+        for (const [x, y, r] of act.shape(at)) assert.ok(x > -EDGE && x < w + EDGE && y > -EDGE && y < h + EDGE && Number.isFinite(r), `${name} leaves the screen at ${at.toFixed(2)}: ${x / U}, ${y / U}`);
+        assert.ok((act.cords?.(at, () => [...desk.x]) ?? []).flatMap(q => [...q.a, ...q.b]).every(Number.isFinite), `${name} loses a cord at ${at.toFixed(2)}`);
+      }
+    }
+  }
+});
+
+test('the clock stops at the hour he named', () => {
+  const { desk, step } = wake(), R = 430;
+  for (let frame = 0; frame < 60; frame += 1) step();
+  desk.x = PHONE.map(v => (v * U) / 2);
+  const act = window.LilitTricks.STAY.clock(desk, undefined, undefined, '18:00'), [minute, hour] = act.cords(1.5, () => desk.x);
+  assert.ok(Math.abs(minute.b[0] - minute.a[0]) < R * 0.05 && minute.b[1] < minute.a[1], 'the long hand points up');
+  assert.ok(Math.abs(hour.b[0] - hour.a[0]) < R * 0.05 && hour.b[1] > hour.a[1], 'the short one down');
 });
 
 test('thrown at the edge it goes over to the other screen when there is one, and comes back when it is called', t => {

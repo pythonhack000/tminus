@@ -1,5 +1,5 @@
 import type { Told } from '../../supabase/functions/_shared/inbox';
-import { rowsOf } from './told';
+import { closedPlay, rowsOf } from './told';
 
 const deed = { id: 'd1', ref: 'r1', undone: false };
 const told: Told = {
@@ -19,5 +19,16 @@ describe('rowsOf', () => {
     ]);
     expect(rows[0].where).toBe('завтра в 18:00, напомню');
     expect(rows.map((r) => r.deed)).toEqual(['d1', 'd2', 'd3', undefined]);
+  });
+
+  it('knows what she does with each of them', () => {
+    const plays = (over: object) => rowsOf({ ...told, filed: null, deeds: [{ ...deed, kind: 'task', title: 'Врач', facts: {}, ...over }] }, '2026-12-24', () => undefined)[0];
+    expect(rowsOf(told, '2026-12-24', () => undefined).map((r) => r.plays)).toEqual(['workout', 'step', 'invest', undefined]);
+    expect(plays({ facts: { time: '10:00' } })).toMatchObject({ plays: 'remind', about: '10:00' });
+    expect(plays({ title: 'Зал в шесть' }).plays).toBe('workout');
+    expect(plays({ title: 'Показать проект' }).plays).toBe('strike');
+    expect(closedPlay({ kind: 'own', title: 'Зал' })).toBe('workout');
+    expect(closedPlay({ kind: 'biz' })).toBe('strike');
+    expect(plays({ kind: 'done', title: 'Тело', facts: { habit: 'body' } }).plays).toBe('workout');
   });
 });

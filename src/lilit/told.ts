@@ -4,9 +4,21 @@ import { LINES } from '../life/voice';
 
 export type Place = { tab: string; seg?: string; id?: string; open?: boolean };
 /** One line of what she made of it. Without `deed` there is nothing to take back. */
-export type Row = { key: string; icon: string; name: string; where: string; to: Place; deed?: string; undone: boolean };
+export type Row = { key: string; icon: string; name: string; where: string; to: Place; deed?: string; undone: boolean; plays?: string; about?: string };
 
 const ICON: Record<Made['kind'], string> = { task: 'now', done: 'check', step: 'deck', income: 'money', invest: 'growth', idea: 'ideas', post: 'content' };
+
+const PLAYS: Record<Made['kind'], string> = { task: 'strike', done: 'strike', step: 'step', income: 'income', invest: 'invest', idea: 'spark', post: 'draft' };
+const SPORT = /тренир|качал|(^|\s)зал|пробеж|бег(ать|ом)?($|\s)|отжим|турник|футбол|спорт/i;
+/** What she does about a thing for the day, by the names in goo/deeds.js; null when it is nothing special. */
+export const dayPlay = (title: string, time?: string | null): string | null => (SPORT.test(title) ? 'workout' : time ? 'remind' : null);
+/** And about one he has just closed. */
+export const closedPlay = ({ kind, title }: { kind: string; title?: string | null }): string =>
+  (kind === 'body' || SPORT.test(title ?? '') ? 'workout' : { step: 'step', work: 'step', post: 'draft', idea: 'spark' }[kind] ?? 'strike');
+const playOf = ({ kind, title, facts }: Made): string => {
+  if (kind === 'task') return dayPlay(title, facts.time) ?? PLAYS.task;
+  return kind === 'done' && (facts.habit === 'body' || SPORT.test(title)) ? 'workout' : PLAYS[kind];
+};
 
 function placeOf(d: Made, oppOf: (trackId: string) => string | undefined): Place {
   if (d.kind === 'step') return { tab: 'opps', seg: 'pipe', id: oppOf(d.facts.track ?? ''), open: true };
@@ -18,7 +30,7 @@ function placeOf(d: Made, oppOf: (trackId: string) => string | undefined): Place
 /** Everything that came of one note, in the order he said it, and last the project the note itself went to. */
 export function rowsOf(told: Told, today: string, oppOf: (trackId: string) => string | undefined): Row[] {
   const rows = told.deeds.map((d): Row => ({
-    key: d.id, icon: ICON[d.kind], name: d.title, where: LINES.tell.where(d, today), to: placeOf(d, oppOf), deed: d.id, undone: d.undone,
+    key: d.id, icon: ICON[d.kind], name: d.title, where: LINES.tell.where(d, today), to: placeOf(d, oppOf), deed: d.id, undone: d.undone, plays: playOf(d), about: d.facts.time ?? undefined,
   }));
   const { filed } = told;
   return filed ? [...rows, { key: filed.ideaId, icon: 'ideas', name: filed.title, where: 'запись легла в проект', to: { tab: 'ideas', seg: 'atlas', id: filed.ideaId, open: true }, undone: false }] : rows;

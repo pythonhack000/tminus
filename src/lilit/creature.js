@@ -13,6 +13,14 @@ export const show = what => being?.show(what) ?? false;
 export const mouth = (text, level) => { being?.say(text, level); };
 // Где она сейчас на экране, или null, когда её не видно.
 export const where = () => being?.where() ?? null;
+// Залезть на карточку: следующее она сделает на ней.
+export const mount = el => { being?.mount?.(el); };
+// Сыграть то, о чём он попросил, до конца. about: час для напоминания. Не может, так и ждать нечего.
+const ACTS_MS = 9000;
+export const enact = (what, about) => new Promise(done => {
+  const lost = setTimeout(done, ACTS_MS), over = () => { clearTimeout(lost); done(); };
+  if (!being?.enact?.(what, about, over)) over();
+});
 // Швырнуть кадр: { from, to, put, landed }, точки экрана. false: руки заняты или её нет, кидай сам.
 export const carry = what => being?.carry(what) ?? false;
 // Вычеркнуть строку: at(доля) точка на ней, put(доля) рисует черту. false: проводи черту сам.

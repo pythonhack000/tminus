@@ -19,6 +19,7 @@ import { arrive, eat, squeeze, strike, toss, yank } from './toss.js';
 import { Day, ItemSheet } from './Day.jsx';
 import { Goal, Wins } from './Wins.jsx';
 import { tease } from './creature.js';
+import { closedPlay } from './told';
 
 const HOT_H = 48;
 const people = n => `${num(n)} ${plural(n, 'участник', 'участника', 'участников')}`;
@@ -152,9 +153,9 @@ export function Now({ st, set, act }) {
   };
   const close = m => rowId(closeMove(set, act, m));
   const rowOf = id => document.querySelector(`[data-task="${CSS.escape(id)}"]`);
-  const crossed = row => strike(row?.querySelector('.cut')).then(() => {
+  const crossed = (row, m) => strike(row?.querySelector('.cut')).then(() => {
     haptic('success');
-    if (last) tease('closed');
+    tease(last ? 'closed' : closedPlay(m));
     say(last ? rot('day.closed', CLOSED) : rot('move.did', MOVED), 2);
   });
   const did = (heading, button) => {
@@ -166,7 +167,7 @@ export function Now({ st, set, act }) {
     flushSync(() => { id = close(move); setFlying(id); });
     const row = rowOf(id);
     row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    toss(from, row?.querySelector('[data-slot]')).then(() => { setFlying(null); return crossed(row); });
+    toss(from, row?.querySelector('[data-slot]')).then(() => { setFlying(null); return crossed(row, move); });
   };
   const tick = (t, row) => {
     if (flying) return;
@@ -179,7 +180,7 @@ export function Now({ st, set, act }) {
     haptic('light');
     if (move?.key === t.key) came.current = {};
     flushSync(() => { close(t); });
-    crossed(row);
+    crossed(row, t);
   };
   const nah = heading => {
     haptic('light');

@@ -1,5 +1,5 @@
 begin;
-select plan(32);
+select plan(37);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'a1@test.local'),
@@ -79,5 +79,19 @@ select is((select count(*)::int from cron.job where jobname = 'life-ring'), 1, '
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1"}';
 insert into day_marks (user_id, day, what) values ('00000000-0000-0000-0000-0000000000a1', (now() at time zone 'Asia/Dushanbe')::date, 'fajr'), ('00000000-0000-0000-0000-0000000000a1', (now() at time zone 'Asia/Dushanbe')::date, 'asr'), ('00000000-0000-0000-0000-0000000000a1', (now() at time zone 'Asia/Dushanbe')::date - 1, 'fajr');
 select is((select move_board((now() at time zone 'Asia/Dushanbe')::date, '00000000-0000-0000-0000-0000000000a1') -> 'prayed'), '2'::jsonb, 'the prayers of the day are counted');
+
+-- An hour that passed while the note was on its way.
+insert into inbox_notes (id, user_id, kind, body, created_at, tries) values
+  ('00000000-0000-0000-0000-00000000a504', '00000000-0000-0000-0000-0000000000a1', 'text', 'через час', now() - interval '2 hours', 0),
+  ('00000000-0000-0000-0000-00000000a505', '00000000-0000-0000-0000-0000000000a1', 'text', 'только что', now(), 0),
+  ('00000000-0000-0000-0000-00000000a506', '00000000-0000-0000-0000-0000000000a1', 'text', 'сломана давно', now() - interval '8 days', 6);
+select set_eq($$select body from notes_to_sort()$$, $$values ('через час')$$, 'a fresh note and one given up for good are left alone');
+select tell_note('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a504', 'claude', jsonb_build_array(
+  jsonb_build_object('kind', 'task', 'title', 'Опоздала', 'facts', jsonb_build_object('day', (now() at time zone 'Asia/Dushanbe')::date, 'time', '00:00', 'late', true)),
+  jsonb_build_object('kind', 'task', 'title', 'Вовремя', 'facts', jsonb_build_object('day', (now() at time zone 'Asia/Dushanbe')::date + 1, 'time', '18:00'))));
+select is((select rings_at from day_items where title = 'Опоздала'), now(), 'she rings about it now');
+select is((select rings_at from day_items where title = 'Вовремя'), ((now() at time zone 'Asia/Dushanbe')::date + 1 + time '18:00') at time zone 'Asia/Dushanbe', 'and about the other one at its hour');
+select results_eq($$select title from life_ring('00000000-0000-0000-0000-0000000000a1')$$, $$values ('Опоздала')$$, 'the clock finds it within the minute');
+select is(has_function_privilege('authenticated', 'notes_to_sort()', 'execute'), false, 'the line of notes is not for the app');
 select * from finish();
 rollback;

@@ -1,5 +1,5 @@
 import {
-  audioMime, fileByReaction, fileNote, GENERAL, incomingFrom, moveByReply, redactToken, toBase64, understandNote,
+  audioMime, fileByReaction, fileNote, GENERAL, GIVES_UP, incomingFrom, moveByReply, redactToken, sortAgain, toBase64, understandNote,
   type InboxDeps, type Incoming,
 } from './inbox';
 import type { IdeaWords } from './route';
@@ -198,6 +198,21 @@ describe('understandNote', () => {
     expect(LINES.tell.waiting).toContain('с мака');
   });
 
+  it('leaves the note in line when the answer cannot be read, so nothing he asked for is lost', async () => {
+    const { deps, calls } = fakeDeps({ gemini: async () => ({ promptFeedback: { blockReason: 'OTHER' } }) });
+    expect(await understandNote('n1', incomingFrom(textMsg) as Incoming, deps)).toMatchObject({ waiting: true });
+    expect(calls.waited).toEqual(['n1']);
+    expect(calls.sorted).toEqual([]);
+  });
+
+  it('rings at once about an hour that passed while the note waited', async () => {
+    const said = new Date(Date.now() - 60 * 60_000), hour = new Date(Date.now() - 30 * 60_000);
+    const fmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Dushanbe', dateStyle: 'short', timeStyle: 'short' }).format(hour).split(' ');
+    const { deps, calls } = fakeDeps({ gemini: async () => geminiSays({ text: 'позвонить', deeds: [{ do: 'task', title: 'Позвонить', day: fmt[0], time: fmt[1] }] }) });
+    await understandNote('n1', { ...(incomingFrom(textMsg) as Incoming), at: said }, deps);
+    expect(calls.sorted[0].deeds).toMatchObject([{ kind: 'task', facts: { time: fmt[1], late: true } }]);
+  });
+
   it('keeps the sound of a voice note with no words in it', async () => {
     const { deps, calls } = fakeDeps({ gemini: async () => geminiSays({ text: '', deeds: [] }) });
     await understandNote('n1', incomingFrom(voiceMsg) as Incoming, deps);
@@ -220,6 +235,32 @@ describe('understandNote', () => {
     await understandNote('n1', incomingFrom(big) as Incoming, deps);
     expect(calls.geminiBodies).toHaveLength(0);
     expect(calls.replies[0]).toBe(LINES.bot.tooBig);
+  });
+});
+
+describe('sortAgain', () => {
+  const stuck = (id: string, tries = 1) => ({ id, tries, inc: { ...(incomingFrom(textMsg) as Incoming), text: id } });
+  const cannot = (word: string): Partial<InboxDeps> => ({
+    gemini: async (body) => { if (JSON.stringify(body).includes(`Заметка: ${word}`)) throw new Error('gemini 400: bad sound'); return geminiSays({ text: 'ок' }); },
+  });
+
+  it('goes past a note nobody can hear to the ones behind it', async () => {
+    const { deps, calls } = fakeDeps(cannot('broken'));
+    expect(await sortAgain([stuck('broken'), stuck('fine')], deps)).toEqual({ sorted: 1, waiting: 1, gaveUp: 0 });
+    expect(calls.waited).toEqual(['broken']);
+    expect(calls.sorted.map((s) => s.id)).toEqual(['fine']);
+  });
+
+  it('counts a try when the database refuses what the note asks for', async () => {
+    const { deps, calls } = fakeDeps({ sort: async () => { throw new Error('violates check constraint'); } });
+    expect(await sortAgain([stuck('odd')], deps)).toEqual({ sorted: 0, waiting: 1, gaveUp: 0 });
+    expect(calls.waited).toEqual(['odd']);
+  });
+
+  it('knows when it was the last try of the hour', async () => {
+    const { deps } = fakeDeps(cannot('broken'));
+    expect((await sortAgain([stuck('broken', GIVES_UP - 1)], deps)).gaveUp).toBe(1);
+    expect((await sortAgain([stuck('broken', GIVES_UP)], deps)).gaveUp).toBe(0);
   });
 });
 

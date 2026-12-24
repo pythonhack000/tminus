@@ -18,10 +18,10 @@ export const noteFile = (db: SupabaseClient) => async (id: string): Promise<{ by
   return { bytes, size: bytes.length };
 };
 
-export const WAITING = 'id, kind, body, tg_message_id, tg_file_id, audio_path, photo_path, duration_s, created_at';
+export const WAITING = 'id, kind, body, tg_message_id, tg_file_id, audio_path, photo_path, duration_s, created_at, tries';
 export type WaitingRow = {
   id: string; kind: Incoming['kind']; body: string; tg_message_id: number | null; tg_file_id: string | null;
-  audio_path: string | null; photo_path: string | null; duration_s: number | null; created_at: string;
+  audio_path: string | null; photo_path: string | null; duration_s: number | null; created_at: string; tries: number;
 };
 
 /** A saved note as it came in, to be sorted later. */

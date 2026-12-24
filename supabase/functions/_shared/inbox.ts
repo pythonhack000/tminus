@@ -16,6 +16,8 @@ const PROJECT_MAX = 80;
 const PRIOR_TRIES = 12;
 const PRIOR_WAIT_MS = 1500;
 const PRIOR_HEARD_WITHIN_MS = 2 * 60_000;
+/** After so many tries the server leaves a note to the evening and to his Mac. notes_to_sort() has the same number. */
+export const GIVES_UP = 6;
 
 type TgFile = { file_id: string; file_size?: number };
 export type TgMessage = {
@@ -188,7 +190,10 @@ async function settledPrior(noteId: string, deps: InboxDeps): Promise<Prior | nu
 export async function hear(inc: Incoming, around: Around, deps: InboxDeps): Promise<Said | null | 'down'> {
   try {
     const media = inc.fileId ? (await deps.fileBytes(inc.fileId)).bytes : null;
-    return parseTold(answerJson(await deps.gemini(tellRequest(inc, around, media))), around, Date.now());
+    const answer = answerJson(await deps.gemini(tellRequest(inc, around, media)));
+    // A blocked or broken answer says nothing about the note: taken for silence, it would lose what he asked for.
+    if (answer === null) throw new Error('gemini answered with no JSON');
+    return parseTold(answer, around, Date.now(), inc.at.getTime());
   } catch (e) {
     console.error('inbox: understanding failed', redactToken(e instanceof Error ? e.message : String(e)));
     return 'down';
@@ -243,6 +248,26 @@ export async function understandNote(id: string, inc: Incoming, deps: InboxDeps)
   await deps.wait(id);
   await deps.reply(LINES.tell.waiting);
   return { text: inc.kind === 'text' ? inc.text : null, filed: null, deeds: [], waiting: true };
+}
+
+/** Goes back to the notes nobody could sort when they came. Each has its own luck: one with a broken sound does not hold up the rest. */
+export async function sortAgain(notes: { id: string; inc: Incoming; tries: number }[], deps: InboxDeps): Promise<{ sorted: number; waiting: number; gaveUp: number }> {
+  let sorted = 0, waiting = 0, gaveUp = 0;
+  for (const { id, inc, tries } of notes) {
+    try {
+      const said = await hear(inc, await deps.around(), deps);
+      if (said !== 'down') {
+        if (await settleNote(id, inc, said, 'gemini', deps)) sorted++;
+        continue;
+      }
+    } catch (e) {
+      console.error('inbox: not settled', redactToken(e instanceof Error ? e.message : JSON.stringify(e)));
+    }
+    await deps.wait(id);
+    waiting++;
+    if (tries + 1 === GIVES_UP) gaveUp++;
+  }
+  return { sorted, waiting, gaveUp };
 }
 
 /** A button under the message for each thing that can still be taken back. */

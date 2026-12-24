@@ -137,7 +137,7 @@ function Cluster({ notes, onMerge }) {
           );
         })}
       </motion.div>
-      <button className="btn solid" style={{ width: '100%', marginTop: 14 }} data-deed="save" onClick={go} disabled={merging}>Сделать идеей</button>
+      <button className="btn solid" style={{ width: '100%', marginTop: 14 }} data-deed="spark" onClick={go} disabled={merging}>Сделать идеей</button>
     </motion.section>
   );
 }

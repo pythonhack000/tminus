@@ -438,6 +438,7 @@ export const LILITH = {
     /** Where one of them went, after its name. */
     where: ({ kind, facts: f }: Deed, today: string): string => {
       const T = LILITH.tell;
+      if (kind === 'task' && f.late) return `было на ${f.time}, напомню прямо сейчас`;
       if (kind === 'task') return `${f.days ? T.days(f.days) : T.day(f.day ?? today, today)}${f.time ? ` в ${f.time}, напомню` : ''}`;
       if (kind === 'done') return f.of ? `вычеркнула в «${f.of}»` : 'вычеркнула';
       if (kind === 'step') return `шаг в «${f.of}»${f.day ? ` до ${sayDay(f.day)}` : ''}`;
@@ -455,6 +456,15 @@ export const LILITH = {
     undone: 'Убрала, как не было.',
     stuck: 'Уже не уберу: либо убрано, либо к этому успело прирасти что-то ещё.',
     waiting: 'Записала, но мозги на сервере сейчас лежат, {бля}. Разложу, как встанут, а если нет, то сама, с мака.',
+    gaveUp: (n: number, why: 'broke' | 'down' | 'odd'): string => [
+      `${n} ${plural(n, 'запись висит', 'записи висят', 'записей висят')} неразобранной уже час, {бля}.`,
+      {
+        broke: 'Gemini меня не пускает: кончились деньги или лимит. Глянь баланс в AI Studio.',
+        down: 'Gemini лежит и не отвечает.',
+        odd: 'Gemini на месте, но это прочитать не может.',
+      }[why],
+      'Разберу с мака, как только он проснётся, а нет, так вечером попробую ещё. Если просил напомнить, поставь пока будильник, {ты}.',
+    ].join('\n'),
     ring: ['Время, {ты}.', 'Ты просил напомнить, {бля}. Напоминаю.', 'Подъём. Сам назначил.', 'Пора. И не делай вид, что не видел.'],
     hour: 'Через час',
     again: (title: string): string => `Через час вернусь с «${title}». Не думай, что забуду.`,

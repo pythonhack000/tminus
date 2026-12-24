@@ -103,7 +103,7 @@ export function HoldingSheet({ kind: start, onSave }) {
           <Field label="До какого числа"><input className="field" type="date" value={till} onChange={e => setTill(e.target.value)} /></Field>
         </>
       )}
-      <button className="btn solid" style={{ width: '100%', marginTop: 18 }} data-deed="save" disabled={!ok} onClick={save}>Сохранить</button>
+      <button className="btn solid" style={{ width: '100%', marginTop: 18 }} data-deed="invest" disabled={!ok} onClick={save}>Сохранить</button>
     </>
   );
 }

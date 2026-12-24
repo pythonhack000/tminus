@@ -6,4 +6,9 @@ case "$PWD" in
   *) exit 0 ;;
 esac
 python3 "$(dirname "$0")/tminus-report.py" session 2>/dev/null || true
-[ -f "$(dirname "$0")/../supabase/.home-key" ] && python3 "$(dirname "$0")/life-home.py" brief 2>/dev/null || true
+[ -f "$(dirname "$0")/../supabase/.home-key" ] || exit 0
+python3 "$(dirname "$0")/life-home.py" brief 2>/dev/null || true
+# The Mac app sorts what is stuck every ten minutes. If it is not running, any session does it, without holding this one up.
+EAR="$HOME/Projects/lilit-mac/Lilit.app/Contents/MacOS/ear"
+[ -x "$EAR" ] && (nohup python3 "$(dirname "$0")/life-home.py" "$EAR" >/dev/null 2>&1 &)
+exit 0

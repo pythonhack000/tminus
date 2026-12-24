@@ -13,7 +13,7 @@ const { TALL, TEMPO, any, clamp } = window.LilitKit,
 
 // What it can sit on, by layer from the front. An open sheet takes the place of everything under it.
 const SHELVES = [
-  ['.tabs,.rec', '.slab', '.card.top,.seg,.search,.cluster,.track,.idea,.day,.mix,.playrow,.empty,.hot,.corners .row'],
+  ['.told,.tabs,.rec', '.slab', '.card.top,.seg,.search,.cluster,.track,.idea,.day,.mix,.playrow,.empty,.hot,.corners .row'],
   ['.slab', '.box2', '.sheet'],
 ];
 const CONTROLS = 'button,a,input,textarea,select,label,[role=slider],.slide';
@@ -62,6 +62,7 @@ const DESKTOPS = ['macos', 'tdesktop']; // where Telegram runs next to the one t
 const CORNER = 140; // points; with less room than this on the left of the pane they meet on the right
 
 const PANE = -2, // the whole page as one sheet of glass: it goes down through that and comes up through it
+  STAYS = 4, // seconds it stays where you are looking on
   PATIENCE_OUT = 1.6; // seconds it may take to finish what it is at before it has to go
 
 const readable = el => [...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.data.trim());
@@ -220,7 +221,7 @@ export class Pocket {
     const deed = deedOf(target);
     if (!deed || this.muted || this.showing) return;
     if (deed.what) {
-      this.tease(deed.what);
+      this.tease(deed.what, deed.about);
       this.onDeed(deed.what);
       return;
     }
@@ -373,6 +374,7 @@ export class Pocket {
     desk.rush = !!this.showing;
     this.talk();
     this.act();
+    if (this.ending && desk.stage !== 'trick') this.finished();
     this.pace(dt);
   }
   under(at) {
@@ -443,7 +445,7 @@ export class Pocket {
   }
   get handy() {
     const { desk } = this;
-    return !!this.where() && ['sit', 'trick'].includes(desk.stage) && !desk.body.pieces.length && !desk.grabbed && !desk.meeting && !this.showing;
+    return !!this.where() && ['sit', 'trick', 'crawl'].includes(desk.stage) && !desk.body.pieces.length && !desk.grabbed && !desk.meeting && !this.showing;
   }
   /** It throws a thing for you. False if its hands are full: the thing then has to fly by itself. */
   carry({ from, to, put, landed }) {
@@ -455,7 +457,7 @@ export class Pocket {
   }
   /** It pulls at a thing, unless it is in the middle of an act of its own. False if it cannot: then nothing happens at all. */
   tug({ at, put, landed }) {
-    if (this.desk.stage === 'trick') return false;
+    if (this.desk.stage === 'trick' || this.wish?.over) return false;
     return this.lend('yank', own => tug(this.desk, { at: pull => own(at(pull)), put, landed }));
   }
   lend(name, act) {
@@ -467,6 +469,24 @@ export class Pocket {
     desk.hands.drop();
     desk.tricks.start(name, act(([x, y], way = 1) => [x - left * way, y - top * way]));
     desk.turn('trick');
+    return true;
+  }
+  /** It climbs onto that card, so what it does next is done there. */
+  mount(el) {
+    const { desk } = this;
+    if (!this.handy) return;
+    this.wish = null;
+    this.look();
+    desk.go(desk.choose({ only: this.id(el) }));
+    this.stay();
+  }
+  /** Plays a deed through and says when it is over. False if it cannot now, and there is nothing to wait for. */
+  enact(what, about, over) {
+    this.onDeed(what);
+    if (this.door.shut) this.onAway?.(what);
+    if (!this.where() || this.desk.meeting || this.desk.grabbed || this.showing) return false;
+    this.tease(what, about);
+    Object.assign(this.wish, { word: false, over });
     return true;
   }
   swallow() {
@@ -556,7 +576,7 @@ export class Pocket {
     this.desk.out = Math.min(this.desk.out, this.desk.t);
   }
   /** You did something, and it has an opinion on that: it breaks off whatever else it is doing. Only on its way somewhere it gets there first, unless that takes too long. */
-  tease(what) {
+  tease(what, about) {
     const { desk } = this,
       deed = DEEDS[what];
     if (this.muted) return;
@@ -567,7 +587,20 @@ export class Pocket {
     this.stirred = desk.t;
     desk.body.kick(deed.kick);
     if (deed.mood) desk.feels(deed.mood);
-    this.wish = { ...deed, word: deed.says && (desk.stage === 'trick' || Math.random() < SPEAKS), till: desk.t + WISH, next: 0 };
+    this.wish = { ...deed, says: about ?? deed.says, word: deed.says && (desk.stage === 'trick' || Math.random() < SPEAKS), till: desk.t + WISH, next: 0 };
+  }
+  /** You are looking on: it does not wander off between two things. */
+  stay() {
+    const { desk } = this;
+    desk.next = Math.max(desk.next, desk.t + STAYS);
+    desk.trickAt = Math.max(desk.trickAt, desk.t + STAYS);
+  }
+  finished(next) {
+    const { ending } = this;
+    this.ending = next;
+    if (!ending) return;
+    this.stay();
+    ending();
   }
   act() {
     const { desk, wish } = this,
@@ -575,19 +608,23 @@ export class Pocket {
     if (!wish || desk.meeting || this.showing) return;
     if (t > wish.till) {
       this.wish = null;
+      wish.over?.();
       return;
     }
     if (this.lined) wish.word = false;
     const now = !wish.go && desk.stage === 'trick';
     if (desk.body.pieces.length) desk.body.until = Math.min(desk.body.until, desk.body.t);
-    if ((!now && desk.stage !== 'sit') || desk.body.pieces.length || desk.grabbed || t < wish.next) return;
+    const free = now || desk.stage === 'sit' || (!!wish.over && desk.stage === 'crawl'); // what you wait for is played on the way, too
+    if (!free || desk.body.pieces.length || desk.grabbed || t < wish.next) return;
     wish.next = t + CHECK;
+    if (wish.over && desk.body.flowing === desk.flow) desk.body.flowing = null; // it breaks off its way there
     if (wish.go) desk.go();
     else {
       const names = wish.word ? ['word'] : [...[...wish.acts].sort(() => any(-1, 1)), ...ANYWHERE];
       if (!names.some(name => desk.tricks.play({ name, about: wish.says, now }))) return;
       desk.hands.drop();
       desk.turn('trick');
+      this.finished(wish.over);
     }
     this.wish = null;
     desk.trickAt = Math.max(desk.trickAt, t + any(3, 6));

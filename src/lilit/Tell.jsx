@@ -4,11 +4,11 @@ import { dayKey } from './data.js';
 import { BORN, GONE, Glyph, I, Overlay, SOFT, SPRING, Sheet, haptic, useBorn, useSay } from './ui.jsx';
 import { useGo } from './Links.jsx';
 import { rot } from './lines.js';
-import { hear, listen, onListen, tease } from './creature.js';
+import { enact, hear, listen, mount, onListen, tease } from './creature.js';
 import { hurl } from './toss.js';
-import { pull } from '../life/wire';
 import { openMic } from './mic';
 import { drop, left, put, shrink } from './outbox';
+import { inTime, troubleOf } from './sending';
 import { rowsOf } from './told';
 import { LINES } from '../life/voice';
 
@@ -23,10 +23,9 @@ const LONGEST_S = 600;
 const SLIP_MS = 700;
 const RETRY_MS = 30_000;
 const CARD_MS = 14_000;
-const THROWS = 6, FIRST_THROW_MS = 900; // дальше шести она не кидает, и так ясно
+const THROWS = 6, PLAYS = 3, FIRST_MS = 900; // дальше шести она не кидает, а играет только первые три, и так ясно
 const CHEW_MS = 3200;
 const TEXT_MAX = 4000;
-const REFUSED = [400, 403, 413, 422];
 const BARS = 18, HEAR_MS = 90;
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -34,9 +33,12 @@ const SLOW_MS = 9000;
 const WAIT = {
   sorting: 'Раскладываю…',
   slow: 'Связь дохлая, еле ползёт. Не закрывай, я держу.',
-  offline: 'Интернета нет. Запомнила сама, разложу, как только он появится.',
-  waiting: 'Связь есть, а Gemini лёг. Запись у меня: дома на маке всё разложу и напишу тебе.',
+  offline: 'Интернета нет, запись у меня в телефоне. Появится сеть, отправлю сама. Закроешь меня, тогда открой потом ещё раз.',
+  server: 'Интернет есть, а сервер лёг. Запись в телефоне, отправлю сама, как он встанет.',
+  door: 'Сервер тебя не узнал. Закрой меня и открой заново, запись цела.',
+  waiting: 'Запись дошла, но Gemini лёг. Попробую ещё, а нет, так разложу на маке и напишу тебе.',
 };
+const UNSENT = ['offline', 'server', 'door'];
 const BUSY = ['sorting', 'slow'];
 const PLAIN = 'Дел тут нет, просто мысль. Лежит в «Записях».';
 const REFUSAL = ['Сервер это не принял, {бля}. Скажи ещё раз, покороче.'];
@@ -55,7 +57,7 @@ function Card({ card, rows, onOpen, onUndo, onClose }) {
       {rows.length > 0 && (
         <ul>
           {rows.map((r, i) => (
-            <motion.li key={r.key} layout="position" data-told={r.key} className={r.undone ? 'gone' : ''} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SOFT, delay: 0.12 + i * 0.09 }}>
+            <motion.li key={r.key} layout="position" data-told={r.key} className={r.undone ? 'gone' : r.key === card.now ? 'now' : ''} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SOFT, delay: 0.12 + i * 0.09 }}>
               <button className="toldgo" data-deed="silent" disabled={r.undone} onClick={() => onOpen(r)}><Glyph icon={r.icon} /><span className="grow"><b>{r.name}</b><span className="sub">{r.undone ? 'убрала' : r.where}</span></span></button>
               {r.deed && !r.undone && <button className="iconbtn" data-deed="undo" onClick={() => onUndo(r)} aria-label={`Убрать: ${r.name}`}><I.undo /></button>}
             </motion.li>
@@ -79,9 +81,7 @@ export function TellProvider({ st, act, tellRef, children }) {
   const rows = useMemo(() => (card?.told ? rowsOf(card.told, dayKey(Date.now()), id => tracks.current.find(t => t.trackId === id)?.id) : []), [card]);
 
   const land = useCallback((id, told) => {
-    tease('idea');
-    pull({ kind: 'deed', what: 'idea' });
-    if (latest.current !== id) return;
+    if (latest.current !== id) { tease('idea'); return; }
     haptic('success');
     setCard({ id, state: told.waiting ? 'waiting' : 'told', told });
   }, []);
@@ -91,20 +91,27 @@ export function TellProvider({ st, act, tellRef, children }) {
     if (sending.current) return;
     sending.current = true;
     try {
-      for (const said of await left()) {
+      const waiting = await left();
+      // С прошлого раза что-то осталось в телефоне: он видит, что оно ушло.
+      if (waiting.length && !latest.current) {
+        latest.current = waiting.at(-1).id;
+        setCard({ id: latest.current, state: 'sorting' });
+      }
+      for (const said of waiting) {
         try {
-          const told = await act.tell(said);
+          const told = await inTime(act.tell(said));
           await drop(said.id);
           if (told) land(said.id, told);
         } catch (e) {
-          if (REFUSED.includes(e?.context?.status)) {
+          const trouble = troubleOf(e);
+          if (trouble === 'refused') {
             await drop(said.id);
             setCard(c => (c?.id === said.id ? null : c));
             say(rot('tell.refused', REFUSAL), 2);
             continue;
           }
           console.warn('note not sent yet', e instanceof Error ? e.message : e);
-          setCard(c => (BUSY.includes(c?.state) ? { ...c, state: 'offline' } : c));
+          setCard(c => (BUSY.includes(c?.state) || UNSENT.includes(c?.state) ? { ...c, state: trouble } : c));
           break;
         }
       }
@@ -131,7 +138,7 @@ export function TellProvider({ st, act, tellRef, children }) {
       // Телефон не дал места: отправляем сразу, без кармана.
       console.warn('note not kept on the phone', e instanceof Error ? e.message : e);
       try {
-        land(said.id, await act.tell(said));
+        land(said.id, await inTime(act.tell(said)));
       } catch (lost) {
         console.error('note lost', lost instanceof Error ? lost.message : lost);
         setCard(null);
@@ -153,18 +160,29 @@ export function TellProvider({ st, act, tellRef, children }) {
     const id = setInterval(() => tease('chew'), CHEW_MS);
     return () => clearInterval(id);
   }, [busy]);
-  // Потом сама швыряет каждое дело в его вкладку, одно за другим.
+  useEffect(() => { if (UNSENT.includes(card?.state)) tease('unsent'); else if (card?.state === 'waiting') tease('fainted'); }, [card?.state]);
+  // Потом лезет на карточку, каждое дело сначала играет собой и только тогда швыряет в его вкладку.
   useEffect(() => {
     if (card?.state !== 'told') return undefined;
     let gone = false;
     void (async () => {
-      await new Promise(done => { setTimeout(done, FIRST_THROW_MS); });
+      const played = new Set();
+      if (!rows.length) { tease('idea'); return; }
+      mount(document.querySelector('.told'));
+      await new Promise(done => { setTimeout(done, FIRST_MS); });
       for (const r of rows.slice(0, THROWS)) {
         const row = document.querySelector(`[data-told="${CSS.escape(r.key)}"] b`);
         if (gone || !row) return;
+        setCard(c => c && { ...c, now: r.key });
+        if (r.plays && !played.has(r.plays) && played.size < PLAYS) {
+          played.add(r.plays);
+          await enact(r.plays, r.about);
+        }
+        if (gone) return;
         await hurl(row, document.querySelector(`[data-tab=${r.to.tab}]`), r.name.length > 22 ? `${r.name.slice(0, 20)}…` : r.name);
         haptic('light');
       }
+      setCard(c => c && { ...c, now: null });
     })();
     return () => { gone = true; };
   }, [card?.id, card?.state]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -174,7 +192,7 @@ export function TellProvider({ st, act, tellRef, children }) {
     return () => clearTimeout(id);
   }, [card?.id, card?.state]);
   useEffect(() => {
-    if (!card || BUSY.includes(card.state) || held) return undefined;
+    if (!card || BUSY.includes(card.state) || UNSENT.includes(card.state) || held) return undefined;
     const id = setTimeout(() => setCard(null), CARD_MS);
     return () => clearTimeout(id);
   }, [card, held]);
@@ -311,6 +329,14 @@ function Recorder({ onDone, onCancel }) {
       if (s >= LONGEST_S) finishRef.current(true);
     }, HEAR_MS);
     return () => clearInterval(id);
+  }, [rec]);
+
+  // Позвонили или свернул посреди записи: сказанное уходит, а не пропадает.
+  useEffect(() => {
+    if (!rec) return undefined;
+    const away = () => { if (document.hidden && open.current) finishRef.current(true); };
+    document.addEventListener('visibilitychange', away);
+    return () => document.removeEventListener('visibilitychange', away);
   }, [rec]);
 
   const move = e => {

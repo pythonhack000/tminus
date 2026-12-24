@@ -1,4 +1,5 @@
 begin;
+set local timezone = 'Asia/Dushanbe'; -- his day, or the test fails between midnight and five
 select plan(14);
 
 insert into auth.users (id, email) values

@@ -22,6 +22,7 @@ import './feats.js';
 import './rude.js';
 import './odd.js';
 import './helix.js';
+import './chores.js';
 import './lure.js';
 import './roam.js';
 import './scrawl.js';

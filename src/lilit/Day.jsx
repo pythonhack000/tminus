@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion } from 'motion/react';
 import { plural } from './data.js';
 import { LINES } from '../life/voice';
+import { dayPlay } from './told';
 import { I, Num, SPRING, Sheet, haptic } from './ui.jsx';
 
 export const FRAME = { step: I.code, work: I.code, track: I.code, pick: I.arrow, post: I.content, sent: I.arrow, won: I.cup, idea: I.ideas, body: I.body, film: I.play, biz: I.shop, money: I.money, own: I.tick, pray: I.moon };
@@ -73,7 +74,7 @@ export function ItemSheet({ open, items, today, onSave, onDrop, onClose }) {
         <label className="owntime">Напомнить в <input type="time" className="field" value={own.time ?? ''} onChange={e => setOwn(o => ({ ...o, time: e.target.value }))} /></label>
         <div className="btnrow">
           {own.id && <button type="button" className="btn" data-deed="drop" onClick={() => { onDrop(own.id); setOwn(BLANK); }}>Убрать</button>}
-          <button className="btn solid" data-deed="save" disabled={!title}>{own.id ? 'Сохранить' : 'В список'}</button>
+          <button className="btn solid" data-deed={dayPlay(title, own.time) ?? 'save'} data-about={own.time || undefined} disabled={!title}>{own.id ? 'Сохранить' : 'В список'}</button>
         </div>
       </form>
       {items.length > 0 && !own.id && (
