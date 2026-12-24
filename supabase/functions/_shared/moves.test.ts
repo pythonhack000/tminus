@@ -1,4 +1,4 @@
-import { answers, dayPlan, dayScore, dueSlot, episode, episodeOf, firstAfterBreak, nextMove, openMoves, posted, sceneRow, season, share, spanOf, tally, type Board } from './moves';
+import { answers, dayPlan, dayScore, dueSlot, episode, episodeOf, firstAfterBreak, idleGoal, nextMove, openMoves, posted, sceneRow, season, share, spanOf, tally, type Board } from './moves';
 import { hoursOf } from './prayer';
 
 const D = 864e5, H = 36e5;
@@ -225,6 +225,22 @@ describe('dueSlot', () => {
   it('moves with the sun but never past half past ten', () => {
     expect(hoursOf(at('2027-06-21')).dusk).toBeGreaterThan(at('2027-06-21', '20:30'));
     expect(hoursOf(at('2027-06-21')).night).toBe(at('2027-06-21', '22:30'));
+  });
+});
+
+describe('idleGoal', () => {
+  const goal = (id: string, by: string | null = null, at: number | null = null) => ({ id, title: id, by, at, done: 0 });
+  const item = (g: string) => ({ id: `i-${g}`, title: 'Час в день', days: [0], on: null, time: null, goal: g });
+
+  it('names one that is over, or one nothing leads to, and leaves the rest alone', () => {
+    expect(idleGoal(board({ goals: [goal('IELTS', '2027-06-01'), goal('Токио')], items: [item('IELTS')] }), THU)).toEqual({ title: 'Токио', late: false });
+    expect(idleGoal(board({ goals: [goal('IELTS', '2026-12-01')], items: [item('IELTS')] }), THU)).toEqual({ title: 'IELTS', late: true });
+    expect(idleGoal(board({ goals: [goal('IELTS'), goal('Взята', null, THU)], items: [item('IELTS')] }), THU)).toBeNull();
+  });
+
+  it('takes turns', () => {
+    const b = board({ goals: [goal('Раз'), goal('Два')] });
+    expect(new Set([0, 1].map((n) => idleGoal(b, THU + n * D)?.title))).toEqual(new Set(['Раз', 'Два']));
   });
 });
 

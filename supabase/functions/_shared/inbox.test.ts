@@ -1,5 +1,5 @@
 import {
-  audioMime, fileByReaction, fileNote, GENERAL, GIVES_UP, incomingFrom, moveByReply, sortAgain, toBase64, understandNote,
+  audioMime, fileByReaction, fileNote, GENERAL, GIVES_UP, incomingFrom, moveByReply, sortAgain, toBase64, understandNote, undoKeys,
   type InboxDeps, type Incoming,
 } from './inbox';
 import type { IdeaWords } from './route';
@@ -118,6 +118,12 @@ describe('understandNote', () => {
     expect(told).toMatchObject({ filed: null, waiting: false });
     expect(calls.priorAsked).toHaveLength(0);
     expect(keys[0]).toEqual([[{ text: 'Убрать: Тренировка', callback_data: 'un:d0' }], [{ text: 'Убрать: Тренировка', callback_data: 'un:d1' }]]);
+  });
+
+  it('puts the buttons of a long note in twos', () => {
+    const many = Array.from({ length: 7 }, (_, i): Made => ({ id: `d${i}`, ref: `r${i}`, undone: i === 6, kind: 'task', title: i ? 'Хлеб' : 'Написать всем клиентам до обеда', facts: {} }));
+    expect(undoKeys(many).map((row) => row.length)).toEqual([2, 2, 2]);
+    expect(undoKeys(many)[0]).toEqual([{ text: '× Написать всем кли…', callback_data: 'un:d0' }, { text: '× Хлеб', callback_data: 'un:d1' }]);
   });
 
   it('files the note in the project Gemini names', async () => {

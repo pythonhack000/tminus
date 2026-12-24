@@ -125,6 +125,15 @@ export function episode(board: Board, now: number): Episode {
   };
 }
 
+/** The goal to poke him with today: one whose day has passed, or one nothing leads to. They take turns, a day each. */
+export function idleGoal(board: Board, now: number): { title: string; late: boolean } | null {
+  const today = dayAt(now), open = board.goals.filter((g) => g.at === null);
+  const idle = open.map((g) => ({ title: g.title, late: g.by !== null && g.by < today, led: board.items.some((i) => i.goal === g.id) })).filter((g) => g.late || !g.led);
+  if (!idle.length) return null;
+  const { title, late } = idle[Math.floor(utc(today) / DAY) % idle.length];
+  return { title, late };
+}
+
 export type Season = { n: number; total: number; by: string; tjs: number; got: number; week: number; rest: number; over: boolean };
 
 /** The season: one sum by one day, counted in episodes. Money in a currency without a rate is left out, as on the money screen. */

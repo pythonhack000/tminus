@@ -22,7 +22,7 @@ const CANCEL_AT = -90;
 const LONGEST_S = 600;
 const SLIP_MS = 700;
 const RETRY_MS = 30_000;
-const CARD_MS = 14_000;
+const CARD_MS = 14_000, ROW_MS = 1500; // длинный список он читает дольше
 const THROWS = 6, PLAYS = 3, FIRST_MS = 900; // дальше шести она не кидает, а играет только первые три, и так ясно
 const CHEW_MS = 3200;
 const TEXT_MAX = 4000;
@@ -194,9 +194,9 @@ export function TellProvider({ st, act, tellRef, children }) {
   }, [card?.id, card?.state]);
   useEffect(() => {
     if (!card || BUSY.includes(card.state) || UNSENT.includes(card.state) || held) return undefined;
-    const id = setTimeout(() => setCard(null), CARD_MS);
+    const id = setTimeout(() => setCard(null), CARD_MS + Math.max(rows.length - THROWS, 0) * ROW_MS);
     return () => clearTimeout(id);
-  }, [card, held]);
+  }, [card, rows, held]);
 
   const undo = async row => {
     haptic('light');
