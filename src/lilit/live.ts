@@ -1,3 +1,4 @@
+import { WEEK_PLAN, weekPlan, type WeekPlan } from '../../supabase/functions/_shared/moves';
 import { z } from 'zod';
 import { categoryOf } from '../lib/category';
 import { safeHref } from '../lib/ideaModel';
@@ -19,7 +20,7 @@ export const msOfDay = (day: string) => Date.parse(`${day}T00:00:00+05:00`);
 
 /** The store keys that come from the server; greeted and history stay on the phone. */
 export const SERVER_KEYS = [
-  'opps', 'decided', 'later', 'tracks', 'stats', 'notes', 'ideas', 'finds', 'incomes', 'play', 'holdings', 'drafts', 'week', 'settings',
+  'opps', 'decided', 'later', 'tracks', 'stats', 'notes', 'ideas', 'finds', 'incomes', 'play', 'holdings', 'drafts', 'week', 'settings', 'marks', 'board', 'shots',
 ] as const;
 export type ServerKey = (typeof SERVER_KEYS)[number];
 
@@ -162,10 +163,12 @@ export type Voice = 'loud' | 'quiet' | 'mute';
 export type Settings = {
   theme: Theme; accent: Accent; voice: Voice; goalTjs: number; goalBy: string;
   rates: { usd: number; rub: number | null; eur: number | null };
+  weekPlan: WeekPlan;
 };
 export type SettingsRow = {
   theme: Theme; accent: Accent; voice: Voice; usd_rate: number | null; rub_rate: number | null; eur_rate: number | null;
   goal_amount: number | null; goal_currency: 'TJS' | 'USD' | null; goal_by: string | null;
+  week_plan: WeekPlan | null;
 };
 /** What the app shows before he sets anything: its rate estimate and the cushion the screens were drawn with. */
 export type SettingsDefaults = { rate: number; goal: { tjs: number; by: string } };
@@ -179,6 +182,7 @@ export function toSettings(row: SettingsRow | null, base: SettingsDefaults): Set
     goalTjs: amount === null ? base.goal.tjs : row?.goal_currency === 'USD' ? amount * usd : amount,
     goalBy: row?.goal_by ?? dayOf(Date.parse(base.goal.by)),
     rates: { usd, rub: row?.rub_rate ?? null, eur: row?.eur_rate ?? null },
+    weekPlan: row?.week_plan ?? WEEK_PLAN,
   };
 }
 
@@ -197,6 +201,7 @@ export const settingsPatch = z.object({
   goalTjs: z.number().positive().lt(1e12),
   goalBy: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isDay, 'no such day'),
   rates: z.object({ usd: rateIn, rub: rateIn.nullable(), eur: rateIn.nullable() }).partial().strict(),
+  weekPlan,
 }).partial().strict();
 export type SettingsPatch = z.infer<typeof settingsPatch>;
 
@@ -210,6 +215,7 @@ export function rowOfPatch(p: SettingsPatch): Partial<SettingsRow> {
     ...(p.rates?.usd === undefined ? {} : { usd_rate: p.rates.usd }),
     ...(p.rates?.rub === undefined ? {} : { rub_rate: p.rates.rub }),
     ...(p.rates?.eur === undefined ? {} : { eur_rate: p.rates.eur }),
+    ...(p.weekPlan ? { week_plan: p.weekPlan } : {}),
   };
 }
 
@@ -225,6 +231,7 @@ export const mergeSettings = (s: Settings, p: SettingsPatch): Settings => ({
     rub: p.rates?.rub === undefined ? s.rates.rub : p.rates.rub,
     eur: p.rates?.eur === undefined ? s.rates.eur : p.rates.eur,
   },
+  weekPlan: p.weekPlan ?? s.weekPlan,
 });
 
 export type Note = { id: string; type: NoteRow['kind']; dur: number; at: number; t: string; idea?: string; by?: string; word?: string; pending: boolean };

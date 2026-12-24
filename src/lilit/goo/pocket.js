@@ -36,7 +36,8 @@ const GONE = 2.5; // seconds it needs to slip out over the side
 const LATE = 1 / 40,
   SMOOTH = 0.04,
   PATIENCE = 2.5,
-  SHARP = [2, 1.5, 1.15]; // a frame longer than this is late; after so many seconds of late frames the picture gets coarser
+  SHARP = [6, 4, 3, 2, 1.5], // dots painted for one point: whatever the screen has no room for goes into smoother edges
+  CALM = 6; // a frame longer than this is late; after so many seconds of late frames the picture gets coarser, and after so many smooth ones it is tried finer again
 const SENSE = 60,
   FLAT = 3,
   SETTLE = 0.12,
@@ -79,6 +80,8 @@ export class Pocket {
       wish: null,
       muted: false,
       slow: 0,
+      calm: 0,
+      patience: CALM,
       gap: 1 / 60,
       jolts: [],
       force: null,
@@ -414,16 +417,22 @@ export class Pocket {
     this.stage.hold = this.glass.hidden = false;
     this.look();
   }
-  /** A weak phone gets a coarser picture before it gets a jerky one. */
+  /** A weak phone gets a coarser picture before it gets a jerky one. A stutter while the app loads is not a weak phone, so it tries the finer one again, each time after a longer calm. */
   pace(dt) {
     const { stage } = this,
       at = SHARP.indexOf(stage.sharp);
     this.gap += (dt - this.gap) * SMOOTH;
-    this.slow = this.gap > LATE ? this.slow + dt : 0;
-    if (this.slow < PATIENCE || at === SHARP.length - 1) return;
-    stage.sharp = SHARP[at + 1];
-    this.slow = 0;
-    this.gap = 1 / 60;
+    const late = this.gap > LATE;
+    this.slow = late ? this.slow + dt : 0;
+    this.calm = late ? 0 : this.calm + dt;
+    if (this.slow >= PATIENCE && at < SHARP.length - 1) {
+      this.sharpen(at + 1);
+      this.patience *= 2;
+    } else if (this.calm >= this.patience && at > 0) this.sharpen(at - 1);
+  }
+  sharpen(at) {
+    Object.assign(this, { slow: 0, calm: 0, gap: 1 / 60 });
+    this.stage.sharp = SHARP[at];
   }
   leave() {
     this.off.abort();

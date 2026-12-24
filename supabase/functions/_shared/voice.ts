@@ -2,6 +2,7 @@
 // every jab built from his own numbers. A cleaner voice for other people is another object of the same
 // type passed in place of LILITH; nothing else in the code holds user-facing text.
 import type { Pile } from './today.ts';
+import type { Episode, Move, SceneKind, Season, Send } from './moves.ts';
 
 const ru = new Intl.PluralRules('ru');
 /** Russian plural: one, few, many (1 заметка, 2 заметки, 5 заметок). */
@@ -72,6 +73,12 @@ export function heardAs(raw: string): RegExp {
 
 export type Score = { submitted: number; replied: number; won: number };
 
+const dayName = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const sayDay = (day: string) => dayName.format(new Date(`${day}T00:00:00Z`));
+const sayTjs = (n: number) => `${Math.round(n).toLocaleString('ru-RU')} сомони`;
+
+const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
 export const LILITH = {
   piles: {
     names: { hack: 'Хакатоны', job: 'Работа', intern: 'Стажировки', school: 'Школы и курсы', grant: 'Гранты' } as Record<Pile, string>,
@@ -93,6 +100,77 @@ export const LILITH = {
     burning: (title: string, hours: number) =>
       `«${title}» сгорает через ${hours} ч. Ты, конечно, опять всё сделаешь в последний момент, но хоть глянь, {бля}.`,
     done: 'Всё разобрал. Охуеть. Запишу в календарь как чудо.',
+  },
+
+  move: {
+    pick: { hack: 'Выбери хакатон', intern: 'Выбери стажировку', job: 'Выбери работу', grant: 'Выбери школу или грант' } as Record<Send, string>,
+    // T-minus seeds its steps in English and as results; a move is an order.
+    steps: {
+      'Application sent': 'Отправь заявку', 'CV tailored': 'Подгони CV', 'Requirements checked': 'Проверь требования', 'Cover letter': 'Напиши письмо',
+      Submitted: 'Нажми Submit', 'Working MVP': 'Сядь за проект', 'Documents and motivation letter': 'Сядь за документы',
+      'Description, repo and README': 'Опиши проект', 'Demo video': 'Сними демо',
+    } as Record<string, string>,
+    goal: (s: Season) => `${sayTjs(s.tjs)} к ${sayDay(s.by)}`,
+    title: (m: Move): string => ({
+      step: LILITH.move.steps[m.what ?? ''] ?? m.what ?? '', work: LILITH.move.steps[m.what ?? ''] ?? m.what ?? '', track: 'Отправь, что собрал', pick: LILITH.move.pick[m.cat ?? 'hack'], body: m.why === 'back' ? 'Выйди на десять минут' : 'Разомни тушу',
+      film: m.promise ? 'Пообещай на камеру' : 'Сними кусок', post: `Выложи серию ${m.what}`, biz: 'Напиши клиенту', money: 'Посчитай бабки', idea: 'Наговори мысль',
+    })[m.kind],
+    how: (m: Move, s: Season): string => ({
+      step: `${m.of}. Один шаг, остальное не трогай.`,
+      work: `${m.of}. Двадцать пять минут, а не всё сразу. Скажи Клоду «продолжай» и сиди рядом.`,
+      track: `${m.of}. Шаги закрыты, а кнопку «отправить» так и не нажал, {ты}.`,
+      pick: 'Открой стопку, возьми одну, остальное выкинь. Пять минут, не диссертация.',
+      body: m.why === 'back' ? 'Пешком, без зала и без подвигов. Вернулся, и хорошо.' : 'Зал, пробежка или полчаса пешком. Фото кинь мне в чат, сама закрою.',
+      post: 'Склей три куска и кинь туда, где тебя видят живые люди. Монтировать до утра не надо, {ты}.',
+      film: m.promise ? `Двадцать секунд: кто ты и что у тебя будет ${LILITH.move.goal(s)}. Это первая серия. Кружок кидай мне в чат.` : `${m.what ? `Двадцать секунд на камеру: «${m.what}», как было и что бесило.` : 'Двадцать секунд на камеру: что сегодня делаешь и на хуя.'} Кружок кидай мне в чат.`,
+      biz: 'Одно сообщение живому человеку, которому нужен сайт. Перекрашивать логотип не считается, {ты}.',
+      money: 'Что пришло, что ушло и сколько лежит во вложениях. Впиши в «Деньги», пока сам себе не наврал.',
+      idea: m.why === 'back' ? 'Двадцать секунд голосом: где пропадал. Ругать не буду. Ну, почти.' : 'Двадцать секунд голосом. Что в башке, то и неси.',
+    })[m.kind],
+    left: (hours: number) => (hours < 48 ? `Осталось ${Math.max(Math.floor(hours), 1)} ч, {бля}.` : ''),
+    scene: { step: 'шаг', work: 'подход', post: 'серия вышла', sent: 'подача', won: 'победа', idea: 'мысль', body: 'тело', film: 'съёмка', biz: 'клиент', money: 'деньги' } as Record<SceneKind, string>,
+    lead: {
+      morning: ['Первый ход.', 'Начинаем с этого.', 'Утренний ход, {ты}.'],
+      noon: ['Поел? Тогда ход.', 'Середина дня, {бля}. Вот твой ход.', 'Хватит листать. Ход.'],
+      dusk: ['Вечер. Ход простой.', 'Солнце село, а ты ещё нет. Ход.', 'Вставай из-за компа, {ты}.'],
+      night: ['Последний ход на сегодня.', 'Один ход, и вали спать.', 'Закрой день, {бля}.'],
+    },
+    toSelf: 'И наговори мне сейчас голосовое себе самому: на хуя тебе всё это. Пропадёшь на два дня, включу.',
+    pastSelf: 'Это ты в воскресенье. Слушай сам себя, {ты}, раз меня не слушаешь.',
+    did: 'Сделал', put: 'Выложил', sat: 'Отсидел', nah: 'Не сейчас', more: 'Ещё ход',
+    closed: (kind: SceneKind, n: number, ep: number) => `Сцена ${n} в серии ${ep}: ${LILITH.move.scene[kind]}. Записала.`,
+    back: 'Вернулся, {бля}. Это засчитываю жирнее всего остального.',
+    stale: 'Этот ход уже закрыт.',
+    none: 'Ходов больше нет. Неделя закрыта, иди живи, {ты}.',
+    nothing: 'Всё отмёл, {ты}. Ладно, сегодня без меня. Завтра принесу новое.',
+    season: (s: Season): string => {
+      if (s.n >= s.total) {
+        return s.rest ? `Это финал. Набрал ${sayTjs(s.got)} из ${sayTjs(s.tjs)}. Не дотянул, {бля}. Сними честно почему и поставь в настройках новую цель.`
+          : `Это финал. Обещал ${sayTjs(s.tjs)}, набрал ${sayTjs(s.got)}. Охуеть, {бля}, ты сдержал слово. Снимай и хвастайся.`;
+      }
+      const ahead = s.total - s.n, money = s.week ? `За неделю пришло ${sayTjs(s.week)}` : 'За неделю денег ноль';
+      return `${money}, ${s.rest ? `до цели ${sayTjs(s.rest)}` : 'а цель уже взята'}. До финала ${ahead} ${plural(ahead, 'серия', 'серии', 'серий')}.`;
+    },
+    episode: (e: Episode, s: Season): string => {
+      const size = `${e.scenes.length} ${plural(e.scenes.length, 'сцена', 'сцены', 'сцен')}`;
+      if (!e.scenes.length) return `Серия ${e.n} пустая. Долгов нет, завтра снимаем ${e.n + 1}-ю с чистого листа.\n${LILITH.move.season(s)}\n\n${LILITH.move.toSelf}`;
+      const than = e.before && e.scenes.length !== e.before ? `, ${e.scenes.length > e.before ? 'больше' : 'меньше'}, чем в прошлой: там ${e.before}` : '';
+      const days = DAYS.flatMap((name, day) => {
+        const own = e.scenes.filter((x) => x.day === day);
+        return own.length ? [`${name}: ${own.map((x) => x.title?.slice(0, 80) ?? LILITH.move.scene[x.kind]).join('; ')}`] : [];
+      });
+      const weight = (x: Episode['scenes'][number]) => ['won', 'sent', 'step', 'work', 'biz', 'film', 'body', 'money', 'idea', 'post'].indexOf(x.kind);
+      const best = [...e.scenes].sort((a, b) => weight(a) - weight(b))[0];
+      return [
+        `Серия ${e.n}. ${size}${than}.`, LILITH.move.season(s), '', ...days, '',
+        'Сними сегодня три куска по двадцать секунд:',
+        `1. Главное: ${best.title ?? LILITH.move.scene[best.kind]}.`,
+        '2. Что пошло через жопу и что ты с этим сделал.',
+        s.n >= s.total ? '3. Сдержал ты слово или нет.' : `3. Сколько осталось до ${sayTjs(s.tjs)} и что будет в серии ${e.n + 1}.`, '',
+        'Склей и выложи людям, потом жми кнопку.',
+        LILITH.move.toSelf,
+      ].join('\n');
+    },
   },
 
   score: (s: Score) => {

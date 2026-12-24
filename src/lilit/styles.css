@@ -63,10 +63,10 @@ a{color:inherit}
 .chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
 .chip.on em{color:inherit;opacity:.6}
 
-.tabs{position:absolute;left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:30;display:flex;padding:6px;border-radius:999px;background:var(--surface);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12)}
-.tabs button{position:relative;flex:1;height:52px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:7px;color:var(--mute);font-size:13px;font-weight:500;transition:color .2s}
-.tabs button.on{color:var(--inv-fg);flex:1.9}
-.tabs .tpill{position:absolute;inset:0;border-radius:999px;background:var(--inv-bg)}
+.tabs{position:absolute;left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:30;display:flex;padding:6px;border-radius:28px;background:var(--surface);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.tabs button{position:relative;flex:1;height:52px;border-radius:22px;display:grid;justify-items:center;align-content:center;gap:2px;color:var(--mute);font-size:11px;font-weight:500;line-height:1.2;transition:color .2s}
+.tabs button.on{color:var(--inv-fg)}
+.tabs .tpill{position:absolute;inset:0;border-radius:22px;background:var(--inv-bg)}
 .tabs svg,.tabs span{position:relative;z-index:1}
 
 /* задние карты торчат из стопки вниз на 25px: приговор стоит ниже их с зазором */
@@ -390,14 +390,8 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .goopalm{position:absolute;left:0;top:0;z-index:56;width:50px;height:50px;border-radius:50%;touch-action:none;cursor:grab}
 .goopalm[hidden]{display:none}
 
-/* «Сейчас»: одно число во весь экран, под ним шнур, который догорает к сроку. */
-.hot{display:grid;width:100%;text-align:left;padding:2px 0 20px;border-bottom:1px solid var(--line)}
-.hot .num{font-size:clamp(66px,24cqw,96px);line-height:.92;letter-spacing:-.03em;margin-left:-3px}
+/* «Сегодня»: одно число во весь экран, под ним день и неделя. */
 .hott{font-family:'Roboto Flex',Onest,sans-serif;font-size:25px;line-height:1.05;letter-spacing:-.01em;font-variation-settings:'wght' 740,'wdth' 80;margin-bottom:6px;text-wrap:balance}
-.fuse{width:100%;height:auto;margin:6px 0 8px;overflow:visible;fill:none;stroke:var(--text);stroke-linecap:round}
-.fuse .cord{stroke-width:4}
-.fuse .ash{stroke:var(--faint);stroke-width:2;stroke-dasharray:.1 7}
-.fuse .spark{stroke-width:2}
 .calm{font-family:'Roboto Flex',Onest,sans-serif;font-size:28px;line-height:1.1;font-variation-settings:'wght' 720,'wdth' 80;padding:8px 0 20px;border-bottom:1px solid var(--line)}
 .row{width:100%;text-align:left}
 .row b,.link b{display:block;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
@@ -406,14 +400,26 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .row .amt{font-size:16px;text-align:right}
 .row .tago{font-size:13px;color:var(--mute);align-self:flex-start;margin-top:1px}
 .row .tago.live{color:var(--inv-fg)}
-.row.late .sub{color:var(--text);font-weight:600}
-.ticks{display:flex;gap:3px;margin-top:8px;max-width:190px}
-.ticks i{flex:1;height:4px;border-radius:2px;background:var(--surface2)}
-.ticks i.on{background:var(--text)}
-.corners{margin-top:26px;border-top:1px solid var(--line)}
-.corners .num{font-size:34px;line-height:1;letter-spacing:-.02em}
-.corners .kicon{background:none;width:26px}
-.corners .sub{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.part{font-family:'Roboto Flex',Onest,sans-serif;font-size:24px;line-height:1;font-variation-settings:'wght' 780,'wdth' 76;letter-spacing:-.01em;margin:34px 0 12px}
+
+.prayers{display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:6px;margin-bottom:6px}
+.prayers button{display:grid;justify-items:center;gap:5px;padding:10px 0;border-radius:16px;font-size:12px;color:var(--mute)}
+.prayers b{font-family:'Roboto Flex',Onest,sans-serif;font-size:17px;font-variation-settings:'wght' 640,'wdth' 74;font-variant-numeric:tabular-nums;color:var(--text)}
+.prayers .next{background:var(--surface2);color:var(--text)}
+.prayers i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--faint);transition:background-color .15s,border-color .15s}
+.prayers .next i{border-color:var(--mute)}
+.prayers .on i{background:var(--inv-bg);border-color:var(--inv-bg);color:var(--inv-fg)}
+
+
+.shot{background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:20px}
+.shotsum{display:block;font-family:'Roboto Flex',Onest,sans-serif;font-size:54px;line-height:.9;letter-spacing:-.03em;font-variation-settings:'wght' 880,'wdth' 62}
+.shot h3{font-family:'Roboto Flex',Onest,sans-serif;font-size:21px;line-height:1.08;font-variation-settings:'wght' 720,'wdth' 84;margin:14px 0 6px;overflow-wrap:anywhere}
+.shot p{font-size:14px;color:var(--mute)}
+.shot a{color:var(--text)}
+
+.perweek{padding:7px 0}
+.perweek .num{font-size:22px;min-width:26px;text-align:center}
+.perweek .vundo:disabled{opacity:.3}
 
 /* Связанные вещи висят на одной нитке. */
 .chain{position:relative}
@@ -429,3 +435,40 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .findpay{font-family:'Roboto Flex',Onest,sans-serif;font-size:17px;font-variation-settings:'wght' 760,'wdth' 74}
 .counter .num{font-size:28px;min-width:34px;text-align:center}
 .counter .vundo:disabled{opacity:.3}
+
+/* Один ход */
+.move{padding:2px 0 22px;border-bottom:1px solid var(--line)}
+.moveback{font-weight:600;margin-bottom:12px}
+.movet{font-family:'Roboto Flex',Onest,sans-serif;font-size:clamp(50px,17cqw,70px);line-height:.9;letter-spacing:-.03em;font-variation-settings:'wght' 900,'wdth' 58;margin:0 0 14px -2px;text-wrap:balance;overflow-wrap:break-word}
+.movet.small{font-size:clamp(38px,12cqw,50px);line-height:.94}
+.movet.tiny{font-size:28px;line-height:1.02;letter-spacing:-.015em;font-variation-settings:'wght' 780,'wdth' 74}
+.moveh{color:var(--mute);line-height:1.4;max-width:34em;text-wrap:pretty}
+
+/* Серия: лента недели */
+.parthead{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.parthead span{font-size:14px;color:var(--mute)}
+.reel{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.reel button{display:grid;grid-template-rows:1fr auto;gap:8px;min-height:150px;padding:6px 5px 8px;border-radius:14px;color:var(--mute);font-size:12px}
+.reel .on{background:var(--surface);color:var(--text)}
+.reel .ahead{opacity:.45}
+.frames{display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;gap:3px}
+.frames i{display:grid;place-items:center;height:26px;border-radius:5px;background:var(--inv-bg);color:var(--inv-fg)}
+.frames i svg{width:16px;height:16px}
+.frames i.back{height:44px}
+.frames em{font-style:normal;text-align:center}
+.reelday{text-align:center}
+.takes{margin:12px 0 0;padding:0;list-style:none;font-size:14px;line-height:1.45;color:var(--mute)}
+.takes li{overflow-wrap:anywhere}
+.takes li+li{margin-top:4px}
+.takes b{color:var(--text);font-weight:600}
+.toend{margin-top:12px;font-size:14px;line-height:1.45;color:var(--mute);text-wrap:pretty}
+
+/* Сезон: клетка на серию, последняя с кубком */
+.season{display:grid;gap:10px;width:100%;text-align:left;padding:2px 0 20px}
+.season .cells{display:flex;gap:3px}
+.season .cells i{flex:1;display:grid;place-items:center;height:28px;border-radius:5px;font:normal 12px/1 Onest,sans-serif;font-variant-numeric:tabular-nums;background:var(--surface2);color:var(--mute)}
+.season .cells .past{background:var(--mute);color:var(--bg)}
+.season .cells .on{background:var(--inv-bg);color:var(--inv-fg);font-weight:600}
+.season .cells svg{width:16px;height:16px}
+.seasonrow{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--mute)}
+.seasonrow b{font-weight:600;color:var(--text)}

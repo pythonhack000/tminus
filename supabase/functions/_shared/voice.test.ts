@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { heardAs, LILITH, LINES, MAT, swear } from './voice';
 
+const MOVE = { key: 'body', kind: 'body', why: 'next', what: 'Demo', of: 'Codegeist', opp: null, cat: 'hack', left: 5 };
+const EPISODE = { n: 2, monday: '2026-12-28', before: 1, left: [], scenes: [{ kind: 'body', at: 0, title: null, cat: null, day: 0, back: false }] };
+
+const SEASON = { n: 2, total: 10, by: '2027-03-01', tjs: 20000, got: 0, week: 0, rest: 20000, over: false };
+
 // Arguments for the lines that need more than a name or a number.
 const SAMPLE: Record<string, unknown[]> = {
   score: [{ submitted: 3, replied: 1, won: 0 }],
+  'move.title': [MOVE], 'move.how': [MOVE, SEASON], 'move.goal': [SEASON], 'move.season': [SEASON], 'move.left': [5], 'move.closed': ['body', 1, 2], 'move.episode': [EPISODE, SEASON],
   'bot.morning': [[{ pile: 'hack', n: 2 }, { pile: 'job', n: 0 }], 'Codegeist'],
 };
 

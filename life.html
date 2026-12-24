@@ -11,11 +11,20 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&display=swap" />
+    <style>
+      html,body,#root{height:100%;margin:0}
+      body{background:#F3F3F0;color:#0D0D0C}
+      .splash{height:100%;display:grid;place-content:center;justify-items:center;gap:14px;padding:32px;box-sizing:border-box;text-align:center}
+      .splash b{font:900 46px/1 'Roboto Flex',system-ui,sans-serif;font-variation-settings:'wght' 900,'wdth' 25;letter-spacing:-.02em;white-space:nowrap;transition:font-variation-settings .45s cubic-bezier(.3,0,.1,1)}
+      .splash p{max-width:320px;margin:6px 0 0}
+      @media (prefers-color-scheme:dark){body{background:#0A0A0A;color:#F1F1EE}}
+      @media (prefers-reduced-motion:reduce){.splash b{transition:none}}
+    </style>
     <title>Ебатория</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><main class="splash"><img src="/ebatoria.png" alt="" width="148" height="148" /><b>Ебатория</b></main></div>
     <script type="module" src="/src/lilit/main.jsx"></script>
   </body>
 </html>

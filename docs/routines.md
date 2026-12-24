@@ -283,3 +283,20 @@ owner's Chrome through Claude in Chrome. Chrome passes Trustpilot's connection c
 for a click or a puzzle, the task skips Trustpilot for that product. The digest goes to Telegram through
 `tminus-report.py notify`. It needs the Mac awake with the Claude app open and Chrome connected.
 
+## Moves
+
+Lilith gives one move at a time. The app and the bot read `move_board(day)` and ask `nextMove` in `supabase/functions/_shared/moves.ts`, so both name the same one.
+
+| When (Dushanbe) | What | Cron |
+|---|---|---|
+| 08:00 | today's portion with the first move under it | `life-morning` |
+| after midday, at dusk, at night | a move, unless he closed something within the hour or already has four scenes today | `life-move`, every 15 minutes |
+| Sunday 20:30 | the week as an episode, with three shots to film | `life-episode` |
+
+The three hours hang on the prayer times in `_shared/prayer.ts` and keep clear of them. Prayers are never scored and the bot never mentions them. `quiet` in the settings leaves only the night move, `mute` leaves none.
+
+A round video or a clip sent to the bot is a scene. A photo without a caption is a scene only if she asked for one in the last six hours. The voice note he sends after the Sunday episode is played back to him in the first message after two empty days.
+
+A season is one sum of money by one day, taken from the goal in the settings (20 000 somoni by 1 March until he sets his own) and counted in episodes from 21 December 2026. Moves that bring money rank higher. The first film of the season is the promise. An episode he has not put out by Sunday night comes back as a move until Wednesday.
+
+Release order: `life-daily` and `telegram` first, migration 035 right after, then the site. The old `life-daily` answers an unknown `run` with the morning message, so with the cron in place it would send one every 15 minutes. The site reads `move_board` and does not open without the migration.

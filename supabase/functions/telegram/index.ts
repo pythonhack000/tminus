@@ -5,6 +5,8 @@ import { env, json, safeEqualHeader, serviceClient } from '../_shared/http.ts';
 import { callGemini } from '../_shared/gemini.ts';
 import { fileByReaction, fileNote, moveByReply, redactToken, understandNote } from '../_shared/inbox.ts';
 import { inboxDb } from '../_shared/inboxDb.ts';
+import { clipScene, closeMove, moveMessage, readBoard, skipMove } from '../_shared/moveBot.ts';
+import { nextMove, season } from '../_shared/moves.ts';
 import { intoApp } from '../_shared/telegram.ts';
 import { LINES } from '../_shared/voice.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
@@ -146,10 +148,30 @@ Deno.serve(async (req) => {
     }
   }
 
+  if (action.kind === 'clip') {
+    try {
+      const said = await clipScene(db, owner, action, now.getTime());
+      if (said?.text) await send(said);
+      return json(ok({ handled: 'clip' }));
+    } catch (e) {
+      console.error('telegram: clip not saved', redactToken(e instanceof Error ? e.message : JSON.stringify(e)));
+      return json(fail('clip not saved'), 503);
+    }
+  }
+
   if (action.kind === 'note') {
     // Stored before the answer and understood after it, so a slow transcription never makes Telegram resend.
     const deps = inboxDeps(db, owner);
     try {
+      const { kind, messageId, fileId, text } = action.incoming;
+      // A bare photo sent after she asked for one is the proof of that move; with a caption it is a note, as before.
+      if (kind === 'photo' && !text && messageId && fileId) {
+        const said = await clipScene(db, owner, { messageId, fileId, media: 'photo', caption: '' }, now.getTime());
+        if (said) {
+          if (said.text) await send(said);
+          return json(ok({ handled: 'scene' }));
+        }
+      }
       if (await moveByReply(action.incoming, deps)) return json(ok({ handled: 'moved' }));
       const saved = await fileNote(action.incoming, deps);
       if (saved) {
@@ -191,6 +213,21 @@ Deno.serve(async (req) => {
         await send({ text: action.name === 'lilit' ? LINES.bot.lilit : LINES.bot.hello, keyboard: intoApp() });
       }
       return json(ok({ handled: action.name }));
+    }
+
+    if (action.kind === 'move') {
+      const at = now.getTime(), app = env('LIFE_APP_URL');
+      const more = async () => {
+        const board = await readBoard(db, owner, at);
+        return moveMessage(nextMove(board, at), season(board, at), '', app);
+      };
+      const said = action.op === 'did' ? await closeMove(db, owner, action.key, at)
+        : action.op === 'nah' ? await skipMove(db, owner, action.key, at, app) : await more();
+      await tg('answerCallbackQuery', { callback_query_id: action.callbackId });
+      // The episode stays in the chat as he read it; the answer to its button comes under it.
+      if (action.op === 'more' || action.key === 'post') await send(said);
+      else await tg('editMessageText', { ...payload(said), message_id: action.messageId });
+      return json(ok({ handled: `move ${action.op}` }));
     }
 
     if (action.kind === 'outdated') {

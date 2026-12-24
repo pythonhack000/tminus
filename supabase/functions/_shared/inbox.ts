@@ -27,6 +27,8 @@ export type TgMessage = {
   voice?: TgFile & { duration: number; mime_type?: string };
   audio?: TgFile & { duration: number; mime_type?: string };
   photo?: (TgFile & { width: number; height: number })[];
+  video?: TgFile;
+  video_note?: TgFile;
 };
 
 export type Incoming = {

@@ -2,8 +2,11 @@ import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { callGemini } from '../_shared/gemini.ts';
 import { redactToken } from '../_shared/inbox.ts';
 import { morningMessage, type MorningRow } from '../_shared/morning.ts';
+import { bookSlot, episodeMessage, freeSlot, leadOf, moveMessage, pastVoice, readBoard, slotsSent, type Msg } from '../_shared/moveBot.ts';
+import { dueSlot, nextMove, season, type Slot } from '../_shared/moves.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
-import { sendTelegram } from '../_shared/telegram.ts';
+import { hoursOf } from '../_shared/prayer.ts';
+import { sendTelegram, sendVoice } from '../_shared/telegram.ts';
 import { pickToday, takenThemes, type Candidate } from '../_shared/today.ts';
 import { LINES } from '../_shared/voice.ts';
 import { parseWeekPlan, weekRequest, type AtlasRef, type WeekNote } from '../_shared/weekIdeas.ts';
@@ -36,8 +39,44 @@ async function morning(db: Db, owner: string, now: Date) {
   });
   if (error) throw error;
   const msg = morningMessage(stored ?? [], rows, env('LIFE_APP_URL'), now);
-  await sendTelegram(msg.text, msg.keyboard);
-  return { picks: stored?.length ?? 0 };
+  const at = now.getTime(), board = await readBoard(db, owner, at), move = nextMove(board, at);
+  if (!move || board.voice === 'mute') {
+    await sendTelegram(msg.text, msg.keyboard);
+    return { picks: stored?.length ?? 0, move: null };
+  }
+  const first = moveMessage(move, season(board, at), leadOf('morning', at), env('LIFE_APP_URL'));
+  const key = await sayOnce(db, owner, at, 'morning', move.key, { text: `${msg.text}\n\n${first.text}`, keyboard: first.keyboard });
+  return { picks: stored?.length ?? 0, move: key };
+}
+
+/** Sends once per slot. The slot is booked first, so two runs at the same minute cannot both speak, and freed when Telegram refused. */
+async function sayOnce(db: Db, owner: string, now: number, slot: Slot | 'morning' | 'episode', key: string, msg: Msg) {
+  if (!await bookSlot(db, owner, now, slot, key)) return null;
+  try {
+    await sendTelegram(msg.text, msg.keyboard);
+  } catch (e) {
+    await freeSlot(db, owner, now, slot);
+    throw e;
+  }
+  return key;
+}
+
+/** The move for this part of the day; silent when the slot has not come, he has no moves left or he silenced her. */
+async function slotMove(db: Db, owner: string, now: number) {
+  const [board, sent] = await Promise.all([readBoard(db, owner, now), slotsSent(db, owner, now)]);
+  const slot = dueSlot(board, hoursOf(now), sent, now), move = slot && nextMove(board, now);
+  if (!slot || !move) return { slot, move: null };
+  const voice = move.why === 'back' ? await pastVoice(db, owner, board, now) : null;
+  const said = await sayOnce(db, owner, now, slot, move.key, moveMessage(move, season(board, now), leadOf(slot, now), env('LIFE_APP_URL')));
+  if (said && voice) await sendVoice(voice, LINES.move.pastSelf).catch((e) => console.error('life-daily: voice not played', redactToken(String(e))));
+  return { slot, move: said };
+}
+
+/** Sunday evening: the week told back to him as an episode, with three shots to film. */
+async function sayEpisode(db: Db, owner: string, now: number) {
+  const board = await readBoard(db, owner, now);
+  if (board.voice === 'mute') return { episode: null };
+  return { episode: await sayOnce(db, owner, now, 'episode', 'film', episodeMessage(board, now)) && season(board, now).n };
 }
 
 /** Sorts the week's loose notes into the atlas: onto ideas he has, or into new sparks. */
@@ -73,7 +112,7 @@ async function weekIdeas(db: Db, owner: string, now: Date) {
   return { created: plan.create.length, attached: plan.attach.length };
 }
 
-// Called by cron: every morning at 08:00 Dushanbe, and ?run=week on Sunday evening.
+// Called by cron: every morning at 08:00 Dushanbe, ?run=move every quarter of an hour, ?run=week and ?run=episode on Sunday evening.
 Deno.serve(async (req) => {
   const denied = checkKey(req, 'x-cron-key', 'CRON_KEY');
   if (denied) return denied;
@@ -82,7 +121,10 @@ Deno.serve(async (req) => {
   const now = new Date();
   try {
     const run = new URL(req.url).searchParams.get('run');
-    return json(ok(run === 'week' ? await weekIdeas(db, owner, now) : await morning(db, owner, now)));
+    const jobs: Record<string, () => Promise<unknown>> = {
+      week: () => weekIdeas(db, owner, now), move: () => slotMove(db, owner, now.getTime()), episode: () => sayEpisode(db, owner, now.getTime()),
+    };
+    return json(ok(await (jobs[run ?? ''] ?? (() => morning(db, owner, now)))()));
   } catch (e) {
     // Database errors carry details and hints with row values; only the code and message leave the function.
     const { code, message: text } = (e ?? {}) as { code?: string; message?: string };

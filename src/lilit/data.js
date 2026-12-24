@@ -1,6 +1,8 @@
 export const TZ = 'Asia/Dushanbe';
 // Сомони за доллар, оценка Sravni на 12.12.2026. Курс и цель из его настроек в базе приходят через configure.
-export let RATE = 9.29;
+import { SEASON, USD_RATE } from '../../supabase/functions/_shared/moves.ts';
+
+export let RATE = USD_RATE;
 
 export const num = n => Math.round(n).toLocaleString('ru-RU');
 export const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -47,6 +49,13 @@ export const left = (iso, now) => {
   if (h <= 0) return 'закрыто';
   if (h < 48) return `${Math.floor(h)} ч ${String(Math.floor(h * 60) % 60).padStart(2, '0')} м`;
   return `${Math.round(h / 24)} дн`;
+};
+
+// Крупная цифра на первом экране пишется словом целиком: «8 дней», «5 часов».
+export const bigLeft = h => {
+  if (h < 1) return 'меньше часа';
+  const [n, forms] = h < 48 ? [Math.floor(h), ['час', 'часа', 'часов']] : [Math.round(h / 24), ['день', 'дня', 'дней']];
+  return `${n} ${plural(n, ...forms)}`;
 };
 
 export const dushanbeHour = () => +fmt({ hour: 'numeric', hourCycle: 'h23' }).format(new Date());
@@ -155,7 +164,7 @@ export const SEED_INCOMES = [
   { id: 'i2', stream: 'Призы', tjs: 300 * RATE, date: '2026-12-14', note: 'приз джема, $300' },
 ];
 
-export let GOAL = { n: 'Подушка к 1 марта', tjs: 20000, by: '2027-03-01T00:00:00+05:00' };
+export let GOAL = { n: 'Подушка к 1 марта', tjs: SEASON.tjs, by: `${SEASON.by}T00:00:00+05:00` };
 
 export function configure({ rate, goal }) {
   RATE = rate;

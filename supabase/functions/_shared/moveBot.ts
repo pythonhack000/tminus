@@ -1,0 +1,135 @@
+import type { Button, Keyboard } from './bot.ts';
+import type { serviceClient } from './http.ts';
+import { answers, boardRow, dayAt, episode, firstAfterBreak, HABITS, nextMove, posted, season, type Board, type Habit, type Move, type SceneKind, type Season, type Slot } from './moves.ts';
+import { LINES, pickBy } from './voice.ts';
+
+/** What the bot says and does about moves. The rules live in moves.ts; here are the messages and the rows. */
+
+type Db = ReturnType<typeof serviceClient>;
+export type Msg = { text: string; keyboard: Keyboard };
+
+/** Moves that are finished in the app: the bot cannot know which card he took. */
+const IN_APP: Move['kind'][] = ['pick', 'track', 'idea'];
+const CAPTION_MAX = 300;
+
+export function moveMessage(m: Move | null, s: Season, lead: string, appUrl: string): Msg {
+  if (!m) return { text: LINES.move.none, keyboard: [] };
+  const L = LINES.move;
+  const head = m.left === null ? '' : L.left(m.left);
+  const answer: Button[] = [...(IN_APP.includes(m.kind) ? [] : [{ text: m.kind === 'work' ? L.sat : m.kind === 'post' ? L.put : L.did, callback_data: `mv:did:${m.key}` }]), { text: L.nah, callback_data: `mv:nah:${m.key}` }];
+  return {
+    text: [[lead, head].filter(Boolean).join(' '), '', L.title(m), L.how(m, s)].join('\n').trim(),
+    keyboard: m.kind === 'idea' ? [answer] : [answer, [{ text: LINES.bot.look, web_app: { url: appUrl } }]],
+  };
+}
+
+export const episodeMessage = (board: Board, now: number): Msg => {
+  const ep = episode(board, now);
+  return { text: LINES.move.episode(ep, season(board, now)), keyboard: ep.scenes.length ? [[{ text: LINES.move.put, callback_data: 'mv:did:post' }]] : [] };
+};
+
+export const leadOf = (slot: Slot | 'morning', now: number) => pickBy(`${dayAt(now)} ${slot}`, LINES.move.lead[slot]);
+
+export async function readBoard(db: Db, owner: string, now: number): Promise<Board> {
+  const { data, error } = await db.rpc('move_board', { p_day: dayAt(now), p_user: owner });
+  if (error) throw error;
+  return boardRow.parse(data);
+}
+
+/** Books the slot before the message goes out; false when another run already has it. */
+export async function bookSlot(db: Db, owner: string, now: number, slot: Slot | 'morning' | 'episode', key: string): Promise<boolean> {
+  const { data, error } = await db.from('move_calls')
+    .upsert({ user_id: owner, day: dayAt(now), slot, key }, { onConflict: 'user_id,day,slot', ignoreDuplicates: true }).select('slot');
+  if (error) throw error;
+  return (data ?? []).length > 0;
+}
+export async function freeSlot(db: Db, owner: string, now: number, slot: string): Promise<void> {
+  const { error } = await db.from('move_calls').delete().eq('user_id', owner).eq('day', dayAt(now)).eq('slot', slot);
+  if (error) console.error('move: slot not freed', error.message);
+}
+export async function slotsSent(db: Db, owner: string, now: number): Promise<Set<string>> {
+  const { data, error } = await db.from('move_calls').select('slot').eq('user_id', owner).eq('day', dayAt(now));
+  if (error) throw error;
+  return new Set((data ?? []).map((r) => r.slot as string));
+}
+
+/** What he hears after a scene is in: its number, and a word about coming back. */
+async function sceneSaid(db: Db, owner: string, now: number, kind: SceneKind): Promise<Msg> {
+  const ep = episode(await readBoard(db, owner, now), now), last = ep.scenes.findLast((s) => s.kind === kind);
+  if (!last) return { text: LINES.move.stale, keyboard: [] };
+  return {
+    text: [LINES.move.closed(last.kind, ep.scenes.length, ep.n), last.back ? LINES.move.back : ''].filter(Boolean).join(' '),
+    keyboard: [[{ text: LINES.move.more, callback_data: 'mv:more:' }]],
+  };
+}
+
+/** «Сделал»: a step is ticked where it lives, a habit becomes a scene. */
+export async function closeMove(db: Db, owner: string, key: string, now: number): Promise<Msg> {
+  const [kind, id] = key.split(':');
+  if (kind === 'step' && id) {
+    const { data, error } = await db.from('milestones').update({ done_at: new Date(now).toISOString(), source: 'manual' })
+      .eq('id', id).eq('user_id', owner).is('done_at', null).select('id').maybeSingle();
+    if (error) throw error;
+    return data ? sceneSaid(db, owner, now, 'step') : { text: LINES.move.stale, keyboard: [] };
+  }
+  const board = await readBoard(db, owner, now);
+  const track = kind === 'work' && board.tracks.find((t) => t.step?.id === id);
+  if (track) {
+    const { error } = await db.from('scenes').insert({ user_id: owner, kind: 'work', note: `${track.title}: ${track.step?.title}`.slice(0, CAPTION_MAX) });
+    if (error) throw error;
+    return sceneSaid(db, owner, now, 'work');
+  }
+  const habit = kind === 'post' ? kind : HABITS.find((h) => h === kind);
+  if (!habit) return { text: LINES.move.stale, keyboard: [] };
+  // The same button pressed twice, or pressed after the clip already closed it.
+  if (habit === 'post' ? posted(board, now) : board.scenes.some((s) => s.kind === habit && dayAt(s.at) === dayAt(now))) return { text: LINES.move.stale, keyboard: [] };
+  const { error } = await db.from('scenes').insert({ user_id: owner, kind: habit });
+  if (error) throw error;
+  return sceneSaid(db, owner, now, habit);
+}
+
+const TO_SELF_MS = 6 * 3600_000;
+/** What he told himself on Sunday, for the first message after a break; null when there was no break or no voice note. */
+export async function pastVoice(db: Db, owner: string, board: Board, now: number): Promise<string | null> {
+  const { data: calls, error } = await db.from('move_calls').select('slot, at').eq('user_id', owner).order('at', { ascending: false }).limit(60);
+  if (error) throw error;
+  const said = (calls ?? []).map((c) => ({ slot: c.slot as string, at: Date.parse(c.at as string) }));
+  const sunday = said.find((c) => c.slot === 'episode');
+  if (!sunday || !firstAfterBreak(board, said, now)) return null;
+  const note = await db.from('inbox_notes').select('tg_file_id').eq('user_id', owner).eq('kind', 'voice').not('tg_file_id', 'is', null)
+    .gte('created_at', new Date(sunday.at).toISOString()).lt('created_at', new Date(sunday.at + TO_SELF_MS).toISOString())
+    .order('created_at').limit(1).maybeSingle();
+  if (note.error) throw note.error;
+  return (note.data?.tg_file_id as string | undefined) ?? null;
+}
+
+/** «Не сейчас»: this move is off the table until tomorrow, and the next one takes its place. */
+export async function skipMove(db: Db, owner: string, key: string, now: number, appUrl: string): Promise<Msg> {
+  const { error } = await db.from('move_skips').upsert({ user_id: owner, day: dayAt(now), key }, { onConflict: 'user_id,day,key', ignoreDuplicates: true });
+  if (error) throw error;
+  const board = await readBoard(db, owner, now), next = nextMove(board, now);
+  return next ? moveMessage(next, season(board, now), '', appUrl) : { text: LINES.move.nothing, keyboard: [] };
+}
+
+/** A clip or a photo as a scene; null when the photo answers no camera move and belongs to his notes. */
+export async function clipScene(
+  db: Db, owner: string, clip: { messageId: number; fileId: string; media: 'photo' | 'video' | 'round'; caption: string }, now: number,
+): Promise<Msg | null> {
+  const [seen, board, calls] = await Promise.all([
+    db.from('scenes').select('id').eq('user_id', owner).eq('tg_message_id', clip.messageId).maybeSingle(),
+    readBoard(db, owner, now),
+    db.from('move_calls').select('key, at').eq('user_id', owner).order('at', { ascending: false }).limit(4),
+  ]);
+  const failed = seen.error ?? calls.error;
+  if (failed) throw failed;
+  // Telegram sent the same message again; it was answered the first time.
+  if (seen.data) return { text: '', keyboard: [] };
+  const asked = answers((calls.data ?? []).map((c) => ({ key: c.key as string, at: Date.parse(c.at as string) })), board, now);
+  const kind: Habit | null = asked ?? (clip.media === 'photo' ? null : 'film');
+  if (!kind) return null;
+  const { error } = await db.from('scenes').insert(
+    { user_id: owner, kind, note: clip.caption.slice(0, CAPTION_MAX) || null, media: clip.media, tg_file_id: clip.fileId, tg_message_id: clip.messageId },
+  );
+  if (error) throw error;
+  return sceneSaid(db, owner, now, kind);
+}

@@ -14,6 +14,7 @@ import { paintFrame } from '../life/telegram';
 import { useLive } from './useLive';
 import { GoCtx } from './Links.jsx';
 import { Now } from './Now.jsx';
+import { Splash } from './Splash.jsx';
 import { Opps } from './Opps.jsx';
 import { Ideas } from './Ideas.jsx';
 import { Money } from './Money.jsx';
@@ -21,11 +22,11 @@ import { Content } from './Content.jsx';
 import './styles.css';
 
 const TABS = [
-  { v: 'now', l: 'Сейчас', bar: 'Сейчас', Icon: I.now },
-  { v: 'opps', l: 'Возможности', bar: 'Стопка', Icon: I.deck },
-  { v: 'ideas', l: 'Идеи', bar: 'Идеи', Icon: I.ideas },
-  { v: 'money', l: 'Деньги', bar: 'Деньги', Icon: I.money },
-  { v: 'content', l: 'Контент', bar: 'Контент', Icon: I.content },
+  { v: 'now', l: 'Сегодня', Icon: I.now },
+  { v: 'opps', l: 'Подачи', Icon: I.deck },
+  { v: 'ideas', l: 'Идеи', Icon: I.ideas },
+  { v: 'money', l: 'Деньги', Icon: I.money },
+  { v: 'content', l: 'Контент', Icon: I.content },
 ];
 // Цвет рамки Telegram под фон темы (--bg в styles.css).
 const FRAME = { light: '#F3F3F0', dark: '#0A0A0A' };
@@ -48,20 +49,11 @@ function SayInto({ sayRef }) {
   return null;
 }
 
-function Gate({ children }) {
-  return (
-    <div className="app" data-theme={systemTheme()}>
-      <main style={{ display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 20, height: '100%', padding: 32, textAlign: 'center', color: 'var(--mute)' }}>
-        <img src={`${import.meta.env.BASE_URL}ebatoria.png`} alt="Ебатория" width="184" height="184" />
-        <p style={{ maxWidth: 320 }}>{children}</p>
-      </main>
-    </div>
-  );
-}
+const Gate = ({ loaded, children }) => <div className="app" data-theme={systemTheme()}><Splash loaded={loaded}>{children}</Splash></div>;
 
 function App() {
   const session = useLifeSession();
-  if (session.status === 'loading') return <Gate>Открываю…</Gate>;
+  if (session.status === 'loading') return <Gate />;
   if (session.status === 'failed') return <Gate>{session.message}</Gate>;
   if (session.status === 'outside') {
     return <Gate>«Ебатория» открывается из бота в Telegram. В браузере сначала <a href="./">войди на сайте</a>, потом вернись сюда.</Gate>;
@@ -76,7 +68,7 @@ function Life() {
     sayRef.current?.(rot('fail', FAIL), 3);
   }, []);
   const live = useLive(CONFIG, onError);
-  if (!live.ready) return <Gate>{live.error ? 'Нет связи с сервером. Проверь интернет и открой заново.' : 'Открываю…'}</Gate>;
+  if (!live.ready) return <Gate loaded={live.loaded}>{live.error && 'Нет связи с сервером. Проверь интернет и открой заново.'}</Gate>;
   // Курс и цель из его настроек читают все вкладки, поэтому они встают до их отрисовки.
   // Название цели идёт от её даты: сменил срок в настройках, и «к 1 марта» не висит.
   configure({ rate: live.rate, goal: { ...live.goal, n: `Подушка к ${GOAL_NAME.format(new Date(live.goal.by))}` } });
@@ -140,7 +132,7 @@ function Screens({ st, set, act, sayRef }) {
 
   const idx = TABS.findIndex(t => t.v === tab);
   const view = {
-    now: <Now st={st} set={set} />,
+    now: <Now st={st} set={set} act={act} />,
     opps: <Opps st={{ ...st, prizesUsd }} set={set} act={act} aim={aim} />,
     ideas: <Ideas st={st} set={set} act={act} aim={aim} />,
     money: <Money st={st} set={set} act={act} aim={aim} />,
@@ -167,15 +159,15 @@ function Screens({ st, set, act, sayRef }) {
               </header>
               <GoCtx.Provider value={go}><main className="view" key={tab}>{view}</main></GoCtx.Provider>
               <nav className="tabs" aria-label="Разделы">
-                {TABS.map(({ v, bar, l, Icon }) => {
+                {TABS.map(({ v, l, Icon }) => {
                   const on = tab === v;
                   return (
-                    <motion.button key={v} layout data-tab={v} className={on ? 'on' : ''} aria-label={l} aria-current={on ? 'page' : undefined}
-                      transition={SPRING} onClick={() => { if (!on) { haptic('select'); tease('tab'); setAim(null); setTrail([]); setTab(v); } }}>
+                    <button key={v} data-tab={v} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}
+                      onClick={() => { if (!on) { haptic('select'); tease('tab'); setAim(null); setTrail([]); setTab(v); } }}>
                       {on && <motion.span layoutId="tab-pill" className="tpill" transition={SPRING} />}
                       <Icon />
-                      {on && <motion.span initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} transition={{ ...SPRING, delay: 0.05 }}>{bar}</motion.span>}
-                    </motion.button>
+                      <span>{l}</span>
+                    </button>
                   );
                 })}
               </nav>

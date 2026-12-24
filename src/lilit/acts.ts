@@ -14,16 +14,20 @@ export const LIVE = {
   investments: ['life', 'investments'] as const,
   posts: ['life', 'posts'] as const,
   events: ['life', 'week'] as const,
+  marks: ['life', 'marks'] as const,
+  board: ['life', 'board'] as const,
 };
 /** What each kind of write changes on the server, to be read again once it lands. */
 const REFRESH = {
-  track: [KEYS.opps, KEYS.milestones, LIVE.pipe, ['life', 'score'], LIVE.events, LIVE.money, ['life', 'today']],
+  track: [KEYS.opps, KEYS.milestones, LIVE.pipe, ['life', 'score'], LIVE.events, LIVE.money, LIVE.board, ['life', 'today']],
   snooze: [['life', 'snoozes']],
-  note: [['life', 'notes'], LIVE.ideas],
+  note: [['life', 'notes'], LIVE.ideas, LIVE.board],
   idea: [LIVE.ideas, LIVE.events],
-  money: [LIVE.money, LIVE.events, LIVE.investments],
+  money: [LIVE.money, LIVE.events, LIVE.investments, LIVE.board],
   post: [LIVE.posts],
-  settings: [LIVE.money],
+  settings: [LIVE.money, LIVE.board],
+  mark: [LIVE.marks],
+  move: [LIVE.board],
 } satisfies Record<string, QueryKey[]>;
 
 export type Writer = {
@@ -46,6 +50,7 @@ const MOVE: Record<number, string> = { 1: 'steps', 2: 'draft', 3: 'submitted' };
 const TITLE_MAX = 120;
 const POST_MAX = 8000;
 const NEXT_MAX = 300;
+const NOTE_MAX = 300;
 // The server seeds the steps of a build in English and for bookings only.
 const BUILD_STEPS: Record<string, string> = {
   'Demand checked with owners': 'Спрос проверен живыми людьми',
@@ -165,6 +170,20 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
         return unwrap(supabase.from('life_settings').upsert(change, { onConflict: 'user_id' }));
       });
     },
+    /** A prayer ticked for himself. The row's day is the one on his screen, even if midnight passes before it lands. */
+    mark: (day: string, what: string, on: boolean) => w.run(['marks'], REFRESH.mark, () => unwrap(on
+      ? supabase.from('day_marks').upsert({ day, what }, { onConflict: 'user_id,day,what', ignoreDuplicates: true })
+      : supabase.from('day_marks').delete().eq('day', day).eq('what', what))),
+    /** The move on the screen is done: a step is ticked where it lives, a habit becomes a scene of the week. */
+    did: (key: string, note: string | null) => {
+      const [kind, id] = key.split(':');
+      return w.run(['board', 'tracks'], REFRESH.track, () => unwrap(kind === 'step'
+        ? supabase.from('milestones').update({ done_at: stamp(), source: 'manual' }).eq('id', id).is('done_at', null)
+        : supabase.from('scenes').insert({ kind, note: note?.slice(0, NOTE_MAX) ?? null })));
+    },
+    /** Not now: the move is off the table until tomorrow, in the bot too. */
+    nah: (day: string, key: string) => w.run(['board'], REFRESH.move, () =>
+      unwrap(supabase.from('move_skips').upsert({ day, key }, { onConflict: 'user_id,day,key', ignoreDuplicates: true }))),
     /** A submitted track won: the prize becomes a waiting income with the day they promised to pay. */
     win: (t: Track, usd: number, due: number) => w.run(['tracks', 'stats', 'play'], REFRESH.track, async () => {
       const { trackId } = await idsOf(t);

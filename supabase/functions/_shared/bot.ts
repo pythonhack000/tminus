@@ -8,6 +8,8 @@ const OPS = ['tick', 'resp'] as const;
 /** Buttons of the lists that lived in the chat before the app; the messages are still there. */
 const OLD_OPS = ['pg', 'op', 'in', 'skip', 'steps', 'pick', 'unpick'];
 const INDEX = /^\d{1,3}$/;
+const MOVE = /^mv:(did|nah|more):([a-z]{1,8}(?::[0-9a-z-]{1,40})?)?$/;
+export type MoveOp = 'did' | 'nah' | 'more';
 export const CATEGORIES = ['all', 'hack', 'job', 'intern', 'school', 'grant'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
@@ -35,6 +37,8 @@ export type Action =
   | { kind: 'outdated'; callbackId: string; messageId: number }
   | { kind: 'note'; incoming: Incoming }
   | { kind: 'reaction'; messageId: number }
+  | { kind: 'move'; op: MoveOp; key: string; callbackId: string; messageId: number }
+  | { kind: 'clip'; messageId: number; fileId: string; media: 'video' | 'round'; caption: string }
   | { kind: 'ignore' };
 
 type Update = {
@@ -48,6 +52,9 @@ export function parseUpdate(update: Update, ownerChatId: number): Action {
   if (update.message) {
     if (update.message.chat.id !== ownerChatId) return { kind: 'ignore' };
     // Voice notes, photos and plain text are ideas; only slash commands are commands.
+    const { video, video_note: round, caption } = update.message;
+    const clip = round ?? video;
+    if (clip) return { kind: 'clip', messageId: update.message.message_id, fileId: clip.file_id, media: round ? 'round' : 'video', caption: (caption ?? '').trim() };
     const incoming = incomingFrom(update.message);
     if (incoming) return { kind: 'note', incoming };
     const word = (update.message.text ?? '').trim().split(/\s+/)[0].replace(/^\//, '').split('@')[0].toLowerCase();
@@ -62,6 +69,8 @@ export function parseUpdate(update: Update, ownerChatId: number): Action {
   }
   const cb = update.callback_query;
   if (cb?.message && cb.message.chat.id === ownerChatId) {
+    const move = MOVE.exec(cb.data ?? '');
+    if (move) return { kind: 'move', op: move[1] as MoveOp, key: move[2] ?? '', callbackId: cb.id, messageId: cb.message.message_id };
     const [op, id = '', index = '0'] = (cb.data ?? '').split(':');
     if (OLD_OPS.includes(op)) return { kind: 'outdated', callbackId: cb.id, messageId: cb.message.message_id };
     if ((OPS as readonly string[]).includes(op) && ID.test(id) && INDEX.test(index)) {

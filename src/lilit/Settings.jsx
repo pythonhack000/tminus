@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { SPRING, haptic, useSay } from './ui.jsx';
+import { I, SPRING, haptic, useSay } from './ui.jsx';
 import { rot } from './lines.js';
 import { num } from './data.js';
 
@@ -9,11 +9,16 @@ const ACCENTS = [['none', 'без цвета', 'var(--text)'], ['nude', 'нюд'
 // Громкость Лилит видна по самому слову: орёт жирно и широко, молчит тонко и узко.
 const VOICES = [
   ['loud', 'орёт', [960, 120], 'Лезет с каждой хуйнёй. По-другому ты не шевелишься.'],
-  ['quiet', 'шепчет', [380, 70], 'Только когда горит: дедлайн, слив, деньги ушли в минус.'],
-  ['mute', 'молчит', [200, 40], 'Обиделась. Вернёшь, когда соскучишься.'],
+  ['quiet', 'шепчет', [380, 70], 'Один ход вечером и то, что горит. Днём не трогаю.'],
+  ['mute', 'молчит', [200, 40], 'Ходы не шлю, пишу только про сроки. Вернёшь, когда соскучишься.'],
 ];
 const RATES = [['usd', '1 $'], ['rub', '1 ₽'], ['eur', '1 €']];
 // Те же пределы, что у life_settings: больше база не примет.
+const PLANS = [
+  ['Подать за неделю', [['hack', 'Хакатоны'], ['intern', 'Стажировки'], ['job', 'Работа'], ['grant', 'Школы и гранты']]],
+  ['Сделать за неделю', [['body', 'Тело'], ['film', 'Съёмка'], ['biz', 'Клиенты'], ['money', 'Подсчёт денег']]],
+];
+const PLAN_MAX = 20;
 const RATE_MAX = 999;
 const GOAL_MAX = 1e11;
 const VOICE_LINES = {
@@ -59,6 +64,18 @@ function NumField({ label, value, onCommit, suffix, max }) {
   );
 }
 
+function PerWeek({ label, value, onChange }) {
+  const step = d => () => { haptic('select'); onChange(value + d); };
+  return (
+    <div className="line perweek">
+      <span className="grow">{label}</span>
+      <button className="vundo" aria-label={`${label}: меньше`} disabled={value === 0} onClick={step(-1)}><I.minus /></button>
+      <span className="num">{value}</span>
+      <button className="vundo" aria-label={`${label}: больше`} disabled={value === PLAN_MAX} onClick={step(1)}><I.plus /></button>
+    </div>
+  );
+}
+
 export function Settings({ settings, onChange }) {
   const say = useSay();
   const voice = VOICES.find(v => v[0] === settings.voice) ?? VOICES[0];
@@ -70,6 +87,15 @@ export function Settings({ settings, onChange }) {
   return (
     <>
       <h2>Настройки</h2>
+      {PLANS.map(([name, rows]) => (
+        <div key={name}>
+          <div className="sec">{name}</div>
+          {rows.map(([id, label]) => (
+            <PerWeek key={id} label={label} value={settings.weekPlan[id]} onChange={n => onChange({ weekPlan: { ...settings.weekPlan, [id]: n } })} />
+          ))}
+        </div>
+      ))}
+
       <div className="sec">Лилит</div>
       <Pick id="voice" items={VOICES} value={voice[0]} onPick={pickVoice} big />
       <p className="sethint">{voice[3]}</p>

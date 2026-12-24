@@ -206,13 +206,15 @@ const ARM_DOWN = 96;
 const FLICK_V = 600;
 const FLICK_MIN = 40;
 
+const intoView = el => el?.scrollIntoView({ block: 'nearest', inline: 'center' });
+
 export function Opps({ st, set, act, aim }) {
   const say = useSay();
   const fly = useFly();
   const now = useNow();
   const dragX = useMotionValue(0);
   const [seg, setSeg] = useState(aim?.seg ?? 'stack');
-  const [cat, setCat] = useState('all');
+  const [cat, setCat] = useState(aim?.cat ?? 'all');
   const [open, setOpen] = useState(null);
   const [trackId, setTrackId] = useState(null);
   const [cmd, setCmd] = useState(null);
@@ -238,7 +240,7 @@ export function Opps({ st, set, act, aim }) {
   useEffect(() => {
     if (!aim) return;
     setSeg(aim.seg);
-    setCat('all');
+    setCat(aim.cat ?? 'all');
     setTrackId(aim.open ? aim.id : null);
   }, [aim]);
 
@@ -313,7 +315,7 @@ export function Opps({ st, set, act, aim }) {
     : cat === 'job' ? SAY.job : pool.length ? 'В этой куче пусто. Глянь другие.' : SAY.clear;
   const emptyText = useMemo(() => swear(emptyRaw), [emptyRaw]);
   const chip = (id, label, n) => (
-    <button key={id} data-chip={id} className={`chip${cat === id ? ' on' : ''}`} onClick={() => { haptic('select'); setCat(id); }}>{label} <em>{n}</em></button>
+    <button key={id} data-chip={id} ref={cat === id ? intoView : null} className={`chip${cat === id ? ' on' : ''}`} onClick={() => { haptic('select'); setCat(id); }}>{label} <em>{n}</em></button>
   );
 
   return (

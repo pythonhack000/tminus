@@ -11,7 +11,8 @@ window.LilitStage = (() => {
     CORNER = 18,
     FALLS = 20,
     REST = 0.1,
-    SHADE = 48; // the painted part grows by steps, in points, and leaves some room round the body; the longest step of the motion, any longer one and it trembles, and the longest gap it makes up for; how far a window bulges round it, in points; how round the corners of a window are; how high it lies over the glass when it does nothing, and how far its shadow falls from the top of a leap, in points
+    FINE = 2,
+    SHADE = 48; // the painted part grows by steps, in points, and leaves some room round the body; the longest step of the motion, any longer one and it trembles, and the longest gap it makes up for; how far a window bulges round it, in points; how round the corners of a window are; how high it lies over the glass when it does nothing, how many times larger than the screen it may be painted, and how far its shadow falls from the top of a leap, in points
 
   class Stage {
     constructor(glass) {
@@ -26,7 +27,7 @@ window.LilitStage = (() => {
         voice: [0, 3, 0, 0],
         size: [0, 0],
         t: 6,
-        sharp: 2,
+        sharp: 6,
         hold: false,
         over: false,
         loop: this.loop.bind(this),
@@ -62,6 +63,7 @@ window.LilitStage = (() => {
       const { t } = this;
       const [w, h] = desk.world.s,
         k = Math.min(devicePixelRatio, this.sharp),
+        fine = clamp(this.sharp / k, 1, FINE),
         [W, H] = [Math.round(w * k), Math.round(h * k)];
       if (glass.width !== W || glass.height !== H) {
         glass.width = W;
@@ -101,9 +103,9 @@ window.LilitStage = (() => {
         view = [(x0 + cw / 2) * U, (y0 + ch / 2) * U, (cw / 2) * U, (ch / 2) * U];
       const ink = {
         view,
-        W: cw * k,
-        H: ch * k,
-        at: [x0 * k, (h - y0 - ch) * k],
+        W: Math.round(cw * k * fine),
+        H: Math.round(ch * k * fine),
+        ...(fine > 1 ? { at: [0, 0], target: this.sheet(Math.round(cw * k * fine), Math.round(ch * k * fine)) } : { at: [x0 * k, (h - y0 - ch) * k] }),
         R: 430,
         K: 11,
         colors: COLORS,
@@ -136,6 +138,31 @@ window.LilitStage = (() => {
             K: lot.K ?? ink.K,
             colors: lot.colors ?? COLORS,
           });
+      if (fine > 1) {
+        const at = [Math.round(x0 * k), Math.round((h - y0 - ch) * k)];
+        gl.disable(gl.SCISSOR_TEST);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ink.target);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+        gl.blitFramebuffer(0, 0, ink.W, ink.H, ...at, at[0] + Math.round(cw * k), at[1] + Math.round(ch * k), gl.COLOR_BUFFER_BIT, gl.LINEAR);
+      }
+    }
+    /** An empty sheet to paint on larger than life: brought down to the glass it loses the lone pixels along its torn edges. It only ever grows, like the painter's own. */
+    sheet(w, h) {
+      const { gl } = this,
+        s = (this.big ??= { fbo: gl.createFramebuffer(), tex: gl.createTexture(), w: 0, h: 0 });
+      gl.bindFramebuffer(gl.FRAMEBUFFER, s.fbo);
+      if (s.w < w || s.h < h) {
+        Object.assign(s, { w: Math.max(s.w, w), h: Math.max(s.h, h) });
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, s.tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, s.w, s.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, s.tex, 0);
+      }
+      gl.disable(gl.SCISSOR_TEST);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      return s.fbo;
     }
     /** A mistake in one act must not leave it frozen on the screen: it drops what it was doing and crawls on. If it cannot even do that, there is nothing left to show. */
     stumble(e) {

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { z } from 'zod';
+import { boardRow, weekPlan } from '../../supabase/functions/_shared/moves';
 import { categoryOf } from '../lib/category';
 import { KEYS, unwrap, useMilestones, useMyOpportunities } from '../lib/queries';
 import { supabase } from '../lib/supabase';
 import { useNotes, useSnoozes, useToday } from '../life/queries';
+import { bestShots } from '../life/shots';
 import { toCard } from '../life/today';
 import { useNow } from '../life/useNow';
 import {
@@ -21,6 +23,7 @@ const settingsRow = z.object({
   theme: z.enum(['auto', 'light', 'dark']), accent: z.enum(['none', 'nude']), voice: z.enum(['loud', 'quiet', 'mute']),
   usd_rate: z.coerce.number().nullable(), rub_rate: z.coerce.number().nullable(), eur_rate: z.coerce.number().nullable(),
   goal_amount: z.coerce.number().nullable(), goal_currency: z.enum(['TJS', 'USD']).nullable(), goal_by: z.string().nullable(),
+  week_plan: weekPlan.nullable().catch(null),
 });
 const incomeRow = z.object({
   id: z.string(), kind: z.enum(['swarm', 'prize', 'job', 'investment', 'other']), title: z.string(), amount: z.coerce.number(),
@@ -67,7 +70,7 @@ function useServer(now: Date) {
           .order('received_on', { ascending: false }).order('created_at', { ascending: false }))
           .then((rows): IncomeRow[] => z.array(incomeRow).parse(rows)),
         unwrap(supabase.from('life_settings')
-          .select('theme, accent, voice, usd_rate, rub_rate, eur_rate, goal_amount, goal_currency, goal_by').maybeSingle())
+          .select('theme, accent, voice, usd_rate, rub_rate, eur_rate, goal_amount, goal_currency, goal_by, week_plan').maybeSingle())
           .then((row) => (row ? settingsRow.parse(row) : null)),
       ]);
       return { incomes, settings };
@@ -91,10 +94,19 @@ function useServer(now: Date) {
     queryFn: () => unwrap<LifeEvent[]>(supabase.from('life_events').select('kind, at, title, amount, currency, ref')
       .gte('at', new Date(msOfDay(monday)).toISOString()).lt('at', new Date(msOfDay(monday) + 7 * 864e5).toISOString()).order('at')),
   });
-  const all = [opps, milestones, today, snoozes, notes, pipe, ideas, money, investments, posts, events];
+  const day = dayOf(now.getTime());
+  const marks = useQuery({
+    queryKey: [...LIVE.marks, day],
+    queryFn: () => unwrap<{ what: string }[]>(supabase.from('day_marks').select('what').eq('day', day)),
+  });
+  const board = useQuery({
+    queryKey: [...LIVE.board, day],
+    queryFn: async () => boardRow.parse(await unwrap(supabase.rpc('move_board', { p_day: day }))),
+  });
+  const all = [opps, milestones, today, snoozes, notes, pipe, ideas, money, investments, posts, events, marks, board];
   return {
     opps: opps.data, milestones: milestones.data, today: today.data, snoozes: snoozes.data, notes: notes.data,
-    pipe: pipe.data, ideas: ideas.data, money: money.data, investments: investments.data, posts: posts.data, events: events.data,
+    pipe: pipe.data, ideas: ideas.data, money: money.data, investments: investments.data, posts: posts.data, events: events.data, marks: marks.data, board: board.data,
     error: all.find((q) => q.error)?.error ?? null,
   };
 }
@@ -148,17 +160,20 @@ function useMapped(cfg: Config, now: Date) {
     return s.posts.map((p) => toDraft(p, oppOfTrack));
   }, [s.posts, s.opps]);
   const week = useMemo(() => (s.events ? toWeek(s.events, now.getTime()) : undefined), [s.events, now]);
+  const marks = useMemo(() => s.marks?.map((m) => m.what), [s.marks]);
+  const shots = useMemo(() => s.opps && bestShots(s.opps, now.getTime())
+    .map((o) => ({ ...toOpp(toCard(o, 'hack', now), o, rate), people: o.participants })), [s.opps, rate, now]);
   const settings = useMemo(() => (s.money ? toSettings(saved ?? null, cfg) : undefined), [s.money, saved, cfg]);
 
   const server = useMemo(
-    () => ({ opps, decided, later, tracks, stats, notes, ideas, finds, incomes, play, holdings, drafts, week, settings }),
-    [opps, decided, later, tracks, stats, notes, ideas, finds, incomes, play, holdings, drafts, week, settings],
+    () => ({ opps, decided, later, tracks, stats, notes, ideas, finds, incomes, play, holdings, drafts, week, settings, marks, board: s.board, shots }),
+    [opps, decided, later, tracks, stats, notes, ideas, finds, incomes, play, holdings, drafts, week, settings, marks, s.board, shots],
   );
   return { server, error: s.error, opps: s.opps };
 }
 
 // What a Claude session reports while the app stays open: read again every minute.
-const MOVING: QueryKey[] = [KEYS.milestones, LIVE.pipe, LIVE.ideas, ['life', 'notes']];
+const MOVING: QueryKey[] = [KEYS.milestones, LIVE.pipe, LIVE.ideas, LIVE.board, ['life', 'notes']];
 const UNDO_MS = 5300;
 const TYPE_MS = 700;
 
@@ -232,8 +247,8 @@ export function useLive(cfg: Config, onError: (e: unknown) => void) {
     },
   }), [set, acts, cfg]);
 
-  const ready = SERVER_KEYS.every((k) => st[k] !== undefined);
-  return { st, set: setAll, acts, ready, error: mapped.error, rate, goal };
+  const loaded = SERVER_KEYS.filter((k) => st[k] !== undefined).length / SERVER_KEYS.length;
+  return { st, set: setAll, acts, loaded, ready: loaded === 1, error: mapped.error, rate, goal };
 }
 
 type Timer = { timer: ReturnType<typeof setTimeout>; release: () => void; job: () => Promise<unknown>; keys: ServerKey[]; refresh: QueryKey[] };

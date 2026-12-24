@@ -1,4 +1,5 @@
 import type { Milestone, MyOpportunity } from '../lib/types';
+import { WEEK_PLAN } from '../../supabase/functions/_shared/moves';
 import type { TodayCard } from '../life/today';
 import {
   mergeSettings, rowOfPatch, settingsPatch, thisMonth, toDraft, toHolding, toIdea, toIncomes, toNote, toOpp, toPlay, toSettings,
@@ -131,15 +132,17 @@ describe('settings', () => {
   const BASE = { rate: RATE, goal: { tjs: 20000, by: '2027-03-01T00:00:00+05:00' } };
   const saved: SettingsRow = {
     theme: 'dark', accent: 'nude', voice: 'quiet', usd_rate: 9.25, rub_rate: null, eur_rate: 11,
-    goal_amount: 100, goal_currency: 'USD', goal_by: '2027-04-01',
+    goal_amount: 100, goal_currency: 'USD', goal_by: '2027-04-01', week_plan: { ...WEEK_PLAN, hack: 2, intern: 0, job: 5 },
   };
 
   it('reads his row, a dollar goal in somoni, and the app defaults where he set nothing', () => {
     expect(toSettings(saved, BASE)).toEqual({
       theme: 'dark', accent: 'nude', voice: 'quiet', goalTjs: 925, goalBy: '2027-04-01', rates: { usd: 9.25, rub: null, eur: 11 },
+      weekPlan: { ...WEEK_PLAN, hack: 2, intern: 0, job: 5 },
     });
     expect(toSettings(null, BASE)).toEqual({
       theme: 'auto', accent: 'none', voice: 'loud', goalTjs: 20000, goalBy: '2027-03-01', rates: { usd: RATE, rub: null, eur: null },
+      weekPlan: WEEK_PLAN,
     });
   });
 
@@ -148,10 +151,14 @@ describe('settings', () => {
     expect(rowOfPatch(change)).toEqual({ goal_amount: 30000, goal_currency: 'TJS', rub_rate: 0.12 });
     expect(mergeSettings(toSettings(saved, BASE), change)).toEqual({
       theme: 'dark', accent: 'nude', voice: 'quiet', goalTjs: 30000, goalBy: '2027-04-01', rates: { usd: 9.25, rub: 0.12, eur: 11 },
+      weekPlan: saved.week_plan,
     });
     expect(rowOfPatch(settingsPatch.parse({ goalBy: '2027-05-15', accent: 'none', rates: { eur: null } })))
       .toEqual({ accent: 'none', goal_by: '2027-05-15', eur_rate: null });
     expect(rowOfPatch(settingsPatch.parse({}))).toEqual({});
+    const plan = { ...WEEK_PLAN, hack: 3, body: 0 };
+    expect(rowOfPatch(settingsPatch.parse({ weekPlan: plan }))).toEqual({ week_plan: plan });
+    expect(settingsPatch.safeParse({ weekPlan: { ...plan, hack: -1 } }).success).toBe(false);
   });
 
   it('refuses what the database would refuse, a day that does not exist, and a number that is not one', () => {
