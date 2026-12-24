@@ -10,11 +10,15 @@ import { rot } from './lines.js';
 import { Goo } from './Goo.jsx';
 import { tease } from './creature.js';
 import { useLifeSession } from '../life/session';
-import { paintFrame } from '../life/telegram';
+import { currentTheme, paintFrame } from '../life/telegram';
 import { useLive } from './useLive';
 import { GoCtx } from './Links.jsx';
 import { Now } from './Now.jsx';
 import { Splash } from './Splash.jsx';
+import { keep, recall } from './remember';
+import { answerMac, onMac, tellMac } from './mac';
+import { Door } from './Door.jsx';
+import { useNow } from '../life/useNow';
 import { Opps } from './Opps.jsx';
 import { Ideas } from './Ideas.jsx';
 import { Money } from './Money.jsx';
@@ -39,8 +43,6 @@ const REVEAL_MS = 520;
 const GOAL_NAME = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: TZ });
 
 const today = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).format(new Date());
-const systemTheme = () => window.Telegram?.WebApp?.colorScheme
-  ?? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
 // Ошибки записи приходят снаружи провайдера Лилит, поэтому её голос пробрасывается сюда.
 function SayInto({ sayRef }) {
@@ -49,14 +51,15 @@ function SayInto({ sayRef }) {
   return null;
 }
 
-const Gate = ({ loaded, children }) => <div className="app" data-theme={systemTheme()}><Splash loaded={loaded}>{children}</Splash></div>;
+const Gate = ({ loaded, children }) => <div className="app" data-theme={currentTheme()}><Splash loaded={loaded}>{children}</Splash></div>;
 
 function App() {
   const session = useLifeSession();
-  if (session.status === 'loading') return <Gate />;
+  // Прошлый экран показываем, не дожидаясь входа: запросы сами ждут, пока он пройдёт.
+  if (session.status === 'loading' && !RECALLED) return <Gate />;
   if (session.status === 'failed') return <Gate>{session.message}</Gate>;
   if (session.status === 'outside') {
-    return <Gate>«Ебатория» открывается из бота в Telegram. В браузере сначала <a href="./">войди на сайте</a>, потом вернись сюда.</Gate>;
+    return <Gate><Door /></Gate>;
   }
   return <Life />;
 }
@@ -84,8 +87,11 @@ function Screens({ st, set, act, sayRef }) {
   const [trail, setTrail] = useState([]); // откуда он ушёл по связям
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { settings } = st;
-  const theme = settings.theme === 'auto' ? systemTheme() : settings.theme;
+  const theme = settings.theme === 'auto' ? currentTheme() : settings.theme;
   useEffect(() => paintFrame(FRAME[theme]), [theme]);
+  useEffect(() => { window.ebatoriaSplash?.open(); }, []);
+  const now = useNow().getTime();
+  useEffect(() => { tellMac(st.board, now); }, [st.board, now]);
   const prizesUsd = st.incomes.filter(i => i.stream === 'Призы').reduce((a, i) => a + (i.tjs ?? 0), 0) / RATE;
 
   // Поле с цифрой пишет её на blur, а шторку можно смахнуть, не убрав палец: blur здесь успевает записать.
@@ -102,7 +108,7 @@ function Screens({ st, set, act, sayRef }) {
   const change = (patch, e) => {
     const apply = () => flushSync(() => set.settings(patch));
     if (!patch.theme) { apply(); return; }
-    const nextTheme = patch.theme === 'auto' ? systemTheme() : patch.theme;
+    const nextTheme = patch.theme === 'auto' ? currentTheme() : patch.theme;
     haptic('select');
     if (nextTheme === theme || !e || !document.startViewTransition || reduced) { apply(); return; }
     const x = e.clientX, y = e.clientY;
@@ -185,6 +191,10 @@ function Screens({ st, set, act, sayRef }) {
 }
 
 const queries = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 2 } } });
+const RECALLED = recall(queries);
+keep(queries);
+answerMac(queries);
+if (onMac()) document.documentElement.dataset.mac = '';
 const tg = window.Telegram?.WebApp;
 tg?.ready();
 tg?.expand();

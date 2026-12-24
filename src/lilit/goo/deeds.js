@@ -25,7 +25,7 @@ export const DEEDS = {
 export const ANYWHERE = ['shake', 'knead', 'laugh'];
 
 // Tabs, verdicts and money tell it themselves, when the thing is really done. The rest goes by what the button says it is, or by its looks.
-const SILENT = '.tabs *,.vword,.goopalm';
+const SILENT = '.tabs *,.vword,.goopalm,[data-deed=silent]';
 const LOOKS = [
   ['.check:not(.done),.tnext', 'tick'],
   ['.vundo', 'undo'],

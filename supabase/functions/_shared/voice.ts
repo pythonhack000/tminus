@@ -75,7 +75,7 @@ export type Score = { submitted: number; replied: number; won: number };
 
 const dayName = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const sayDay = (day: string) => dayName.format(new Date(`${day}T00:00:00Z`));
-const sayTjs = (n: number) => `${Math.round(n).toLocaleString('ru-RU')} сомони`;
+export const sayTjs = (n: number) => `${Math.round(n).toLocaleString('ru-RU')} сомони`;
 
 const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
@@ -151,6 +151,16 @@ export const LILITH = {
       const ahead = s.total - s.n, money = s.week ? `За неделю пришло ${sayTjs(s.week)}` : 'За неделю денег ноль';
       return `${money}, ${s.rest ? `до цели ${sayTjs(s.rest)}` : 'а цель уже взята'}. До финала ${ahead} ${plural(ahead, 'серия', 'серии', 'серий')}.`;
     },
+    /** Three clips the week's episode is made of. */
+    shots: (e: Episode, s: Season): string[] => {
+      const weight = (x: Episode['scenes'][number]) => ['won', 'sent', 'step', 'work', 'biz', 'film', 'body', 'money', 'idea', 'post'].indexOf(x.kind);
+      const best = [...e.scenes].sort((a, b) => weight(a) - weight(b))[0];
+      return [
+        best ? `Главное: ${best.title ?? LILITH.move.scene[best.kind]}.` : 'Главное, что сделаешь за эту неделю.',
+        'Что пошло через жопу и что ты с этим сделал.',
+        s.n >= s.total ? 'Сдержал ты слово или нет.' : `Сколько осталось до ${sayTjs(s.tjs)} и что будет в серии ${e.n + 1}.`,
+      ];
+    },
     episode: (e: Episode, s: Season): string => {
       const size = `${e.scenes.length} ${plural(e.scenes.length, 'сцена', 'сцены', 'сцен')}`;
       if (!e.scenes.length) return `Серия ${e.n} пустая. Долгов нет, завтра снимаем ${e.n + 1}-ю с чистого листа.\n${LILITH.move.season(s)}\n\n${LILITH.move.toSelf}`;
@@ -159,14 +169,10 @@ export const LILITH = {
         const own = e.scenes.filter((x) => x.day === day);
         return own.length ? [`${name}: ${own.map((x) => x.title?.slice(0, 80) ?? LILITH.move.scene[x.kind]).join('; ')}`] : [];
       });
-      const weight = (x: Episode['scenes'][number]) => ['won', 'sent', 'step', 'work', 'biz', 'film', 'body', 'money', 'idea', 'post'].indexOf(x.kind);
-      const best = [...e.scenes].sort((a, b) => weight(a) - weight(b))[0];
       return [
         `Серия ${e.n}. ${size}${than}.`, LILITH.move.season(s), '', ...days, '',
         'Сними сегодня три куска по двадцать секунд:',
-        `1. Главное: ${best.title ?? LILITH.move.scene[best.kind]}.`,
-        '2. Что пошло через жопу и что ты с этим сделал.',
-        s.n >= s.total ? '3. Сдержал ты слово или нет.' : `3. Сколько осталось до ${sayTjs(s.tjs)} и что будет в серии ${e.n + 1}.`, '',
+        ...LILITH.move.shots(e, s).map((shot, i) => `${i + 1}. ${shot}`), '',
         'Склей и выложи людям, потом жми кнопку.',
         LILITH.move.toSelf,
       ].join('\n');

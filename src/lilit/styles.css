@@ -1,7 +1,6 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
-body{background:#DCDCD8;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
-@media (prefers-color-scheme:dark){body{background:#000}}
+body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 input,textarea{font:inherit;color:inherit}
 a{color:inherit}
@@ -17,10 +16,6 @@ a{color:inherit}
 }
 .app[data-theme=dark]{--bg:#0A0A0A;--surface:#141414;--surface2:#1E1E1E;--line:rgba(255,255,255,.09);--text:#F1F1EE;--mute:#8D8D88;--faint:#3B3B39;--inv-bg:#F1F1EE;--inv-fg:#0A0A0A}
 .app[data-accent=nude]{--acc:#E2AD94;--acc-fg:#1C100B}
-@media (min-width:700px){
-  body{display:grid;place-items:center;min-height:100vh}
-  .app{width:390px;height:844px;border-radius:52px;box-shadow:0 0 0 11px #0B0B0B,0 40px 90px rgba(0,0,0,.35)}
-}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 
 .flex{font-family:'Roboto Flex',Onest,sans-serif;font-optical-sizing:auto}
@@ -472,3 +467,63 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .season .cells svg{width:16px;height:16px}
 .seasonrow{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--mute)}
 .seasonrow b{font-weight:600;color:var(--text)}
+
+/* Пока слово загрузки летит на место заголовка, настоящего не видно, а остальное встаёт вокруг него. */
+[data-splash=open] .movet{visibility:hidden}
+@media (prefers-reduced-motion:no-preference){
+  [data-splash=open] :is(.head,.season){animation:fromtop .32s cubic-bezier(.2,.9,.3,1) both}
+  [data-splash=open] :is(.moveh,.move .btnrow,.move~*,.col+.col,.tabs){animation:frombelow .36s cubic-bezier(.2,.9,.3,1) both}
+  @keyframes fromtop{from{opacity:0;translate:0 -26px}}
+  @keyframes frombelow{from{opacity:0;translate:0 34px}}
+}
+.gate{height:100%;display:grid;place-content:center;justify-items:center;gap:14px;padding:32px;text-align:center}
+.gate b{font-family:'Roboto Flex',Onest,sans-serif;font-size:46px;line-height:1;font-variation-settings:'wght' 900,'wdth' 58;letter-spacing:-.02em}
+.gatebody{width:min(320px,100%)}
+.door{display:grid;gap:10px;margin-top:10px}
+.door input{height:52px;padding:0 18px;border:1px solid var(--line);border-radius:18px;background:var(--surface);text-align:center;font-size:17px;outline-offset:3px}
+.door .btn:disabled{opacity:.5}
+.door [role=alert]{font-size:14px}
+.doorback{color:var(--mute);font-size:14px;min-height:44px}
+
+/* Кадр в полёте от кнопки к своему дню; место для него уже стоит пустым. */
+.tossed{position:fixed;left:0;top:0;z-index:58;display:grid;place-items:center;border-radius:5px;background:var(--inv-bg);color:var(--inv-fg);pointer-events:none}
+.tossed svg{width:16px;height:16px}
+.frames i.away{visibility:hidden}
+
+/* Сценарий серии: три куска по двадцать секунд */
+.script .part{margin-top:0}
+.cuts{list-style:none;padding:0;margin:0 0 16px}
+.cuts li{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:center;min-height:64px;padding:10px 0;border-top:1px solid var(--line);line-height:1.35;overflow-wrap:anywhere}
+.cuts li:last-child{border-bottom:1px solid var(--line)}
+.cuts i{display:grid;place-items:center;height:44px;border-radius:5px;background:var(--surface2);font:normal 22px/1 'Roboto Flex',Onest,sans-serif;font-variation-settings:'wght' 800,'wdth' 70}
+.cuts .done i{background:var(--inv-bg);color:var(--inv-fg)}
+.cuts .done span{color:var(--mute)}
+
+/* На маке это окно, а не телефон в рамке: слева разделы, посередине ход, справа неделя. */
+@media (min-width:760px){
+  .app{--rail:92px;--gutter:40px}
+  .head{left:var(--rail);padding:26px var(--gutter) 14px}
+  .view{left:var(--rail)}
+  .scroll{padding:122px var(--gutter) 64px}
+  .scroll:not(.now)>*{max-width:640px}
+  .deck{max-width:460px}
+  .tabs{inset:0 auto 0 0;width:var(--rail);flex-direction:column;gap:4px;padding:112px 12px 20px;border-radius:0;border-width:0 1px 0 0;background:var(--bg);box-shadow:none}
+  .tabs button{flex:none;height:58px}
+  .rec{right:var(--gutter);bottom:36px}
+  .sheet{margin-inline:auto;width:min(560px,100%)}
+  .detail{padding-inline:max(20px,calc(50% - 320px))}
+}
+@media (min-width:1040px){
+  .app{--rail:224px;--gutter:56px}
+  .tabs{padding-inline:16px}
+  .tabs button{display:flex;align-items:center;gap:14px;height:50px;padding:0 16px;font-size:16px}
+  .now{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,.85fr);gap:0 72px;align-content:start}
+  .now>.col{max-width:720px}
+  .col+.col>.parthead:first-child .part{margin-top:0}
+  .movet{font-size:clamp(76px,8.6cqw,128px);letter-spacing:-.012em}
+  .movet.small{font-size:clamp(56px,6cqw,84px)}
+  .movet.tiny{font-size:38px}
+  .moveh{font-size:17px}
+  .move .btnrow{max-width:460px}
+}
+[data-mac] .head{-webkit-user-select:none;user-select:none}

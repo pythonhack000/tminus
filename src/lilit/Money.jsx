@@ -192,8 +192,8 @@ export function Money({ st, set, act, aim }) {
               <div className="sample">{cur === 'tjs' ? `≈ $${num(total / RATE)}` : `≈ ${num(total)} сомони`} · курс {String(RATE).replace('.', ',')}{sample ? ' · Swarm и приз джема для примера' : ''}</div>
               {month.unrated.length > 0 && <div className="sample">+ {month.unrated.map(i => i.raw).join(', ')} без курса</div>}
             </div>
-            <Mix parts={byStream} />
-            {byStream.map(s => (
+            {total > 0 && <Mix parts={byStream} />}
+            {byStream.filter(s => s.v > 0).map(s => (
               <div key={s.k} className="line">
                 <Glyph icon={s.icon} />
                 <span className="grow">{s.k}</span>
@@ -219,7 +219,7 @@ export function Money({ st, set, act, aim }) {
                 </motion.div>
               );
             })}
-            <div className="sec row2"><span>История</span><span>влево, чтобы удалить</span></div>
+            {(st.incomes.length > 0 || gone) && <div className="sec row2"><span>История</span><span>влево, чтобы удалить</span></div>}
             <AnimatePresence initial={false}>
               {gone && (
                 <motion.div key="gone" className="line gone" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={SOFT}>

@@ -1,6 +1,7 @@
 /* Its life in the app: the cards are its windows, your finger is its pointer, the phone is the world it hangs in. */
 import { ANYWHERE, DEEDS, deedOf } from './deeds.js';
 import { Show } from './show.js';
+import { carry } from './carry.js';
 
 const { Stage } = window.LilitStage,
   { U, R } = window.LilitDesk,
@@ -374,6 +375,41 @@ export class Pocket {
     this.speech = [];
     this.showing = new Show(this, what);
     return true;
+  }
+
+  /** Where it is, in points of the page; null when there is nothing of it to be seen. */
+  where() {
+    const { desk } = this;
+    if (this.muted || desk.gone || this.stage.hold || desk.stage === 'born') return null;
+    const { left, top } = this.root.getBoundingClientRect();
+    return [desk.x[0] / U + left, desk.x[1] / U + top];
+  }
+  get handy() {
+    const { desk } = this;
+    return !!this.where() && ['sit', 'trick'].includes(desk.stage) && !desk.body.pieces.length && !desk.grabbed && !desk.meeting && !this.showing;
+  }
+  /** It throws a thing for you. False if its hands are full: the thing then has to fly by itself. */
+  carry({ from, to, put, landed }) {
+    if (!this.handy) return false;
+    const { desk } = this,
+      { left, top } = this.root.getBoundingClientRect(),
+      own = ([x, y]) => [x - left, y - top];
+    this.wish = null;
+    this.speech = [];
+    desk.hands.drop();
+    desk.tricks.start('carry', carry(desk, { from: own(from), to: own(to), put: ([x, y]) => put([x + left, y + top]), landed }));
+    desk.turn('trick');
+    return true;
+  }
+  swallow() {
+    const { desk } = this;
+    if (!this.handy || !desk.tricks.play({ name: 'gulp', now: desk.stage === 'trick' })) {
+      desk.body.kick(0.5);
+      return;
+    }
+    this.wish = null;
+    desk.hands.drop();
+    desk.turn('trick');
   }
 
   /** You did something, and it has an opinion on that: it breaks off whatever else it is doing. Only on its way somewhere it gets there first, unless that takes too long. */

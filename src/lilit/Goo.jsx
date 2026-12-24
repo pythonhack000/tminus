@@ -5,6 +5,8 @@ import { haptic, useSay } from './ui.jsx';
 import { hush, settle, show, tease } from './creature.js';
 import { BACK, BORED, POKED, SHAKEN, TWICE } from './chatter.js';
 import { BURN, burning } from './burn.js';
+import { onMac, teaseMac } from './mac';
+import { DEEDS, deedOf } from './goo/deeds.js';
 
 const WAKE_MS = 900;
 const TELL_MS = 120; // раздел уже открылся, и её строка встаёт в нём, а не в прошлом
@@ -12,7 +14,23 @@ const AGAIN_MS = 3 * 6e4; // тычок за тычком ведёт дальш�
 const LULL_MS = [40e3, 85e3], AWAY_MS = 5 * 6e4; // столько он сидит и ничего не трогает, прежде чем она влезет; столько его не было, чтоб она заметила
 
 // Лилит без тела: живёт поверх карточек, держится за них и за палец. Без WebGL2 и при выключенной анимации её просто нет.
-export function Goo({ rootRef, muted, st, onAim }) {
+export function Goo(props) {
+  return onMac() ? <Desk rootRef={props.rootRef} /> : <Body {...props} />;
+}
+
+// На маке тело уже ползает по столу, отсюда ему только рассказывают, что нажато.
+function Desk({ rootRef }) {
+  useEffect(() => {
+    const tell = what => { const acts = DEEDS[what]?.acts; if (acts) teaseMac(acts); };
+    const root = rootRef.current, press = e => tell(deedOf(e.target)?.what);
+    settle({ tease: tell, mute() {}, say() {}, show: () => false, where: () => null, carry: () => false, swallow() {} });
+    root.addEventListener('click', press);
+    return () => { root.removeEventListener('click', press); settle(null); };
+  }, [rootRef]);
+  return null;
+}
+
+function Body({ rootRef, muted, st, onAim }) {
   const reduced = useReducedMotion();
   const say = useSay();
   const glass = useRef(null), palm = useRef(null), being = useRef(null), poke = useRef(null), shake = useRef(null);

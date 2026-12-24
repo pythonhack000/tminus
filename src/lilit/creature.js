@@ -7,3 +7,8 @@ export const tease = what => { being?.tease(what); };
 // Показать, где горит: сама откроет вкладку и сожмёт карточку. false: её нет или она молчит, открывай без неё.
 export const show = what => being?.show(what) ?? false;
 export const mouth = (text, level) => { being?.say(text, level); };
+// Где она сейчас на экране, или null, когда её не видно.
+export const where = () => being?.where() ?? null;
+// Швырнуть кадр: { from, to, put, landed }, точки экрана. false: руки заняты или её нет, кидай сам.
+export const carry = what => being?.carry(what) ?? false;
+export const swallow = () => { being?.swallow(); };

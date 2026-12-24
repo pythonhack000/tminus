@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { motion } from 'motion/react';
 import { useNow } from '../life/useNow';
 import { ago, dayKey, fmtTime, hoursLeft, num, plural } from './data.js';
@@ -10,6 +11,9 @@ import { nowOf } from './now.js';
 import { I, LilitLine, SOFT, SPRING, haptic, useOpener, useSay } from './ui.jsx';
 import { useGo } from './Links.jsx';
 import { mkTrack } from './Track.jsx';
+import { rememberTitle } from './Splash.jsx';
+import { arrive, eat, squeeze, toss } from './toss.js';
+import { tease } from './creature.js';
 
 const HOT_H = 48;
 const people = n => `${num(n)} ${plural(n, 'участник', 'участника', 'участников')}`;
@@ -64,19 +68,32 @@ function Season({ s, onOpen }) {
   );
 }
 
+const SAYS_MS = 800; // её строка сдвигает экран, поэтому ждёт, пока ход долетит
+const RESTS_MS = 1500; // к этому времени всё легло на места
+
 /** Один ход. Выбрала Лилит, ему остаётся сделать или отмахнуться. */
-function MoveCard({ move, s, onDid, onNah, onOpen }) {
+function MoveCard({ move, s, came, onDid, onNah, onOpen }) {
   const text = useMemo(() => ({ title: LINES.move.title(move), how: LINES.move.how(move, s), left: move.left === null ? '' : LINES.move.left(move.left) }), [move.key, move.why, s.tjs, s.by]);
   const size = text.title.length > VERY_LONG ? ' tiny' : text.title.length > LONG ? ' small' : '';
   const opens = move.opp || BUTTON[move.kind];
+  const title = useRef(null);
+  // came: чем кончился прошлый ход. Первый на экране встаёт сам.
+  useLayoutEffect(() => {
+    if (came.current) arrive(title.current, came.current.mouth);
+    else if (move.why === 'back') tease('back');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const id = setTimeout(() => rememberTitle(title.current, title.current?.closest('.app').dataset.theme), RESTS_MS);
+    return () => clearTimeout(id);
+  }, [text.title]);
   return (
-    <motion.section key={move.key} className="move" initial={{ opacity: 0, x: 28 }} animate={{ opacity: 1, x: 0 }} transition={SPRING}>
+    <motion.section className="move" initial={came.current || document.getElementById('splash') ? false : { opacity: 0, x: 28 }} animate={{ opacity: 1, x: 0 }} transition={SPRING}>
       {move.why === 'back' && <p className="moveback">Два дня тебя не было. Долгов нет, начинаем с малого.</p>}
-      <h2 className={`movet${size}`} onClick={opens ? onOpen : undefined}>{text.title}</h2>
+      <h2 ref={title} className={`movet${size}`} onClick={opens ? onOpen : undefined}>{text.title}</h2>
       <p className="moveh">{text.left} {text.how}</p>
       <div className="btnrow">
-        <button className="btn" onClick={onNah}>{LINES.move.nah}</button>
-        <button className="btn solid" onClick={BUTTON[move.kind] ? onOpen : onDid}>{BUTTON[move.kind] ?? (move.kind === 'work' ? LINES.move.sat : move.kind === 'post' ? LINES.move.put : LINES.move.did)}</button>
+        <button className="btn" data-deed="silent" onClick={() => onNah(title.current)}>{LINES.move.nah}</button>
+        <button className="btn solid" data-deed={BUTTON[move.kind] ? undefined : 'silent'} onClick={BUTTON[move.kind] ? onOpen : e => onDid(title.current, e.currentTarget)}>{BUTTON[move.kind] ?? (move.kind === 'work' ? LINES.move.sat : move.kind === 'post' ? LINES.move.put : LINES.move.did)}</button>
       </div>
     </motion.section>
   );
@@ -92,7 +109,7 @@ const LEFT = {
 };
 
 /** Неделя как монтажная лента: каждое сделанное дело это кадр своего дня. Пустой день просто пустой. */
-function Reel({ ep, today }) {
+function Reel({ ep, today, flying }) {
   const [day, setDay] = useState(today);
   const own = ep.scenes.filter(s => s.day === day);
   return (
@@ -105,9 +122,9 @@ function Reel({ ep, today }) {
             <button key={name} className={`${i === day ? 'on' : ''}${i > today ? ' ahead' : ''}`} aria-pressed={i === day} disabled={i > today} aria-label={`${name}: ${all.length}`} onClick={() => { haptic('select'); setDay(i); }}>
               <span className="frames">
                 {all.length > SHOWN && <em>+{all.length - SHOWN}</em>}
-                {all.slice(-SHOWN).reverse().map(s => {
-                  const Icon = FRAME[s.kind];
-                  return <motion.i key={s.kind + s.at} layout className={s.back ? 'back' : ''} initial={{ scale: 1.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={SPRING}><Icon /></motion.i>;
+                {all.slice(-SHOWN).reverse().map((s, n) => {
+                  const Icon = FRAME[s.kind], away = flying && i === today && n === 0;
+                  return <motion.i key={s.kind + s.at + away} layout data-slot={away || undefined} className={[s.back && 'back', away && 'away'].filter(Boolean).join(' ')} initial={{ scale: 1.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={SPRING}><Icon /></motion.i>;
                 })}
               </span>
               <span className="reelday">{name}</span>
@@ -148,24 +165,37 @@ export function Now({ st, set, act }) {
   const open = to => () => { haptic('select'); go(to); };
   const place = h => open({ tab: h.tab, seg: h.seg, id: h.id, open: h.kind !== 'owed' });
 
+  const came = useRef(null);
+  const [flying, setFlying] = useState(false);
   const mark = (what, on) => {
     haptic(on ? 'success' : 'light');
     set.marks(ms => (on ? [...ms, what] : ms.filter(m => m !== what)));
     act.mark(today.day, what, on);
   };
-  const did = () => {
-    haptic('success');
+  const did = (heading, button) => {
+    if (flying) return;
+    haptic('light');
+    came.current = {};
     const title = sceneOf(move);
     // Шаг прячется из ходов до ответа сервера, иначе он тут же предложит себя снова.
-    set.board(b => ({ ...b, skips: [...b.skips, move.key], scenes: [...b.scenes, { kind: move.kind, at: Date.now(), title, cat: null }] }));
+    const from = squeeze(heading, button);
+    flushSync(() => {
+      setFlying(true);
+      set.board(b => ({ ...b, skips: [...b.skips, move.key], scenes: [...b.scenes, { kind: move.kind, at: Date.now(), title, cat: null }] }));
+    });
     act.did(move.key, title);
-    say(rot('move.did', MOVED), 2);
+    toss(from, document.querySelector('[data-slot]')).then(() => {
+      haptic('success');
+      setFlying(false);
+      say(rot('move.did', MOVED), 2);
+    });
   };
-  const nah = () => {
+  const nah = heading => {
     haptic('light');
+    came.current = { mouth: eat(heading) };
     set.board(b => ({ ...b, skips: [...b.skips, move.key] }));
     act.nah(today.day, move.key);
-    say(rot('move.nah', WAVED), 2);
+    setTimeout(() => say(rot('move.nah', WAVED), 2), SAYS_MS);
   };
   const openMove = open(move?.kind === 'idea' ? { tab: 'ideas', seg: 'notes' }
     : move?.kind === 'pick' ? { tab: 'opps', seg: 'stack', cat: move.cat } : { tab: 'opps', seg: 'pipe', id: move?.opp, open: true });
@@ -195,31 +225,34 @@ export function Now({ st, set, act }) {
   });
 
   return (
-    <div className="scroll">
-      <LilitLine />
-      <Season s={run} onOpen={open({ tab: 'money', seg: 'income' })} />
-      {move ? <MoveCard move={move} s={run} onDid={did} onNah={nah} onOpen={openMove} />
-        : <p className="calm">{ep.left.length ? 'Всё отмёл. Завтра принесу новое.' : 'Неделя закрыта. Иди живи.'}</p>}
+    <div className="scroll now">
+      <div className="col">
+        <Season s={run} onOpen={open({ tab: 'money', seg: 'income' })} />
+        {move ? <MoveCard key={move.key} move={move} s={run} came={came} onDid={did} onNah={nah} onOpen={openMove} />
+          : <p className="calm">{ep.left.length ? 'Всё отмёл. Завтра принесу новое.' : 'Неделя закрыта. Иди живи.'}</p>}
 
-      {burns.map(h => {
-        const [big, sub] = HOT[h.kind](h);
-        return <Row key={h.kind + h.id} data-hold={h.id} onClick={place(h)}><span className="grow"><b>{h.t}</b><span className="sub">{sub}</span></span><span className="amt">{big}</span></Row>;
-      })}
+        <LilitLine />
+        {burns.map(h => {
+          const [big, sub] = HOT[h.kind](h);
+          return <Row key={h.kind + h.id} data-hold={h.id} onClick={place(h)}><span className="grow"><b>{h.t}</b><span className="sub">{sub}</span></span><span className="amt">{big}</span></Row>;
+        })}
+      </div>
+      <div className="col">
+        <Reel ep={ep} flying={flying} today={(new Date(`${today.day}T00:00:00Z`).getUTCDay() + 6) % 7} />
 
-      <Reel ep={ep} today={(new Date(`${today.day}T00:00:00Z`).getUTCDay() + 6) % 7} />
+        <h2 className="part">Намаз</h2>
+        <Prayers prayers={today.prayers} onMark={mark} />
 
-      <h2 className="part">Намаз</h2>
-      <Prayers prayers={today.prayers} onMark={mark} />
+        {shot && <><h2 className="part">Лучший шанс</h2><Shot o={shot} now={now} onTake={() => decide(true)} onSkip={() => decide(false)} /></>}
 
-      {shot && <><h2 className="part">Лучший шанс</h2><Shot o={shot} now={now} onTake={() => decide(true)} onSkip={() => decide(false)} /></>}
-
-      {doing.length > 0 && <h2 className="part">Что сделал Клод</h2>}
-      {doing.map(d => (
-        <Row key={d.id} data-hold={d.id} onClick={open({ tab: 'opps', seg: 'pipe', id: d.id, open: true })}>
-          <span className="grow"><b>{d.t}</b><span className="sub said">{d.now}</span></span>
-          <span className={`tago${d.live ? ' live' : ''}`}>{d.live ? 'сейчас' : ago(d.at, now)}</span>
-        </Row>
-      ))}
+        {doing.length > 0 && <h2 className="part">Что сделал Клод</h2>}
+        {doing.map(d => (
+          <Row key={d.id} data-hold={d.id} onClick={open({ tab: 'opps', seg: 'pipe', id: d.id, open: true })}>
+            <span className="grow"><b>{d.t}</b><span className="sub said">{d.now}</span></span>
+            <span className={`tago${d.live ? ' live' : ''}`}>{d.live ? 'сейчас' : ago(d.at, now)}</span>
+          </Row>
+        ))}
+      </div>
     </div>
   );
 }

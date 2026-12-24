@@ -1,12 +1,41 @@
-// Первый кадр рисует life.html, пока скрипт едет, и этот занимает его место. Слово растягивается по мере того, как приходят данные.
-const NARROW = 25, WIDE = 100;
+import { useEffect } from 'react';
+
+// Саму загрузку рисует life.html, пока скрипт едет. Отсюда ей говорят, сколько приехало и когда отпустить.
+const splash = () => window.ebatoriaSplash;
+const SCRIPT = 0.35; // скрипт приехал, дальше данные
 
 export function Splash({ loaded = 0, children }) {
+  useEffect(() => {
+    if (children) splash()?.leave();
+    else splash()?.load(SCRIPT + (1 - SCRIPT) * loaded);
+  }, [loaded, children]);
+  if (!children) return null;
   return (
-    <main className="splash" aria-busy={!children}>
+    <main className="gate">
       <img src={`${import.meta.env.BASE_URL}ebatoria.png`} alt="" width="148" height="148" />
-      <b aria-label="Ебатория" style={{ fontVariationSettings: `'wght' 900, 'wdth' ${NARROW + (WIDE - NARROW) * loaded}` }}>Ебатория</b>
-      {children && <p>{children}</p>}
+      <b>Ебатория</b>
+      <div className="gatebody">{children}</div>
     </main>
   );
+}
+
+const LAST = 'ebatoria.last';
+
+/** Запоминает заголовок так, как он лёг на экран: в следующий раз загрузка начнётся с него. */
+export function rememberTitle(el, theme) {
+  if (!el || el.closest('.scroll')?.scrollTop > 0) return;
+  const text = el.firstChild, range = document.createRange(), lines = [];
+  let top = null;
+  for (const word of text.data.matchAll(/\S+/g)) {
+    range.setStart(text, word.index);
+    range.setEnd(text, word.index + word[0].length);
+    const y = range.getBoundingClientRect().top;
+    if (top === null || Math.abs(y - top) > 4) { lines.push(word[0]); top = y; } else lines[lines.length - 1] += ` ${word[0]}`;
+  }
+  const { left, top: y } = el.getBoundingClientRect(), css = getComputedStyle(el);
+  const axis = name => Number(css.fontVariationSettings.match(new RegExp(`"${name}" ([\\d.]+)`))?.[1]);
+  localStorage.setItem(LAST, JSON.stringify({
+    wide: innerWidth, theme, lines, wdth: axis('wdth') || 58, wght: axis('wght') || 900,
+    style: { left: `${left}px`, top: `${y}px`, fontSize: css.fontSize, lineHeight: css.lineHeight, letterSpacing: css.letterSpacing },
+  }));
 }

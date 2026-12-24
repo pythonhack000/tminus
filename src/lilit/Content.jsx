@@ -6,6 +6,10 @@ import { digest } from './route.js';
 import { opener, rot } from './lines.js';
 import { buildWeek } from './week.js';
 import { Links } from './Links.jsx';
+import { useNow } from '../life/useNow';
+import { launchData } from '../life/telegram';
+import { episode, posted, season } from '../../supabase/functions/_shared/moves';
+import { LINES } from '../life/voice';
 
 const TODAY = dayKey(Date.now());
 const STATUS = ['Идея', 'Черновик', 'Готово', 'Опубликовано'];
@@ -53,6 +57,30 @@ function Day({ day, open, onOpen, onDraft }) {
         )}
       </AnimatePresence>
     </motion.div>
+  );
+}
+
+const CLIPS = 3, SUNDAY = 6;
+
+/** Серия этой недели: три куска, которые надо снять. Кружок закрывает кусок сам, бот пишет его сценой. */
+function Script({ board, now, onPost }) {
+  const ep = episode(board, now), run = season(board, now);
+  const shot = Math.min(ep.scenes.filter(s => s.kind === 'film').length, CLIPS);
+  const sunday = (new Date(`${TODAY}T00:00:00Z`).getUTCDay() + 6) % 7 === SUNDAY;
+  const due = sunday ? ep.n : ep.n - 1;
+  const waits = (sunday ? ep.scenes.length : due > 0 && ep.before) && !posted(board, now);
+  const chat = launchData() && window.Telegram?.WebApp;
+  return (
+    <section className="script">
+      <div className="parthead"><h2 className="part">Серия {ep.n}</h2><span>снято {shot} из {CLIPS}</span></div>
+      <ol className="cuts">
+        {LINES.move.shots(ep, run).map((text, i) => <li key={text} className={i < shot ? 'done' : ''}><i>{i < shot ? <I.tick /> : i + 1}</i><span>{text}</span></li>)}
+      </ol>
+      <div className="btnrow">
+        {chat && <button className="btn" onClick={() => chat.close()}>Снять кружок</button>}
+        {waits && <button className="btn solid" data-deed="tick" onClick={onPost}>Выложил серию {due}</button>}
+      </div>
+    </section>
   );
 }
 
@@ -154,6 +182,7 @@ function DraftSheet({ draft, update, ideas, notes, links }) {
 export function Content({ st, set, act, aim }) {
   const say = useSay();
   const week = buildWeek(st);
+  const now = useNow().getTime();
   const [openDay, setOpenDay] = useState(TODAY);
   useOpener('content', st.greeted, set.greeted, () => opener('content', {
     unposted: st.drafts.filter(d => UNPOSTED.includes(d.st) && d.t.trim()).length,
@@ -179,6 +208,12 @@ export function Content({ st, set, act, aim }) {
     if (ev.d > TODAY) addDraft('Анонс', `${upper1(dayName(ev.d))}: ${ev.who}, ${lower1(ev.what)}.`, ev.from);
     else setCapture(ev);
   };
+  const post = () => {
+    haptic('success');
+    set.board(b => ({ ...b, scenes: [...b.scenes, { kind: 'post', at: Date.now(), title: null, cat: null }] }));
+    act.did('post', null);
+    say(SAY.posted, 2);
+  };
   const blank = () => {
     const id = crypto.randomUUID();
     const draft = { id, kind: 'Пост', st: 'Идея', t: '' };
@@ -192,6 +227,8 @@ export function Content({ st, set, act, aim }) {
     <>
       <div className="scroll">
         <LilitLine />
+        <Script board={st.board} now={now} onPost={post} />
+        <h2 className="part">Неделя</h2>
         <div className="days">
           {week.map(d => <Day key={d.d} day={d} open={openDay === d.d} onOpen={setOpenDay} onDraft={fromEvent} />)}
         </div>
