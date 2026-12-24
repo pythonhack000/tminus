@@ -137,7 +137,7 @@ export const LILITH = {
     /** A line of the day: what part of his life it is, and what to do about it. */
     row: (t: Task): { name: string; sub: string } => {
       const step = sayStep(t) || 'Шаги закрыты, отправляй';
-      if (t.of && t.kind !== 'pick') return { name: t.of, sub: t.kind === 'own' ? '' : step };
+      if (t.of && t.kind !== 'pick') return { name: t.of, sub: t.kind !== 'own' ? step : t.what ? `к цели «${t.what}»` : '' };
       const names: Partial<Record<Task['kind'], [string, string]>> = {
         pick: ['Подача', t.of ?? LILITH.move.pick[t.cat ?? 'hack']], biz: ['Бизнес', 'Одно сообщение живому клиенту'], body: ['Тренировка', 'Зал, бег или полчаса пешком'],
         film: ['Съёмка', 'Двадцать секунд на камеру'], money: ['Деньги', 'Что пришло и что ушло'], post: ['Блог', t.what ? `Выложи серию ${t.what}` : 'Серия вышла'],
@@ -441,7 +441,10 @@ export const LILITH = {
     where: ({ kind, facts: f }: Deed, today: string): string => {
       const T = LILITH.tell;
       if (kind === 'task' && f.late) return `было на ${f.time}, напомню прямо сейчас`;
-      if (kind === 'task') return `${f.days ? T.days(f.days) : T.day(f.day ?? today, today)}${f.time ? ` в ${f.time}, напомню` : ''}`;
+      if (kind === 'task') return `${f.days ? T.days(f.days) : T.day(f.day ?? today, today)}${f.time ? ` в ${f.time}, напомню` : ''}${f.toward ? `, к цели «${f.toward}»` : ''}`;
+      if (kind === 'goal') return f.amount ? `цель по деньгам: ${T.sum(f.amount, f.currency ?? 'TJS')}${f.day ? ` к ${sayDay(f.day)}` : ''}` : `в цели${f.day ? ` к ${sayDay(f.day)}` : ', без срока'}`;
+      if (kind === 'plan') return `${f.n} в неделю, было ${f.was}`;
+      if (kind === 'done' && f.goal) return 'цель взята';
       if (kind === 'done') return f.of ? `вычеркнула в «${f.of}»` : 'вычеркнула';
       if (kind === 'step') return `шаг в «${f.of}»${f.day ? ` до ${sayDay(f.day)}` : ''}`;
       if (kind === 'income') return `${T.sum(f.amount ?? 0, f.currency ?? 'TJS')} в доход`;

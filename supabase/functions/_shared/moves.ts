@@ -1,3 +1,4 @@
+import { weekPlan, WEEK_PLAN, type WeekPlan } from './plan.ts';
 import { z } from 'zod';
 import { categoryOf } from './bot.ts';
 import { DUSHANBE_TZ } from './time.ts';
@@ -17,19 +18,13 @@ export const USD_RATE = 9.29;
 
 export const HABITS = ['body', 'film', 'biz', 'money'] as const;
 export type Habit = (typeof HABITS)[number];
+export { weekPlan, WEEK_PLAN, type WeekPlan };
+
 export const SENDS = ['hack', 'intern', 'job', 'grant'] as const;
 export type Send = (typeof SENDS)[number];
 export type SceneKind = Habit | 'step' | 'work' | 'post' | 'own' | 'sent' | 'won' | 'idea' | 'pray';
 
-const PLAN_MAX = 20;
 const NO_HOUR = '24:00';
-const perWeek = z.number().int().min(0).max(PLAN_MAX);
-/** How many of each he wants in a week: things sent out, and things done by hand. */
-export const weekPlan = z.object({
-  hack: perWeek, intern: perWeek, job: perWeek, grant: perWeek, body: perWeek, film: perWeek, biz: perWeek, money: perWeek,
-});
-export type WeekPlan = z.infer<typeof weekPlan>;
-export const WEEK_PLAN: WeekPlan = { hack: 1, intern: 2, job: 3, grant: 1, body: 3, film: 2, biz: 2, money: 1 };
 /** Steps on what he has already taken. Not a setting: a week without them is a week without projects. */
 const STEPS = 5;
 
@@ -42,8 +37,11 @@ export type Scene = z.infer<typeof sceneRow>;
 /** «Тренировка в шесть» that he put on the list himself is the workout of that day, not a second one. */
 const WORKOUT = /^(тренировка|зал|спортзал|качалка|пробежка|бег)(\s|$)/i;
 /** His own thing: on these days of the week, or once from this day until it is done. */
-export const itemRow = z.object({ id: z.string(), title: z.string(), days: z.array(z.number().int()).nullable(), on: z.string().nullable(), time: z.string().nullable().default(null) });
+export const itemRow = z.object({ id: z.string(), title: z.string(), days: z.array(z.number().int()).nullable(), on: z.string().nullable(), time: z.string().nullable().default(null), goal: z.string().nullish() });
 export type Item = z.infer<typeof itemRow>;
+/** What he wants, by a day or just some day. `at`: he got there; `done`: how many times he did something for it. */
+export const goalRow = z.object({ id: z.string(), title: z.string(), by: z.string().nullable(), at: at.nullable().default(null), done: z.number().int().default(0) });
+export type Goal = z.infer<typeof goalRow>;
 export const boardRow = z.object({
   tracks: z.array(z.object({
     id: z.string(), opp: z.string(), kind: z.string(), title: z.string(), deadline: at.nullable(), prize: z.boolean(),
@@ -52,6 +50,7 @@ export const boardRow = z.object({
   })),
   scenes: z.array(sceneRow),
   items: z.array(itemRow).default([]),
+  goals: z.array(goalRow).default([]),
   skips: z.array(z.string()),
   /** How many of the five prayers of the day are behind him. */
   prayed: z.number().int().default(0),
@@ -278,7 +277,7 @@ export function dayPlan(board: Board, now: number): Task[] {
     .sort((a, b) => (a.time ?? NO_HOUR).localeCompare(b.time ?? NO_HOUR));
   const own = mine.map((i): Task => {
     const key = `own:${i.id}`, was = w.done.find((s) => s.item === i.id);
-    return { ...blank, key, kind: 'own', of: i.title, item: i.id, time: i.time, at: was?.at ?? null, skipped: !was && skipped.has(key) };
+    return { ...blank, key, kind: 'own', of: i.title, what: board.goals.find((g) => g.id === i.goal)?.title ?? null, item: i.id, time: i.time, at: was?.at ?? null, skipped: !was && skipped.has(key) };
   });
   const out7 = w.done.find((s) => s.kind === 'post');
   const post: Task[] = out7 ? [{ ...blank, key: 'post', kind: 'post', at: out7.at }]

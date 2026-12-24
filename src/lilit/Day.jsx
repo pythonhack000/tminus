@@ -53,33 +53,36 @@ export function Day({ tasks, score, move, flying, leftOf, onTick, onOpen, onAdd 
   );
 }
 
-const BLANK = { id: null, title: '', days: WORKDAYS, time: '' };
+const BLANK = { id: null, title: '', days: WORKDAYS, time: '', goal: '' };
+const formOf = item => ({ ...item, days: item.days ?? [], time: item.time ?? '', goal: item.goal ?? '' });
 const OFTEN = [[WORKDAYS.join(), 'по будням'], ['0,1,2,3,4,5,6', 'каждый день'], ['', 'один раз']];
 const CALLS = [['', 'не надо'], ['09:00', 'в 09:00'], ['18:00', 'в 18:00'], ['21:00', 'в 21:00']];
 
-/** Свои дела: что и по каким дням. Без дней дело стоит, пока не сделаешь один раз. */
-export function ItemSheet({ open, items, today, onSave, onDrop, onClose }) {
-  const [own, setOwn] = useState(BLANK);
-  const close = () => { onClose(); setOwn(BLANK); };
-  const save = ({ title, days, time }) => {
+/** Свои дела: что и по каким дням. Без дней дело стоит, пока не сделаешь один раз. `seed`: с чего начать, дело из списка или новое под цель. */
+export function ItemSheet({ open, items, goals, seed, today, onSave, onDrop, onClose }) {
+  const [picked, setPicked] = useState(null);
+  const own = picked ?? (seed?.id ? formOf(seed) : { ...BLANK, ...seed });
+  const close = () => { onClose(); setPicked(null); };
+  const save = ({ title, days, time, goal }) => {
     haptic('success');
-    onSave({ id: own.id ?? crypto.randomUUID(), title: title.trim().slice(0, TITLE_MAX), days: days.length ? days : null, on: days.length ? null : own.on ?? today, time: time || null });
-    setOwn(BLANK);
+    onSave({ id: own.id ?? crypto.randomUUID(), title: title.trim().slice(0, TITLE_MAX), days: days.length ? days : null, on: days.length ? null : own.on ?? today, time: time || null, goal: goal || null });
+    setPicked(null);
   };
   const parts = [
     { id: 'title', kind: 'word', empty: 'Что делать', ph: 'Английский, полчаса', hints: HINTS.filter(h => !items.some(i => i.title === h)) }, ' ',
     { id: 'days', kind: 'days', names: DAYS, options: OFTEN, empty: 'один раз', say: when, optional: true }, '. Напомнить ',
     { id: 'time', kind: 'time', options: CALLS, empty: 'не надо', say: at => `в ${at}`, optional: true }, '.',
+    ...(goals.length ? [' Ведёт ', { id: 'goal', kind: 'pick', options: [['', 'ни к какой цели'], ...goals.map(g => [g.id, g.title])], empty: 'ни к какой цели', say: id => `к цели «${goals.find(g => g.id === id)?.title}»`, optional: true }] : []),
   ];
   return (
     <Sheet open={open} onClose={close} label="Свои дела">
       <h2>{own.id ? 'Поправить' : 'Своё дело'}</h2>
-      <Phrase key={own.id ?? 'new'} parts={parts} start={own} save={own.id ? 'Сохранить' : 'В список'} onSave={save}
+      <Phrase key={own.id ?? `new${own.goal}`} parts={parts} start={own} save={own.id ? 'Сохранить' : 'В список'} onSave={save}
         deed={({ title, time }) => ({ name: dayPlay(title.trim(), time) ?? 'save', about: time || undefined })} />
-      {own.id && <button className="btn owndrop" data-deed="drop" onClick={() => { onDrop(own.id); setOwn(BLANK); }}>Убрать из списка</button>}
-      {items.length > 0 && !own.id && (
+      {own.id && <button className="btn owndrop" data-deed="drop" onClick={() => { onDrop(own.id); setPicked(null); }}>Убрать из списка</button>}
+      {items.length > 0 && !own.id && !own.goal && (
         <ul className="ownlist">
-          {items.map(i => <li key={i.id}><button className="line row" onClick={() => setOwn({ ...i, days: i.days ?? [], time: i.time ?? '' })}><span className="grow"><b>{i.title}</b><span className="sub">{i.days ? when(i.days) : LINES.tell.day(i.on, today)}{i.time ? ` в ${i.time}` : ''}</span></span><I.back style={{ transform: 'scaleX(-1)' }} /></button></li>)}
+          {items.map(i => <li key={i.id}><button className="line row" onClick={() => setPicked(formOf(i))}><span className="grow"><b>{i.title}</b><span className="sub">{i.days ? when(i.days) : LINES.tell.day(i.on, today)}{i.time ? ` в ${i.time}` : ''}</span></span><I.back style={{ transform: 'scaleX(-1)' }} /></button></li>)}
         </ul>
       )}
     </Sheet>

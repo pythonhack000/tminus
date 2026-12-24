@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Incoming } from './inbox.ts';
 import { dayAt } from './moves.ts';
+import { WEEK_PLAN, weekPlan, type WeekPlan } from './plan.ts';
 
 /**
  * One note can hold a workout, a payment and an idea at once. Here is what a model is asked to make of it, and what
@@ -12,11 +13,13 @@ export type Around = {
   ideas: { id: string; title: string }[];
   /** Today's own things and habits not done yet: item:<uuid> or a habit by name. */
   today: { key: string; title: string }[];
+  goals: { id: string; title: string }[];
+  plan: WeekPlan | null;
   tracks: { id: string; title: string; steps: { id: string; title: string }[] }[];
   /** What the app knows about him, a line each: she answers his questions from it. */
   known: string[];
 };
-export const DEED_KINDS = ['task', 'done', 'step', 'income', 'invest', 'idea', 'post'] as const;
+export const DEED_KINDS = ['task', 'done', 'step', 'goal', 'plan', 'income', 'invest', 'idea', 'post'] as const;
 export type DeedKind = (typeof DEED_KINDS)[number];
 export type Facts = {
   day?: string | null; time?: string | null; days?: number[] | null;
@@ -25,6 +28,9 @@ export type Facts = {
   step?: string; item?: string; habit?: string; track?: string; of?: string;
   amount?: number; currency?: string; from?: string; what?: string; qty?: number; source?: 'income' | 'own';
   pitch?: string; text?: string;
+  /** The goal a thing leads to: its id when he had it before, its name in any case. */
+  goal?: string; toward?: string;
+  area?: keyof WeekPlan; n?: number; was?: unknown; base?: WeekPlan;
 };
 export type Deed = { kind: DeedKind; title: string; facts: Facts };
 /** One that is done: its own id, to take it back by, and the row it made. */
@@ -32,7 +38,7 @@ export type Made = Deed & { id: string; ref: string; undone: boolean };
 /** answer: he asked something, and this is what she says to it. */
 export type Said = { text: string | null; ideaId: string | null; deeds: Deed[]; answer: string | null };
 
-const DEEDS_MAX = 12;
+const DEEDS_MAX = 30;
 const TITLE_MAX = 80;
 const PITCH_MAX = 300;
 const POST_MAX = 4000;
@@ -42,6 +48,11 @@ const DAY_MS = 864e5;
 const YEARS_AHEAD = 2;
 const REF = 8;
 const COUNTED = ['crypto', 'gold', 'stock'];
+const GOAL_MONEY = ['TJS', 'USD'];
+const PLAN_NAMES: Record<keyof WeekPlan, string> = {
+  hack: 'Хакатоны', intern: 'Стажировки', job: 'Работа', grant: 'Школы и гранты', body: 'Тренировки', film: 'Съёмки', biz: 'Клиенты', money: 'Подсчёт денег',
+};
+const same = (a: string | null | undefined, b: string) => a?.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** A reference short enough for a model to copy without a slip. */
 const short = (id: string) => id.slice(0, REF);
@@ -51,7 +62,7 @@ const spoken = new Intl.DateTimeFormat('ru-RU', {
 const list = (rows: string[]) => (rows.length ? rows.join('\n') : 'пусто');
 
 const TASK = {
-  voice: 'Это голосовое. В text запиши, что он сказал: по-русски, одной-тремя фразами, без воды и мата.',
+  voice: 'Это голосовое. В text запиши, что он сказал: по-русски, одной-тремя фразами, без воды и мата. Если он перечисляет планы или цели, запиши их все, сколько бы ни было.',
   photo: 'Это фото, может быть с подписью. В text запиши по-русски, что на нём важного: суть, даты, суммы, адреса.',
   text: 'Это написано руками. В text повтори суть одной фразой.',
 } as const;
@@ -64,7 +75,9 @@ export function tellPrompt(kind: Incoming['kind'], at: Date, a: Around): string 
 
 Что бывает в deeds:
 {"do":"task","title":"Тренировка","day":"2026-12-25","time":"18:00","days":null} дело или напоминание. time ставь, только если назван час или он просит напомнить. Для повторов вместо day дай days: 0 понедельник, 6 воскресенье.
-{"do":"done","ref":"d:..."} он говорит, что уже сделал дело из списка «Сегодня» (d:) или шаг из списка «Подачи» (s:).
+{"do":"goal","title":"IELTS 7.5","day":"2027-06-01"} чего он хочет добиться за недели или месяцы. day это срок, если назвал («к лету» это 1 июня), иначе null. Хочет ЗАРАБОТАТЬ или НАКОПИТЬ всего столько-то: добавь "amount":50000,"currency":"TJS". Сумма на одну покупку это обычная цель без amount.
+{"do":"plan","area":"job","n":3} сколько раз в неделю. area: hack хакатоны, intern стажировки, job заявки на работу, grant школы и гранты, body тренировки, film съёмки, biz сообщения клиентам, money подсчёт денег. Только когда назвал число раз, а дни не назвал.
+{"do":"done","ref":"d:..."} он говорит, что уже сделал дело из списка «Сегодня» (d:), шаг из списка «Подачи» (s:) или добился цели (g:).
 {"do":"step","ref":"t:...","title":"Взять транскрипт","day":"2026-12-28"} новый шаг для подачи из списка. day это срок или null.
 {"do":"income","title":"Сайт для кафе","amount":500,"currency":"TJS","from":"swarm","day":null} деньги, которые уже пришли. from: swarm (его сайты и клиенты), prize, job, investment, other. currency: TJS, USD, RUB, EUR; без названия валюты это TJS.
 {"do":"invest","title":"Биткоин","what":"crypto","amount":100,"currency":"USD","qty":0.001,"source":"own"} уже вложил. what: crypto, gold, stock, deposit, business. qty: сколько монет, граммов или акций, иначе null. currency: TJS или USD. source: income, если взял из доходов или заработанного, own, если из своих, отложенных или не сказал.
@@ -74,6 +87,8 @@ export function tellPrompt(kind: Incoming['kind'], at: Date, a: Around): string 
 Правила:
 - Каждое дело отдельно, в том порядке, в каком он говорил. Ничего не придумывай и не дополняй: нет в словах, нет и в deeds.
 - title до 60 знаков, по-русски, с большой буквы, без точки и без мата.
+- Цель и дело разные вещи. «Выучить английский к лету» это goal, «заниматься английским по утрам» это task с days. Дело ведёт к цели: добавь в task "goal": "g:..." из списка «Цели» или точный title цели из этого же ответа. Цель из списка второй раз не заводи.
+- Срок месяцем: «в марте» это последний день марта, «к марту» первое марта. Число раз в неделю без дней, которого нет в plan («три раза в неделю читать»), это task с подходящими days.
 - «В шесть» без уточнения это ближайшее разумное время: тренировка и встречи вечером, подъём утром.
 - Просит напомнить, а часа не назвал: 10:00, а если сегодня это уже прошло, то через час от сказанного.
 - Обещали заплатить: это task «Забрать деньги…», а не income. Траты никуда не пиши.
@@ -85,6 +100,9 @@ export function tellPrompt(kind: Incoming['kind'], at: Date, a: Around): string 
 
 Проекты:
 ${list(a.ideas.map((i) => `p:${short(i.id)} ${i.title}`))}
+
+Цели:
+${list(a.goals.map((g) => `g:${short(g.id)} ${g.title}`))}
 
 Сегодня:
 ${list(a.today.map((t) => `d:${dayRef(t.key)} ${t.title}`))}
@@ -102,7 +120,9 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullish().catch(null)
 const title = z.string().trim().min(1).transform((t) => t.slice(0, TITLE_MAX).trim());
 const amount = z.coerce.number().positive().max(SUM_MAX).transform((n) => Math.round(n * 100) / 100).refine((n) => n > 0);
 const answered = z.discriminatedUnion('do', [
-  z.object({ do: z.literal('task'), title, day, time, days: z.array(z.number().int().min(0).max(6)).nullish().catch(null) }),
+  z.object({ do: z.literal('task'), title, day, time, days: z.array(z.number().int().min(0).max(6)).nullish().catch(null), goal: z.string().nullish().catch(null) }),
+  z.object({ do: z.literal('goal'), title, day, amount: amount.nullish().catch(null), currency: z.string().nullish().catch(null) }),
+  z.object({ do: z.literal('plan'), area: weekPlan.keyof(), n: z.coerce.number().pipe(weekPlan.shape.job) }),
   z.object({ do: z.literal('done'), ref: z.string() }),
   z.object({ do: z.literal('step'), ref: z.string(), title, day }),
   z.object({
@@ -136,15 +156,30 @@ const missed = (asked: string | null | undefined, at: string, now: number, saidA
   return meant > saidAt && meant <= now;
 };
 
-function deedOf(d: Answered, a: Around, now: number, saidAt: number): Deed | null {
+/** `named`: the goals of the same note. They have no id yet, so a thing finds them by name. */
+function deedOf(d: Answered, a: Around, named: string[], now: number, saidAt: number): Deed | null {
   const by = (kind: string) => (id: string) => 'ref' in d && d.ref === `${kind}:${short(id)}`;
   switch (d.do) {
     case 'task': {
       const days = [...new Set(d.days ?? [])].sort();
-      if (!days.length && d.time && missed(d.day, d.time, now, saidAt)) return { kind: 'task', title: d.title, facts: { day: dayAt(now), time: d.time, late: true } };
-      return { kind: 'task', title: d.title, facts: { ...(days.length ? { days } : { day: dayFor(d.day, d.time, now) }), ...(d.time ? { time: d.time } : {}) } };
+      const had = a.goals.find((g) => d.goal === `g:${short(g.id)}` || same(d.goal, g.title)), fresh = named.find((t) => same(d.goal, t));
+      const leads = had ? { goal: had.id, toward: had.title } : fresh ? { toward: fresh } : {};
+      if (!days.length && d.time && missed(d.day, d.time, now, saidAt)) return { kind: 'task', title: d.title, facts: { day: dayAt(now), time: d.time, late: true, ...leads } };
+      return { kind: 'task', title: d.title, facts: { ...(days.length ? { days } : { day: dayFor(d.day, d.time, now) }), ...(d.time ? { time: d.time } : {}), ...leads } };
+    }
+    case 'goal': {
+      const day = d.day && d.day > dayAt(now) ? d.day : null, currency = d.currency ?? 'TJS';
+      // The money goal is one, and the season counts it in somoni or dollars.
+      if (d.amount && GOAL_MONEY.includes(currency)) return { kind: 'goal', title: d.title, facts: { day, amount: d.amount, currency } };
+      return a.goals.some((g) => same(d.title, g.title)) ? null : { kind: 'goal', title: d.title, facts: { day } };
+    }
+    case 'plan': {
+      const base = a.plan ?? WEEK_PLAN;
+      return { kind: 'plan', title: PLAN_NAMES[d.area], facts: { area: d.area, n: d.n, was: base[d.area], base } };
     }
     case 'done': {
+      const goal = a.goals.find((g) => by('g')(g.id));
+      if (goal) return { kind: 'done', title: goal.title, facts: { goal: goal.id } };
       const own = a.today.find((t) => d.ref === `d:${dayRef(t.key)}`);
       if (own) return { kind: 'done', title: own.title, facts: own.key.startsWith('item:') ? { item: own.key.slice(5) } : { habit: own.key } };
       const track = a.tracks.find((t) => t.steps.some((s) => by('s')(s.id))), step = track?.steps.find((s) => by('s')(s.id));
@@ -171,12 +206,15 @@ export function parseTold(raw: unknown, a: Around, now: number, saidAt = now): S
   const outer = whole.safeParse(raw);
   if (!outer.success) return null;
   const { text, project, deeds } = outer.data;
-  const known = (deeds ?? []).slice(0, DEEDS_MAX).flatMap((d) => {
-    const one = answered.safeParse(d);
-    const deed = one.success ? deedOf(one.data, a, now, saidAt) : null;
+  const read = (deeds ?? []).slice(0, DEEDS_MAX).map((d) => answered.safeParse(d));
+  const named = read.flatMap((one) => (one.success && one.data.do === 'goal' ? [one.data.title] : []));
+  const made = read.flatMap((one) => {
+    const deed = one.success ? deedOf(one.data, a, named, now, saidAt) : null;
     if (!deed) console.warn('tell: dropped', one.success ? one.data.do : one.error.issues.map((i) => `${i.path.join('.')} ${i.code}`).join(', '));
     return deed ? [deed] : [];
   });
+  // Goals go first: what leads to them is tied to a row that has to be there.
+  const known = [...made.filter((d) => d.kind === 'goal'), ...made.filter((d) => d.kind !== 'goal')];
   const said = text?.trim() || null, answer = outer.data.answer?.trim().slice(0, ANSWER_MAX) || null;
   if (!said && !known.length && !answer) return null;
   return { answer, text: said, ideaId: a.ideas.find((i) => project === `p:${short(i.id)}`)?.id ?? null, deeds: known };

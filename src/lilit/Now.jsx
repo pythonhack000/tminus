@@ -17,6 +17,7 @@ import { rememberTitle } from './Splash.jsx';
 import { useFit } from './fitText.js';
 import { arrive, eat, squeeze, strike, toss, yank } from './toss.js';
 import { Day, ItemSheet } from './Day.jsx';
+import { Goals } from './Goals.jsx';
 import { Goal, Wins } from './Wins.jsx';
 import { Known } from './Known.jsx';
 import { tease } from './creature.js';
@@ -144,7 +145,8 @@ export function Now({ st, set, act }) {
   const last = score.done + 1 === score.of;
   const came = useRef(null);
   const [flying, setFlying] = useState(null);
-  const [adding, setAdding] = useState(false);
+  // С чем открыта форма своего дела: пустая, дело из списка или новое под цель. null: закрыта.
+  const [adding, setAdding] = useState(null);
   const mark = (what, on) => {
     haptic(on ? 'success' : 'light');
     set.marks(ms => (on ? [...ms, what] : ms.filter(m => m !== what)));
@@ -192,16 +194,17 @@ export function Now({ st, set, act }) {
   };
   const placeOf = m => (m.kind === 'idea' ? { tab: 'ideas', seg: 'notes' }
     : m.kind === 'pick' && !m.opp ? { tab: 'opps', seg: 'stack', cat: m.cat } : { tab: 'opps', seg: 'pipe', id: m.opp, open: true });
-  const openTask = t => (t.kind === 'own' ? () => setAdding(true) : t.kind === 'pick' || t.opp ? open(placeOf(t)) : undefined);
+  const openTask = t => (t.kind === 'own' ? () => setAdding({}) : t.kind === 'pick' || t.opp ? open(placeOf(t)) : undefined);
   const deadlineOf = t => hoursLeft(st.tracks.find(x => x.id === t.opp)?.dl, now);
   const saveItem = item => {
     set.board(b => ({ ...b, items: b.items.some(i => i.id === item.id) ? b.items.map(i => (i.id === item.id ? item : i)) : [...b.items, item] }));
     act.item(item);
-    setAdding(false);
+    setAdding(null);
   };
   const dropItem = id => {
     set.board(b => ({ ...b, items: b.items.filter(i => i.id !== id) }));
     act.dropItem(id);
+    if (adding.id) setAdding(null);
   };
   const decide = took => {
     haptic(took ? 'success' : 'light');
@@ -235,7 +238,7 @@ export function Now({ st, set, act }) {
           : <Closed score={score} prayersLeft={today.prayers.filter(p => !p.done).length} />}
         <LilitLine />
         <Prayers today={today} now={now} onMark={mark} />
-        <Day tasks={tasks} score={score} move={move} flying={flying} leftOf={deadlineOf} onTick={tick} onOpen={openTask} onAdd={() => setAdding(true)} />
+        <Day tasks={tasks} score={score} move={move} flying={flying} leftOf={deadlineOf} onTick={tick} onOpen={openTask} onAdd={() => setAdding({})} />
         {burns.length > 0 && <h2 className="part">Сроки</h2>}
         {burns.map(h => {
           const [big, sub] = HOT[h.kind](h);
@@ -243,8 +246,10 @@ export function Now({ st, set, act }) {
         })}
       </div>
       <div className="col">
+        <Goals board={st.board} today={today.day} set={set} act={act} onWay={(goal, item) => setAdding(item ?? { goal: goal.id })}>
+          <Goal s={run} onOpen={open({ tab: 'money', seg: 'income' })} />
+        </Goals>
         <Wins board={st.board} today={today.day} />
-        <Goal s={run} onOpen={open({ tab: 'money', seg: 'income' })} />
         <Known st={st} set={set} act={act} today={today.day} now={now} onOpen={to => open(to)()} />
 
         {shot && <><h2 className="part">Лучший шанс</h2><Shot o={shot} now={now} onTake={() => decide(true)} onSkip={() => decide(false)} /></>}
@@ -257,7 +262,7 @@ export function Now({ st, set, act }) {
           </Row>
         ))}
       </div>
-      <ItemSheet open={adding} items={st.board.items} today={today.day} onSave={saveItem} onDrop={dropItem} onClose={() => setAdding(false)} />
+      <ItemSheet open={adding !== null} seed={adding} items={st.board.items} goals={st.board.goals.filter(g => g.at === null)} today={today.day} onSave={saveItem} onDrop={dropItem} onClose={() => setAdding(null)} />
     </div>
   );
 }

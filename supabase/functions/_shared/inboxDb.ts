@@ -41,6 +41,8 @@ export function inboxDb(db: SupabaseClient, owner: string, outside: InboxOutside
       const open = (steps.data ?? []) as { id: string; title: string; ru: { t?: string } | null; track_id: string }[];
       return {
         ideas: ideas.data ?? [],
+        goals: board.goals.filter((g) => g.at === null).map(({ id, title }) => ({ id, title })),
+        plan: board.plan,
         today: dayPlan(board, now).filter((t) => t.at === null && (t.kind === 'own' || HABIT_KINDS.includes(t.kind)))
           .map((t) => ({ key: t.item ? `item:${t.item}` : t.kind, title: LINES.move.row(t).name })),
         tracks: board.tracks.map((t) => ({

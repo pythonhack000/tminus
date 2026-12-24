@@ -6,9 +6,9 @@ export type Place = { tab: string; seg?: string; id?: string; open?: boolean };
 /** One line of what she made of it. Without `deed` there is nothing to take back. */
 export type Row = { key: string; icon: string; name: string; where: string; to: Place; deed?: string; undone: boolean; plays?: string; about?: string };
 
-const ICON: Record<Made['kind'], string> = { task: 'now', done: 'check', step: 'deck', income: 'money', invest: 'growth', idea: 'ideas', post: 'content' };
+const ICON: Record<Made['kind'], string> = { task: 'now', done: 'check', step: 'deck', goal: 'flag', plan: 'now', income: 'money', invest: 'growth', idea: 'ideas', post: 'content' };
 
-const PLAYS: Record<Made['kind'], string> = { task: 'strike', done: 'strike', step: 'step', income: 'income', invest: 'invest', idea: 'spark', post: 'draft' };
+const PLAYS: Record<Made['kind'], string> = { task: 'strike', done: 'strike', step: 'step', goal: 'step', plan: 'save', income: 'income', invest: 'invest', idea: 'spark', post: 'draft' };
 const SPORT = /тренир|качал|(^|\s)зал|пробеж|бег(ать|ом)?($|\s)|отжим|турник|футбол|спорт/i;
 /** What she does about a thing for the day, by the names in goo/deeds.js; null when it is nothing special. */
 export const dayPlay = (title: string, time?: string | null): string | null => (SPORT.test(title) ? 'workout' : time ? 'remind' : null);
@@ -17,11 +17,13 @@ export const closedPlay = ({ kind, title }: { kind: string; title?: string | nul
   (kind === 'body' || SPORT.test(title ?? '') ? 'workout' : { step: 'step', work: 'step', post: 'draft', idea: 'spark' }[kind] ?? 'strike');
 const playOf = ({ kind, title, facts }: Made): string => {
   if (kind === 'task') return dayPlay(title, facts.time) ?? PLAYS.task;
+  if (kind === 'done' && facts.goal) return 'closed';
   return kind === 'done' && (facts.habit === 'body' || SPORT.test(title)) ? 'workout' : PLAYS[kind];
 };
 
 function placeOf(d: Made, oppOf: (trackId: string) => string | undefined): Place {
   if (d.kind === 'step') return { tab: 'opps', seg: 'pipe', id: oppOf(d.facts.track ?? ''), open: true };
+  if (d.kind === 'goal' && d.facts.amount) return { tab: 'money', seg: 'income' };
   if (d.kind === 'income' || d.kind === 'invest') return { tab: 'money', seg: d.kind };
   if (d.kind === 'idea') return { tab: 'ideas', seg: 'atlas', id: d.ref, open: true };
   return { tab: d.kind === 'post' ? 'content' : 'now' };

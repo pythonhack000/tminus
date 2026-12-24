@@ -335,6 +335,7 @@ export const I = {
   content: svg(<><rect {...P} x="3.5" y="5" width="17" height="14" rx="3" /><path {...P} d="M10.5 9.5v5l4-2.5z" /></>),
   x: svg(<path {...P} d="M6.5 6.5l11 11M17.5 6.5l-11 11" />, 24),
   check: svg(<path {...P} d="M5 12.5l4.5 4.5L19 7.5" />, 24),
+  flag: svg(<path {...P} d="M6 20.5v-16h12l-2.8 4 2.8 4H6" />),
   tick: svg(<path {...P} strokeWidth="2.4" d="M5.5 12.5l4 4L18.5 8" />, 16),
   undo: svg(<path {...P} d="M9 7.5L5 11.5l4 4M5.5 11.5H14a5 5 0 0 1 0 10h-2" />, 20),
   plus: svg(<path {...P} d="M12 5v14M5 12h14" />, 20),

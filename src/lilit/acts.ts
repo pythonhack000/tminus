@@ -1,7 +1,7 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { KEYS, unwrap } from '../lib/queries';
 import { supabase } from '../lib/supabase';
-import type { Item } from '../../supabase/functions/_shared/moves';
+import type { Goal, Item } from '../../supabase/functions/_shared/moves';
 import type { Told } from '../../supabase/functions/_shared/inbox';
 import { pull, reaches } from '../life/wire';
 import { onMac, studyMac } from './mac';
@@ -211,9 +211,15 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
       });
     },
     /** His own thing on the list. It has its id from the phone, so it can be ticked before the server answers. */
-    item: ({ id, title, days, on, time }: Item) => w.run(['board'], REFRESH.move, () =>
-      unwrap(supabase.from('day_items').upsert({ id, title, days, on_day: on, at_time: time }, { onConflict: 'id' }))),
+    item: ({ id, title, days, on, time, goal }: Item) => w.run(['board'], REFRESH.move, () =>
+      unwrap(supabase.from('day_items').upsert({ id, title, days, on_day: on, at_time: time, goal_id: goal ?? null }, { onConflict: 'id' }))),
     dropItem: (id: string) => w.run(['board'], REFRESH.move, () => unwrap(supabase.from('day_items').delete().eq('id', id))),
+    goal: ({ id, title, by }: Pick<Goal, 'id' | 'title' | 'by'>) => w.run(['board'], REFRESH.move, () =>
+      unwrap(supabase.from('goals').upsert({ id, title, by_day: by }, { onConflict: 'id' }))),
+    /** He got there, or took it back: it stands among the wins as long as it is reached. */
+    reached: (id: string, at: number | null) => w.run(['board'], REFRESH.scene, () =>
+      unwrap(supabase.from('goals').update({ done_at: at && new Date(at).toISOString() }).eq('id', id))),
+    dropGoal: (id: string) => w.run(['board'], REFRESH.move, () => unwrap(supabase.from('goals').delete().eq('id', id))),
     /** Not now: the move is off the table until tomorrow, in the bot too. */
     nah: (day: string, key: string) => w.run(['board'], REFRESH.move, () =>
       unwrap(supabase.from('move_skips').upsert({ day, key }, { onConflict: 'user_id,day,key', ignoreDuplicates: true }))),
