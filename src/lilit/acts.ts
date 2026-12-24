@@ -2,7 +2,8 @@ import type { QueryKey } from '@tanstack/react-query';
 import { KEYS, unwrap } from '../lib/queries';
 import { supabase } from '../lib/supabase';
 import type { Item } from '../../supabase/functions/_shared/moves';
-import type { Take } from './mic';
+import type { Told } from '../../supabase/functions/_shared/inbox';
+import type { Said } from './outbox';
 import {
   dayOf, msOfDay, kindOfHolding, kindOfStream, postKindOf, postStatusOf, statusOfWord,
   type Draft, type Find, type Holding, type Idea, type Opp, type Play, type ServerKey, type SettingsRow, type Track,
@@ -28,15 +29,18 @@ const REFRESH = {
   money: [LIVE.money, LIVE.events, LIVE.investments, LIVE.board],
   post: [LIVE.posts],
   settings: [LIVE.money, LIVE.board],
-  mark: [LIVE.marks],
+  mark: [LIVE.marks, LIVE.board, LIVE.history],
   move: [LIVE.board],
   scene: [LIVE.board, LIVE.history],
+  /** A note can touch any of it. */
+  tell: [['life', 'notes'], KEYS.milestones, LIVE.pipe, LIVE.ideas, LIVE.money, LIVE.investments, LIVE.posts, LIVE.events, LIVE.board, LIVE.history],
 } satisfies Record<string, QueryKey[]>;
 
 export type Writer = {
   run(keys: ServerKey[], refresh: QueryKey[], job: () => Promise<unknown>): Promise<unknown>;
   soon(id: string, keys: ServerKey[], refresh: QueryKey[], job: () => Promise<unknown>, ms?: number): void;
   cancel(id: string): void;
+  refresh(keys: QueryKey[]): void;
   undoMs: number;
 };
 
@@ -76,12 +80,6 @@ async function idsOf(t: Track): Promise<{ trackId: string; stepIds: string[] }> 
 }
 
 const EXT: Record<string, string> = { 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3' };
-
-async function toInbox(body: { text: string } | { voice: { path: string; duration: number; mime: string } }): Promise<void> {
-  const { data, error } = await supabase.functions.invoke<{ success: boolean; error: string | null }>('life-note', { body });
-  if (error) throw error;
-  if (!data?.success) throw new Error(data?.error ?? 'note not saved');
-}
 
 async function ownerId(): Promise<string> {
   const { data } = await supabase.auth.getSession();
@@ -201,8 +199,8 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
       });
     },
     /** His own thing on the list. It has its id from the phone, so it can be ticked before the server answers. */
-    item: ({ id, title, days, on }: Item) => w.run(['board'], REFRESH.move, () =>
-      unwrap(supabase.from('day_items').upsert({ id, title, days, on_day: on }, { onConflict: 'id' }))),
+    item: ({ id, title, days, on, time }: Item) => w.run(['board'], REFRESH.move, () =>
+      unwrap(supabase.from('day_items').upsert({ id, title, days, on_day: on, at_time: time }, { onConflict: 'id' }))),
     dropItem: (id: string) => w.run(['board'], REFRESH.move, () => unwrap(supabase.from('day_items').delete().eq('id', id))),
     /** Not now: the move is off the table until tomorrow, in the bot too. */
     nah: (day: string, key: string) => w.run(['board'], REFRESH.move, () =>
@@ -213,16 +211,32 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
       await unwrap(supabase.rpc('life_track_move', { p_track: trackId, p_to: 'won', p_prize_usd: usd, p_due: dayOf(due) }));
     }),
 
-    /** A note typed in the app is filed by the server, the same way as one sent to the bot. */
-    addNote: (text: string) => w.run(['notes', 'ideas'], REFRESH.note, () => toInbox({ text })),
-    /** A voice note recorded in the app: the sound goes to Storage, then the server hears and files it like a bot one. */
-    addVoice: (take: Take, duration: number) => w.run(['notes', 'ideas'], REFRESH.note, async () => {
-      const mime = take.mime.split(';')[0];
-      const path = `${await ownerId()}/${crypto.randomUUID()}.${EXT[mime] ?? 'webm'}`;
-      const { error } = await supabase.storage.from('voice').upload(path, take.blob, { contentType: mime });
+    /**
+     * Something he said, typed or photographed. The file goes to Storage, the server sorts it and answers what it made.
+     * It stands outside the line of writes: the server may think for ten seconds, and a tick must not wait for that.
+     */
+    tell: async ({ id, at, text, voice, photo }: Said): Promise<Told> => {
+      const file = voice ? { bucket: 'voice', blob: voice.blob, mime: voice.mime, ext: EXT[voice.mime] ?? 'webm' } : photo && { bucket: 'photos', blob: photo, mime: 'image/jpeg', ext: 'jpg' };
+      const path = file && `${await ownerId()}/${id}.${file.ext}`;
+      if (file && path) {
+        const { error } = await supabase.storage.from(file.bucket).upload(path, file.blob, { contentType: file.mime });
+        // Sent before the network went: the file is there already.
+        if (error && !/exists/i.test(error.message)) throw error;
+      }
+      const { data, error } = await supabase.functions.invoke<{ success: boolean; error: string | null; data: { told: Told | null } }>('life-note', {
+        body: { id, at, ...(text && { text }), ...(voice && { voice: { path, duration: voice.duration, mime: voice.mime } }), ...(photo && { photo: { path } }) },
+      });
       if (error) throw error;
-      await toInbox({ voice: { path, duration, mime } });
-    }),
+      if (!data?.success) throw new Error(data?.error ?? 'note not saved');
+      w.refresh(REFRESH.tell);
+      return data.data.told ?? { text: null, filed: null, deeds: [], waiting: true };
+    },
+    /** Takes back one thing she made of a note; false when it can no longer be taken back. */
+    untell: async (deed: string): Promise<boolean> => {
+      const gone = await unwrap<boolean>(supabase.rpc('untell', { p_deed: deed }));
+      w.refresh(REFRESH.tell);
+      return gone;
+    },
     fileNote: (noteId: string, ideaId: string) => {
       if (!isUuid(noteId) || !isUuid(ideaId)) return undefined;
       return w.run(['notes', 'ideas'], REFRESH.note, () => unwrap(supabase.from('inbox_notes').update({ idea_id: ideaId }).eq('id', noteId)));

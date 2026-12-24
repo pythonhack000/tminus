@@ -1,6 +1,8 @@
 import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { callGemini } from '../_shared/gemini.ts';
-import { redactToken } from '../_shared/inbox.ts';
+import { hear, redactToken, settleNote } from '../_shared/inbox.ts';
+import { inboxDb } from '../_shared/inboxDb.ts';
+import { incomingOf, noteFile, WAITING, type WaitingRow } from '../_shared/noteFiles.ts';
 import { morningMessage, type MorningRow } from '../_shared/morning.ts';
 import { bookSlot, episodeMessage, freeSlot, leadOf, moveMessage, pastVoice, readBoard, slotsSent, type Msg } from '../_shared/moveBot.ts';
 import { dayPlan, dueSlot, nextMove, season, type Slot } from '../_shared/moves.ts';
@@ -9,6 +11,7 @@ import { hoursOf } from '../_shared/prayer.ts';
 import { rewordSteps } from '../_shared/stepsRu.ts';
 import { sendTelegram, sendVoice } from '../_shared/telegram.ts';
 import { pickToday, takenThemes, type Candidate } from '../_shared/today.ts';
+import { ring } from '../_shared/tellBot.ts';
 import { LINES } from '../_shared/voice.ts';
 import { parseWeekPlan, weekRequest, type AtlasRef, type WeekNote } from '../_shared/weekIdeas.ts';
 
@@ -18,6 +21,9 @@ const TAKEN = ['want', 'drafting', 'in_progress', 'submitted', 'accepted', 'reje
 const KEPT_IDEAS = ['spark', 'research', 'building', 'launched'];
 const RADAR_ALL = 500;
 const WEEK_MS = 7 * 86400_000;
+// A note younger than this may still be in the hands of the function that took it.
+const FRESH_MS = 3 * 60_000;
+const SORT_AT_ONCE = 5;
 const dushanbeDay = (now: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dushanbe' }).format(now);
 
 /** Fixes today's portion (unless the Mini App already did) and tells him how many per pile. */
@@ -81,16 +87,35 @@ async function sayEpisode(db: Db, owner: string, now: number) {
   return { episode: await sayOnce(db, owner, now, 'episode', 'film', episodeMessage(board, now)) && season(board, now).n };
 }
 
+/** Goes back to the notes nobody could sort when they came. Stops at the first one Gemini does not answer: it is still down. */
+async function sortWaiting(db: Db, owner: string, now: Date) {
+  const deps = inboxDb(db, owner, { reply: sendTelegram, fileBytes: noteFile(db), gemini: callGemini });
+  const { data, error } = await db.from('inbox_notes').select(WAITING).eq('user_id', owner).is('sorted_at', null)
+    .lt('created_at', new Date(now.getTime() - FRESH_MS).toISOString()).order('created_at').limit(SORT_AT_ONCE);
+  if (error) throw error;
+  let sorted = 0;
+  for (const row of (data ?? []) as WaitingRow[]) {
+    const inc = incomingOf(row), said = await hear(inc, await deps.around(), deps);
+    if (said === 'down') {
+      await deps.wait(row.id);
+      break;
+    }
+    if (await settleNote(row.id, inc, said, 'gemini', deps)) sorted++;
+  }
+  return { sorted, waiting: (data ?? []).length - sorted };
+}
+
 /** Sorts the week's loose notes into the atlas: onto ideas he has, or into new sparks. */
 async function weekIdeas(db: Db, owner: string, now: Date) {
   const since = new Date(now.getTime() - WEEK_MS).toISOString();
   const [notes, ideas] = await Promise.all([
-    db.from('inbox_notes').select('id, body').eq('user_id', owner).is('idea_id', null).eq('transcribed', true).gte('created_at', since),
+    db.from('inbox_notes').select('id, body, note_deeds(id)').eq('user_id', owner).is('idea_id', null).eq('transcribed', true).gte('created_at', since),
     db.from('ideas').select('id, title, pitch').eq('user_id', owner).in('status', KEPT_IDEAS),
   ]);
   if (notes.error) throw notes.error;
   if (ideas.error) throw ideas.error;
-  const week = (notes.data ?? []) as WeekNote[];
+  // A workout or a payment told by voice has gone where it belongs already.
+  const week: WeekNote[] = (notes.data ?? []).filter((n) => !n.note_deeds.length).map(({ id, body }) => ({ id, body }));
   const atlas = (ideas.data ?? []) as AtlasRef[];
   if (!week.length) return { created: 0, attached: 0 };
 
@@ -114,7 +139,8 @@ async function weekIdeas(db: Db, owner: string, now: Date) {
   return { created: plan.create.length, attached: plan.attach.length };
 }
 
-// Called by cron: every morning at 08:00 Dushanbe, ?run=move every quarter of an hour, ?run=week and ?run=episode on Sunday evening. By hand: ?run=reword.
+// Called by cron: every morning at 08:00 Dushanbe, ?run=move every quarter of an hour, ?run=week and ?run=episode on Sunday evening,
+// ?run=ring every minute something is due, ?run=sort while a note waits. By hand: ?run=reword.
 Deno.serve(async (req) => {
   const denied = checkKey(req, 'x-cron-key', 'CRON_KEY');
   if (denied) return denied;
@@ -125,6 +151,7 @@ Deno.serve(async (req) => {
     const run = new URL(req.url).searchParams.get('run');
     const jobs: Record<string, () => Promise<unknown>> = {
       week: () => weekIdeas(db, owner, now), move: () => slotMove(db, owner, now.getTime()), episode: () => sayEpisode(db, owner, now.getTime()),
+      ring: () => ring(db, owner), sort: () => sortWaiting(db, owner, now),
       reword: async () => ({ reworded: await rewordSteps(db, owner) }),
     };
     return json(ok(await (jobs[run ?? ''] ?? (() => morning(db, owner, now)))()));

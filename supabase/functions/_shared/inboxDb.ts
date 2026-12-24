@@ -1,9 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { projectName, type InboxDeps } from './inbox.ts';
+import { dayPlan } from './moves.ts';
+import { readBoard } from './moveBot.ts';
+import type { Made } from './tell.ts';
+import { LINES } from './voice.ts';
 import type { IdeaWords } from './route.ts';
 
 // Ideas offered as folders a note can go to, newest first.
 const IDEAS_MAX = 40;
+const HABIT_KINDS = ['body', 'film', 'biz', 'money', 'post'];
 
 /** What the bot and the app do differently: where replies go, how a file is fetched, who transcribes. */
 export type InboxOutside = Pick<InboxDeps, 'reply' | 'fileBytes' | 'gemini'>;
@@ -21,9 +26,39 @@ export function inboxDb(db: SupabaseClient, owner: string, outside: InboxOutside
       if (error) throw error;
       return (data ?? []) as IdeaWords[];
     },
+    around: async () => {
+      const now = Date.now(), board = await readBoard(db, owner, now);
+      const [ideas, steps] = await Promise.all([
+        db.from('ideas').select('id, title').eq('user_id', owner).in('status', ['spark', 'research', 'building', 'launched'])
+          .order('updated_at', { ascending: false }).limit(IDEAS_MAX),
+        db.from('milestones').select('id, title, ru, track_id').eq('user_id', owner).is('done_at', null)
+          .in('track_id', board.tracks.map((t) => t.id)).order('due_at', { nullsFirst: false }).order('sort'),
+      ]);
+      const failed = ideas.error ?? steps.error;
+      if (failed) throw failed;
+      const open = (steps.data ?? []) as { id: string; title: string; ru: { t?: string } | null; track_id: string }[];
+      return {
+        ideas: ideas.data ?? [],
+        today: dayPlan(board, now).filter((t) => t.at === null && (t.kind === 'own' || HABIT_KINDS.includes(t.kind)))
+          .map((t) => ({ key: t.item ? `item:${t.item}` : t.kind, title: LINES.move.row(t).name })),
+        tracks: board.tracks.map((t) => ({
+          id: t.id, title: t.title, steps: open.filter((s) => s.track_id === t.id).map((s) => ({ id: s.id, title: s.ru?.t ?? s.title })),
+        })),
+      };
+    },
+    sort: async (id, by, deeds) => {
+      const { data, error } = await db.rpc('tell_note', { p_user: owner, p_note: id, p_by: by, p_deeds: deeds });
+      if (error) throw error;
+      return data as Made[] | null;
+    },
+    wait: async (id) => {
+      const { data, error } = await notes().select('tries').eq('id', id).single();
+      const kept = error ? { error } : await notes().update({ tries: data.tries + 1 }).eq('id', id);
+      if (kept.error) throw kept.error;
+    },
     save: async (row) => {
       const { data, error } = await notes()
-        .upsert({ user_id: owner, ...row }, { onConflict: 'user_id,tg_message_id', ignoreDuplicates: true })
+        .upsert({ user_id: owner, ...row }, { onConflict: row.id ? 'id' : 'user_id,tg_message_id', ignoreDuplicates: true })
         .select('id').maybeSingle();
       if (error) throw error;
       return data;

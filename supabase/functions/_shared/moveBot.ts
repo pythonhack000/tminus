@@ -58,7 +58,7 @@ async function sceneSaid(db: Db, owner: string, now: number, kind: SceneKind): P
   const board = await readBoard(db, owner, now), last = episode(board, now).scenes.findLast((s) => s.kind === kind);
   if (!last) return { text: LINES.move.stale, keyboard: [] };
   return {
-    text: [LINES.move.closed(last.kind, dayScore(dayPlan(board, now))), last.back ? LINES.move.back : ''].filter(Boolean).join(' '),
+    text: [LINES.move.closed(last.kind, dayScore(dayPlan(board, now), board.prayed)), last.back ? LINES.move.back : ''].filter(Boolean).join(' '),
     keyboard: [[{ text: LINES.move.more, callback_data: 'mv:more:' }]],
   };
 }

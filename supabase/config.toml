@@ -438,6 +438,9 @@ verify_jwt = false
 [functions.telegram]
 verify_jwt = false
 
+[functions.life-home]
+verify_jwt = false
+
 [functions.progress]
 verify_jwt = false
 

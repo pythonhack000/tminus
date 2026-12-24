@@ -44,7 +44,7 @@ describe('clips', () => {
 
 describe('the Sunday episode', () => {
   const now = Date.parse('2026-12-27T20:30:00+05:00');
-  const board = (scenes: Board['scenes']): Board => ({ tracks: [], scenes, skips: [], items: [], plan: null, voice: 'loud', filmed: true, cash: [], goal: null });
+  const board = (scenes: Board['scenes']): Board => ({ tracks: [], scenes, skips: [], prayed: 0, items: [], plan: null, voice: 'loud', filmed: true, cash: [], goal: null });
   it('leads with the biggest thing that happened', () => {
     const at = Date.parse('2026-12-23T18:00:00+05:00');
     const { text, keyboard } = episodeMessage(board([

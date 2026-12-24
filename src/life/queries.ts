@@ -41,7 +41,7 @@ export function useNotes() {
   return useQuery({
     queryKey: LIFE.notes,
     queryFn: () => unwrap<Note[]>(
-      supabase.from('inbox_notes').select('id, kind, body, project, transcribed, duration_s, idea_id, routed_by, routed_word, created_at')
+      supabase.from('inbox_notes').select('id, kind, body, project, transcribed, duration_s, idea_id, routed_by, routed_word, created_at, photo_path, sorted_at, note_deeds(id, title, undone_at)')
         .order('created_at', { ascending: false }).limit(NOTES_SHOWN),
     ),
   });

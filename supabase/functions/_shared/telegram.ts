@@ -28,3 +28,15 @@ export async function sendTelegram(text: string, keyboard: Keyboard = [], html =
   });
   if (!res.ok) throw new Error(`telegram ${res.status}: ${await res.text()}`);
 }
+
+/** A file he sent, fetched through the Bot API; the URL carries the token, so errors are redacted upstream. */
+export async function telegramFile(fileId: string): Promise<{ bytes: Uint8Array; size: number }> {
+  const info = await fetch(`https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}/getFile`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ file_id: fileId }),
+  }).then((r) => r.json());
+  if (!info.ok) throw new Error(`getFile: ${info.description}`);
+  const file = await fetch(`https://api.telegram.org/file/bot${env('TELEGRAM_BOT_TOKEN')}/${info.result.file_path}`);
+  if (!file.ok) throw new Error(`file download ${file.status}`);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return { bytes, size: bytes.length };
+}

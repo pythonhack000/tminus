@@ -253,17 +253,20 @@ export const mergeSettings = (s: Settings, p: SettingsPatch): Settings => ({
   weekPlan: p.weekPlan ?? s.weekPlan,
 });
 
-export type Note = { id: string; type: NoteRow['kind']; dur: number; at: number; t: string; idea?: string; by?: string; word?: string; pending: boolean };
+export type Note = { id: string; type: NoteRow['kind']; dur: number; at: number; t: string; idea?: string; by?: string; word?: string; pending: boolean; photo?: string; made?: string[] };
 
 const HEARING = 'Расшифрую…';
 
 export function toNote(n: NoteRow): Note {
   const pending = n.kind === 'voice' && !n.transcribed;
+  const made = n.note_deeds.filter((d) => !d.undone_at).map((d) => d.title);
   return {
     id: n.id, type: n.kind, dur: n.duration_s ?? 0, at: Date.parse(n.created_at), t: pending ? HEARING : n.body, pending,
     ...(n.idea_id ? { idea: n.idea_id } : {}),
     ...(n.routed_by ? { by: n.routed_by } : {}),
     ...(n.routed_word ? { word: n.routed_word } : {}),
+    ...(n.photo_path ? { photo: n.photo_path } : {}),
+    ...(made.length ? { made } : {}),
   };
 }
 

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'motion/react';
+import { AnimatePresence, animate, motion } from 'motion/react';
 import { GAME_IDEA, SAY, dayKey, dueWord, fmtDate, plural, shortTitle as short, whenOf } from './data.js';
-import { I, LilitLine, Overlay, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
-import { bounced, digest, phrase, postFrom, route } from './route.js';
+import { I, LilitLine, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
+import { digest, phrase, postFrom } from './route.js';
 import { opener, rot } from './lines.js';
-import { openMic } from './mic';
+import { useSigned } from './signed.js';
 import { Demand, NEED_YES } from './Demand.jsx';
 import { Finds } from './Finds.jsx';
 import { Links } from './Links.jsx';
@@ -83,8 +83,6 @@ function Shelf({ st, ideas, notesOf, onOpen }) {
     </section>
   );
 }
-const CANCEL_AT = -90;
-const HOLD_MS = 220;
 
 const seeded = id => {
   let h = 0;
@@ -118,6 +116,11 @@ function Player({ id, dur }) {
   );
 }
 
+function Photo({ path }) {
+  const url = useSigned(path);
+  return url && <img className="shotimg" src={url} alt="Фото из записи" loading="lazy" />;
+}
+
 function NoteRow({ n, ideaName, onFile }) {
   const Icon = TYPE_ICON[n.type];
   const why = n.by === 'word' ? ` · по слову «${n.word}»` : n.by === 'thread' ? ' · следом за прошлой' : '';
@@ -128,6 +131,8 @@ function NoteRow({ n, ideaName, onFile }) {
         <div className="when">{whenOf(n.at)}{why}</div>
         <div className={n.pending ? 'mute' : ''}>{n.t}</div>
         {n.type === 'voice' && <Player id={n.id} dur={n.dur} />}
+        {n.photo && <Photo path={n.photo} />}
+        {n.made && <div className="made"><I.tick /> {n.made.join(', ')}</div>}
         {onFile && (
           <button className={`tofile${ideaName ? ' in' : ''}`} onClick={e => onFile(n.id, e.currentTarget)}>
             {ideaName ? <><I.ideas /><span className="in1">{ideaName}</span></> : <><I.plus /> в идею</>}
@@ -165,78 +170,6 @@ function Cluster({ notes, onMerge }) {
       </motion.div>
       <button className="btn solid" style={{ width: '100%', marginTop: 14 }} data-deed="save" onClick={go} disabled={merging}>Сделать идеей</button>
     </motion.section>
-  );
-}
-
-function Recorder({ onDone, onCancel, onTap }) {
-  const [rec, setRec] = useState(false);
-  const [secs, setSecs] = useState(0);
-  const [bars, setBars] = useState(() => Array(18).fill(4));
-  const x = useMotionValue(0);
-  const hintOpacity = useTransform(x, [CANCEL_AT, -20, 0], [1, 0.75, 0.55]);
-  const hold = useRef(0);
-  const start = useRef({ x: 0, t: 0 });
-  const recRef = useRef(false);
-  const armed = useRef(false);
-  const mic = useRef(null);
-
-  // Closing the tab mid-recording must not leave the microphone on.
-  useEffect(() => () => { mic.current?.then(m => m?.cancel()); }, []);
-
-  useEffect(() => {
-    if (!rec) return undefined;
-    const a = setInterval(() => setBars(b => b.map(() => 4 + Math.random() * 22)), 90);
-    const b = setInterval(() => setSecs((Date.now() - start.current.t) / 1000), 200);
-    return () => { clearInterval(a); clearInterval(b); };
-  }, [rec]);
-
-  const down = e => {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    start.current.x = e.clientX;
-    hold.current = setTimeout(() => {
-      recRef.current = true;
-      armed.current = false;
-      mic.current = openMic().catch(() => null);
-      start.current.t = Date.now();
-      setSecs(0);
-      setRec(true);
-      haptic('medium');
-    }, HOLD_MS);
-  };
-  const move = e => {
-    if (!recRef.current) return;
-    const dx = Math.min(0, e.clientX - start.current.x);
-    x.set(dx);
-    const on = dx < CANCEL_AT;
-    if (on !== armed.current) { armed.current = on; haptic('select'); }
-  };
-  const up = () => {
-    clearTimeout(hold.current);
-    if (!recRef.current) { onTap(); return; }
-    recRef.current = false;
-    const dur = Math.max(1, Math.round((Date.now() - start.current.t) / 1000));
-    setRec(false);
-    animate(x, 0, SPRING);
-    const recording = mic.current;
-    mic.current = null;
-    if (armed.current) {
-      recording?.then(m => m?.cancel());
-      onCancel();
-    } else onDone(dur, recording ? recording.then(m => (m ? m.stop() : null)) : Promise.resolve(null));
-  };
-
-  return (
-    <motion.div className="rec" layout transition={SPRING} style={{ left: rec ? 20 : 'auto', x }}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-      role="button" aria-label="Держи, чтобы записать голосовое">
-      {rec ? (
-        <>
-          <motion.span className="hint" style={{ opacity: hintOpacity }}>← отмена</motion.span>
-          <span className="live">{bars.map((h, i) => <motion.i key={i} animate={{ height: h }} transition={{ duration: 0.09 }} />)}</span>
-          <span className="tm">{mmss(secs)}</span>
-        </>
-      ) : <I.mic />}
-    </motion.div>
   );
 }
 
@@ -315,8 +248,6 @@ export function Ideas({ st, set, act, aim }) {
   const [q, setQ] = useState('');
   const [ideaId, setIdeaId] = useState(null);
   const opened = st.ideas.find(i => i.id === ideaId);
-  const [writing, setWriting] = useState(false);
-  const [text, setText] = useState('');
   const [filing, setFiling] = useState(null);
   const rowEl = useRef(null);
   useEffect(() => {
@@ -369,38 +300,6 @@ export function Ideas({ st, set, act, aim }) {
     say(ideaId ? rot('file.move', ['Переложила. Хоть где-то у тебя порядок.', 'Ладно, твоя правда, туда. Запомню, куда такое класть.', 'Перекинула. Могла бы и сама догадаться, но ты мямлишь, {бля}.'])
       : 'Новая идея. Ещё одна, которую ты не доделаешь.', 1);
   };
-  // Каждая запись сама ищет свою папку. Скакнул на другую тему и вернулся: всё равно ляжет к своим.
-  // Папку здесь угадываем для мгновенного ответа; где запись ляжет на самом деле, решает сервер.
-  const addNote = (note, el) => {
-    const r = route(note.pending ? '' : note.t, st.ideas, st.notes);
-    const back = r && bounced(st.notes, r.idea);
-    set.notes(ns => [{ ...note, id: `${note.type[0]}${Date.now()}`, at: Date.now(), idea: r?.idea, by: r?.by, word: r?.word }, ...ns]);
-    if (r) setTimeout(() => fly(el, '[data-seg=atlas]', `→ ${short(ideaName(r.idea))}`), 120);
-    const name = r && ideaName(r.idea);
-    const line = !r ? rot('route.none', ['Хуй пойми, про что это. Положила без папки, разберёшь сам.', 'Ни на что не похоже. Новая идея или бред? Лежит без папки, {бля}.'])
-      : back ? rot('route.back', [`Опять про «${name}». Скачешь, как блоха, но я всё сложила в одну стопку.`, `Вернулся к «${name}». Я так и знала, что ты не отпустишь, {бля}.`])
-        : r.by === 'thread' ? rot('route.thread', [`Следом за прошлой, в «${name}». Слов не разобрала, но ты же про то же, да?`, `Кинула в «${name}», ты пять минут назад про это пиздел.`])
-          : rot('route.word', [`В «${name}», по слову «${r.word}». Хоть где-то ты последователен.`, `Узнала: «${r.word}». Это в «${name}», ясен хуй.`, `«${name}» пухнет. Ещё запись туда, {бля}.`]);
-    say(line, 1);
-  };
-  const addVoice = async (dur, recording) => {
-    const take = await recording;
-    if (!take) {
-      say('Микрофон молчит. Дай Телеграму доступ к нему или кинь гс боту, {бля}.', 2);
-      return;
-    }
-    addNote({ type: 'voice', dur, pending: true, t: 'Расшифрую…' }, document.querySelector('.rec'));
-    act.addVoice(take, dur);
-  };
-  const addText = () => {
-    if (!text.trim()) return;
-    setWriting(false);
-    const typed = text.trim();
-    act.addNote(typed);
-    setTimeout(() => addNote({ type: 'text', t: typed }, document.querySelector('.searchrow .iconbtn')), 260);
-    setText('');
-    haptic('success');
-  };
   const patch = (id, change) => { set.ideas(xs => xs.map(i => (i.id === id ? { ...i, ...change } : i))); act.patchIdea(id, change); };
   // «Строю» база даёт идее только после трёх «заплачу»: говорим это сразу, а не ошибкой сервера. Проект уже строится.
   const status = (idea, s) => {
@@ -433,7 +332,6 @@ export function Ideas({ st, set, act, aim }) {
         <LilitLine />
         <div className="searchrow">
           <label className="search"><I.search /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Найти, что ты там нёс" /></label>
-          <button className="iconbtn" onClick={() => setWriting(true)} aria-label="Записать текстом"><I.plus /></button>
         </div>
         <Segmented id="ideas" value={seg} onChange={setSeg} items={[{ v: 'notes', l: 'Записи', n: st.notes.length }, { v: 'atlas', l: 'Атлас', n: st.ideas.length }, { v: 'finds', l: 'Нашла', n: st.finds.length }]} />
         {seg === 'notes' && (
@@ -453,20 +351,12 @@ export function Ideas({ st, set, act, aim }) {
         )}
         {seg === 'finds' && <Finds st={st} set={set} act={act} match={match} />}
       </div>
-      <Overlay>
-        {seg !== 'finds' && <Recorder onDone={addVoice} onCancel={() => say(SAY.voiceCancel, 2)} onTap={() => say('Держи кнопку, а не тыкай. Пишу, пока держишь.', 1)} />}
-      </Overlay>
-      <Sheet open={!!ideaId} onClose={() => setIdeaId(null)} label="Идея">
+      <Sheet open={!!opened} onClose={() => setIdeaId(null)} label="Идея">
         <IdeaSheet idea={opened} tracks={opened ? tracksOf(st, opened) : []} notes={st.notes} onPost={post} onPatch={patch} onStatus={status} onCount={count} onBuild={build}
           links={ideaId && <Links st={st} kind="idea" id={ideaId} />} />
       </Sheet>
       <Sheet open={!!filing} onClose={() => setFiling(null)} label="В идею">
         <FilePick note={st.notes.find(n => n.id === filing)} ideas={st.ideas} onPick={file} />
-      </Sheet>
-      <Sheet open={writing} onClose={() => setWriting(false)} label="Новая запись">
-        <h2>Запиши мысль</h2>
-        <textarea className="draft" autoFocus value={text} onChange={e => setText(e.target.value)} placeholder="Пиши как есть, хоть с ошибками. Папку я сама найду" style={{ marginTop: 12 }} />
-        <div className="btnrow"><button className="btn solid" data-deed="idea" onClick={addText} disabled={!text.trim()}>Сохранить</button></div>
       </Sheet>
     </>
   );

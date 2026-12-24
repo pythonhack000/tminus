@@ -38,6 +38,7 @@ const STIR = 0.7,
   CHECK = 0.2; // seconds things keep moving after a touch; otherwise it looks at them every third frame; seconds between two checks of what is under it
 const CALL = 0.45,
   STILL = 12; // a finger held still that long, in seconds and within so many points, calls it over
+const LOUD = 0.22; // how hard his voice shakes it
 const GONE = 2.5; // seconds it needs to slip out over the side
 const LATE = 1 / 40,
   SMOOTH = 0.04,
@@ -66,12 +67,12 @@ const PANE = -2, // the whole page as one sheet of glass: it goes down through t
 const readable = el => [...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.data.trim());
 
 export class Pocket {
-  /** onPoke(twice), onShake() and onDeed(what) are told what you did to it or with the app; onThrown() whether there is another screen to go to when you throw it over the edge.
+  /** onPoke(twice), onHold(), onShake() and onDeed(what) are told what you did to it or with the app; onThrown() whether there is another screen to go to when you throw it over the edge.
       onAway(what): for a page that it only visits. It is not here until it is told to enter, and what it would have done here is done where it is. */
-  constructor({ glass, palm, root, onPoke, onShake, onDeed, onThrown, onAway }) {
+  constructor({ glass, palm, root, onPoke, onHold, onShake, onDeed, onThrown, onAway }) {
     this.stage = new Stage(glass);
     this.desk = this.stage.desk;
-    Object.assign(this, { glass, palm, root, onPoke, onShake, onDeed, onAway });
+    Object.assign(this, { glass, palm, root, onPoke, onHold, onShake, onDeed, onAway });
     Object.assign(this, {
       ids: new WeakMap(),
       rounds: new WeakMap(),
@@ -175,6 +176,7 @@ export class Pocket {
     this.touch = point;
     this.stirred = t;
     this.seen = performance.now();
+    if (this.grip && (!point || Math.hypot(point[0] - this.grip.at[0], point[1] - this.grip.at[1]) > STILL)) this.grip = null;
     if (!point) this.held = null;
     else if (!this.held || Math.hypot(point[0] - this.held.from[0], point[1] - this.held.from[1]) > STILL)
       this.held = { from: point, since: t };
@@ -187,6 +189,7 @@ export class Pocket {
       const button = this.under(this.touch);
       this.meant = small(button) ? { button, at: this.touch, t: performance.now() } : null;
       this.passed = false;
+      this.grip = { at: this.touch, t: this.desk.t };
       return;
     }
     const { desk } = this,
@@ -204,6 +207,7 @@ export class Pocket {
 
   release(at) {
     this.down = false;
+    this.grip = null;
     const { meant } = this;
     this.meant = null;
     if (!meant || performance.now() - meant.t > TAP || Math.hypot(at[0] - meant.at[0], at[1] - meant.at[1]) > STILL) return;
@@ -354,6 +358,11 @@ export class Pocket {
       held.heard = true;
       desk.hunt();
     }
+    if (this.grip && t - this.grip.t > CALL) {
+      this.grip = this.meant = null;
+      this.passed = true;
+      if (!this.muted) this.onHold();
+    }
     if (desk.called || desk.touched) {
       if (!this.passed) this.onPoke(desk.called);
       desk.called = desk.touched = false;
@@ -421,6 +430,16 @@ export class Pocket {
   where() {
     const { desk } = this;
     return this.muted || desk.gone || this.door.shut || this.stage.hold || desk.stage === 'born' ? null : this.place();
+  }
+  /** He talks into the app, this loud (0 to 1): it trembles with his voice and now and then reaches for the place he talks into. */
+  hear(level, at) {
+    const { desk } = this;
+    if (!this.where()) return;
+    desk.body.kick(level * LOUD);
+    if (!at || desk.stage !== 'sit' || desk.busy || desk.t < this.nosy) return;
+    this.nosy = desk.t + any(...CURIOUS);
+    const { left, top } = this.root.getBoundingClientRect();
+    desk.study(() => ({ p: [(at[0] - left) * U, (at[1] - top) * U] }));
   }
   get handy() {
     const { desk } = this;

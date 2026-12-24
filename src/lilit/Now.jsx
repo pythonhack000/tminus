@@ -45,8 +45,14 @@ const DESK = ['step', 'work', 'track'];
 const rowId = t => `${DESK.includes(t.kind) ? 'desk' : t.kind}:${t.item ?? t.of ?? t.cat ?? ''}`;
 
 /** Ходов больше нет: либо день закрыт, либо он от всего отмахнулся. */
-function Closed({ score }) {
+function Closed({ score, prayersLeft }) {
   const full = score.done >= score.of;
+  if (score.done + prayersLeft === score.of && prayersLeft) return (
+    <section className="move">
+      <h2 className="movet">Остался намаз</h2>
+      <p className="moveh">Дела закрыты. Помолись, отметь ниже, и день твой.</p>
+    </section>
+  );
   return (
     <section className="move">
       <h2 className="movet">{full ? 'День закрыт' : 'Всё отмёл'}</h2>
@@ -124,24 +130,26 @@ export function Now({ st, set, act }) {
   const move = useMemo(() => nextMove(st.board, now), [st.board, now]);
   const run = useMemo(() => season(st.board, now), [st.board, now]);
   const tasks = useMemo(() => dayPlan(st.board, now).map(t => ({ ...t, id: rowId(t) })), [st.board, now]);
-  const score = dayScore(tasks);
+  const score = dayScore(tasks, today.prayers.filter(p => p.done).length);
   const [first] = hot;
   const burns = hot.filter(h => h.id !== move?.opp && !tasks.some(t => t.opp === h.id));
   const shot = st.shots.find(o => !st.decided.includes(o.id));
   const open = to => () => { haptic('select'); go(to); };
   const place = h => open({ tab: h.tab, seg: h.seg, id: h.id, open: h.kind !== 'owed' });
 
+  const last = score.done + 1 === score.of;
   const came = useRef(null);
   const [flying, setFlying] = useState(null);
   const [adding, setAdding] = useState(false);
   const mark = (what, on) => {
     haptic(on ? 'success' : 'light');
     set.marks(ms => (on ? [...ms, what] : ms.filter(m => m !== what)));
+    set.board(b => ({ ...b, prayed: b.prayed + (on ? 1 : -1) }));
+    if (on && last) { tease('closed'); say(rot('day.closed', CLOSED), 2); }
     act.mark(today.day, what, on);
   };
   const close = m => rowId(closeMove(set, act, m));
   const rowOf = id => document.querySelector(`[data-task="${CSS.escape(id)}"]`);
-  const last = score.done + 1 === score.of;
   const crossed = row => strike(row?.querySelector('.cut')).then(() => {
     haptic('success');
     if (last) tease('closed');
@@ -220,7 +228,7 @@ export function Now({ st, set, act }) {
     <div className="scroll now">
       <div className="col">
         {move ? <MoveCard key={move.key} move={move} s={run} came={came} onIdle={() => say(rot('move.idle', IDLE), 1)} onDid={did} onNah={nah} onOpen={open(placeOf(move))} />
-          : <Closed score={score} />}
+          : <Closed score={score} prayersLeft={today.prayers.filter(p => !p.done).length} />}
         <LilitLine />
         <Day tasks={tasks} score={score} move={move} flying={flying} prayers={today.prayers} leftOf={deadlineOf} onMark={mark} onTick={tick} onOpen={openTask} onAdd={() => setAdding(true)} />
         {burns.length > 0 && <h2 className="part">Сроки</h2>}

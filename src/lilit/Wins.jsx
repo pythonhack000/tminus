@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import { z } from 'zod';
-import { distinct, dayAt, sceneRow, share, spanOf, tally, STARTED, WEEK_PLAN } from '../../supabase/functions/_shared/moves';
+import { PRAYERS_A_DAY, distinct, dayAt, sceneRow, share, spanOf, tally, STARTED, WEEK_PLAN } from '../../supabase/functions/_shared/moves';
 import { unwrap } from '../lib/queries';
 import { supabase } from '../lib/supabase';
 import { LINES } from '../life/voice';
@@ -45,6 +45,16 @@ function useScenes(board, today) {
     return distinct([...data.filter(s => dayAt(s.at) < fresh), ...board.scenes]).map(s => ({ ...s, day: dayAt(s.at) }));
   }, [data, board.scenes, today]);
   return { scenes, error };
+}
+
+/** Сколько намазов в какой день. Сегодняшние берёт с доски: там отметка стоит сразу. */
+function usePrayed(board, today) {
+  const from = `${Number(today.slice(0, 4)) - 1}-01-01`;
+  const { data = [] } = useQuery({
+    queryKey: [...LIVE.history, 'prayed', from],
+    queryFn: () => unwrap(supabase.from('day_marks').select('day').gte('day', from).lt('day', today)),
+  });
+  return useMemo(() => data.reduce((m, { day }) => m.set(day, (m.get(day) ?? 0) + 1), new Map([[today, board.prayed]])), [data, board.prayed, today]);
 }
 
 function Week({ days, by, today, day, onDay }) {
@@ -118,21 +128,25 @@ export function Wins({ board, today }) {
   const [span, setSpan] = useState('week');
   const [anchor, setAnchor] = useState(today);
   const [picked, setPicked] = useState(null);
-  const { scenes, error } = useScenes(board, today);
+  const { scenes: lived, error } = useScenes(board, today);
+  const prayed = usePrayed(board, today);
+  // День, где все пять, получает свой кадр.
+  const scenes = useMemo(() => [...lived, ...[...prayed].filter(([, n]) => n >= PRAYERS_A_DAY).map(([day]) => ({ kind: 'pray', at: utc(day).getTime(), title: null, cat: null, item: null, day }))], [lived, prayed]);
   const { from, until } = spanOf(span, anchor);
   // План появился в декабре: что было раньше, считается без него.
   const plan = board.plan ?? WEEK_PLAN, planned = from >= STARTED;
   const by = useMemo(() => Map.groupBy ? Map.groupBy(scenes, s => s.day) : scenes.reduce((m, s) => m.set(s.day, [...(m.get(s.day) ?? []), s]), new Map()), [scenes]);
-  const rows = useMemo(() => tally(scenes, planned ? plan : null, from, until), [scenes, planned, plan, from, until]);
+  const prayedIn = useCallback((a, b) => [...prayed].reduce((n, [d, k]) => (d >= a && d < b ? n + k : n), 0), [prayed]);
+  const rows = useMemo(() => tally(scenes, planned ? plan : null, from, until, prayedIn(from, until)), [scenes, planned, plan, from, until, prayedIn]);
   const { done, of } = share(rows);
   const partOf = useMemo(() => {
     const known = new Map();
     return day => {
       const week = spanOf('week', day);
-      if (!known.has(week.from)) { const s = share(tally(scenes, plan, week.from, week.until)); known.set(week.from, s.of ? s.done / s.of : 0); }
+      if (!known.has(week.from)) { const s = share(tally(scenes, plan, week.from, week.until, prayedIn(week.from, week.until))); known.set(week.from, s.of ? s.done / s.of : 0); }
       return known.get(week.from);
     };
-  }, [scenes, plan]);
+  }, [scenes, plan, prayedIn]);
 
   const days = daysOf(from, until);
   // Неделя принадлежит месяцу своего четверга, как в календаре.

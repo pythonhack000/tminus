@@ -242,15 +242,16 @@ describe('notes, ideas and posts', () => {
   it('marks a voice note still being transcribed', () => {
     expect(toNote({
       id: 'n1', kind: 'voice', body: '', project: '', transcribed: false, duration_s: 12, idea_id: null, routed_by: null, routed_word: null,
-      created_at: '2026-12-22T05:00:00Z',
+      created_at: '2026-12-22T05:00:00Z', photo_path: null, sorted_at: null, note_deeds: [],
     })).toMatchObject({ type: 'voice', dur: 12, pending: true, t: 'Расшифрую…' });
   });
 
   it('carries why a note landed in its idea', () => {
     expect(toNote({
       id: 'n1', kind: 'text', body: 'барберы', project: 'Барберы', transcribed: true, duration_s: null, idea_id: 'i1', routed_by: 'word',
-      routed_word: 'барберы', created_at: '2026-12-22T05:00:00Z',
-    })).toMatchObject({ idea: 'i1', by: 'word', word: 'барберы', pending: false });
+      routed_word: 'барберы', created_at: '2026-12-22T05:00:00Z', photo_path: null, sorted_at: '2026-12-22T05:00:05Z',
+      note_deeds: [{ id: 'd1', title: 'Тренировка', undone_at: null }, { id: 'd2', title: 'Хлеб', undone_at: '2026-12-22T06:00:00Z' }],
+    })).toMatchObject({ idea: 'i1', by: 'word', word: 'барберы', pending: false, made: ['Тренировка'] });
   });
 
   it('speaks idea status in Russian', () => {

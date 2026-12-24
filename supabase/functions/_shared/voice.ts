@@ -3,6 +3,7 @@
 // type passed in place of LILITH; nothing else in the code holds user-facing text.
 import type { Pile } from './today.ts';
 import type { Episode, Move, SceneKind, Season, Send, Sphere, Task } from './moves.ts';
+import type { Deed, Made } from './tell.ts';
 
 const ru = new Intl.PluralRules('ru');
 /** Russian plural: one, few, many (1 заметка, 2 заметки, 5 заметок). */
@@ -132,7 +133,7 @@ export const LILITH = {
       idea: m.why === 'back' ? 'Двадцать секунд голосом: где пропадал. Ругать не буду. Ну, почти.' : 'Двадцать секунд голосом. Что в башке, то и неси.',
     })[m.kind],
     left: (hours: number) => (hours < 48 ? `Осталось ${Math.max(Math.floor(hours), 1)} ч, {бля}.` : ''),
-    scene: { step: 'шаг', work: 'подход', post: 'серия вышла', sent: 'подача', won: 'победа', idea: 'мысль', body: 'тело', film: 'съёмка', biz: 'клиент', money: 'деньги', own: 'своё' } as Record<SceneKind, string>,
+    scene: { step: 'шаг', work: 'подход', post: 'серия вышла', sent: 'подача', won: 'победа', idea: 'мысль', body: 'тело', film: 'съёмка', biz: 'клиент', money: 'деньги', own: 'своё', pray: 'все пять намазов' } as Record<SceneKind, string>,
     /** A line of the day: what part of his life it is, and what to do about it. */
     row: (t: Task): { name: string; sub: string } => {
       const step = sayStep(t) || 'Шаги закрыты, отправляй';
@@ -144,10 +145,10 @@ export const LILITH = {
       const [name, sub] = names[t.kind] ?? ['', ''];
       return { name, sub };
     },
-    spheres: { work: 'Проекты', send: 'Подачи', biz: 'Бизнес', body: 'Тренировки', film: 'Съёмки', money: 'Подсчёт денег', own: 'Свои дела' } as Record<Sphere, string>,
+    spheres: { pray: 'Намаз', work: 'Проекты', send: 'Подачи', biz: 'Бизнес', body: 'Тренировки', film: 'Съёмки', money: 'Подсчёт денег', own: 'Свои дела' } as Record<Sphere, string>,
     day: (tasks: Task[]): string => ['На сегодня:', ...tasks.filter((t) => t.at === null && !t.skipped).map((t) => {
       const { name, sub } = LILITH.move.row(t);
-      return `• ${name}${sub && t.kind !== 'own' ? `: ${sub}` : ''}`;
+      return `• ${name}${t.time ? ` в ${t.time}` : ''}${sub && t.kind !== 'own' ? `: ${sub}` : ''}`;
     })].join('\n'),
     lead: {
       morning: ['Первый ход.', 'Начинаем с этого.', 'Утренний ход, {ты}.'],
@@ -425,8 +426,43 @@ export const LILITH = {
     failed: 'Войти не вышло. Закрой и открой заново, Telegram иногда тупит.',
   },
 
+  /** What she made of a note he spoke, typed or photographed. */
+  tell: {
+    day: (iso: string, today: string): string => {
+      const off = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5);
+      return ['сегодня', 'завтра', 'послезавтра'][off] ?? sayDay(iso);
+    },
+    days: (days: number[]): string => (days.length === 7 ? 'каждый день' : days.join() === '0,1,2,3,4' ? 'по будням' : days.join() === '5,6' ? 'по выходным'
+      : days.map((d) => ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'][d]).join(', ')),
+    sum: (n: number, currency: string): string => `${n.toLocaleString('ru-RU')} ${{ TJS: 'сомони', USD: '$', RUB: '₽', EUR: '€' }[currency] ?? currency}`,
+    /** Where one of them went, after its name. */
+    where: ({ kind, facts: f }: Deed, today: string): string => {
+      const T = LILITH.tell;
+      if (kind === 'task') return `${f.days ? T.days(f.days) : T.day(f.day ?? today, today)}${f.time ? ` в ${f.time}, напомню` : ''}`;
+      if (kind === 'done') return f.of ? `вычеркнула в «${f.of}»` : 'вычеркнула';
+      if (kind === 'step') return `шаг в «${f.of}»${f.day ? ` до ${sayDay(f.day)}` : ''}`;
+      if (kind === 'income') return `${T.sum(f.amount ?? 0, f.currency ?? 'TJS')} в доход`;
+      if (kind === 'invest') return `${T.sum(f.amount ?? 0, f.currency ?? 'USD')} в портфель`;
+      return kind === 'idea' ? 'новая идея в атласе' : 'черновик в Контенте';
+    },
+    heads: ['Разложила, {ты}.', 'Всё по местам, {бля}.', 'Разгребла твой словесный понос.', 'Готово, барин хуев.', 'Записала, а ты попробуй теперь сделай, {ты}.'],
+    done: (deeds: Made[], idea: string | null, today: string): string => [
+      pickBy(deeds[0].id, LILITH.tell.heads), '',
+      ...deeds.map((d) => (d.undone ? `× ${d.title}: убрала` : `• ${d.title}: ${LILITH.tell.where(d, today)}`)),
+      ...(idea ? ['', `Сама запись в «${idea}».`] : []),
+    ].join('\n'),
+    undo: (title: string): string => `Убрать: ${title}`,
+    undone: 'Убрала, как не было.',
+    stuck: 'Уже не уберу: либо убрано, либо к этому успело прирасти что-то ещё.',
+    waiting: 'Записала, но мозги на сервере сейчас лежат, {бля}. Разложу, как встанут, а если нет, то сама, с мака.',
+    ring: ['Время, {ты}.', 'Ты просил напомнить, {бля}. Напоминаю.', 'Подъём. Сам назначил.', 'Пора. И не делай вид, что не видел.'],
+    hour: 'Через час',
+    again: (title: string): string => `Через час вернусь с «${title}». Не думай, что забуду.`,
+  },
+
   bot: {
     byWord: (idea: string, word: string, text: string) => `В «${idea}», по слову «${word}»: ${text}`,
+    bySense: (idea: string, text: string) => `Это про «${idea}», туда и легло: ${text}`,
     byThread: (idea: string, text: string) => `Туда же, в «${idea}»: ${text}`,
     unfiled: (text: string) => `Хуй пойми, к какой это идее: ${text}. Лежит без папки. Ответь на свою запись названием идеи, переложу.`,
     notUnderstoodFiled: (idea: string) => `Разобрать не вышло, но ты только что бубнил про «${idea}», туда и кинула. Файл цел.`,
@@ -434,7 +470,7 @@ export const LILITH = {
     reacted: (idea: string) => `Закинула в «${idea}».`,
     noActive: 'Ни одной записи по идеям ещё нет, кидать некуда. Сначала наговори хоть что-то по делу.',
     tooBig: 'Файл жирный для расшифровки, сохранила как есть. Лежит в «Идеях».',
-    notUnderstood: 'Сохранила, но разобрать не вышло. Файл цел, заметка в «Идеях».',
+    notUnderstood: 'Послушала и ничего не разобрала, {бля}. Файл цел, лежит в «Идеях». Скажи ещё раз, только ртом, а не жопой.',
     morning: (counts: { pile: Pile; n: number }[], burning: string | null) => {
       const parts = counts.filter((c) => c.n > 0).map((c) => `${LILITH.piles.names[c.pile].toLowerCase()} ${c.n}`);
       if (!parts.length) return 'Сегодня свайпать нечего. Отдыхай, пока можно.';

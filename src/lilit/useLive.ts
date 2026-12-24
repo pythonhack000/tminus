@@ -315,5 +315,6 @@ function useWriter(qc: QueryClient, holds: { current: Map<ServerKey, number> }, 
     t.release();
   }, []);
 
-  return useMemo(() => ({ run, soon, cancel, undoMs: UNDO_MS }), [run, soon, cancel]);
+  const refresh = useCallback((keys: QueryKey[]) => keys.forEach((queryKey) => void qc.invalidateQueries({ queryKey })), [qc]);
+  return useMemo(() => ({ run, soon, cancel, refresh, undoMs: UNDO_MS }), [run, soon, cancel, refresh]);
 }

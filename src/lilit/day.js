@@ -3,7 +3,7 @@ import { prayerTimes } from '../../supabase/functions/_shared/prayer.ts';
 
 const PRAYERS = [['fajr', 'Бомдод'], ['dhuhr', 'Пешин'], ['asr', 'Аср'], ['maghrib', 'Шом'], ['isha', 'Хуфтан']];
 
-/** Намаз на сегодня по времени Душанбе. Отметка для себя: ни в серию, ни в счёт она не идёт. */
+/** Намаз на сегодня по времени Душанбе. Все пять входят в счёт дня. */
 export function prayersOf(marks, now = Date.now()) {
   const day = dayAt(now), times = prayerTimes(day), marked = new Set(marks);
   const all = PRAYERS.map(([id, name]) => ({ id, name, at: times[id].getTime(), done: marked.has(id) }));

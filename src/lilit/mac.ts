@@ -47,7 +47,7 @@ export type Standing = {
 
 /** How things stand, for her menu and for the moment when Claude works and he only waits. */
 export function standing(board: Board, now: number): Standing {
-  const move = nextMove(board, now), { rest, got } = season(board, now), day = dayScore(dayPlan(board, now));
+  const move = nextMove(board, now), { rest, got } = season(board, now), day = dayScore(dayPlan(board, now), board.prayed);
   const last = episode(board, now).scenes.reduce<Board['scenes'][number] | null>((a, b) => (a && a.at > b.at ? a : b), null);
   return {
     move: move && { key: move.key, title: LINES.move.title(move), can: !OPENS.includes(move.kind) },

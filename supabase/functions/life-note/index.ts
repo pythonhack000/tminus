@@ -3,23 +3,33 @@ import { CORS, env, json, serviceClient, withCors } from '../_shared/http.ts';
 import { callGemini } from '../_shared/gemini.ts';
 import { audioMime, fileNote, redactToken, understandNote, type Incoming } from '../_shared/inbox.ts';
 import { inboxDb } from '../_shared/inboxDb.ts';
+import { noteFile } from '../_shared/noteFiles.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
+import { toldOf } from '../_shared/tellBot.ts';
 
 declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void };
 
 const MAX_TEXT = 4000;
 const MAX_VOICE_S = 600;
-const BUCKET = 'voice';
-// The phone names the file "<owner id>/<random uuid>.<ext>", the only folder the bucket lets it write to.
+const OLDEST_MS = 30 * 864e5;
+// The phone names a file "<owner id>/<random uuid>.<ext>", the only folder the buckets let it write to.
 const VOICE_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(webm|ogg|m4a|aac|mp3)$/;
+const PHOTO_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/;
 
+// The phone names the note itself: one that waited for the network and is sent twice stays one note.
+const named = { id: z.guid().default(() => crypto.randomUUID()), at: z.iso.datetime().optional() };
+const text = z.string().trim().min(1).max(MAX_TEXT);
 const body = z.union([
-  z.object({ text: z.string().trim().min(1).max(MAX_TEXT) }),
-  z.object({ voice: z.object({ path: z.string().regex(VOICE_PATH), duration: z.number().int().min(1).max(MAX_VOICE_S), mime: z.string().max(60) }) }),
+  z.object({ ...named, voice: z.object({ path: z.string().regex(VOICE_PATH), duration: z.number().int().min(1).max(MAX_VOICE_S), mime: z.string().max(60) }) }),
+  z.object({ ...named, photo: z.object({ path: z.string().regex(PHOTO_PATH) }), text: text.optional() }),
+  z.object({ ...named, text }),
 ]);
 
-// A note made in the Mini App, typed or recorded. It goes through the same filing as one sent to the bot, so the
-// folder it lands in is decided here, on the server, and the answer tells the app where it went. Only the owner.
+/** When he said it: a note can come days later than that, but never from the future. */
+const saidAt = (at: string | undefined, now: number) => new Date(Math.min(Math.max(at ? Date.parse(at) : now, now - OLDEST_MS), now));
+
+// A note made in the Mini App, typed, recorded or photographed. It goes the same way as one sent to the bot, so what
+// becomes of it is decided here, on the server, and the answer tells the app what was made and where. Only the owner.
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
   if (req.method !== 'POST') return withCors(json(fail('method not allowed'), 405));
@@ -31,38 +41,33 @@ Deno.serve(async (req) => {
   if (who.user?.id !== owner) return withCors(json(fail('not the owner'), 403));
 
   const parsed = body.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return withCors(json(fail(`text of 1 to ${MAX_TEXT} characters, or a recorded voice note, is required`), 400));
-  const sent = { messageId: null, size: null, at: new Date(), replyTo: null };
+  if (!parsed.success) return withCors(json(fail(`text of 1 to ${MAX_TEXT} characters, a recorded voice note or a photo is required`), 400));
+  const { id } = parsed.data;
+  const blank = { messageId: null, fileId: null, mime: null, text: '', duration: null, size: null, at: saidAt(parsed.data.at, Date.now()), replyTo: null };
   let note: Incoming;
-  if ('text' in parsed.data) {
-    note = { kind: 'text', fileId: null, mime: null, text: parsed.data.text, duration: null, ...sent };
-  } else {
-    const { path, duration, mime } = parsed.data.voice;
-    const heardAs = audioMime(mime);
+  if ('voice' in parsed.data) {
+    const { path, duration, mime } = parsed.data.voice, heardAs = audioMime(mime);
     if (!path.startsWith(`${owner}/`) || !heardAs) return withCors(json(fail('not a voice note of yours'), 400));
-    note = { kind: 'voice', fileId: path, mime: heardAs, text: '', duration, ...sent };
+    note = { ...blank, kind: 'voice', fileId: path, mime: heardAs, duration };
+  } else if ('photo' in parsed.data) {
+    const { path } = parsed.data.photo;
+    if (!path.startsWith(`${owner}/`)) return withCors(json(fail('not a photo of yours'), 400));
+    note = { ...blank, kind: 'photo', fileId: path, mime: 'image/jpeg', text: parsed.data.text ?? '' };
+  } else {
+    note = { ...blank, kind: 'text', text: parsed.data.text };
   }
 
   try {
-    const deps = inboxDb(db, owner, {
-      reply: async () => {},
-      fileBytes: async (path) => {
-        const { data, error } = await db.storage.from(BUCKET).download(path);
-        if (error || !data) throw new Error(`voice download: ${error?.message ?? 'empty'}`);
-        const bytes = new Uint8Array(await data.arrayBuffer());
-        return { bytes, size: bytes.length };
-      },
-      gemini: callGemini,
-    });
-    const saved = await fileNote(note, deps);
-    if (!saved) throw new Error('note not saved');
-    // The note is stored; hearing and filing it carry on even if the app closes before the answer comes.
-    const filing = understandNote(saved.id, note, deps).catch((e) => {
-      console.error('life-note: filing failed', redactToken(e instanceof Error ? e.message : String(e)));
+    const deps = inboxDb(db, owner, { reply: async () => {}, fileBytes: noteFile(db), gemini: callGemini });
+    const saved = await fileNote(note, deps, id);
+    if (!saved) return withCors(json(ok({ id, told: await toldOf(db, owner, id) })));
+    // The note is stored; understanding it carries on even if the app closes before the answer comes.
+    const telling = understandNote(id, note, deps).catch((e) => {
+      console.error('life-note: not understood', redactToken(e instanceof Error ? e.message : JSON.stringify(e)));
       return null;
     });
-    EdgeRuntime.waitUntil(filing);
-    return withCors(json(ok({ id: saved.id, filed: await filing })));
+    EdgeRuntime.waitUntil(telling);
+    return withCors(json(ok({ id, told: await telling })));
   } catch (e) {
     console.error('life-note failed', redactToken(e instanceof Error ? e.message : JSON.stringify(e)));
     return withCors(json(fail('note not saved'), 502));

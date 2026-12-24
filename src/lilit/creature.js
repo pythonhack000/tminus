@@ -20,3 +20,9 @@ export const cross = what => being?.cross(what) ?? false;
 // Дёрнуть за вещь: at(сила) где держит, put(сила) двигает её. false: не до того, тогда и не надо.
 export const tug = what => being?.tug(what) ?? false;
 export const swallow = () => { being?.swallow(); };
+// Он говорит в приложение, вот так громко (0..1): она дрожит от голоса и тянется туда, где он говорит.
+export const hear = (level, at) => { being?.hear?.(level, at); };
+// Он держит её пальцем: записывает она. Кто пишет звук, тот и подписывается.
+let ears = null;
+export const onHeld = start => { ears = start; return () => { if (ears === start) ears = null; }; };
+export const held = () => { ears?.(); };

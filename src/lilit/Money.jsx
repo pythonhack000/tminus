@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { GOAL, RATE, SAY, STREAMS, TZ, dayKey, fmtDate, num } from './data.js';
 import { Glyph, I, LilitLine, Mix, Num, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
 import { SwipeRow } from './controls.jsx';
@@ -8,6 +8,8 @@ import { thisMonth } from './live';
 import { HoldingSheet, Invest, ValueSheet, isStuck, toTjs, valueOf } from './Invest.jsx';
 import { lossLine, opener, rot } from './lines.js';
 import { tease } from './creature.js';
+import { Tank } from './Tank.jsx';
+import { mondayOf } from '../../supabase/functions/_shared/moves';
 
 const WEEK_MS = 6048e5;
 const STREAM_ICON = { Swarm: 'code', 'Призы': 'cup', 'Работа': 'briefcase', 'Вложения': 'growth' };
@@ -28,46 +30,8 @@ const monthTitle = ms => {
   return m[0].toUpperCase() + m.slice(1);
 };
 const plus = i => (i.tjs === null ? `+${i.raw} без курса` : `+${num(i.tjs)}`);
-const fmtDay = ms => new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: TZ }).format(new Date(ms));
 const spaced = d => (d ? Number(d).toLocaleString('ru-RU') : '0');
 
-
-function Pace({ rest }) {
-  const end = new Date(GOAL.by).getTime();
-  const weeks = Math.max(1, Math.ceil((end - Date.now()) / WEEK_MS));
-  const [k, setK] = useState(weeks);
-  const pos = useMotionValue(1);
-  const ref = useRef(null);
-  const frac = n => (weeks === 1 ? 1 : (n - 1) / (weeks - 1));
-  const place = (clientX, snap) => {
-    const r = ref.current.getBoundingClientRect();
-    const f = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
-    const n = Math.round(f * (weeks - 1)) + 1;
-    if (n !== k) { setK(n); haptic('select'); }
-    if (snap) animate(pos, frac(n), SPRING); else pos.set(f);
-  };
-  const knobLeft = useTransform(pos, v => `${v * 100}%`);
-  return (
-    <>
-      <div ref={ref} className="pace"
-        onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); place(e.clientX, false); }}
-        onPointerMove={e => { if (e.buttons) place(e.clientX, false); }}
-        onPointerUp={e => place(e.clientX, true)}
-        role="slider" aria-label="Срок цели в неделях" aria-valuemin={1} aria-valuemax={weeks} aria-valuenow={k} tabIndex={0}
-        onKeyDown={e => {
-          const n = e.key === 'ArrowLeft' ? Math.max(1, k - 1) : e.key === 'ArrowRight' ? Math.min(weeks, k + 1) : k;
-          if (n !== k) { setK(n); animate(pos, frac(n), SPRING); }
-        }}>
-        <div className="rail" />
-        {Array.from({ length: weeks }, (_, i) => <span key={i} className="tick" style={{ left: `${frac(i + 1) * 100}%` }} />)}
-        <motion.div className="knob" style={{ left: knobLeft }} />
-      </div>
-      <div className="paceread">
-        К {fmtDay(Math.min(Date.now() + k * WEEK_MS, end))}: по <Num value={num(rest / k)} wght={800} wdth={78} /> в неделю
-      </div>
-    </>
-  );
-}
 
 function IncomeSheet({ preset, onSave }) {
   const [digits, setDigits] = useState(preset?.digits ?? '');
@@ -130,6 +94,8 @@ export function Money({ st, set, act, aim }) {
   const saved = st.incomes.reduce((a, i) => a + (i.tjs ?? 0), 0);
   const pct = Math.min(100, (saved / GOAL.tjs) * 100);
   const rest = Math.max(0, GOAL.tjs - saved);
+  const monday = mondayOf(dayKey(Date.now()));
+  const week = st.incomes.reduce((a, i) => (dayKey(i.date) >= monday ? a + (i.tjs ?? 0) : a), 0);
   const sample = st.incomes.some(i => i.id === 'i1' || i.id === 'i2');
   const overdue = st.play.filter(p => p.due && p.due < Date.now());
 
@@ -201,12 +167,7 @@ export function Money({ st, set, act, aim }) {
                 <span className="amt">{num(s.v)}</span>
               </div>
             ))}
-            <section className="goal">
-              <div className="row2"><span style={{ color: 'var(--text)', fontWeight: 600 }}>{GOAL.n}</span><span>{num(GOAL.tjs)}</span></div>
-              <div className="bar"><motion.i initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={SOFT} /></div>
-              <div className="row2"><span>Есть {Math.round(pct)}%</span><span>осталось {num(rest)}</span></div>
-              <Pace rest={rest} />
-            </section>
+            <Tank saved={saved} week={week} />
             {st.play.length > 0 && <div className="sec">В игре</div>}
             {st.play.map(p => {
               const late = p.due && p.due < Date.now();

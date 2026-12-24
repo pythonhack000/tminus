@@ -1,9 +1,11 @@
 import { answerJson } from './gemini.ts';
+import type { Keyboard } from './bot.ts';
+import { dayAt } from './moves.ts';
 import { matchTitle, routeNote, stems, type IdeaWords, type Prior } from './route.ts';
+import { parseTold, tellPrompt, type Around, type Deed, type Made, type Said } from './tell.ts';
 import { LINES } from './voice.ts';
-import { z } from 'zod';
 
-/** Voice notes, photos and text sent to the bot become notes in the Ideas tab. Moved here from voice-inbox/bot.py. */
+/** Voice notes, photos and text become notes, and what they ask for is done: a thing on the list, money, a step, an idea. */
 
 export const GENERAL = 'общее';
 // Inline data in a Gemini request is capped near 20 MB; voice notes are far below this.
@@ -35,7 +37,7 @@ export type Incoming = {
   kind: 'voice' | 'photo' | 'text';
   /** The Telegram message; null for a note made in the app. */
   messageId: number | null;
-  /** A Telegram file id, or the Storage path of a sound recorded in the app. */
+  /** A Telegram file id, or the Storage path of a sound or a photo from the app. */
   fileId: string | null;
   mime: string | null;
   text: string;
@@ -47,6 +49,8 @@ export type Incoming = {
 };
 
 export type NoteRow = {
+  /** Named by the phone, for a note made there. */
+  id?: string;
   kind: Incoming['kind'];
   body: string;
   project: string;
@@ -54,17 +58,28 @@ export type NoteRow = {
   tg_message_id: number | null;
   tg_file_id: string | null;
   audio_path: string | null;
+  photo_path: string | null;
   duration_s: number | null;
+  created_at: string;
 };
 
 export type NotePatch = { body?: string; transcribed?: boolean; words: string[] };
 
-export type NoteRoute = { project: string; idea_id: string; routed_by: 'word' | 'thread'; routed_word: string | null };
+export type NoteRoute = { project: string; idea_id: string; routed_by: 'word' | 'thread' | 'sense'; routed_word: string | null };
+
+/** Who sorted a note. */
+export type Sorter = 'gemini' | 'claude';
 
 export type InboxDeps = {
   /** His ideas a note can go to, with the words each has learned. */
   ideas(): Promise<IdeaWords[]>;
-  /** Inserts the note; null when this Telegram message was already filed. */
+  /** What a note can be about: his projects, today's list and the open steps of his applications. */
+  around(): Promise<Around>;
+  /** Does what the note asks for, once; null when it was sorted before or is gone. */
+  sort(id: string, by: Sorter, deeds: Deed[]): Promise<Made[] | null>;
+  /** Nobody could sort it now; it stays in line. */
+  wait(id: string): Promise<void>;
+  /** Inserts the note; null when it was already saved. */
   save(row: NoteRow): Promise<{ id: string } | null>;
   /** Writes what was heard; false when the note is gone or already has a folder, so the bot leaves it alone. */
   update(id: string, patch: NotePatch): Promise<boolean>;
@@ -77,7 +92,7 @@ export type InboxDeps = {
   sleep(ms: number): Promise<void>;
   /** Puts the note sent as this message under the idea by hand; false when that message is not a note. */
   fileByMessage(messageId: number, idea: IdeaWords): Promise<boolean>;
-  reply(text: string): Promise<void>;
+  reply(text: string, keyboard?: Keyboard): Promise<void>;
   fileBytes(fileId: string): Promise<{ bytes: Uint8Array; size: number }>;
   gemini(body: unknown): Promise<unknown>;
 };
@@ -112,16 +127,20 @@ function placeholder(inc: Incoming): string {
 }
 
 /** Step one, before the webhook answers: the note is stored as it came, so nothing is lost if the rest fails. */
-export function fileNote(inc: Incoming, deps: InboxDeps): Promise<{ id: string } | null> {
+export function fileNote(inc: Incoming, deps: InboxDeps, id?: string): Promise<{ id: string } | null> {
   return deps.save({
+    ...(id ? { id } : {}),
     kind: inc.kind,
     body: placeholder(inc).slice(0, MAX_BODY),
     project: GENERAL,
     transcribed: inc.kind === 'text',
     tg_message_id: inc.messageId,
     tg_file_id: inc.messageId === null ? null : inc.fileId,
-    audio_path: inc.messageId === null ? inc.fileId : null,
+    audio_path: inc.messageId === null && inc.kind === 'voice' ? inc.fileId : null,
+    photo_path: inc.messageId === null && inc.kind === 'photo' ? inc.fileId : null,
     duration_s: inc.duration,
+    // Forwarded messages share one second of Telegram's clock, so theirs is the moment they came in.
+    created_at: (inc.messageId === null ? inc.at : new Date()).toISOString(),
   });
 }
 
@@ -134,7 +153,6 @@ const HEARD_MIME: Record<string, string> = {
 /** The type to send a recording to Gemini as; null when it is not a sound Gemini hears. */
 export const audioMime = (mime: string): string | null => HEARD_MIME[mime.split(';')[0].trim().toLowerCase()] ?? null;
 
-/** Telegram file URLs carry the bot token, and fetch errors quote the URL. */
 /** Strips the Telegram bot token and Google API keys from text bound for logs or a response. */
 export const redactToken = (text: string) => text.replace(/bot\d+:[\w-]+/g, 'bot<token>').replace(/AIza[\w-]{35}/g, '<key>');
 
@@ -145,32 +163,11 @@ export function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-// Idea names go in as spelling: a voice note that says "Лилит" must come back as the word the idea is caught by.
-function prompt(inc: Incoming, titles: string[]): string {
-  const task = {
-    voice: 'Расшифруй голосовую заметку и запиши её суть одной-двумя фразами по-русски, без воды.',
-    photo: 'Посмотри на фото и подпись. Запиши одной-двумя фразами по-русски, какая тут идея или дело.',
-    text: 'Перескажи заметку одной фразой по-русски.',
-  }[inc.kind];
-  return `Это заметка основателя маленькой студии для себя. ${task} `
-    + (titles.length ? `Если речь о его проектах, пиши их названия так: ${titles.join(', ')}. ` : '')
-    + 'Ответ строго JSON: {"text": "..."}';
-}
-
-export function geminiRequest(inc: Incoming, titles: string[], media: Uint8Array | null): unknown {
-  const parts: unknown[] = [{ text: prompt(inc, titles) }];
+export function tellRequest(inc: Incoming, around: Around, media: Uint8Array | null): unknown {
+  const parts: unknown[] = [{ text: tellPrompt(inc.kind, inc.at, around) }];
   if (media && inc.mime) parts.push({ inline_data: { mime_type: inc.mime, data: toBase64(media) } });
   if (inc.text) parts.push({ text: `${inc.kind === 'text' ? 'Заметка' : 'Подпись'}: ${inc.text}` });
   return { contents: [{ parts }], generationConfig: { responseMimeType: 'application/json' } };
-}
-
-const answer = z.object({ text: z.string() });
-
-/** What Gemini heard, trimmed; null when the answer is unreadable or empty. */
-export function parseUnderstanding(raw: unknown): string | null {
-  const parsed = answer.safeParse(answerJson(raw));
-  if (!parsed.success) return null;
-  return parsed.data.text.trim().slice(0, MAX_BODY) || null;
 }
 
 /** Notes keep the idea's name for the inbox list, in a shorter column than idea titles. */
@@ -187,48 +184,75 @@ async function settledPrior(noteId: string, deps: InboxDeps): Promise<Prior | nu
   }
 }
 
-/** Voice and photos go to Gemini; text is already what he meant. Null when there is nothing readable. */
-async function hear(inc: Incoming, ideas: IdeaWords[], deps: InboxDeps): Promise<string | null> {
-  if (inc.kind === 'text') return inc.text;
+/** What Gemini made of it; null when there is nothing in it, and 'down' when Gemini could not be asked. */
+export async function hear(inc: Incoming, around: Around, deps: InboxDeps): Promise<Said | null | 'down'> {
   try {
     const media = inc.fileId ? (await deps.fileBytes(inc.fileId)).bytes : null;
-    return parseUnderstanding(await deps.gemini(geminiRequest(inc, ideas.map((i) => i.title), media)));
+    return parseTold(answerJson(await deps.gemini(tellRequest(inc, around, media))), around, Date.now());
   } catch (e) {
     console.error('inbox: understanding failed', redactToken(e instanceof Error ? e.message : String(e)));
-    return null;
+    return 'down';
   }
 }
 
-/** The words a note is filed by: what he said in a voice note, the caption of a photo, the text itself. */
-const wordsOf = (inc: Incoming, heard: string | null) => (inc.kind === 'voice' ? `${inc.text} ${heard ?? ''}` : inc.text);
+export type Filed = { ideaId: string; title: string; by: 'word' | 'thread' | 'sense'; word: string | null };
+export type Told = { text: string | null; filed: Filed | null; deeds: Made[]; waiting: boolean };
 
-export type Filed = { ideaId: string; title: string; by: 'word' | 'thread'; word: string | null };
+/**
+ * The folder of a note. The model's own answer first, then a word it shares with an idea, then the note before it.
+ * A note that only asked for something to be done is not dragged into the project he spoke of a minute ago.
+ */
+async function folderOf(id: string, inc: Incoming, said: Said | null, words: string, ideas: IdeaWords[], deps: InboxDeps): Promise<Filed | null> {
+  const meant = ideas.find((i) => i.id === said?.ideaId);
+  if (meant) return { ideaId: meant.id, title: meant.title, by: 'sense', word: null };
+  if (said?.deeds.length) return null;
+  const route = routeNote(words, inc.at, ideas, await settledPrior(id, deps));
+  const idea = ideas.find((i) => i.id === route?.ideaId);
+  return idea && route ? { title: idea.title, ...route } : null;
+}
 
-/** Step two, in the background: transcribe or read the note, file it under its idea and say where it went. */
-export async function understandNote(id: string, inc: Incoming, deps: InboxDeps): Promise<Filed | null> {
+/** Step three, whoever has understood it: writes the words down, does what they ask for, files the note and says so. */
+export async function settleNote(id: string, inc: Incoming, said: Said | null, by: Sorter, deps: InboxDeps): Promise<Told | null> {
+  const ideas = await deps.ideas();
+  const heard = inc.kind === 'text' ? inc.text : said?.text ?? null;
+  const about = inc.kind === 'photo' ? inc.text : `${inc.kind === 'voice' ? inc.text : ''} ${heard ?? ''}`;
+  // He moved it while Gemini listened: his folder stands.
+  const free = await deps.update(id, {
+    ...(heard === null ? {} : { body: heard.slice(0, MAX_BODY), transcribed: true }), words: stems(about).map((s) => s.stem),
+  });
+  const deeds = await deps.sort(id, by, said?.deeds ?? []);
+  if (deeds === null) return null;
+  const born = deeds.some((d) => d.kind === 'idea');
+  const filed = free && !born ? await folderOf(id, inc, said, about, ideas, deps) : null;
+  if (filed && !(await deps.route(id, {
+    project: projectName(filed.title), idea_id: filed.ideaId, routed_by: filed.by, routed_word: filed.word,
+  })) && !deeds.length) return null;
+  if (free || deeds.length) await deps.reply(replyFor(heard, filed, deeds), undoKeys(deeds));
+  return { text: heard, filed, deeds, waiting: false };
+}
+
+/** Step two, in the background: a model reads the note; if none answers, the note waits. */
+export async function understandNote(id: string, inc: Incoming, deps: InboxDeps): Promise<Told | null> {
   if (inc.size !== null && inc.size > MAX_MEDIA_BYTES) {
+    await deps.sort(id, 'gemini', []);
     await deps.reply(LINES.bot.tooBig);
     return null;
   }
-  const ideas = await deps.ideas();
-  const heard = await hear(inc, ideas, deps);
-  const said = wordsOf(inc, heard);
-  const words = stems(said).map((s) => s.stem);
-  // He moved or deleted it while Gemini listened: his choice stands, and he already got a reply.
-  if (!(await deps.update(id, { ...(heard === null ? {} : { body: heard, transcribed: true }), words }))) return null;
-  const route = routeNote(said, inc.at, ideas, await settledPrior(id, deps));
-  const idea = ideas.find((i) => i.id === route?.ideaId);
-  const filed = idea && route ? { title: idea.title, ...route } : null;
-  if (filed && !(await deps.route(id, {
-    project: projectName(filed.title), idea_id: filed.ideaId, routed_by: filed.by, routed_word: filed.word,
-  }))) return null;
-  await deps.reply(replyFor(heard, filed));
-  return filed;
+  const said = await hear(inc, await deps.around(), deps);
+  if (said !== 'down') return settleNote(id, inc, said, 'gemini', deps);
+  await deps.wait(id);
+  await deps.reply(LINES.tell.waiting);
+  return { text: inc.kind === 'text' ? inc.text : null, filed: null, deeds: [], waiting: true };
 }
 
-function replyFor(heard: string | null, filed: Filed | null): string {
+/** A button under the message for each thing that can still be taken back. */
+export const undoKeys = (deeds: Made[]): Keyboard => deeds.filter((d) => !d.undone).map((d) => [{ text: LINES.tell.undo(d.title), callback_data: `un:${d.id}` }]);
+
+function replyFor(heard: string | null, filed: Filed | null, deeds: Made[]): string {
+  if (deeds.length) return LINES.tell.done(deeds, filed?.title ?? null, dayAt(Date.now()));
   if (heard === null) return filed ? LINES.bot.notUnderstoodFiled(filed.title) : LINES.bot.notUnderstood;
   if (!filed) return LINES.bot.unfiled(heard);
+  if (filed.by === 'sense') return LINES.bot.bySense(filed.title, heard);
   return filed.by === 'word' && filed.word ? LINES.bot.byWord(filed.title, filed.word, heard) : LINES.bot.byThread(filed.title, heard);
 }
 

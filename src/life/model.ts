@@ -32,10 +32,15 @@ export type Note = {
   transcribed: boolean;
   duration_s: number | null;
   idea_id: string | null;
-  /** How it got its idea: a shared word, the note before it, his own move, or the Sunday sort. */
-  routed_by: 'word' | 'thread' | 'manual' | 'week' | null;
+  /** How it got its idea: a shared word, the note before it, his own move, the Sunday sort, or what it says. */
+  routed_by: 'word' | 'thread' | 'manual' | 'week' | 'sense' | null;
   routed_word: string | null;
   created_at: string;
+  photo_path: string | null;
+  /** Null while nobody has sorted it yet. */
+  sorted_at: string | null;
+  /** What came of it. */
+  note_deeds: { id: string; title: string; undone_at: string | null }[];
 };
 
 export const CURRENCY_SIGN: Record<Currency, string> = { TJS: 'смн', USD: '$', RUB: '₽', EUR: '€' };

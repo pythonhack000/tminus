@@ -110,7 +110,7 @@ export function Settings({ settings, onChange }) {
         ))}
       </div>
 
-      <div className="sec">Подушка</div>
+      <div className="sec">Цель по деньгам</div>
       <div className="setrow">
         <NumField label="Сколько" value={settings.goalTjs} suffix="сомони" max={GOAL_MAX} onCommit={n => onChange({ goalTjs: n })} />
         <label className="setfield">

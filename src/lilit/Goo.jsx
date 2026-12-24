@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { rot } from './lines.js';
 import { haptic, useSay } from './ui.jsx';
-import { home, hush, settle, show, stir, tease, where } from './creature.js';
+import { held, home, hush, settle, show, stir, tease, where } from './creature.js';
 import { ANSWERED, BACK, BORED, CLAUDE, NEWS, POKED, SHAKEN, TOUCHED, TWICE, VISIT } from './chatter.js';
 import { BURN, burning } from './burn.js';
 import { agreeMac, answerMac, feelMac, leftMac, onMac, roomMac, teaseMac } from './mac';
@@ -156,7 +156,7 @@ function Body({ rootRef, muted, st, onAim }) {
         if (gone) return;
         being.current = new Pocket({
           glass: glass.current, palm: palm.current, root: rootRef.current,
-          onPoke: twice => poke.current(twice), onShake: () => shake.current(), onDeed: share, onThrown: () => thrown.current(),
+          onPoke: twice => poke.current(twice), onHold: () => { haptic('heavy'); held(); }, onShake: () => shake.current(), onDeed: share, onThrown: () => thrown.current(),
           onAway: onMac() ? tellDesk : undefined,
         });
         settle(being.current);

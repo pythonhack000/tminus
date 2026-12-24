@@ -9,6 +9,8 @@ const OPS = ['tick', 'resp'] as const;
 const OLD_OPS = ['pg', 'op', 'in', 'skip', 'steps', 'pick', 'unpick'];
 const INDEX = /^\d{1,3}$/;
 const MOVE = /^mv:(did|nah|more):([a-z]{1,8}(?::[0-9a-z-]{1,40})?)?$/;
+/** un: takes back a thing she made of a note; hr: rings again in an hour. */
+const DEED = /^(un|hr):([0-9a-f-]{36})$/;
 export type MoveOp = 'did' | 'nah' | 'more';
 export const CATEGORIES = ['all', 'hack', 'job', 'intern', 'school', 'grant'] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -38,6 +40,7 @@ export type Action =
   | { kind: 'note'; incoming: Incoming }
   | { kind: 'reaction'; messageId: number }
   | { kind: 'move'; op: MoveOp; key: string; callbackId: string; messageId: number }
+  | { kind: 'undo' | 'snooze'; id: string; callbackId: string; messageId: number }
   | { kind: 'clip'; messageId: number; fileId: string; media: 'video' | 'round'; caption: string }
   | { kind: 'ignore' };
 
@@ -71,6 +74,8 @@ export function parseUpdate(update: Update, ownerChatId: number): Action {
   if (cb?.message && cb.message.chat.id === ownerChatId) {
     const move = MOVE.exec(cb.data ?? '');
     if (move) return { kind: 'move', op: move[1] as MoveOp, key: move[2] ?? '', callbackId: cb.id, messageId: cb.message.message_id };
+    const deed = DEED.exec(cb.data ?? '');
+    if (deed) return { kind: deed[1] === 'un' ? 'undo' : 'snooze', id: deed[2], callbackId: cb.id, messageId: cb.message.message_id };
     const [op, id = '', index = '0'] = (cb.data ?? '').split(':');
     if (OLD_OPS.includes(op)) return { kind: 'outdated', callbackId: cb.id, messageId: cb.message.message_id };
     if ((OPS as readonly string[]).includes(op) && ID.test(id) && INDEX.test(index)) {

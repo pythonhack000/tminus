@@ -7,7 +7,9 @@ import { fileByReaction, fileNote, moveByReply, redactToken, understandNote } fr
 import { inboxDb } from '../_shared/inboxDb.ts';
 import { clipScene, closeMove, moveMessage, readBoard, skipMove } from '../_shared/moveBot.ts';
 import { nextMove, season } from '../_shared/moves.ts';
+import { noteFile } from '../_shared/noteFiles.ts';
 import { intoApp } from '../_shared/telegram.ts';
+import { snooze, undoDeed } from '../_shared/tellBot.ts';
 import { LINES } from '../_shared/voice.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 
@@ -56,20 +58,8 @@ async function sendAwaiting(db: ReturnType<typeof serviceClient>, owner: string,
   for (const t of awaiting(await loadApps(db, owner), now).slice(0, MAX_AWAITING)) await send(awaitingMessage(t));
 }
 
-/** A file he sent, fetched through the Bot API; the URL carries the token, so errors are redacted upstream. */
-async function telegramFile(fileId: string): Promise<{ bytes: Uint8Array; size: number }> {
-  const info = await fetch(`${API()}/getFile`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ file_id: fileId }),
-  }).then((r) => r.json());
-  if (!info.ok) throw new Error(`getFile: ${info.description}`);
-  const file = await fetch(`https://api.telegram.org/file/bot${env('TELEGRAM_BOT_TOKEN')}/${info.result.file_path}`);
-  if (!file.ok) throw new Error(`file download ${file.status}`);
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  return { bytes, size: bytes.length };
-}
-
 const inboxDeps = (db: ReturnType<typeof serviceClient>, owner: string) =>
-  inboxDb(db, owner, { reply: async (text) => { await send({ text, keyboard: [] }); }, fileBytes: telegramFile, gemini: callGemini });
+  inboxDb(db, owner, { reply: async (text, keyboard = []) => { await send({ text, keyboard }); }, fileBytes: noteFile(db), gemini: callGemini });
 
 /** One-time setup, called with the cron key: point the bot at this function, publish its commands and put the app beside the message field. */
 async function setup(): Promise<Response> {
@@ -231,6 +221,14 @@ Deno.serve(async (req) => {
       if (action.op === 'more' || action.key === 'post') await send(said);
       else await tg('editMessageText', { ...payload(said), message_id: action.messageId });
       return json(ok({ handled: `move ${action.op}` }));
+    }
+
+    if (action.kind === 'undo' || action.kind === 'snooze') {
+      const said = action.kind === 'undo' ? await undoDeed(db, owner, action.id, now.getTime()) : await snooze(db, owner, action.id, now.getTime());
+      if (said) await tg('editMessageText', { ...payload(said), message_id: action.messageId });
+      const text = said ? (action.kind === 'undo' ? LINES.tell.undone : undefined) : LINES.tell.stuck;
+      await tg('answerCallbackQuery', { callback_query_id: action.callbackId, text });
+      return json(ok({ handled: action.kind }));
     }
 
     if (action.kind === 'outdated') {

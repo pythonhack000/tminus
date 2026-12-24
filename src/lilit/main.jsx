@@ -28,6 +28,7 @@ import { Opps } from './Opps.jsx';
 import { Ideas } from './Ideas.jsx';
 import { Money } from './Money.jsx';
 import { Content } from './Content.jsx';
+import { TellProvider, WriteButton } from './Tell.jsx';
 import './styles.css';
 
 const TABS = [
@@ -46,7 +47,6 @@ const FAIL = [
 ];
 const REVEAL_MS = 800;
 const LANDED_MS = 1500;
-const GOAL_NAME = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: TZ });
 
 const today = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).format(new Date());
 
@@ -80,13 +80,14 @@ function Life() {
   if (!live.ready) return <Gate loaded={live.loaded}>{live.error && 'Нет связи с сервером. Проверь интернет и открой заново.'}</Gate>;
   // Курс и цель из его настроек читают все вкладки, поэтому они встают до их отрисовки.
   // Название цели идёт от её даты: сменил срок в настройках, и «к 1 марта» не висит.
-  configure({ rate: live.rate, goal: { ...live.goal, n: `Подушка к ${GOAL_NAME.format(new Date(live.goal.by))}` } });
+  configure({ rate: live.rate, goal: live.goal });
   return <Screens st={live.st} set={live.set} act={live.acts} sayRef={sayRef} />;
 }
 
 function Screens({ st, set, act, sayRef }) {
   const reduced = useReducedMotion();
   const rootRef = useRef(null);
+  const tellRef = useRef(null);
   const [overlay, setOverlay] = useState(null);
   const [tab, setTab] = useState('now');
   const [turned, setTurned] = useState(false); // первый экран проявляет заставка, остальные проявляются сами
@@ -109,7 +110,7 @@ function Screens({ st, set, act, sayRef }) {
       closeMove(set, act, move);
       pull({ kind: 'deed', what: 'tick' });
     },
-    idea: text => { act.addNote(text); pull({ kind: 'deed', what: 'idea' }); },
+    idea: text => { void tellRef.current({ text }); },
   }), [st.board, set, act]);
   const prizesUsd = st.incomes.filter(i => i.stream === 'Призы').reduce((a, i) => a + (i.tjs ?? 0), 0) / RATE;
 
@@ -171,18 +172,23 @@ function Screens({ st, set, act, sayRef }) {
           <LilitProvider muted={settings.voice === 'mute'} quiet={settings.voice === 'quiet'} scope={tab}>
             <SayInto sayRef={sayRef} />
             <FlyHost rootRef={rootRef}>
-              <header className="head">
-                <div className="date">{today}</div>
-                <div className="row">
-                  <AnimatePresence mode="popLayout" initial={false}>
-                    <motion.h1 key={tab} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={SPRING}>
-                      {TABS[idx].l}
-                    </motion.h1>
-                  </AnimatePresence>
-                  <button className="iconbtn" onClick={() => setSettingsOpen(true)} aria-label="Настройки"><I.gear /></button>
-                </div>
-              </header>
-              <GoCtx.Provider value={go}><main className={`view${turned ? ' next' : ''}`} key={tab}>{view}</main></GoCtx.Provider>
+              <GoCtx.Provider value={go}>
+                <TellProvider st={st} act={act} tellRef={tellRef}>
+                  <header className="head">
+                    <div className="date">{today}</div>
+                    <div className="row">
+                      <AnimatePresence mode="popLayout" initial={false}>
+                        <motion.h1 key={tab} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={SPRING}>
+                          {TABS[idx].l}
+                        </motion.h1>
+                      </AnimatePresence>
+                      <WriteButton />
+                      <button className="iconbtn" onClick={() => setSettingsOpen(true)} aria-label="Настройки"><I.gear /></button>
+                    </div>
+                  </header>
+                  <main className={`view${turned ? ' next' : ''}`} key={tab}>{view}</main>
+                </TellProvider>
+              </GoCtx.Provider>
               <nav className="tabs" aria-label="Разделы">
                 {TABS.map(({ v, l, Icon }) => {
                   const on = tab === v;

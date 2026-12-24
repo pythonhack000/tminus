@@ -2,7 +2,7 @@ import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutE
 import { createPortal } from 'react-dom';
 import { AnimatePresence, animate, motion, useDragControls, useMotionTemplate, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 import { swear } from './lines.js';
-import { mouth } from './creature.js';
+import { mouth, swallow, where } from './creature.js';
 import './goo/tongue.js';
 
 // Всё едет мягко и без отскока: затухание не ниже 2√жёсткости.
@@ -10,6 +10,18 @@ export const SPRING = { type: 'spring', stiffness: 170, damping: 27 };
 export const SOFT = { type: 'spring', stiffness: 110, damping: 21 };
 export const SHEET = { type: 'spring', stiffness: 150, damping: 25 };
 export const GLIDE = [0.4, 0, 0.2, 1];
+const SINK_S = 0.62;
+// Окно закрывается к ней в рот: сначала сужается, потом уходит всё. Когда её не видно, съезжает вниз.
+export const GONE = {
+  gone: box => {
+    const at = where(), el = box.current;
+    if (!at || !el) return { y: '100%', opacity: [1, 1, 0], transition: { ...SHEET, opacity: { duration: 0.5 } } };
+    const r = el.getBoundingClientRect();
+    el.style.transformOrigin = `${at[0] - r.left}px ${at[1] - r.top}px`;
+    if (!box.fed) box.fed = setTimeout(() => { box.fed = 0; swallow(); haptic('light'); }, SINK_S * 1000);
+    return { scaleX: [1, 0.42, 0.02], scaleY: [1, 0.86, 0.02], opacity: [1, 1, 0.4], transition: { duration: SINK_S, ease: GLIDE, times: [0, 0.5, 1] } };
+  },
+};
 const OPENER_DELAY_MS = 350;
 const READ_MS = 3000, LETTER_MS = 40; // столько реплика висит, и ещё по столько на букву
 const BREATH_S = 0.3; // вдох перед первым словом, тот же, что в say() у goo/pocket.js
@@ -147,6 +159,7 @@ export function LilitLine({ float = false }) {
 
 export function Sheet({ open, onClose, label, children, tall = false }) {
   const controls = useDragControls();
+  const box = useRef(null);
   const y = useMotionValue(0);
   const radius = useTransform(y, [0, 160], [30, 44]);
   useEffect(() => {
@@ -162,9 +175,9 @@ export function Sheet({ open, onClose, label, children, tall = false }) {
         <>
           <motion.div key="scrim" className="scrim" onClick={onClose}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.36, ease: GLIDE }} />
-          <motion.section key="sheet" className={`sheet${tall ? ' tall' : ''}`} role="dialog" aria-modal="true" aria-label={label}
+          <motion.section key="sheet" ref={box} variants={GONE} custom={box} className={`sheet${tall ? ' tall' : ''}`} role="dialog" aria-modal="true" aria-label={label}
             style={{ y, borderTopLeftRadius: radius, borderTopRightRadius: radius }}
-            initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={SHEET}
+            initial={{ y: '100%' }} animate={{ y: 0 }} exit="gone" transition={SHEET}
             drag="y" dragControls={controls} dragListener={false}
             dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.04, bottom: 0.7 }}
             onDragEnd={(_, info) => { if (info.offset.y > 110 || info.velocity.y > 650) onClose(); }}>
@@ -251,6 +264,7 @@ export const I = {
   cup: svg(<path {...P} d="M7.5 4.5h9v4.3a4.5 4.5 0 0 1-9 0zM7.5 6.3H5.4a2.1 2.1 0 0 0 2.4 3.5M16.5 6.3h2.1a2.1 2.1 0 0 1-2.4 3.5M12 13.3v3.2M9 19.5h6M10 16.5h4" />),
   briefcase: svg(<><rect {...P} x="3.5" y="7.5" width="17" height="12" rx="2.5" /><path {...P} d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M3.5 12.5h17M11 12.5v1.8h2v-1.8" /></>),
   growth: svg(<path {...P} d="M4 17l5-5 3.5 3.5L20 8M15 8h5v5" />),
+  moon: svg(<path {...P} d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z" />),
   body: svg(<path {...P} d="M3.5 12h17M6.5 8v8M17.5 8v8M9 6.5v11M15 6.5v11" />),
   // Ползунки: шестерёнка в 20 px читалась как солнце, то есть как переключатель темы.
   gear: svg(<><path {...P} d="M4 8h8.5M16.5 8H20M4 16h3.5M11.5 16H20" /><circle {...P} cx="14.5" cy="8" r="2" /><circle {...P} cx="9.5" cy="16" r="2" /></>, 20),

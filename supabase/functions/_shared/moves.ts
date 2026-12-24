@@ -19,9 +19,10 @@ export const HABITS = ['body', 'film', 'biz', 'money'] as const;
 export type Habit = (typeof HABITS)[number];
 export const SENDS = ['hack', 'intern', 'job', 'grant'] as const;
 export type Send = (typeof SENDS)[number];
-export type SceneKind = Habit | 'step' | 'work' | 'post' | 'own' | 'sent' | 'won' | 'idea';
+export type SceneKind = Habit | 'step' | 'work' | 'post' | 'own' | 'sent' | 'won' | 'idea' | 'pray';
 
 const PLAN_MAX = 20;
+const NO_HOUR = '24:00';
 const perWeek = z.number().int().min(0).max(PLAN_MAX);
 /** How many of each he wants in a week: things sent out, and things done by hand. */
 export const weekPlan = z.object({
@@ -34,12 +35,14 @@ const STEPS = 5;
 
 const at = z.string().transform((s) => Date.parse(s));
 export const sceneRow = z.object({
-  kind: z.enum(['body', 'film', 'biz', 'money', 'step', 'work', 'post', 'own', 'sent', 'won', 'idea']),
+  kind: z.enum(['body', 'film', 'biz', 'money', 'step', 'work', 'post', 'own', 'sent', 'won', 'idea', 'pray']),
   at, title: z.string().nullable(), cat: z.string().nullable(), item: z.string().nullable().default(null),
-});
+}).transform((s) => (s.kind === 'own' && WORKOUT.test(s.title ?? '') ? { ...s, kind: 'body' as const } : s));
 export type Scene = z.infer<typeof sceneRow>;
+/** «Тренировка в шесть» that he put on the list himself is the workout of that day, not a second one. */
+const WORKOUT = /^(тренировка|зал|спортзал|качалка|пробежка|бег)(\s|$)/i;
 /** His own thing: on these days of the week, or once from this day until it is done. */
-export const itemRow = z.object({ id: z.string(), title: z.string(), days: z.array(z.number().int()).nullable(), on: z.string().nullable() });
+export const itemRow = z.object({ id: z.string(), title: z.string(), days: z.array(z.number().int()).nullable(), on: z.string().nullable(), time: z.string().nullable().default(null) });
 export type Item = z.infer<typeof itemRow>;
 export const boardRow = z.object({
   tracks: z.array(z.object({
@@ -50,6 +53,8 @@ export const boardRow = z.object({
   scenes: z.array(sceneRow),
   items: z.array(itemRow).default([]),
   skips: z.array(z.string()),
+  /** How many of the five prayers of the day are behind him. */
+  prayed: z.number().int().default(0),
   filmed: z.boolean(),
   cash: z.array(z.object({ sum: z.coerce.number(), currency: z.string(), day: z.string() })),
   goal: z.object({
@@ -228,6 +233,8 @@ export type Task = {
   opp: string | null;
   cat: Send | null;
   item: string | null;
+  /** The hour he set for it. */
+  time: string | null;
   /** How many of the week's number are behind him. */
   week: { done: number; of: number } | null;
   /** When he did it. */
@@ -242,7 +249,7 @@ const dueBy = (perWeek: number, id: Habit | 'send', day: number) => Math.floor((
 /** Everything today asks of him, in the order of a day: desk, people, his own things, body and camera. Prayers are not here: they are his alone. */
 export function dayPlan(board: Board, now: number): Task[] {
   const w = weekOf(board, now), skipped = new Set(board.skips);
-  const blank = { of: null, what: null, opp: null, cat: null, item: null, week: null, at: null, skipped: false };
+  const blank = { of: null, what: null, opp: null, cat: null, item: null, time: null, week: null, at: null, skipped: false };
   const open = (m: Move, more: Partial<Task> = {}): Task => ({ ...blank, key: m.key, kind: m.kind, of: m.of, what: m.what, say: m.say, opp: m.opp, cat: m.cat, skipped: skipped.has(m.key), ...more });
 
   const worked = w.done.filter(isWork).map((s): Task => {
@@ -267,20 +274,24 @@ export function dayPlan(board: Board, now: number): Task[] {
     const due = need(w, id) > 0 && (behind < dueBy(w.plan[id], id, w.day) || owesPromise(board, id));
     return due ? [{ ...blank, key: id, kind: id, week, skipped: skipped.has(id) }] : [];
   };
-  const own = board.items.filter((i) => (i.days ? i.days.includes(w.day) : i.on !== null && i.on <= w.today)).map((i): Task => {
+  const mine = board.items.filter((i) => (i.days ? i.days.includes(w.day) : i.on !== null && i.on <= w.today))
+    .sort((a, b) => (a.time ?? NO_HOUR).localeCompare(b.time ?? NO_HOUR));
+  const own = mine.map((i): Task => {
     const key = `own:${i.id}`, was = w.done.find((s) => s.item === i.id);
-    return { ...blank, key, kind: 'own', of: i.title, item: i.id, at: was?.at ?? null, skipped: !was && skipped.has(key) };
+    return { ...blank, key, kind: 'own', of: i.title, item: i.id, time: i.time, at: was?.at ?? null, skipped: !was && skipped.has(key) };
   });
   const out7 = w.done.find((s) => s.kind === 'post');
   const post: Task[] = out7 ? [{ ...blank, key: 'post', kind: 'post', at: out7.at }]
     : owesPost(board, now, w) ? [{ ...blank, key: 'post', kind: 'post', what: String(w.ep.n - 1), skipped: skipped.has('post') }] : [];
-  return [...desk, ...people, ...habit('biz'), ...own, ...habit('body'), ...habit('film'), ...post, ...habit('money')];
+  return [...desk, ...people, ...habit('biz'), ...own, ...(mine.some((i) => WORKOUT.test(i.title)) ? [] : habit('body')), ...habit('film'), ...post, ...habit('money')];
 }
 
 /** The day's score: what he waved away does not count against him. */
-export function dayScore(tasks: Task[]): { done: number; of: number } {
+export const PRAYERS_A_DAY = 5;
+/** The prayers are part of the day: without them it is not closed. */
+export function dayScore(tasks: Task[], prayed: number): { done: number; of: number } {
   const own = tasks.filter((t) => !t.skipped);
-  return { done: own.filter((t) => t.at !== null).length, of: own.length };
+  return { done: own.filter((t) => t.at !== null).length + prayed, of: own.length + PRAYERS_A_DAY };
 }
 
 /** Every move he could make right now, the best first. */
@@ -323,10 +334,12 @@ export function nextMove(board: Board, now: number): Move | null {
 
 /** How much of the plan is behind him. A number done twice over does not make up for one that was not done. */
 export function share(rows: Tally[]): { done: number; of: number } {
-  return rows.reduce((a, t) => ({ done: a.done + Math.min(t.done, t.of), of: a.of + t.of }), { done: 0, of: 0 });
+  // Five prayers weigh as much as one thing done, or they would outweigh the rest of the week.
+  const weigh = (t: Tally) => (t.id === 'pray' ? 1 / PRAYERS_A_DAY : 1);
+  return rows.reduce((a, t) => ({ done: a.done + Math.min(t.done, t.of) * weigh(t), of: a.of + t.of * weigh(t) }), { done: 0, of: 0 });
 }
 
-export const SPHERES = ['work', 'send', 'biz', 'body', 'film', 'money', 'own'] as const;
+export const SPHERES = ['pray', 'work', 'send', 'biz', 'body', 'film', 'money', 'own'] as const;
 export type Sphere = (typeof SPHERES)[number];
 /** `of` is what his week asks for over the same days; his own things have no number of their own. */
 export type Tally = { id: Sphere; done: number; of: number };
@@ -342,12 +355,13 @@ export function spanOf(span: Span, day: string): { from: string; until: string }
 }
 
 /** What a week, a month or a year came to, against the weekly plan over as many days. Without a plan it only counts. */
-export function tally(scenes: Scene[], plan: WeekPlan | null, from: string, until: string): Tally[] {
+export function tally(scenes: Scene[], plan: WeekPlan | null, from: string, until: string, prayed = 0): Tally[] {
   const own = distinct(scenes).filter((s) => dayAt(s.at) >= from && dayAt(s.at) < until);
   const weeks = plan ? (utc(until) - utc(from)) / (7 * DAY) : 0, p = plan ?? WEEK_PLAN;
   const count = (kinds: SceneKind[]) => own.filter((s) => kinds.includes(s.kind)).length;
   const row = (id: Sphere, kinds: SceneKind[], perWeek: number): Tally => ({ id, done: count(kinds), of: perWeek && weeks ? Math.max(Math.round(perWeek * weeks), 1) : 0 });
   return [
+    { id: 'pray' as const, done: prayed, of: Math.round(weeks * 7) * PRAYERS_A_DAY },
     row('work', ['step', 'work'], STEPS), row('send', ['sent'], SENDS.reduce((n, cat) => n + p[cat], 0)),
     row('biz', ['biz'], p.biz), row('body', ['body'], p.body), row('film', ['film'], p.film), row('money', ['money'], p.money), row('own', ['own'], 0),
   ].filter((t) => t.done || t.of);

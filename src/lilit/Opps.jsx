@@ -176,7 +176,7 @@ function Detail({ open, now, onClose, onDecide }) {
   return (
     <motion.div className="detail" role="dialog" aria-label={item.t}
       initial={{ clipPath: from }} animate={{ clipPath: 'inset(0px 0px 0px 0px round 0px)' }}
-      exit={{ clipPath: from, transition: { duration: 0.28, ease: [0.4, 0, 0.2, 1] } }} transition={SOFT}>
+      exit={{ clipPath: from, transition: { duration: 0.56, ease: GLIDE } }} transition={SOFT}>
       <motion.div initial={{ y: 22, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...SOFT, delay: 0.08 }}>
         <div className="row2">
           <button className="iconbtn" onClick={onClose} aria-label="Назад"><I.back /></button>
