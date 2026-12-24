@@ -1,5 +1,5 @@
 /* What is written on the page, so that it does not lie on it: every line of words and every button that can be seen, in points of the page. */
-const STEPS = 3, // so many rings of points it feels its place with
+const STEPS = 2, // so many rings of points it feels its place with
   SMALL = 150; // points
 const FEEL = Array.from({ length: (2 * STEPS + 1) ** 2 }, (_, k) => [(k % (2 * STEPS + 1)) - STEPS, Math.floor(k / (2 * STEPS + 1)) - STEPS])
   .filter(([u, v]) => Math.hypot(u, v) <= STEPS + 0.2)
