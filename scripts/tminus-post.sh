@@ -10,8 +10,10 @@ case "$ENDPOINT" in ingest|ingest-track|notify|progress|life-home) ;; *) echo "u
 [ -f "$BODY" ] || { echo "no such file: $BODY" >&2; exit 2; }
 python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$BODY" || { echo "invalid JSON in $BODY" >&2; exit 2; }
 
+HEADER=x-ingest-key; KEY=supabase/.ingest-key
+[ "$ENDPOINT" = life-home ] && { HEADER=x-home-key; KEY=supabase/.home-key; } # the routines have the other one, and his notes are not for them
 curl -sS -X POST "https://zrfysbconahvqxlonauo.supabase.co/functions/v1/${ENDPOINT}" \
   -H 'content-type: application/json' \
-  -H "x-ingest-key: $(cat supabase/.ingest-key)" \
+  -H "$HEADER: $(cat "$KEY")" \
   --data-binary "@${BODY}"
 echo

@@ -8,6 +8,7 @@ playwright-report
 supabase/functions/.env
 supabase/.db-password
 supabase/.ingest-key
+supabase/.home-key
 supabase/.cron-key
 tsconfig.tsbuildinfo
 supabase/.owner-id

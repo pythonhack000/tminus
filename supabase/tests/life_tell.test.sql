@@ -22,7 +22,7 @@ select is(next_ring('{3}', null, '07:00', '2026-12-24 08:00+05'), '2026-12-31 07
 select is(next_ring('{0,3}', null, null, now()), null, 'no hour, no ring');
 
 create temp table told as select tell_note('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a501', 'gemini', jsonb_build_array(
-  jsonb_build_object('kind', 'task', 'title', 'Тренировка', 'facts', jsonb_build_object('day', current_date + 1, 'time', '18:00')),
+  jsonb_build_object('kind', 'task', 'title', 'Тренировка', 'facts', jsonb_build_object('day', (now() at time zone 'Asia/Dushanbe')::date + 1, 'time', '18:00')),
   jsonb_build_object('kind', 'task', 'title', 'Английский', 'facts', jsonb_build_object('days', '[0,2]'::jsonb, 'time', '07:00')),
   jsonb_build_object('kind', 'done', 'title', 'Рефери', 'facts', jsonb_build_object('step', '00000000-0000-0000-0000-00000000a401', 'of', 'RC Trust')),
   jsonb_build_object('kind', 'done', 'title', 'Тренировка', 'facts', jsonb_build_object('habit', 'body')),
@@ -32,7 +32,7 @@ create temp table told as select tell_note('00000000-0000-0000-0000-0000000000a1
   jsonb_build_object('kind', 'post', 'title', 'Пост', 'facts', jsonb_build_object('text', 'Как мы взяли второе место'))
 )) as deeds;
 select is((select jsonb_array_length(deeds) from told), 8, 'one note, eight things');
-select is((select rings_at from day_items where title = 'Тренировка'), (current_date + 1 + time '18:00') at time zone 'Asia/Dushanbe', 'the workout rings at six');
+select is((select rings_at from day_items where title = 'Тренировка'), ((now() at time zone 'Asia/Dushanbe')::date + 1 + time '18:00') at time zone 'Asia/Dushanbe', 'the workout rings at six');
 select is((select days from day_items where title = 'Английский'), '{0,2}'::smallint[], 'the one that comes back has its days');
 select isnt((select done_at from milestones where title = 'Referee'), null, 'the step is ticked');
 select is((select sort from milestones where title = 'Взять транскрипт'), 4, 'a new step goes last');
@@ -48,7 +48,7 @@ select is((select routed_by from inbox_notes where id = '00000000-0000-0000-0000
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
-select is((select s ->> 'time' from jsonb_array_elements(move_board(current_date) -> 'items') s where s ->> 'title' = 'Тренировка'), '18:00', 'the board knows the hour');
+select is((select s ->> 'time' from jsonb_array_elements(move_board((now() at time zone 'Asia/Dushanbe')::date) -> 'items') s where s ->> 'title' = 'Тренировка'), '18:00', 'the board knows the hour');
 select is((select count(*)::int from life_scenes(now() - interval '1 day') where kind = 'idea'), 2, 'only thoughts count as thoughts');
 select throws_ok($$select tell_note('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a502', 'claude', '[]')$$, '42501', null, 'the app cannot sort');
 select lives_ok($$update day_items set at_time = '19:30' where title = 'Тренировка'$$, 'he can move the hour');
@@ -65,9 +65,9 @@ reset role;
 
 -- The ring: due, once, and not about what is done.
 insert into day_items (id, user_id, title, on_day) values
-  ('00000000-0000-0000-0000-00000000a301', '00000000-0000-0000-0000-0000000000a1', 'Позвонить', current_date),
-  ('00000000-0000-0000-0000-00000000a302', '00000000-0000-0000-0000-0000000000a1', 'Сделано', current_date),
-  ('00000000-0000-0000-0000-00000000a303', '00000000-0000-0000-0000-0000000000a1', 'Протухло', current_date);
+  ('00000000-0000-0000-0000-00000000a301', '00000000-0000-0000-0000-0000000000a1', 'Позвонить', (now() at time zone 'Asia/Dushanbe')::date),
+  ('00000000-0000-0000-0000-00000000a302', '00000000-0000-0000-0000-0000000000a1', 'Сделано', (now() at time zone 'Asia/Dushanbe')::date),
+  ('00000000-0000-0000-0000-00000000a303', '00000000-0000-0000-0000-0000000000a1', 'Протухло', (now() at time zone 'Asia/Dushanbe')::date);
 update day_items set rings_at = now() - interval '1 minute';
 update day_items set rings_at = now() - interval '3 hours' where title = 'Протухло';
 insert into scenes (user_id, kind, note, item_id) values ('00000000-0000-0000-0000-0000000000a1', 'own', 'Сделано', '00000000-0000-0000-0000-00000000a302');
@@ -76,7 +76,7 @@ select is((select count(*)::int from life_ring('00000000-0000-0000-0000-00000000
 select is((select count(*)::int from day_items where rings_at is not null), 0, 'the late one is not kept either');
 select is((select count(*)::int from cron.job where jobname = 'life-ring'), 1, 'she looks at the clock every minute');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1"}';
-insert into day_marks (user_id, day, what) values ('00000000-0000-0000-0000-0000000000a1', current_date, 'fajr'), ('00000000-0000-0000-0000-0000000000a1', current_date, 'asr'), ('00000000-0000-0000-0000-0000000000a1', current_date - 1, 'fajr');
-select is((select move_board(current_date, '00000000-0000-0000-0000-0000000000a1') -> 'prayed'), '2'::jsonb, 'the prayers of the day are counted');
+insert into day_marks (user_id, day, what) values ('00000000-0000-0000-0000-0000000000a1', (now() at time zone 'Asia/Dushanbe')::date, 'fajr'), ('00000000-0000-0000-0000-0000000000a1', (now() at time zone 'Asia/Dushanbe')::date, 'asr'), ('00000000-0000-0000-0000-0000000000a1', (now() at time zone 'Asia/Dushanbe')::date - 1, 'fajr');
+select is((select move_board((now() at time zone 'Asia/Dushanbe')::date, '00000000-0000-0000-0000-0000000000a1') -> 'prayed'), '2'::jsonb, 'the prayers of the day are counted');
 select * from finish();
 rollback;

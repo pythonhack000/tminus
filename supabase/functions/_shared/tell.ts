@@ -156,7 +156,7 @@ export function parseTold(raw: unknown, a: Around, now: number): Said | null {
   const known = (deeds ?? []).slice(0, DEEDS_MAX).flatMap((d) => {
     const one = answered.safeParse(d);
     const deed = one.success ? deedOf(one.data, a, now) : null;
-    if (!deed) console.warn('tell: dropped', JSON.stringify(d).slice(0, 200));
+    if (!deed) console.warn('tell: dropped', one.success ? one.data.do : one.error.issues.map((i) => `${i.path.join('.')} ${i.code}`).join(', '));
     return deed ? [deed] : [];
   });
   const said = text?.trim() || null;

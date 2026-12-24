@@ -21,9 +21,9 @@ const body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('brief') }),
 ]);
 
-// For his Mac, with the ingest key: Claude there sorts what Gemini could not, and a new session learns what he is at.
+// For his Mac, with a key of its own that no cloud routine holds: Claude there sorts what Gemini could not, and a new session learns what he is at.
 Deno.serve(async (req) => {
-  const denied = checkKey(req, 'x-ingest-key', 'INGEST_KEY');
+  const denied = checkKey(req, 'x-home-key', 'HOME_KEY');
   if (denied) return denied;
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json(fail('action: waiting, file, settle or brief'), 400);
