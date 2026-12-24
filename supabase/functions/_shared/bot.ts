@@ -40,7 +40,8 @@ export type Action =
   | { kind: 'note'; incoming: Incoming }
   | { kind: 'reaction'; messageId: number }
   | { kind: 'move'; op: MoveOp; key: string; callbackId: string; messageId: number }
-  | { kind: 'undo' | 'snooze'; id: string; callbackId: string; messageId: number }
+  | { kind: 'undo'; id: string; callbackId: string; messageId: number }
+  | { kind: 'snooze'; id: string; callbackId: string; messageId: number }
   | { kind: 'clip'; messageId: number; fileId: string; media: 'video' | 'round'; caption: string }
   | { kind: 'ignore' };
 

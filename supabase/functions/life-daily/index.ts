@@ -1,6 +1,6 @@
-import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
+import { checkKey, env, json, redactToken, serviceClient } from '../_shared/http.ts';
 import { callGemini } from '../_shared/gemini.ts';
-import { GIVES_UP, redactToken, sortAgain } from '../_shared/inbox.ts';
+import { GIVES_UP, sortAgain } from '../_shared/inbox.ts';
 import { inboxDb } from '../_shared/inboxDb.ts';
 import { incomingOf, noteFile, WAITING, type WaitingRow } from '../_shared/noteFiles.ts';
 import { morningMessage, type MorningRow } from '../_shared/morning.ts';

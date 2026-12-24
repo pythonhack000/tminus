@@ -21,6 +21,7 @@ window.LilitDesk = (() => {
     QUIET = 1.5,
     POKE = 0.3,
     TWICE = 0.45,
+    KEPT = 0.42, // seconds under a finger that does not move, after which that is no poke but a wish of its own
     HUNG = 1.9,
     FALL = 26,
     SWING = 13; // seconds without a hand on the machine; seconds after a key during which it keeps still; seconds without a move of yours after which it dares to lie on a window; a press shorter than this is a poke; two pokes within this are a word with it; how far it can lag behind a window before it falls off; how hard it falls and how hard it is drawn back when it hangs, in R a second a second
@@ -651,6 +652,11 @@ window.LilitDesk = (() => {
         } else if (this.grabbed && t - this.grabbed.t < POKE) this.poked();
         this.grabbed = null;
         return;
+      }
+      const { grabbed } = this;
+      if (grabbed && !grabbed.kept && this.stage !== 'carried' && ptr && far(ptr, grabbed.at) < 0.2 && t - grabbed.t > KEPT) {
+        grabbed.kept = this.kept = true;
+        body.kick(0.6, ptr);
       }
       if (this.grabbed && this.stage !== 'carried' && !this.tricks.act?.turns && ptr && far(ptr, this.grabbed.at) > 0.32 && !body.pieces.length) {
         this.hands.drop();

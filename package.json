@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && tsc -p supabase/functions && vite build",
     "preview": "vite preview",
     "test": "vitest run && node --test src/lilit/test/",
     "test:db": "supabase test db",
