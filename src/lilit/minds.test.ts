@@ -46,9 +46,14 @@ describe('a question from a card', () => {
     expect(isThinking(talkOf('idea-3'), at)).toBe(false);
   });
 
-  it('is given up when nobody answers', () => {
+  it('is given up in seconds when the Mac did not hear it, and in minutes when nobody answers', () => {
     ask('idea-4', 'Проект', 'lilit', 'Ну?');
-    expect(isThinking(talkOf('idea-4'), talkOf('idea-4').at + 11 * 60_000)).toBe(false);
+    const { id, at } = talkOf('idea-4');
+    expect(isThinking(talkOf('idea-4'), at + 5_000)).toBe(true);
+    expect(isThinking(talkOf('idea-4'), at + 9_000)).toBe(false);
+    hear(answer(id, 'lilit', '', false));
+    expect(isThinking(talkOf('idea-4'), at + 9_000)).toBe(true);
+    expect(isThinking(talkOf('idea-4'), at + 11 * 60_000)).toBe(false);
   });
 
   it('ignores an answer to a question this screen never asked', () => {

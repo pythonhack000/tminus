@@ -4,7 +4,7 @@ export const CURRENCIES = ['TJS', 'USD', 'RUB', 'EUR'] as const;
 export type Currency = (typeof CURRENCIES)[number];
 export const INCOME_KINDS = ['swarm', 'prize', 'job', 'investment', 'other'] as const;
 export type IncomeKind = (typeof INCOME_KINDS)[number];
-export type EventKind = 'took' | 'submitted' | 'replied' | 'interview' | 'offer' | 'won' | 'lost' | 'money' | 'idea' | 'invested';
+export type EventKind = 'took' | 'submitted' | 'replied' | 'interview' | 'offer' | 'won' | 'lost' | 'money' | 'idea' | 'invested' | 'project';
 
 export type Income = {
   id: string;
@@ -92,6 +92,7 @@ export const EVENT_STAMP: Record<EventKind, { stamp: string; line: string; red: 
   money: { stamp: 'ДЕНЬГИ', line: 'Деньги', red: true },
   idea: { stamp: 'ИДЕЯ', line: 'Идея', red: false },
   invested: { stamp: 'ВЛОЖИЛ', line: 'Вложил', red: true },
+  project: { stamp: 'ПРОЕКТ', line: 'Проект в атласе', red: false },
 };
 
 /** The week as plain text for a Telegram post, oldest first, the way a week is told. */

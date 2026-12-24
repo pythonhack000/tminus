@@ -1,18 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { useNow } from '../life/useNow';
-import { ask, askedOf, isThinking, useMinds, useTalk } from './minds';
+import { HEARD_MS, ask, askedOf, isHeard, isThinking, useMinds, useTalk } from './minds';
 import { SOFT, haptic } from './ui.jsx';
 
 const NAMES = { lilit: 'Лилит', gemini: 'Gemini', deepseek: 'DeepSeek', grok: 'Grok' };
 
-const silence = (who, talk, thinking) => (!thinking || talk.words[who]?.lost ? 'Молчит, сука.' : who === 'lilit' && talk.to === 'all' ? 'Слушаю остальных, потом скажу, кто из них пиздит.' : 'Думает…');
+const silence = (who, talk, thinking) => {
+  if (!thinking || talk.words[who]?.lost) return 'Молчит, сука.';
+  return who === 'lilit' && talk.to === 'all' ? 'Слушаю остальных, потом скажу, кто из них пиздит.' : 'Думает…';
+};
 
 function Answers({ talk, thinking }) {
   return (
     <div className="minds" aria-live="polite">
       <p className="askedq">{talk.q}</p>
-      {askedOf(talk).map(who => {
+      {!thinking && !isHeard(talk) ? <p className="mute">Мак не услышал. Спроси ещё раз.</p> : askedOf(talk).map(who => {
         const text = talk.words[who]?.text;
         return (
           <motion.div layout="position" key={who} className={`mind${who === 'lilit' ? ' hers' : ''}`} transition={SOFT}>
@@ -31,7 +34,13 @@ function Answers({ talk, thinking }) {
 export function Ask({ about, facts, quick }) {
   const talk = useTalk(about), there = useMinds(), now = useNow().getTime();
   const [q, setQ] = useState('');
-  const thinking = !!talk && isThinking(talk, now);
+  const [, look] = useState(0);
+  useEffect(() => {
+    if (!talk || isHeard(talk)) return undefined;
+    const id = setTimeout(() => look(n => n + 1), talk.at + HEARD_MS - Date.now() + 50);
+    return () => clearTimeout(id);
+  }, [talk]);
+  const thinking = !!talk && isThinking(talk, Math.max(now, Date.now()));
   const go = to => { haptic('medium'); ask(about, facts, to, q.trim()); setQ(''); };
   return (
     <>

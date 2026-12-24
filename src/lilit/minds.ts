@@ -17,6 +17,7 @@ const KEPT = 20;
 const PROMPT_MAX = 3000;
 /** The slowest of them is cut off after eight minutes; past this nobody is coming back. */
 const LIMIT_MS = 10 * 60_000;
+export const HEARD_MS = 8_000;
 const HOW = 'Ответь по-русски, до 120 слов, простым текстом без разметки. Говори конкретно: что сделать, с чего начать, где риск. Плохую затею назови плохой. В чём не уверен, так и скажи.';
 
 const recall = (): Talks => {
@@ -49,8 +50,10 @@ function take({ id, who, text, over, lost }: Answer): void {
   keep(about, { ...talk, words: { ...talk.words, [who]: { text: plain(text), over, lost } } });
 }
 
+/** The Mac answers at once, with no words yet, that it has the question. Without that the question was lost on the way. */
+export const isHeard = (talk: Talk): boolean => !!talk.words.lilit;
 /** She speaks last, after everyone she has asked. */
-export const isThinking = (talk: Talk, now: number): boolean => !talk.words.lilit?.over && now - talk.at < LIMIT_MS;
+export const isThinking = (talk: Talk, now: number): boolean => !talk.words.lilit?.over && now - talk.at < (isHeard(talk) ? LIMIT_MS : HEARD_MS);
 export const askedOf = (talk: Talk): readonly Mind[] => (talk.to === 'all' ? MINDS : ['lilit']);
 
 export const useTalk = (about: string): Talk | undefined => useSyncExternalStore(watch, () => talks[about]);

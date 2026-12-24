@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(22);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000b1', 'b1@test.local');
 insert into opportunities (id, kind, title, url) values ('00000000-0000-0000-0000-00000000b101', 'hackathon', 'Taken hack', 'https://example.org/b1');
@@ -16,6 +16,12 @@ create function pg_temp.kiosk() returns ideas language sql as $$ select * from i
 select is(pg_temp.sync('[{"project":"kiosk","title":"Киоск","pitch":"Касса для киоска","state":"Касса считает","next":"Напечатай чек","blocker":"нет принтера","live":"https://example.org/kiosk"},{"project":"bare"}]'), 2, 'two folders, two projects');
 select is((select status::text from pg_temp.kiosk()), 'building', 'a project is being built, with nobody asked to pay');
 select is((select title from ideas where project = 'bare'), 'bare', 'one without a name goes by its folder');
+
+select is((select string_agg(distinct kind, ',') from life_events where user_id = '00000000-0000-0000-0000-0000000000b1' and ref in (select id from ideas where project is not null)), 'project', 'a project is not a new idea of the day');
+update ideas set title = 'Голый' where project = 'bare';
+select is((select title from life_events where ref = (select id from ideas where project = 'bare')), 'Голый', 'the journal follows its name');
+insert into ideas (user_id, title) values ('00000000-0000-0000-0000-0000000000b1', 'Мысль');
+select is((select kind from life_events where title = 'Мысль'), 'idea', 'and an idea is still an idea');
 
 update ideas set status = 'launched' where project = 'kiosk';
 select is(pg_temp.sync('[{"project":"kiosk","state":"Чек печатается","blocker":"","status":"building"}]'), 1, 'the next session reports again');
