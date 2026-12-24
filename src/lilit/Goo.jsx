@@ -3,7 +3,7 @@ import { useReducedMotion } from 'motion/react';
 import { rot } from './lines.js';
 import { haptic, useSay } from './ui.jsx';
 import { home, hush, settle, show, stir, tease, where } from './creature.js';
-import { BACK, BORED, CLAUDE, NEWS, POKED, SHAKEN, TOUCHED, TWICE, VISIT } from './chatter.js';
+import { ANSWERED, BACK, BORED, CLAUDE, NEWS, POKED, SHAKEN, TOUCHED, TWICE, VISIT } from './chatter.js';
 import { BURN, burning } from './burn.js';
 import { agreeMac, answerMac, feelMac, leftMac, onMac, roomMac, teaseMac } from './mac';
 import { DEEDS, SHARED, deedOf } from './goo/deeds.js';
@@ -33,7 +33,7 @@ const tellDesk = what => { const acts = DEEDS[what]?.acts; if (acts) teaseMac(ac
 function useDesk() {
   useEffect(() => {
     if (!onMac()) return undefined;
-    const deaf = onPull(felt => { if (felt.kind === 'deed') stir(felt.what); else if (felt.kind !== 'claude') feelMac(felt); });
+    const deaf = onPull(felt => { if (felt.kind === 'deed') stir(felt.what); else if (felt.kind === 'poke' || felt.kind === 'jump') feelMac(felt); });
     const blind = onSides(() => feelMac({ phone: reaches('phone') }));
     return () => { deaf(); blind(); };
   }, []);
@@ -101,6 +101,12 @@ function Body({ rootRef, muted, st, onAim }) {
   };
   // Что случилось с ней на маке.
   const touched = useRef(0);
+  // Ответ пришёл, а карточку он уже закрыл.
+  useEffect(() => onPull(felt => {
+    if (felt.kind !== 'answer' || felt.who !== 'lilit' || !felt.over || document.querySelector('.sheet')) return;
+    haptic('success');
+    sayNow.current(rot('goo.answer', ANSWERED), 2);
+  }), []);
   useEffect(() => onMac() ? undefined : onPull(felt => {
     if (felt.kind === 'deed') stir(felt.what);
     if (felt.kind === 'jump') { haptic('heavy'); stir('visit'); setTimeout(() => sayNow.current(rot('goo.visit', VISIT), 2), LANDS_MS); }

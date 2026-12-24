@@ -29,6 +29,9 @@ export const leftMac = (at: Point, speed?: Point): void => port()?.postMessage({
 /** He has said yes to what she offered. */
 export const agreeMac = (): void => port()?.postMessage({ agreed: true });
 
+/** A question for the minds the shell can reach. */
+export const askMac = ({ id, to, text }: { id: string; to: string; text: string }): void => port()?.postMessage({ ask: { id, to, text } });
+
 /** What she does about a button, by the names of her tricks. */
 export const teaseMac = (acts: string[]): void => port()?.postMessage({ tease: acts });
 

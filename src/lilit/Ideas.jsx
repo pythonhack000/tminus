@@ -8,6 +8,7 @@ import { openMic } from './mic';
 import { Demand, NEED_YES } from './Demand.jsx';
 import { Finds } from './Finds.jsx';
 import { Links } from './Links.jsx';
+import { Ask } from './Ask.jsx';
 
 const BARS = 34;
 const DAY_MS = 864e5;
@@ -237,6 +238,9 @@ function Recorder({ onDone, onCancel, onTap }) {
   );
 }
 
+const QUICK = ['С чего начать сегодня?', 'Где я проебусь?', 'Кто за это заплатит?'];
+const factsOf = i => [`Проект «${i.t}»${i.pitch ? `: ${i.pitch}` : ''}`, `Статус: ${i.st}`, i.state && `Сейчас: ${i.state}`, i.next && `Следующий шаг: ${i.next}`, i.blocker && `Стоит из-за: ${i.blocker}`].filter(Boolean).join('\n');
+
 function IdeaSheet({ idea, notes, links, onPatch, onPost, onStatus, onCount, onBuild }) {
   const postRef = useRef(null);
   if (!idea) return null;
@@ -273,6 +277,7 @@ function IdeaSheet({ idea, notes, links, onPatch, onPost, onStatus, onCount, onB
       </div>
       {idea.due && <div className="mute" style={{ fontSize: 13, marginTop: 8 }}>{isLate(idea) ? `Просрочено с ${fmtDate(idea.due)}` : `До ${fmtDate(idea.due)}`}</div>}
       {!idea.track && !idea.project && <Demand idea={idea} onCount={(asked, yes) => onCount(idea.id, asked, yes)} onBuild={(launch, el) => onBuild(idea, launch, el)} />}
+      <Ask about={idea.id} facts={factsOf(idea)} quick={QUICK} />
       {links}
       {heard.length > 0 && (
         <button ref={postRef} className="btn" style={{ width: '100%', marginTop: 18 }} onClick={() => onPost(idea, heard, postRef.current)}>

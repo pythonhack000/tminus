@@ -284,6 +284,14 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .idea .when{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px;font-size:13px;line-height:1.35;color:var(--mute)}
 .idea .tago{align-self:flex-start;margin-top:3px;font-size:13px;color:var(--mute)}
 .idea.late .tago{color:inherit;opacity:.65}
+.askfield{height:auto;min-height:78px;padding:14px 16px;line-height:1.4;resize:none;color:var(--text)}
+.askfield+div{margin-top:10px}
+.askedq{font-size:17px;font-weight:600;line-height:1.35;padding-bottom:12px;overflow-wrap:anywhere}
+.minds{margin-bottom:18px}
+.mind{padding:12px 0 14px;border-top:1px solid var(--line)}
+.mind b{font-size:13px;font-weight:500;color:var(--mute)}
+.mind p{margin-top:4px;font-size:15px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.mind.hers p:not(.mute){font-size:17px;line-height:1.45}
 .shelf{margin-bottom:34px}
 .shelf>.row2{align-items:baseline;padding-bottom:6px}
 .shelf>.row2 .stw{color:var(--text);display:inline-block}

@@ -5,6 +5,7 @@ import { rot, swear } from './lines.js';
 import { I, Num, SOFT, SPRING, haptic, useFly, useSay } from './ui.jsx';
 import { SlideConfirm } from './controls.jsx';
 import { tease } from './creature.js';
+import { Ask } from './Ask.jsx';
 
 const WHY = ['Слабая идея', 'Сырое демо', 'Плохое видео', 'Текст не дотянул', 'Соперники сильнее', 'Хуй знает'];
 const WHY_JOB = ['Мало опыта', 'Резюме не зацепило', 'Страна или виза', 'Взяли другого', 'Молча', 'Хуй знает'];
@@ -193,6 +194,10 @@ function Outcome({ kind, onWon, onLost }) {
   );
 }
 
+const QUICK = ['С чего начать сегодня?', 'Чем их зацепить?', 'Где я проебусь?'];
+const factsOf = t => [`Подача «${t.t}», ${t.o}`, `Стадия: ${STAGES[t.stage].toLowerCase()}`, t.dl && `Срок: ${fmtDl(t.dl)}`, t.works?.length && `Работы: ${t.works.map(w => [workName(w), w.summary].filter(Boolean).join(', ')).join('; ')}`,
+  t.steps.some(s => !s[1]) && `Осталось: ${t.steps.filter(s => !s[1]).map(s => s[0]).join('; ')}`].filter(Boolean).join('\n');
+
 export function TrackSheet({ track, tracks, own, works, links, onClose, update, onSubmitted, onResult, onReview }) {
   const say = useSay();
   const fly = useFly();
@@ -260,6 +265,7 @@ export function TrackSheet({ track, tracks, own, works, links, onClose, update, 
           <span className="grow"><b>{workName(w)}</b><span className="sub">{w.summary}</span></span>{w.url && <I.link />}
         </a>
       ))}
+      <Ask about={t.id} facts={factsOf(t)} quick={QUICK} />
       {links}
       {t.steps.length > 0 && <div className="sec">Шаги</div>}
       {t.steps.map((s, i) => (

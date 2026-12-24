@@ -19,6 +19,7 @@ import { Splash } from './Splash.jsx';
 import { keep, recall } from './remember';
 import { answerMac, onMac, tellMac } from './mac';
 import { onPull, pull, pullSchema, string } from '../life/wire';
+import { relay } from './minds';
 import { closeMove } from './close';
 import { dayPlan } from '../../supabase/functions/_shared/moves';
 import { Door } from './Door.jsx';
@@ -224,7 +225,7 @@ document.addEventListener('visibilitychange', () => {
 });
 answerMac({
   refresh: all => { if (all) freshen(); queries.invalidateQueries(all ? undefined : { queryKey: LIVE.board }); },
-  pull: what => { const said = pullSchema.safeParse(what); if (said.success) pull(said.data); },
+  pull: what => { const said = pullSchema.safeParse(what); if (said.success) relay(said.data); },
 });
 // На другом экране что-то сделано: когда оно доедет до базы, показываем и тут.
 onPull(felt => { if (felt.kind === 'deed') setTimeout(() => queries.invalidateQueries(), LANDED_MS); });
