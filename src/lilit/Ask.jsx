@@ -4,7 +4,7 @@ import { useNow } from '../life/useNow';
 import { ask, askedOf, isThinking, useMinds, useTalk } from './minds';
 import { SOFT, haptic } from './ui.jsx';
 
-const NAMES = { lilit: 'Лилит', codex: 'Codex', gemini: 'Gemini', deepseek: 'DeepSeek', grok: 'Grok' };
+const NAMES = { lilit: 'Лилит', gemini: 'Gemini', deepseek: 'DeepSeek', grok: 'Grok' };
 
 const silence = (who, talk, thinking) => (!thinking || talk.words[who]?.lost ? 'Молчит, сука.' : who === 'lilit' && talk.to === 'all' ? 'Слушаю остальных, потом скажу, кто из них пиздит.' : 'Думает…');
 
@@ -44,7 +44,7 @@ export function Ask({ about, facts, quick }) {
           {q.trim() ? (
             <div className="btnrow">
               <button className="btn" onClick={() => go('lilit')}>Лилит</button>
-              <button className="btn solid" onClick={() => go('all')}>Всех пятерых</button>
+              <button className="btn solid" onClick={() => go('all')}>Весь совет</button>
             </div>
           ) : (
             <div className="opt">{quick.map(w => <button key={w} onClick={() => { haptic('select'); setQ(w); }}>{w}</button>)}</div>

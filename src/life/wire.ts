@@ -8,7 +8,7 @@ import { supabase } from '../lib/supabase';
  */
 
 const CLAUDE = ['idle', 'work', 'think', 'ask', 'done'] as const;
-export const MINDS = ['lilit', 'codex', 'gemini', 'deepseek', 'grok'] as const;
+export const MINDS = ['lilit', 'gemini', 'deepseek', 'grok'] as const;
 export type Mind = (typeof MINDS)[number];
 const QUESTION_MAX = 3000, ANSWER_MAX = 8000;
 export const pullSchema = z.discriminatedUnion('kind', [

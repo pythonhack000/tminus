@@ -53,7 +53,7 @@ describe('a question from a card', () => {
 
   it('ignores an answer to a question this screen never asked', () => {
     const before = localStorage.getItem('lilit.talks');
-    hear(answer('00000000-0000-4000-8000-000000000001', 'codex', 'Привет'));
+    hear(answer('00000000-0000-4000-8000-000000000001', 'gemini', 'Привет'));
     expect(localStorage.getItem('lilit.talks')).toBe(before);
   });
 });
