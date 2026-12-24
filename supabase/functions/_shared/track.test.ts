@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeTrack, sameThing } from './track';
+import { knownAs, mergeTrack, sameThing } from './track';
 
 const ms = (title: string, due_at: string | null = null) => ({ title, due_at });
 
@@ -14,6 +14,14 @@ describe('sameThing', () => {
   it('takes the same job title at another company for another job', () => {
     expect(sameThing(job, { ...job, org: 'Arc (employer listing)' })).toBe(true);
     expect(sameThing(job, { ...job, org: 'Canonical' })).toBe(false);
+    expect(sameThing({ ...job, kind: 'internship' }, { ...job, kind: 'internship', org: 'Canonical' })).toBe(false);
+  });
+
+  it('touches no track when two fit, unless the address says which', () => {
+    const mine = [{ ...hack, url: 'https://a.example' }, { ...hack, url: 'https://b.example' }];
+    expect(knownAs(mine, hack, 'https://c.example')).toBeUndefined();
+    expect(knownAs(mine, hack, 'https://b.example')).toBe(mine[1]);
+    expect(knownAs(mine.slice(0, 1), hack, 'https://c.example')).toBe(mine[0]);
   });
 });
 

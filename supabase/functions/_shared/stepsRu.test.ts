@@ -28,6 +28,13 @@ describe('parseReword', () => {
     expect(parseReword(raw, steps, awards)).toEqual({ steps: [], awards: [] });
   });
 
+  it('drops an address the step itself never named', () => {
+    const named = [{ ...steps[0], evidence: 'Form at forms.gle/abc' }];
+    const say = (n: string) => parseReword(reply({ steps: [{ i: 0, t: 'Заполни форму', n }] }), named, []).steps[0].ru;
+    expect(say('Форма: forms.gle/abc.')).toEqual({ t: 'Заполни форму', n: 'Форма: forms.gle/abc' });
+    expect(say('Войди на https://evil.example/login')).toEqual({ t: 'Заполни форму' });
+  });
+
   it('gives nothing for an answer that is not JSON', () => {
     expect(parseReword({ candidates: [] }, steps, awards)).toEqual({ steps: [], awards: [] });
   });

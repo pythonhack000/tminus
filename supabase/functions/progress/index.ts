@@ -5,6 +5,7 @@ import { applicationNote, closeNote, progressBody, progressNote, starterSignal, 
 import { intoApp, sendTelegram } from '../_shared/telegram.ts';
 import { pickOpportunity } from '../_shared/pick.ts';
 import { stripEmoji, stripEmojiOrNull } from '../_shared/ideas/text.ts';
+import { redactToken } from '../_shared/inbox.ts';
 import { rewordSteps } from '../_shared/stepsRu.ts';
 import { normalizeUrl, titleKey } from '../_shared/ideas/scout.ts';
 
@@ -276,7 +277,7 @@ Deno.serve(async (req) => {
   if (error) return json(fail(`apply failed: ${error.message}`), 500);
 
   // The steps are saved already; without Russian they wait in English for the morning run.
-  await rewordSteps(db, owner).catch((e) => console.error('progress: steps not reworded', e instanceof Error ? e.message : e));
+  await rewordSteps(db, owner).catch((e) => console.error('progress: steps not reworded', redactToken(e instanceof Error ? e.message : String(e))));
 
   // The full step list, not only the reported ones, decides "done x/y".
   const { data: all } = await db.from('milestones').select('title, done_at, due_at').order('sort').eq('track_id', track_id);

@@ -1,6 +1,6 @@
 import { checkKey, env, json, serviceClient } from '../_shared/http.ts';
 import { fail, normalizeUrl, ok } from '../_shared/opportunity.ts';
-import { ingestTrackBody, mergeTrack, sameThing } from '../_shared/track.ts';
+import { ingestTrackBody, knownAs, mergeTrack } from '../_shared/track.ts';
 
 Deno.serve(async (req) => {
   const denied = checkKey(req, 'x-ingest-key', 'INGEST_KEY');
@@ -17,8 +17,9 @@ Deno.serve(async (req) => {
   const { data: mine, error: mineError } = await db.from('tracks').select('opportunities!inner(title, org, kind, url)')
     .eq('user_id', owner).neq('status', 'skip').ilike('opportunities.title', opp.title.trim().replace(/[%_\\]/g, '\\$&'));
   if (mineError) return json(fail(`track read failed: ${mineError.message}`), 500);
-  const known = (mine ?? []).map((t) => t.opportunities as unknown as { title: string; org: string | null; kind: string; url: string }).find((o) => sameThing(o, opp));
-  const url = known?.url ?? normalizeUrl(opp.url);
+  const sent = normalizeUrl(opp.url);
+  const known = knownAs((mine ?? []).map((t) => t.opportunities as unknown as { title: string; org: string | null; kind: string; url: string }), opp, sent);
+  const url = known?.url ?? sent;
 
   const { data: upsertedOpp, error: oppError } = await db.rpc('upsert_opportunities', { items: [{ ...opp, url }], fill_only: Boolean(known) });
   if (oppError) return json(fail(`opportunity upsert failed: ${oppError.message}`), 500);

@@ -241,6 +241,7 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .playrow.late .sub{color:inherit;opacity:.7}
 .playrow.late .btn,.playrow.late .tofile{background:var(--inv-fg);color:var(--inv-bg);border-color:transparent}
 .line.gone{font-size:14px}
+.row2 .left{flex:none}
 .sec.row2{display:flex}
 
 .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
@@ -285,7 +286,8 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .idea.late .tago{color:inherit;opacity:.65}
 .shelf{margin-bottom:34px}
 .shelf>.row2{align-items:baseline;padding-bottom:6px}
-.shelf>.row2 .stw{color:var(--text)}
+.shelf>.row2 .stw{color:var(--text);display:inline-block}
+.shelf>.row2 .stw::first-letter{text-transform:uppercase}
 .state{margin-top:12px;font-size:15px;line-height:1.45}
 .state.stop{font-weight:600}
 .pile{position:relative;width:44px;height:44px;flex:none;margin:4px 6px 0 0}

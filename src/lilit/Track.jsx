@@ -90,7 +90,7 @@ function TrackCard({ t, now, onOpen, onTick }) {
   return (
     <motion.div layout data-hold={t.id} className="track" initial={{ opacity: 0, scaleY: 0.4 }} animate={{ opacity: 1, scaleY: 1 }} transition={SOFT}>
       <button className="topen" onClick={() => onOpen(t.id)}>
-        <div className="row2"><span>{t.o}</span><span>{t.dl ? left(t.dl, now) : ''}</span></div>
+        <div className="row2"><span>{t.o}</span><span className="left">{t.dl ? left(t.dl, now) : ''}</span></div>
         <h3 style={{ marginTop: 6 }}>{t.t}</h3>
         <Stages stage={t.stage} />
         <div className="row2 tnow">

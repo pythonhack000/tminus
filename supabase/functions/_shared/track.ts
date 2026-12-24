@@ -25,9 +25,15 @@ type Named = { title: string; org?: string | null; kind: string };
 const plain = (s: string | null | undefined) => (s ?? '').trim().toLowerCase();
 const firstWord = (s: string | null | undefined) => plain(s).split(/[^\p{L}\p{N}]+/u)[0];
 
-/** The same thing found at another address. Job titles repeat from company to company, so for them the company has to match too. */
+/** The same thing found at another address. Only a hackathon is known by its name alone; "Summer Internship" can be anyone's, so the rest need the same organiser. */
 export const sameThing = (a: Named, b: Named): boolean =>
-  plain(a.title) === plain(b.title) && ((a.kind !== 'job' && b.kind !== 'job') || firstWord(a.org) === firstWord(b.org));
+  plain(a.title) === plain(b.title) && (a.kind === 'hackathon' || b.kind === 'hackathon' || firstWord(a.org) === firstWord(b.org));
+
+/** The one track a letter is about. Two that fit equally well mean it is unclear which, and then none is touched. */
+export function knownAs<T extends Named & { url: string }>(mine: T[], opp: Named, url: string): T | undefined {
+  const fits = mine.filter((o) => sameThing(o, opp));
+  return fits.find((o) => o.url === url) ?? (fits.length === 1 ? fits[0] : undefined);
+}
 
 type TrackState = { status: TrackStatus; milestones: MilestoneInput[] };
 
