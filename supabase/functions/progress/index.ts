@@ -5,6 +5,7 @@ import { applicationNote, closeNote, progressBody, progressNote, starterSignal, 
 import { intoApp, sendTelegram } from '../_shared/telegram.ts';
 import { pickOpportunity } from '../_shared/pick.ts';
 import { stripEmoji, stripEmojiOrNull } from '../_shared/ideas/text.ts';
+import { rewordSteps } from '../_shared/stepsRu.ts';
 import { normalizeUrl, titleKey } from '../_shared/ideas/scout.ts';
 
 const UNIQUE_VIOLATION = '23505';
@@ -64,6 +65,15 @@ Deno.serve(async (req) => {
     });
     if (error) return json(fail(`idea failed: ${error.message}`), 500);
     return json(ok({ idea_id: data, title }));
+  }
+
+  if (parsed.data.action === 'atlas') {
+    const items = parsed.data.items.map((item) => Object.fromEntries(
+      Object.entries(item).map(([k, v]) => [k, typeof v === 'string' && k !== 'live' ? stripEmoji(v) : v]),
+    ));
+    const { data, error } = await db.rpc('sync_projects', { p_user: owner, p_items: items });
+    if (error) return json(fail(`atlas failed: ${error.message}`), 500);
+    return json(ok({ projects: data }));
   }
 
   if (parsed.data.action === 'idea_demand' || parsed.data.action === 'idea_start') {
@@ -264,6 +274,9 @@ Deno.serve(async (req) => {
 
   const { data: results, error } = await db.rpc('apply_progress', { p_track: track_id, p_project_path: project_path, steps, p_keep_done: keep_done });
   if (error) return json(fail(`apply failed: ${error.message}`), 500);
+
+  // The steps are saved already; without Russian they wait in English for the morning run.
+  await rewordSteps(db, owner).catch((e) => console.error('progress: steps not reworded', e instanceof Error ? e.message : e));
 
   // The full step list, not only the reported ones, decides "done x/y".
   const { data: all } = await db.from('milestones').select('title, done_at, due_at').order('sort').eq('track_id', track_id);

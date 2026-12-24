@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { mergeTrack } from './track';
+import { mergeTrack, sameThing } from './track';
 
 const ms = (title: string, due_at: string | null = null) => ({ title, due_at });
+
+describe('sameThing', () => {
+  const hack = { title: 'HackTheFashion', org: 'AI Skills Lab', kind: 'hackathon' };
+  const job = { title: 'Full-Stack Developer', org: 'Arc (client)', kind: 'job' };
+
+  it('knows an event by its name whoever wrote the letter', () => {
+    expect(sameThing(hack, { ...hack, title: ' hackthefashion ', org: 'Devpost', kind: 'other' })).toBe(true);
+  });
+
+  it('takes the same job title at another company for another job', () => {
+    expect(sameThing(job, { ...job, org: 'Arc (employer listing)' })).toBe(true);
+    expect(sameThing(job, { ...job, org: 'Canonical' })).toBe(false);
+  });
+});
 
 describe('mergeTrack', () => {
   it('creates a track when none exists', () => {

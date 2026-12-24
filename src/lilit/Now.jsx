@@ -27,14 +27,9 @@ const IDLE = ['Ну? Я жду, {ты}.', 'Сидишь и пялишься, {б
 const TAKEN = ['Взял. Теперь делай, а не любуйся, {ты}.', 'Взял, {бля}. Первый шаг сегодня, не завтра.'];
 const PASSED = ['Мимо так мимо. Следующий давай.', 'Не твоё, поняла. Убрала нахуй.'];
 
-const lower1 = s => s.charAt(0).toLowerCase() + s.slice(1);
-// Шаги T-minus заведены по-английски; здесь они зовутся так же, как в ходах.
-const RU = new Map(Object.entries(LINES.move.steps).map(([en, ru]) => [lower1(en), lower1(ru)]));
-const ru = step => RU.get(step) ?? step;
-
 const HOT = {
-  track: h => [h.big, h.next ? `Дальше: ${ru(h.next)}` : 'Шаги закрыты, отправляй'],
-  step: h => ['проспал', h.next ? `Обещал: ${ru(h.next)}` : 'Срок шага вышел'],
+  track: h => [h.big, h.next ? `Дальше: ${h.next}` : 'Шаги закрыты, отправляй'],
+  step: h => ['проспал', h.next ? `Обещал: ${h.next}` : 'Срок шага вышел'],
   owed: h => [`$${h.usd}`, 'Обещали и не заплатили'],
 };
 

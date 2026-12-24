@@ -139,7 +139,7 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
         ? supabase.from('tracks').update({ status: 'new', updated_at: stamp() }).eq('id', prior)
         : supabase.from('tracks').delete().eq('opportunity_id', id)));
     },
-    /** One change to a track as the sheet made it: ticked steps, a stage moved forward, a loss with its reason, the draft. */
+    /** One change to a track as the sheet made it: ticked steps, a stage moved forward, a loss with its reason or a reason found later, the draft. */
     track: (was: Track | undefined, now: Track | undefined) => {
       if (!was || !now) return;
       const ticks = now.steps.flatMap(([, done], i) => (done !== was.steps[i]?.[1] ? [{ i, done }] : []));
@@ -153,6 +153,13 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
             if (id) await unwrap(supabase.from('milestones').update({ done_at: t.done ? stamp() : null }).eq('id', id));
           }
           if (move) await unwrap(supabase.rpc('life_track_move', { p_track: ids.trackId, p_to: move, p_why: lost?.why ?? null }));
+        });
+      }
+      const why = was.result && now.result && !now.result.won && !was.result.won && now.result.why !== was.result.why ? now.result.why : undefined;
+      if (why) {
+        void w.run(['tracks', 'stats'], REFRESH.track, async () => {
+          const { trackId } = await idsOf(was);
+          await unwrap(supabase.from('tracks').update({ loss_reason: why }).eq('id', trackId));
         });
       }
       if (now.draft !== was.draft) {

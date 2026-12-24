@@ -6,6 +6,7 @@ import { bookSlot, episodeMessage, freeSlot, leadOf, moveMessage, pastVoice, rea
 import { dayPlan, dueSlot, nextMove, season, type Slot } from '../_shared/moves.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { hoursOf } from '../_shared/prayer.ts';
+import { rewordSteps } from '../_shared/stepsRu.ts';
 import { sendTelegram, sendVoice } from '../_shared/telegram.ts';
 import { pickToday, takenThemes, type Candidate } from '../_shared/today.ts';
 import { LINES } from '../_shared/voice.ts';
@@ -21,6 +22,7 @@ const dushanbeDay = (now: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 
 
 /** Fixes today's portion (unless the Mini App already did) and tells him how many per pile. */
 async function morning(db: Db, owner: string, now: Date) {
+  await rewordSteps(db, owner).catch((e) => console.error('life-daily: steps not reworded', redactToken(e instanceof Error ? e.message : String(e))));
   const [radar, taken] = await Promise.all([
     db.rpc('bot_radar', { p_user: owner, p_limit: RADAR_ALL }),
     db.from('tracks').select('status, opportunities(themes)').eq('user_id', owner).in('status', TAKEN),
@@ -112,7 +114,7 @@ async function weekIdeas(db: Db, owner: string, now: Date) {
   return { created: plan.create.length, attached: plan.attach.length };
 }
 
-// Called by cron: every morning at 08:00 Dushanbe, ?run=move every quarter of an hour, ?run=week and ?run=episode on Sunday evening.
+// Called by cron: every morning at 08:00 Dushanbe, ?run=move every quarter of an hour, ?run=week and ?run=episode on Sunday evening. By hand: ?run=reword.
 Deno.serve(async (req) => {
   const denied = checkKey(req, 'x-cron-key', 'CRON_KEY');
   if (denied) return denied;
@@ -123,6 +125,7 @@ Deno.serve(async (req) => {
     const run = new URL(req.url).searchParams.get('run');
     const jobs: Record<string, () => Promise<unknown>> = {
       week: () => weekIdeas(db, owner, now), move: () => slotMove(db, owner, now.getTime()), episode: () => sayEpisode(db, owner, now.getTime()),
+      reword: async () => ({ reworded: await rewordSteps(db, owner) }),
     };
     return json(ok(await (jobs[run ?? ''] ?? (() => morning(db, owner, now)))()));
   } catch (e) {

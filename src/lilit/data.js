@@ -32,6 +32,11 @@ export const whenOf = at => {
   if (dayKey(at) === dayKey(Date.now() - 864e5)) return `вчера, ${hm}`;
   return fmtDate(at);
 };
+/** Срок словом: вышедший так и называется, ближние дни зовутся по имени. */
+export const dueWord = (at, now = Date.now()) => {
+  const days = Math.round((Date.parse(dayKey(at)) - Date.parse(dayKey(now))) / 864e5);
+  return at < now ? 'просрочено' : days === 0 ? 'сегодня' : days === 1 ? 'завтра' : `до ${fmtDate(at)}`;
+};
 const MIN_MS = 6e4;
 export const ago = (at, now = Date.now()) => {
   const m = Math.floor((now - at) / MIN_MS);
@@ -99,7 +104,9 @@ export const EST = {
 export const STAGES = ['Хочу', 'Шаги', 'Черновик', 'Подано', 'Итог'];
 
 export const SEED_TRACKS = [
-  { id: 'safeway', t: 'SafeWay', o: 'МОМ, проектная защита', stage: 3, next: 'Защита перед жюри 23 декабря', dl: '2026-12-23T04:00:00Z', steps: [['Код заморожен', true], ['Презентация на трёх языках', true], ['Ответ Алиф Банку по пилоту', true], ['Выступить на защите', false]] },
+  { id: 'safeway', t: 'SafeWay', o: 'МОМ, проектная защита', kind: 'hack', stage: 4, folder: 'safeway', next: '2 место, наушники', result: { won: true, usd: 0, award: '2 место, наушники' }, works: [{ name: 'SafeWay', summary: 'Проверяет объявления о работе за границей', url: 'https://safeway-vert.vercel.app' }], steps: [['Код заморожен', true], ['Презентация на трёх языках', true], ['Выступить на защите', true]] },
+  { id: 'ooaw', t: 'Open Agentic Web Challenge', o: 'Devpost', kind: 'hack', stage: 2, folder: 'one-of-me', dl: '2027-01-11T16:00:00Z', works: [], steps: [['Подними сайт', true], ['Запиши видео своим голосом', false, { note: 'Две минуты: сайт, чат и вопрос от чужого агента', due: Date.parse('2026-12-28T13:00:00Z') }], ['Нажми Submit', false, { due: Date.parse('2027-01-10T13:00:00Z') }]] },
+  { id: 'reddit', t: 'Reddit Game of the Day', o: 'Reddit', kind: 'hack', stage: 3, folder: 'reddit-daily', submittedAt: Date.parse('2026-11-26T10:00:00Z'), works: [{ name: 'Crumple', summary: 'Один бросок в день', url: 'https://devpost.com/software/crumple-jt0oi9' }, { name: 'Feudlands', summary: 'Война за рисованные острова', url: 'https://devpost.com/software/feudlands' }], steps: [['Отправь обе игры', true]] },
 ];
 
 export const SAY = {
@@ -137,6 +144,8 @@ export const NOTES = [
 export const IDEAS = [
   { id: 'lilit', t: 'Лилит, приложение для всей жизни', st: 'строю', asked: 4, yes: 3, words: ['лилит', 'бот', 'телега', 'папка', 'раскладывать', 'материться', 'вкладка', 'атлас', 'приложуха'] },
   { id: 'phone', t: 'Подача хакатонов с телефона', st: 'строю', asked: 4, yes: 3, words: ['подача', 'телефон', 'форма', 'заявка', 'девпост', 'хакатон'] },
+  { id: 'one', t: 'One of Me', st: 'строю', asked: 0, yes: 0, project: 'one-of-me', pitch: 'Сайт с чатом, который отвечает от твоего имени чужим ИИ-агентам.', state: 'Сайт работает, репозиторий открыт.', next: 'Запиши видео своим голосом', blocker: 'нет видео с твоим голосом', at: at('2026-12-23T21:35:00'), words: ['агент'] },
+  { id: 'crumple', t: 'Crumple', st: 'запущено', asked: 0, yes: 0, project: 'reddit-daily.crumple', pitch: 'Один бросок в день, нарисованный шариковой ручкой.', state: 'Подан на Reddit Game of the Day.', live: 'https://devpost.com/software/crumple-jt0oi9', at: at('2026-11-26T15:00:00'), words: ['бросок'] },
   { id: 'swarm', t: 'Блог о том, как строим Swarm', st: 'искра', asked: 0, yes: 0, words: ['swarm', 'блог', 'видео', 'снять', 'канал', 'рилсы'] },
 ];
 export const GAME_IDEA = { id: 'game', t: 'Жизнь как игра: ачивки за подачи и победы', st: 'искра', asked: 0, yes: 0, words: ['ачивка', 'игра', 'достижение', 'уровень', 'награда'] };

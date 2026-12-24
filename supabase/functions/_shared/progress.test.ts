@@ -100,6 +100,15 @@ describe('progressBody', () => {
   });
 });
 
+describe('atlas', () => {
+  it('takes a project with only what changed and refuses a path or a script link', () => {
+    const send = (item: object) => progressBody.safeParse({ action: 'atlas', items: [item] }).success;
+    expect(send({ project: 'reddit-daily.crumple', next: 'Ответить судьям', blocker: '' })).toBe(true);
+    expect(send({ project: '../etc' })).toBe(false);
+    expect(send({ project: 'kiosk', live: 'javascript:alert(1)' })).toBe(false);
+  });
+});
+
 describe('progressNote', () => {
   it('names what just got done and what is left', () => {
     const note = progressNote('Kiroween 2026', [

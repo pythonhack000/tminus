@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'motion/react';
-import { GAME_IDEA, SAY, dayKey, fmtDate, plural, shortTitle as short, whenOf } from './data.js';
+import { GAME_IDEA, SAY, dayKey, dueWord, fmtDate, plural, shortTitle as short, whenOf } from './data.js';
 import { I, LilitLine, Overlay, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
 import { bounced, digest, phrase, postFrom, route } from './route.js';
 import { opener, rot } from './lines.js';
@@ -11,6 +11,7 @@ import { Links } from './Links.jsx';
 
 const BARS = 34;
 const DAY_MS = 864e5;
+const SHELVES = ['строю', 'проверка', 'искра', 'запущено', 'на полке'];
 const STATUSES = ['искра', 'проверка', 'строю', 'запущено', 'на полке'];
 // Статус читается шириной слова: искра узкая и тонкая, запущено широкое и жирное.
 const SHAPE = { 'искра': [300, 40], 'проверка': [520, 72], 'строю': [780, 100], 'запущено': [960, 132], 'на полке': [320, 52] };
@@ -22,6 +23,7 @@ const dueIn = days => {
 };
 const toSunday = () => (7 - new Date().getDay()) % 7 || 7;
 const DUE = [['завтра', () => dueIn(1)], ['к выходным', () => dueIn(toSunday())], ['через неделю', () => dueIn(7)]];
+const byTouch = (a, b) => (b.at ?? 0) - (a.at ?? 0);
 const isLate = i => i.due && i.due < Date.now() && !DONE.includes(i.st);
 const IDLE_DAYS = 5;
 const TYPE_ICON = { voice: I.mic, photo: I.photo, text: I.text };
@@ -30,7 +32,6 @@ const kinds = ns => TYPE_WORDS.map(([k, ...w]) => [ns.filter(n => n.type === k).
 
 // Папка идеи как стопка листов: сверху последняя запись, новая падает на неё.
 function Pile({ notes }) {
-  if (!notes.length) return <span className="pile none" aria-hidden="true" />;
   const top = notes.slice(0, 3).reverse();
   return (
     <span className="pile" aria-hidden="true">
@@ -53,6 +54,30 @@ export function StatusWord({ st, big = false }) {
   return (
     <motion.span className={`stw${big ? ' big' : ''}${st === 'на полке' ? ' off' : ''}`}
       initial={false} animate={{ fontVariationSettings: `'wght' ${w}, 'wdth' ${d}` }} transition={SOFT}>{st}</motion.span>
+  );
+}
+
+/** Одна строка о том, на чём всё стоит: просроченное обещание, преграда, следующий шаг, а у готового его состояние. */
+const standing = (i, notes) => (isLate(i) ? `${i.next ?? 'Шаг'}, ${dueWord(i.due)}`
+  : DONE.includes(i.st) ? i.state ?? i.pitch ?? kinds(notes)
+    : i.blocker ? `Стоит: ${i.blocker}` : i.next ? `${i.next}${i.due ? `, ${dueWord(i.due)}` : ''}` : i.state ?? (kinds(notes) || i.pitch));
+
+function Shelf({ st, ideas, notesOf, onOpen }) {
+  return (
+    <section className="shelf">
+      <div className="row2"><StatusWord st={st} big /><span>{ideas.length}</span></div>
+      {ideas.map(i => {
+        const notes = notesOf(i.id);
+        return (
+          <motion.button layout="position" key={i.id} data-hold={i.id} className={`idea folder${isLate(i) ? ' late' : ''}`} onClick={() => onOpen(i.id)}
+            initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={SOFT}>
+            {notes.length > 0 && <Pile notes={notes} />}
+            <span className="grow"><h4>{i.t}</h4><span className="when">{standing(i, notes)}</span></span>
+            {i.at && <span className="tago">{whenOf(i.at).split(',')[0]}</span>}
+          </motion.button>
+        );
+      })}
+    </section>
   );
 }
 const CANCEL_AT = -90;
@@ -223,6 +248,10 @@ function IdeaSheet({ idea, notes, links, onPatch, onPost, onStatus, onCount, onB
   return (
     <>
       <h2>{idea.t}</h2>
+      {idea.pitch && <p className="mute">{idea.pitch}</p>}
+      {idea.state && <p className="state">{idea.state}</p>}
+      {idea.blocker && <p className="state stop">Стоит: {idea.blocker}</p>}
+      {idea.live && <a className="btn" style={{ width: '100%', marginTop: 14, textDecoration: 'none' }} href={idea.live} target="_blank" rel="noopener noreferrer"><I.link /> Открыть</a>}
       {sum && <div className="lilit" style={{ marginTop: 14 }}><div className="slab l1"><b>Л</b><span>Из твоих же записей: {sum}.</span></div></div>}
       <div className="sec">Статус</div>
       <div className="stpick">
@@ -243,12 +272,14 @@ function IdeaSheet({ idea, notes, links, onPatch, onPost, onStatus, onCount, onB
         })}
       </div>
       {idea.due && <div className="mute" style={{ fontSize: 13, marginTop: 8 }}>{isLate(idea) ? `Просрочено с ${fmtDate(idea.due)}` : `До ${fmtDate(idea.due)}`}</div>}
-      {!idea.track && <Demand idea={idea} onCount={(asked, yes) => onCount(idea.id, asked, yes)} onBuild={(launch, el) => onBuild(idea, launch, el)} />}
+      {!idea.track && !idea.project && <Demand idea={idea} onCount={(asked, yes) => onCount(idea.id, asked, yes)} onBuild={(launch, el) => onBuild(idea, launch, el)} />}
       {links}
-      <button ref={postRef} className="btn" style={{ width: '100%', marginTop: 18 }} disabled={!heard.length} onClick={() => onPost(idea, heard, postRef.current)}>
-        <I.content /> Пост из записей
-      </button>
-      <div className="sec">Стопка · {kinds(linked) || 'пусто'}</div>
+      {heard.length > 0 && (
+        <button ref={postRef} className="btn" style={{ width: '100%', marginTop: 18 }} onClick={() => onPost(idea, heard, postRef.current)}>
+          <I.content /> Пост из записей
+        </button>
+      )}
+      {linked.length > 0 && <div className="sec">{kinds(linked)}</div>}
       {linked.map(n => <NoteRow key={n.id} n={n} />)}
     </>
   );
@@ -294,15 +325,15 @@ export function Ideas({ st, set, act, aim }) {
   const fresh = notes.filter(n => n.at && dayKey(n.at) === today);
   const older = notes.filter(n => !fresh.includes(n));
   const row = n => <NoteRow key={n.id} n={n} ideaName={ideaName(n.idea)} onFile={(id, el) => { rowEl.current = el.closest('.note'); setFiling(id); }} />;
-  const ideas = st.ideas.filter(i => match(i.t));
+  const ideas = st.ideas.filter(i => match(`${i.t} ${i.pitch ?? ''}`));
   const ideaName = id => st.ideas.find(i => i.id === id)?.t;
   const notesOf = id => st.notes.filter(n => n.idea === id);
 
   useOpener('ideas', st.greeted, set.greeted, () => {
     const today = dayKey(Date.now());
     const live = st.ideas.filter(i => !DONE.includes(i.st));
-    const lastAt = id => Math.max(0, ...notesOf(id).map(n => n.at ?? 0));
-    const idle = live.map(i => ({ t: i.t, d: Math.floor((Date.now() - lastAt(i.id)) / DAY_MS) })).filter(i => i.d < 365).sort((a, b) => b.d - a.d)[0];
+    const lastAt = i => Math.max(i.at ?? 0, ...notesOf(i.id).map(n => n.at ?? 0));
+    const idle = live.map(i => ({ t: i.t, d: Math.floor((Date.now() - lastAt(i)) / DAY_MS) })).filter(i => i.d < 365).sort((a, b) => b.d - a.d)[0];
     const top = st.ideas.map(i => ({ t: i.t, n: notesOf(i.id).length })).sort((a, b) => b.n - a.n)[0];
     return opener('ideas', {
       loose: st.notes.filter(n => !n.idea && !n.cluster).length,
@@ -363,9 +394,9 @@ export function Ideas({ st, set, act, aim }) {
     haptic('success');
   };
   const patch = (id, change) => { set.ideas(xs => xs.map(i => (i.id === id ? { ...i, ...change } : i))); act.patchIdea(id, change); };
-  // «Строю» база даёт только после трёх «заплачу»: говорим это сразу, а не ошибкой сервера.
+  // «Строю» база даёт идее только после трёх «заплачу»: говорим это сразу, а не ошибкой сервера. Проект уже строится.
   const status = (idea, s) => {
-    if (s === 'строю' && idea.yes < NEED_YES) {
+    if (s === 'строю' && !idea.project && idea.yes < NEED_YES) {
       haptic('error');
       say(rot('idea.gate', [`Рано. Готовы платить ${idea.yes}, а надо ${NEED_YES}. Иди спроси людей, {ты}, а не меня.`, `Не-а. Сначала ${NEED_YES} живых «заплачу», потом строй, {бля}. Мы это уже проходили.`]), 2);
       return;
@@ -407,19 +438,8 @@ export function Ideas({ st, set, act, aim }) {
         )}
         {seg === 'atlas' && (
           <>
-            {ideas.map(i => {
-              const ns = notesOf(i.id);
-              return (
-                <motion.button layout key={i.id} data-hold={i.id} className={`idea folder${isLate(i) ? ' late' : ''}`} onClick={() => setIdeaId(i.id)} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={SOFT}>
-                  <Pile notes={ns} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <h4>{i.t}</h4>
-                    <div className="when" style={{ marginTop: 4 }}>{i.next ? `дальше: ${i.next}${i.due ? ` · до ${fmtDate(i.due)}` : ''}` : kinds(ns) || 'пусто, ни одной записи'}</div>
-                  </div>
-                  <StatusWord st={i.st} />
-                </motion.button>
-              );
-            })}
+            {SHELVES.map(s => ({ s, list: ideas.filter(i => i.st === s).sort(byTouch) })).filter(g => g.list.length)
+              .map(g => <Shelf key={g.s} st={g.s} ideas={g.list} notesOf={notesOf} onOpen={setIdeaId} />)}
             {!ideas.length && <p className="mute" style={{ padding: '24px 0' }}>Идей ноль. Голова пустая, как моя совесть, блядь.</p>}
           </>
         )}

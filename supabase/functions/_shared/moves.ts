@@ -45,7 +45,7 @@ export const boardRow = z.object({
   tracks: z.array(z.object({
     id: z.string(), opp: z.string(), kind: z.string(), title: z.string(), deadline: at.nullable(), prize: z.boolean(),
     took: at.nullable().default(null),
-    step: z.object({ id: z.string(), title: z.string() }).nullable(),
+    step: z.object({ id: z.string(), title: z.string(), say: z.string().nullish() }).nullable(),
   })),
   scenes: z.array(sceneRow),
   items: z.array(itemRow).default([]),
@@ -69,6 +69,8 @@ export type Move = {
   why: Why;
   /** The step, his own thing, or the last thing worth telling the camera about. */
   what: string | null;
+  /** The step in Russian. `what` stays as the database has it: scenes are matched by it. */
+  say?: string | null;
   /** The track it belongs to. */
   of: string | null;
   opp: string | null;
@@ -197,7 +199,7 @@ function trackMoves(board: Board, now: number, w: Week): Scored[] {
         score: press(t.left) + (t.left !== null && t.left < SOON ? 0 : pace - sat * TIRED) + (t.prize || t.cat === 'job' ? PAYS : 0),
         move: {
           ...BASE, key: `${kind}:${t.step?.id ?? t.id}`, kind, why: t.left !== null && t.left < SOON ? 'deadline' : 'next',
-          what: t.step?.title ?? null, of: t.title, opp: t.opp, cat: t.cat, left: t.left,
+          what: t.step?.title ?? null, say: t.step?.say ?? null, of: t.title, opp: t.opp, cat: t.cat, left: t.left,
         },
       };
     }).sort(best);
@@ -222,6 +224,7 @@ export type Task = {
   /** The track, the thing he sent, or his own title. */
   of: string | null;
   what: string | null;
+  say?: string | null;
   opp: string | null;
   cat: Send | null;
   item: string | null;
@@ -240,7 +243,7 @@ const dueBy = (perWeek: number, id: Habit | 'send', day: number) => Math.floor((
 export function dayPlan(board: Board, now: number): Task[] {
   const w = weekOf(board, now), skipped = new Set(board.skips);
   const blank = { of: null, what: null, opp: null, cat: null, item: null, week: null, at: null, skipped: false };
-  const open = (m: Move, more: Partial<Task> = {}): Task => ({ ...blank, key: m.key, kind: m.kind, of: m.of, what: m.what, opp: m.opp, cat: m.cat, skipped: skipped.has(m.key), ...more });
+  const open = (m: Move, more: Partial<Task> = {}): Task => ({ ...blank, key: m.key, kind: m.kind, of: m.of, what: m.what, say: m.say, opp: m.opp, cat: m.cat, skipped: skipped.has(m.key), ...more });
 
   const worked = w.done.filter(isWork).map((s): Task => {
     const track = board.tracks.find((t) => s.title?.startsWith(`${t.title}: `)), cut = track ? track.title.length : (s.title ?? '').lastIndexOf(': ');
@@ -360,7 +363,7 @@ const BUSY = HOUR;
 export const ENOUGH = 4;
 
 /** The scene a finished move leaves behind, worded the way the database words a closed step. */
-export const sceneOf = (m: Move): string | null => (m.kind === 'step' || m.kind === 'work' ? `${m.of}: ${m.what}` : null);
+export const sceneOf = (m: Move): string | null => (m.kind === 'step' || m.kind === 'work' ? `${m.of}: ${m.say ?? m.what}` : null);
 
 /** Which slot is due now, or null: outside the hours, already sent, silenced, or he is moving without her. */
 export function dueSlot(board: Board, hours: Hours, sent: ReadonlySet<string>, now: number): Slot | null {

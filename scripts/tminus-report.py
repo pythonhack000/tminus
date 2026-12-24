@@ -27,6 +27,7 @@ Applications (jobs, internships, schools, grants; not hackathons):
 
 Ideas (the idea atlas on the board, #/ideas):
   tminus-report.py idea "<name>" ["<pitch>"] ["<niche>"]   drop a product idea in as a spark
+  tminus-report.py atlas <projects.json | ->               the projects on this Mac, as sessions left them, see below
   tminus-report.py starters                               the atlas starter titles, one per line
   tminus-report.py starter-add <starters.json>             add starters: [{title, pitch, niche, gap, first_step,
                                                               level simple|medium|hard, source_url}]
@@ -47,6 +48,11 @@ reviews.json is a list, one entry per find from ideas-pending:
   [{"id": "...", "adaptation": "how to build it for Dushanbe as a Telegram Mini App", "score": 80,
     "fit": "why it fits him", "donor_url": "https://github.com/...", "design_url": "https://mobbin.com/..."},
    {"id": "...", "dismiss": true}]
+
+projects.json is a list; only `project` (the folder name) is required, what is left out stays as it was:
+  [{"project": "kiosk", "title": "Kiosk", "pitch": "what it is", "status": "building", "state": "what works",
+    "next": "one next step", "blocker": "", "live": "https://...", "at": "2026-12-24T10:00:00+05:00"}]
+A folder with several projects in it sends each as "folder.name".
 
 plan.json is a list of steps in order:
   [{"title": "Working MVP", "due": "2026-12-04 18:00", "todo": "what exactly to do"},
@@ -265,6 +271,11 @@ def main(argv):
         if len(argv) > 3:
             body["niche"] = argv[3][:MAX_IDEA_NICHE]
         print(f"idea saved: {call(body)['title']}")
+        return
+    if argv[:1] == ["atlas"] and len(argv) == 2:
+        with sys.stdin if argv[1] == "-" else open(argv[1]) as f:
+            items = json.load(f)
+        print(f"projects in the atlas: {call({'action': 'atlas', 'items': items})['projects']}")
         return
     if argv[:1] == ["demand"] and len(argv) >= 4:
         try:

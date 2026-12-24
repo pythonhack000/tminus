@@ -1,15 +1,18 @@
 import { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { EST, SAY, STAGES, STEPS, ago, fmtDl, hoursLeft, left, num, whenOf } from './data.js';
+import { EST, SAY, STAGES, STEPS, ago, dueWord, fmtDl, hoursLeft, left, num, whenOf } from './data.js';
 import { rot, swear } from './lines.js';
 import { I, Num, SOFT, SPRING, haptic, useFly, useSay } from './ui.jsx';
 import { SlideConfirm } from './controls.jsx';
 import { tease } from './creature.js';
 
 const WHY = ['Слабая идея', 'Сырое демо', 'Плохое видео', 'Текст не дотянул', 'Соперники сильнее', 'Хуй знает'];
+const WHY_JOB = ['Мало опыта', 'Резюме не зацепило', 'Страна или виза', 'Взяли другого', 'Молча', 'Хуй знает'];
 const DUE = [['2 недели', 14], ['месяц', 30], ['3 месяца', 90]];
 const DAY_MS = 864e5;
 const SUBMIT_SETTLE_MS = 700;
+// Дальше пары строк черновик уже считается начатым.
+const DRAFT_MIN = 120;
 const RIBBON_MIN = 10;
 // Прогресс шлют Claude-сессии: шаг, закрытый меньше получаса назад, значит, что над треком пашут прямо сейчас,
 // а старше суток уже не новость, и карточка снова показывает следующий шаг.
@@ -27,8 +30,14 @@ const DRAFT = {
 };
 
 export const mkTrack = o => ({
-  id: o.id, t: o.t, o: o.o, u: o.u, dl: o.dl, cat: o.cat, stage: 0,
+  id: o.id, t: o.t, o: o.o, u: o.u, dl: o.dl, cat: o.cat, kind: o.cat, stage: 0, works: [],
   steps: STEPS[o.cat].map(s => [s, false]), draft: DRAFT[o.cat],
+});
+
+/** Шаг закрыт или открыт обратно; подробность и срок остаются при нём. */
+export const tickStep = (t, i, done) => ({
+  ...t, next: undefined, stage: Math.max(t.stage, 1),
+  steps: t.steps.map((s, j) => (j === i ? [s[0], done, { note: s[2]?.note, due: s[2]?.due }] : s)),
 });
 
 const stepHours = t => EST[t.cat]?.h ?? [];
@@ -38,13 +47,23 @@ const byDeadline = (a, b) => (a.dl ? +new Date(a.dl) : Infinity) - (b.dl ? +new 
 const byAnswer = (a, b) => (a.resultsAt ?? Infinity) - (b.resultsAt ?? Infinity) || (b.submittedAt ?? 0) - (a.submittedAt ?? 0);
 const isOver = (t, now) => !!t.dl && hoursLeft(t.dl, now) <= 0;
 
-const answerOf = (t, now) => (t.resultsAt ? `${t.resultsAt < now ? 'молчат с ' : ''}${whenOf(t.resultsAt)}` : '');
+const answerOf = (t, now) => {
+  if (t.resultsAt) return `${t.resultsAt < now ? 'молчат с ' : ''}${whenOf(t.resultsAt)}`;
+  const quiet = t.submittedAt ? Math.floor((now - t.submittedAt) / DAY_MS) : 0;
+  return quiet ? `${quiet} дн тихо` : '';
+};
+const prizeOf = r => (r.usd ? `$${num(r.usd)}` : r.award ?? 'взяли');
+/** Отправленное зовётся именем работы, а конкурс и то, через кого ушло, стоят под ним. */
+const workName = w => w.name.split(':')[0];
+const nameOf = t => t.works?.map(workName).join(', ') || t.t;
+const underOf = t => (t.works?.length ? t.t : [t.o, t.via && !t.o.toLowerCase().includes(t.via.toLowerCase()) && `через ${t.via}`].filter(Boolean).join(', '));
 
 // Отправленных десятки, и карточкой достойно только то, что ещё в его руках. Остальное лежит строками.
 const PILES = [
+  { name: 'Взял', has: t => t.result?.won, sort: () => 0, side: t => prizeOf(t.result) },
   { name: 'Ждёшь ответа', has: t => !t.result && t.stage === 3, sort: byAnswer, side: answerOf },
   { name: 'Проспал срок', has: (t, now) => !t.result && t.stage < 3 && isOver(t, now), sort: (a, b) => byDeadline(b, a), side: t => fmtDl(t.dl) },
-  { name: 'Решено', has: t => t.result, sort: () => 0, side: t => (t.result.won ? (t.result.usd ? `$${num(t.result.usd)}` : 'взяли') : 'мимо') },
+  { name: 'Мимо', has: t => t.result && !t.result.won, sort: () => 0, side: () => '', under: t => [underOf(t), t.result.why?.toLowerCase()].filter(Boolean).join(', ') },
 ];
 
 export const missTally = tracks => Object.entries(
@@ -65,8 +84,8 @@ export function Stages({ stage, names = false }) {
 }
 
 function TrackCard({ t, now, onOpen, onTick }) {
-  const done = t.steps.filter(s => s[1]).length;
   const nxt = t.steps.findIndex(s => !s[1]);
+  const due = t.steps[nxt]?.[2]?.due;
   const fresh = isFresh(t, now);
   return (
     <motion.div layout data-hold={t.id} className="track" initial={{ opacity: 0, scaleY: 0.4 }} animate={{ opacity: 1, scaleY: 1 }} transition={SOFT}>
@@ -77,10 +96,10 @@ function TrackCard({ t, now, onOpen, onTick }) {
         <div className="row2 tnow">
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.span key={fresh ? t.now : nextStep(t)} className="tline" initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -12, opacity: 0 }} transition={SPRING}>
-              {fresh ? t.now : `${STAGES[t.stage]} · ${nextStep(t)}`}
+              {fresh ? t.now : nextStep(t)}
             </motion.span>
           </AnimatePresence>
-          {fresh ? <span className={`tago${isLive(t, now) ? ' live' : ''}`}>{ago(t.nowAt, now)}</span> : <span>{done}/{t.steps.length}</span>}
+          {fresh ? <span className={`tago${isLive(t, now) ? ' live' : ''}`}>{ago(t.nowAt, now)}</span> : due && <span className={`tago${due < now ? ' late' : ''}`}>{dueWord(due, now)}</span>}
         </div>
       </button>
       {nxt >= 0 && (
@@ -104,7 +123,7 @@ export function Pipeline({ tracks, now, onOpen, onTick }) {
           <div className="sec row2"><span>{p.name}</span><span>{p.list.length}</span></div>
           {p.list.map(t => (
             <motion.button layout="position" key={t.id} data-hold={t.id} className="line row" onClick={() => onOpen(t.id)} transition={SOFT}>
-              <span className="grow"><b>{t.t}</b><span className="sub">{t.o}</span></span><span className="amt">{p.side(t, now)}</span>
+              <span className="grow"><b>{nameOf(t)}</b><span className="sub">{(p.under ?? underOf)(t)}</span></span><span className="amt">{p.side(t, now)}</span>
             </motion.button>
           ))}
         </section>
@@ -113,7 +132,32 @@ export function Pipeline({ tracks, now, onOpen, onTick }) {
   );
 }
 
-function Outcome({ onWon, onLost }) {
+function Reasons({ kind, onPick }) {
+  return <div className="opt">{(kind === 'job' ? WHY_JOB : WHY).map(w => <button key={w} data-deed="lost" onClick={() => onPick(w)}>{w}</button>)}</div>;
+}
+
+function Draft({ t, misses, update }) {
+  const [open, setOpen] = useState(!!t.draft);
+  const write = v => update(t.id, x => ({ ...x, draft: v, stage: v.length > DRAFT_MIN ? Math.max(x.stage, 2) : x.stage }));
+  if (!open) {
+    return t.stage < 3 && (
+      <button className="btn" style={{ width: '100%', marginTop: 20 }} onClick={() => { haptic('select'); setOpen(true); update(t.id, x => ({ ...x, draft: DRAFT[x.kind] })); }}>
+        <I.text /> Начать черновик
+      </button>
+    );
+  }
+  return (
+    <>
+      <div className="sec">Черновик заявки</div>
+      {t.stage < 3 && misses.length > 0 && (
+        <div className="lilit"><div className="slab l1"><b>Л</b><span>Прошлые проёбы: {misses.map(([w, n]) => `${w.toLowerCase()} ×${n}`).join(', ')}. Не повторяй.</span></div></div>
+      )}
+      <textarea className="draft" value={t.draft} onChange={e => write(e.target.value)} />
+    </>
+  );
+}
+
+function Outcome({ kind, onWon, onLost }) {
   const [mode, setMode] = useState(null);
   const [prize, setPrize] = useState('');
   const [due, setDue] = useState(30);
@@ -132,7 +176,7 @@ function Outcome({ onWon, onLost }) {
       {mode === 'lost' ? (
         <>
           <div className="sec">Почему, по-честному</div>
-          <div className="opt">{WHY.map(w => <button key={w} data-deed="lost" onClick={() => onLost(w)}>{w}</button>)}</div>
+          <Reasons kind={kind} onPick={onLost} />
         </>
       ) : (
         <>
@@ -149,7 +193,7 @@ function Outcome({ onWon, onLost }) {
   );
 }
 
-export function TrackSheet({ track, tracks, own, links, onClose, update, onSubmitted, onResult, onReview }) {
+export function TrackSheet({ track, tracks, own, works, links, onClose, update, onSubmitted, onResult, onReview }) {
   const say = useSay();
   const fly = useFly();
   const slideRef = useRef(null);
@@ -159,13 +203,13 @@ export function TrackSheet({ track, tracks, own, links, onClose, update, onSubmi
   const hrs = stepHours(t);
   const todo = workLeft(t);
   const misses = missTally(tracks.filter(x => x.id !== t.id));
-  const log = logOf(t);
-  const live = isLive(t, Date.now());
+  const now = Date.now(), live = isLive(t, now);
+  const log = isFresh(t, now) ? logOf(t).filter(e => now - e.at < FRESH_MS) : [];
 
   const toggle = i => {
     const willDo = !t.steps[i][1];
     haptic(willDo ? 'light' : 'select');
-    update(t.id, x => ({ ...x, next: undefined, stage: Math.max(x.stage, 1), steps: x.steps.map((s, j) => (j === i ? [s[0], willDo] : s)) }));
+    update(t.id, x => tickStep(x, i, willDo));
     if (willDo && Math.random() < 0.5) say(rot('step', SAY.step), 1);
   };
   const submit = () => {
@@ -198,7 +242,7 @@ export function TrackSheet({ track, tracks, own, links, onClose, update, onSubmi
       )}
       {log.length > 0 && (
         <>
-          <div className="sec">Что делается</div>
+          <div className="sec">Сделано за сутки</div>
           <ol className="tlog">
             <AnimatePresence initial={false}>
               {log.map((e, i) => (
@@ -211,40 +255,42 @@ export function TrackSheet({ track, tracks, own, links, onClose, update, onSubmi
           </ol>
         </>
       )}
+      {works.map(w => (
+        <a key={w.name} className="line row" href={w.url} target="_blank" rel="noopener noreferrer">
+          <span className="grow"><b>{workName(w)}</b><span className="sub">{w.summary}</span></span>{w.url && <I.link />}
+        </a>
+      ))}
       {links}
-      <div className="sec">Шаги</div>
+      {t.steps.length > 0 && <div className="sec">Шаги</div>}
       {t.steps.map((s, i) => (
-        <motion.button key={s[0]} className={`check${s[1] ? ' done' : ''}`} onClick={() => toggle(i)} animate={{ x: s[1] ? -4 : 0 }} transition={SPRING}>
+        <motion.button key={i} className={`check${s[1] ? ' done' : ''}`} onClick={() => toggle(i)} animate={{ x: s[1] ? -4 : 0 }} transition={SPRING}>
           <span className="box">
             <AnimatePresence>{s[1] && <motion.span initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }} transition={SPRING}><I.tick /></motion.span>}</AnimatePresence>
           </span>
-          <span className="lbl">{s[0]}</span>
-          {hrs[i] != null && <span className="hrs">{hrs[i] < 1 ? `${hrs[i] * 60} мин` : `${hrs[i]} ч`}</span>}
+          <span className="lbl">{s[0]}{!s[1] && s[2]?.note && <small>{s[2].note}</small>}</span>
+          {hrs[i] != null ? <span className="hrs">{hrs[i] < 1 ? `${hrs[i] * 60} мин` : `${hrs[i]} ч`}</span>
+            : !s[1] && s[2]?.due && <span className={`hrs${s[2].due < now ? ' late' : ''}`}>{dueWord(s[2].due, now)}</span>}
         </motion.button>
       ))}
-      {t.draft != null && (!t.result || t.draft) && (
-        <>
-          <div className="sec">Черновик заявки</div>
-          {t.stage < 3 && misses.length > 0 && (
-            <div className="lilit"><div className="slab l1"><b>Л</b><span>Прошлые проёбы: {misses.map(([w, n]) => `${w.toLowerCase()} ×${n}`).join(', ')}. Не повторяй.</span></div></div>
-          )}
-          <textarea className="draft" value={t.draft}
-            onChange={e => { const v = e.target.value; update(t.id, x => ({ ...x, draft: v, stage: v.length > 120 ? Math.max(x.stage, 2) : x.stage })); }} />
-        </>
-      )}
+      <Draft t={t} misses={misses} update={update} />
       {t.stage < 3 && (
         <div style={{ marginTop: 16, display: 'grid', gap: 10 }}>
           {t.u && !own && <a className="btn" style={{ textDecoration: 'none' }} href={t.u} target="_blank" rel="noopener noreferrer"><I.link /> Открыть форму</a>}
           <SlideConfirm label={own ? 'Протяни, если запустил' : 'Протяни, если подал'} doneLabel={own ? 'Запущено' : 'Подано'} onConfirm={submit} btnRef={slideRef} />
         </div>
       )}
-      {t.stage === 3 && <Outcome onWon={won} onLost={lost} />}
+      {t.stage === 3 && <Outcome kind={t.kind} onWon={won} onLost={lost} />}
       {t.stage === 4 && t.result && (
         <div className="box2" style={{ marginTop: 18 }}>
-          <div className="mute">Итог</div>
-          <div className="num" style={{ fontSize: 44, fontVariationSettings: "'wght' 860, 'wdth' 66", marginTop: 6 }}>{t.result.won ? `$${num(t.result.usd)}` : 'Мимо'}</div>
-          {t.result.why && <div className="mute" style={{ marginTop: 4 }}>{t.result.why}</div>}
-          {!t.result.won && (
+          <div className="num" style={{ fontSize: 44, fontVariationSettings: "'wght' 860, 'wdth' 66" }}>{t.result.won ? prizeOf(t.result) : 'Мимо'}</div>
+          {t.result.why && <div className="mute" style={{ marginTop: 6 }}>{t.result.why}</div>}
+          {!t.result.won && !t.result.why && (
+            <>
+              <p className="mute" style={{ margin: '8px 0 12px' }}>Почему, по-честному?</p>
+              <Reasons kind={t.kind} onPick={why => { haptic('medium'); update(t.id, x => ({ ...x, result: { won: false, why }, next: `Мимо: ${why.toLowerCase()}` })); }} />
+            </>
+          )}
+          {!t.result.won && t.result.why && (
             <button ref={reviewRef} className="btn" style={{ width: '100%', marginTop: 14 }} onClick={() => onReview(t, reviewRef.current)}>
               <I.content /> Разбор проёба в канал
             </button>
@@ -290,7 +336,7 @@ export function Stats({ stats, prizesUsd: localPrizes, taken: localTaken, tracks
     { t: 'Первая подача', got: stats.submitted >= 1 },
     { t: 'Пять подач', got: stats.submitted >= 5 },
     { t: 'Десять подач', got: stats.submitted >= 10, p: stats.submitted / 10, s: `${stats.submitted} из 10` },
-    { t: 'Первая победа', got: stats.won >= 1, s: 'пока ноль' },
+    { t: 'Первая победа', got: stats.won >= 1, s: stats.won ? '' : 'пока ноль' },
     { t: 'Первые $1000 призами', got: prizesUsd >= 1000, p: prizesUsd / 1000, s: `$${num(prizesUsd)} из 1 000` },
     { t: 'Взял карточку из стопки', got: taken > 0, s: taken ? `${taken} шт` : 'свайпни вправо' },
   ];

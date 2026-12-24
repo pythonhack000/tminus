@@ -175,9 +175,10 @@ a{color:inherit}
 .stages{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:14px 0 8px}
 .stages i{height:6px;border-radius:3px;background:var(--surface2);position:relative;overflow:hidden}
 .stages i b{position:absolute;inset:0;background:var(--acc);transform-origin:left}
-.tline{min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}
+.tline{color:var(--text);font-size:15px;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}
 .tnow:has(.tline){align-items:flex-start}
 .tago{flex:none;font-variant-numeric:tabular-nums}
+.tago.late,.check .hrs.late{color:var(--text);font-weight:600}
 .tago.live{background:var(--inv-bg);color:var(--inv-fg);padding:1px 9px;border-radius:999px}
 .tlog{list-style:none;margin:0 0 4px 5px;padding:0;border-left:1.5px solid var(--line)}
 .tlog li{position:relative;display:grid;gap:3px;padding:0 0 16px 18px}
@@ -195,7 +196,8 @@ a{color:inherit}
 .check{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:13px 0;border-bottom:1px solid var(--line);font-size:15px}
 .check .box{width:26px;height:26px;border-radius:9px;border:1.5px solid var(--faint);flex:none;display:grid;place-items:center;transition:background-color .3s,border-color .3s}
 .check.done .box{background:var(--inv-bg);border-color:var(--inv-bg);color:var(--inv-fg)}
-.check .lbl{flex:1}
+.check .lbl{flex:1;min-width:0}
+.check .lbl small{display:block;margin-top:3px;font-size:13px;line-height:1.35;color:var(--mute);overflow-wrap:anywhere}
 .check .hrs{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .check.done .lbl{color:var(--mute);text-decoration:line-through;text-decoration-thickness:1.5px}
 .workleft{display:flex;align-items:baseline;gap:10px;margin-top:16px}
@@ -277,11 +279,19 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .tofile.in{background:var(--surface2);border-color:transparent;font-weight:600;max-width:100%}
 .tofile .in1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .idea.folder{gap:16px}
+.idea .grow{flex:1;min-width:0}
+.idea .when{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px;font-size:13px;line-height:1.35;color:var(--mute)}
+.idea .tago{align-self:flex-start;margin-top:3px;font-size:13px;color:var(--mute)}
+.idea.late .tago{color:inherit;opacity:.65}
+.shelf{margin-bottom:34px}
+.shelf>.row2{align-items:baseline;padding-bottom:6px}
+.shelf>.row2 .stw{color:var(--text)}
+.state{margin-top:12px;font-size:15px;line-height:1.45}
+.state.stop{font-weight:600}
 .pile{position:relative;width:44px;height:44px;flex:none;margin:4px 6px 0 0}
 .pile i{position:absolute;inset:0;border-radius:12px;background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--text);display:grid;place-items:center;translate:calc(var(--d) * 4px) calc(var(--d) * -4px);z-index:calc(3 - var(--d))}
 .pile i.on{background:var(--inv-bg);color:var(--inv-fg);box-shadow:none}
 .pile i svg{width:18px;height:18px}
-.pile.none{border-radius:12px;border:1.5px dashed var(--faint)}
 .suggest{display:block;width:100%;text-align:left;margin-top:8px;padding:12px 14px;border-radius:14px;border:1.5px dashed var(--faint);font-size:14px;line-height:1.3}
 .kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .kindbtn{display:flex;align-items:center;gap:12px;height:64px;padding:0 16px;border-radius:18px;background:var(--surface);border:1px solid var(--line);font-family:'Roboto Flex',Onest,sans-serif;font-size:21px;font-variation-settings:'wght' 700,'wdth' 80;text-align:left}

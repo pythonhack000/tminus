@@ -5,9 +5,10 @@ import { GLIDE, I, LilitLine, Overlay, SOFT, SPRING, Segmented, Sheet, haptic, u
 import { tease } from './creature.js';
 import { opener, rot, swear } from './lines.js';
 import { ARM, FitBars, Verdict } from './Verdict.jsx';
-import { Pipeline, Stats, TrackSheet, isLive, missTally, mkTrack } from './Track.jsx';
+import { Pipeline, Stats, TrackSheet, isLive, missTally, mkTrack, tickStep } from './Track.jsx';
 import { backAt, verdict } from './fit.js';
 import { Links } from './Links.jsx';
+import { looseWorks } from './links.js';
 
 const WINDOW_H = 30 * 24;
 const DIR = { yes: 'right', no: 'left', later: 'later' };
@@ -305,7 +306,7 @@ export function Opps({ st, set, act, aim }) {
   };
   const tick = (id, i) => {
     haptic('light');
-    update(id, x => ({ ...x, next: undefined, stage: Math.max(x.stage, 1), steps: x.steps.map((s, j) => (j === i ? [s[0], true] : s)) }));
+    update(id, x => tickStep(x, i, true));
     if (Math.random() < 0.4) say(rot('step', SAY.step), 1);
   };
   const track = st.tracks.find(t => t.id === trackId);
@@ -345,7 +346,7 @@ export function Opps({ st, set, act, aim }) {
         </AnimatePresence>
       </Overlay>
       <Sheet open={!!track} onClose={() => setTrackId(null)} label="Подача" tall>
-        <TrackSheet key={trackId} track={track} tracks={st.tracks} own={st.ideas.some(i => i.track === trackId)}
+        <TrackSheet key={trackId} track={track} tracks={st.tracks} own={st.ideas.some(i => i.track === trackId)} works={looseWorks(st, trackId)}
           links={track && <Links st={st} kind="track" id={trackId} />} onClose={() => setTrackId(null)} update={update}
           onSubmitted={() => set.stats(s => ({ ...s, submitted: s.submitted + 1 }))}
           onReview={(t, el) => {

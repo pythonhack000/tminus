@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { linksOf } from '../links.js';
+import { linksOf, looseWorks } from '../links.js';
 
 const st = {
   tracks: [{ id: 'hack', t: 'Codegeist', stage: 3 }, { id: 'lone', t: 'CERN', stage: 0 }],
@@ -24,6 +24,18 @@ test('money and posts lead back to where they came from', () => {
   assert.deepEqual(ids(linksOf(st, 'income', 'part')), ['hack', 'cake']);
   assert.deepEqual(ids(linksOf(st, 'draft', 'post')), ['hack', 'cake']);
   assert.deepEqual(ids(linksOf(st, 'draft', 'note')), ['cake']);
+});
+
+test('a project on the Mac is tied to everything sent from its folder', () => {
+  const jam = {
+    ...st,
+    tracks: [{ id: 'reddit', t: 'Reddit', stage: 3, folder: 'jam', works: [{ name: 'Kiosk: a shop' }, { name: 'Quiz' }] }, { id: 'lone', t: 'CERN', stage: 0 }],
+    ideas: [{ id: 'a', t: 'Kiosk', st: 'запущено', project: 'jam.kiosk' }, { id: 'b', t: 'Другое', st: 'строю', project: 'other' }],
+  };
+  assert.deepEqual(ids(linksOf(jam, 'track', 'reddit')), ['a']);
+  assert.deepEqual(ids(linksOf(jam, 'idea', 'a')), ['reddit']);
+  assert.deepEqual(linksOf(jam, 'idea', 'b'), []);
+  assert.deepEqual(looseWorks(jam, 'reddit').map(w => w.name), ['Quiz']);
 });
 
 test('what stands alone has no links, and neither does what is already gone', () => {

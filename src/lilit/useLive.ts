@@ -40,6 +40,8 @@ const pipeRow = z.object({
   id: z.string(), status: z.enum(['new', 'want', 'skip', 'drafting', 'ready', 'submitted', 'in_progress', 'accepted', 'rejected', 'done', 'dropped']),
   draft: z.string().nullable(), loss_reason: z.string().nullable(), stalled_step: z.string().nullable(),
   prize_won_usd: z.coerce.number().nullable(), applied_at: z.string().nullable(), results_at: z.string().nullable(),
+  applied_via: z.string().nullable(), project_path: z.string().nullable(), award: z.string().nullable(), award_ru: z.string().nullable(),
+  projects: z.array(z.object({ name: z.string(), url: z.url({ protocol: /^https?$/ }).optional().catch(undefined), summary: z.string().optional() })).catch([]),
 });
 
 function useServer(now: Date) {
@@ -52,12 +54,12 @@ function useServer(now: Date) {
     queryKey: LIVE.pipe,
     queryFn: async (): Promise<PipeRow[]> =>
       z.array(pipeRow).parse(await unwrap(supabase.from('tracks')
-        .select('id, status, draft, loss_reason, stalled_step, prize_won_usd, applied_at, results_at'))),
+        .select('id, status, draft, loss_reason, stalled_step, prize_won_usd, applied_at, results_at, applied_via, project_path, award, award_ru, projects'))),
   });
   const ideas = useQuery({
     queryKey: LIVE.ideas,
     queryFn: () => unwrap<IdeaRow[]>(supabase.from('ideas')
-      .select('id, title, status, words, next_step, next_due, opportunity_id, owners_asked, owners_yes, pitch, fit, adaptation, source_url, ru')
+      .select('id, title, status, words, next_step, next_due, opportunity_id, owners_asked, owners_yes, pitch, fit, adaptation, source_url, project, state, blocker, live_url, touched_at, ru')
       .not('user_id', 'is', null).neq('status', 'dismissed')
       .order('score', { ascending: false, nullsFirst: true }).order('updated_at', { ascending: false })),
   });
@@ -147,7 +149,7 @@ function useMapped(cfg: Config, now: Date) {
       return t ? [t] : [];
     });
   }, [s.opps, s.pipe, s.milestones, cfg.steps]);
-  const stats = useMemo(() => (s.pipe && s.money ? toStats(s.pipe, s.money.incomes, rates) : undefined), [s.pipe, s.money, rates]);
+  const stats = useMemo(() => (s.pipe && s.money ? toStats(s.pipe, s.money.incomes, rates, s.milestones) : undefined), [s.pipe, s.money, rates, s.milestones]);
   const notes = useMemo(() => s.notes?.map(toNote), [s.notes]);
   const ideas = useMemo(() => s.ideas?.filter(isKept).map(toIdea), [s.ideas]);
   const finds = useMemo(() => s.ideas?.filter((i) => !isKept(i)).map(toFind), [s.ideas]);

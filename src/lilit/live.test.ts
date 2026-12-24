@@ -23,13 +23,15 @@ const card = (over: Partial<TodayCard> = {}): TodayCard => ({
 const step = (id: string, title: string, sort: number, done = false): Milestone =>
   ({ id, track_id: 't1', title, sort, due_at: null, done_at: done ? '2026-12-20T00:00:00Z' : null, evidence: null, source: 'manual' } as Milestone);
 const row = (over: Partial<PipeRow> = {}): PipeRow =>
-  ({ id: 't1', status: 'in_progress', draft: null, loss_reason: null, stalled_step: null, prize_won_usd: null, applied_at: null, results_at: null, ...over });
+  ({ id: 't1', status: 'in_progress', draft: null, loss_reason: null, stalled_step: null, prize_won_usd: null, applied_at: null, results_at: null,
+    applied_via: null, project_path: null, award: null, award_ru: null, projects: [], ...over });
 const income = (over: Partial<IncomeRow> = {}): IncomeRow => ({
   id: 'i1', kind: 'swarm', title: 'сайт', amount: 100, currency: 'TJS', received_on: '2026-12-20', arrived: true, paid: 0, due_on: null, tracks: null, ...over,
 });
 const idea = (over: Partial<IdeaRow> = {}) => ({
   id: 'i1', title: 'Cakes', status: 'building' as const, words: [], next_step: null, next_due: null, opportunity_id: null, owners_asked: 0, owners_yes: 0,
-  pitch: '', fit: null, adaptation: null, source_url: null, ru: {}, ...over,
+  pitch: '', fit: null, adaptation: null, source_url: null, ru: {},
+  project: null, state: null, blocker: null, live_url: null, touched_at: null, ...over,
 });
 const TEMPLATES = { hack: ['Правила', 'Отправить'], job: ['Резюме'], intern: ['Письмо'], grant: ['Эссе'] };
 
@@ -71,13 +73,13 @@ describe('toTrack', () => {
     ], TEMPLATES);
     const mvp = Date.parse('2026-12-21T09:00:00Z');
     const rules = Date.parse('2026-12-18T10:00:00Z');
-    expect(t).toMatchObject({ now: 'Working MVP', nowAt: mvp });
-    expect(t?.log).toEqual([{ at: mvp, t: 'Working MVP', note: 'commit 83cf243' }, { at: rules, t: 'Rules read', note: 'rules: 3 min video' }]);
+    expect(t).toMatchObject({ now: 'Сядь за проект', nowAt: mvp });
+    expect(t?.log).toEqual([{ at: mvp, t: 'Сядь за проект', note: 'commit 83cf243' }, { at: rules, t: 'Rules read', note: 'rules: 3 min video' }]);
     expect(t?.steps).toEqual([
       ['Rules read', true, { at: rules, by: 'ai', note: 'rules: 3 min video' }],
-      ['Working MVP', true, { at: mvp, by: 'ai', note: 'commit 83cf243' }],
-      ['Demo video', true, { at: Date.parse('2026-12-22T08:00:00Z'), by: 'hand' }],
-      ['Submitted', false, { note: 'Devpost form, video link' }],
+      ['Сядь за проект', true, { at: mvp, by: 'ai', note: 'commit 83cf243' }],
+      ['Сними демо', true, { at: Date.parse('2026-12-22T08:00:00Z'), by: 'hand' }],
+      ['Нажми Submit', false, { note: 'Devpost form, video link' }],
     ]);
   });
 
@@ -91,6 +93,23 @@ describe('toTrack', () => {
     expect(quiet).not.toHaveProperty('nowAt');
   });
 
+  it('asks first for the step due first, in the words the server gave it', () => {
+    const at = (day: string) => `2027-01-${day}T12:00:00Z`;
+    const t = toTrack(taken, row(), [
+      { ...step('m1', 'Working MVP', 0), due_at: at('06') },
+      { ...step('m2', 'Rules accepted', 1), due_at: at('02'), evidence: 'On the Rules tab', ru: { t: 'Прими правила', n: 'На вкладке Rules' } },
+      step('m3', 'Someday', 2),
+    ], TEMPLATES);
+    expect(t?.stepIds).toEqual(['m2', 'm1', 'm3']);
+    expect(t?.steps[0]).toEqual(['Прими правила', false, { note: 'На вкладке Rules', due: Date.parse(at('02')) }]);
+  });
+
+  it('carries what he sent, through whom and from which folder', () => {
+    const works = [{ name: 'Crumple', url: 'https://devpost.com/software/crumple' }];
+    expect(toTrack(taken, row({ projects: works, applied_via: 'Arc', project_path: '/Users/me/Projects/reddit-daily' }), [], TEMPLATES))
+      .toMatchObject({ works, via: 'Arc', folder: 'reddit-daily', kind: 'hack' });
+  });
+
   it('gives hour estimates only to steps from the app template', () => {
     expect(toTrack(taken, row(), [step('m1', 'Application sent', 0)], TEMPLATES)?.cat).toBeUndefined();
   });
@@ -98,6 +117,8 @@ describe('toTrack', () => {
   it('reads a win with its prize and a loss with its reason', () => {
     expect(toTrack(opp({ track_id: 't1', track_status: 'accepted' }), row({ prize_won_usd: 500 }), [], TEMPLATES))
       .toMatchObject({ stage: 4, result: { won: true, usd: 500 }, next: 'Приз $500' });
+    expect(toTrack(opp({ track_id: 't1', track_status: 'accepted' }), row({ award: '1st place, laptop', award_ru: '1 место, ноутбук' }), [], TEMPLATES))
+      .toMatchObject({ result: { won: true, usd: 0, award: '1 место, ноутбук' }, next: '1 место, ноутбук' });
     expect(toTrack(opp({ track_id: 't1', track_status: 'rejected' }), row({ loss_reason: 'Сырое демо' }), [], TEMPLATES))
       .toMatchObject({ stage: 4, result: { won: false, why: 'Сырое демо' }, next: 'Мимо: сырое демо' });
   });
@@ -123,7 +144,7 @@ describe('results', () => {
     ];
     expect(toStats(rows, [...prizes, income()], { USD: RATE })).toEqual({
       taken: 7, submitted: 4, waiting: 1, won: 1, lost: 2, dropped: 2, prizesUsd: 500, paidUsd: 293,
-      misses: [['Сырое демо', 2], ['Не успел', 1]], stalls: [['Demo video', 2]],
+      misses: [['Сырое демо', 2], ['Не успел', 1]], stalls: [['Сними демо', 2]],
     });
   });
 });
@@ -234,6 +255,13 @@ describe('notes, ideas and posts', () => {
 
   it('speaks idea status in Russian', () => {
     expect(toIdea({ ...idea({ title: 'Лилит' }), status: 'building' })).toEqual({ id: 'i1', t: 'Лилит', st: 'строю', words: [], asked: 0, yes: 0 });
+  });
+
+  it('tells how the last session left a project', () => {
+    expect(toIdea({
+      ...idea({ project: 'kiosk', state: 'Касса считает', blocker: 'нет принтера', live_url: 'https://example.org', touched_at: '2026-12-24T05:00:00Z', pitch: 'Касса' }),
+      status: 'building',
+    })).toMatchObject({ project: 'kiosk', state: 'Касса считает', blocker: 'нет принтера', live: 'https://example.org', at: Date.parse('2026-12-24T05:00:00Z'), pitch: 'Касса' });
   });
 
   it('names an idea in Russian and ties it to the application it became', () => {

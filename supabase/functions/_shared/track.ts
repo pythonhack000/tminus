@@ -21,6 +21,14 @@ export const ingestTrackBody = z.object({
   milestones: z.array(milestoneInput).max(50).default([]),
 });
 
+type Named = { title: string; org?: string | null; kind: string };
+const plain = (s: string | null | undefined) => (s ?? '').trim().toLowerCase();
+const firstWord = (s: string | null | undefined) => plain(s).split(/[^\p{L}\p{N}]+/u)[0];
+
+/** The same thing found at another address. Job titles repeat from company to company, so for them the company has to match too. */
+export const sameThing = (a: Named, b: Named): boolean =>
+  plain(a.title) === plain(b.title) && ((a.kind !== 'job' && b.kind !== 'job') || firstWord(a.org) === firstWord(b.org));
+
 type TrackState = { status: TrackStatus; milestones: MilestoneInput[] };
 
 const milestoneKey = (m: MilestoneInput) =>

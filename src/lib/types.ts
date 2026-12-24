@@ -39,6 +39,8 @@ export type Milestone = {
   sort: number;
   evidence?: string | null;
   source?: 'manual' | 'rules' | 'check';
+  /** t: the step as an order in Russian, n: the detail. Null until the server has written it. */
+  ru?: { t: string; n?: string } | null;
 };
 
 export type OppFilter = { kinds?: OppKind[]; showIneligible?: boolean };

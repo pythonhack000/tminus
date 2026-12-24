@@ -79,6 +79,9 @@ export const sayTjs = (n: number) => `${Math.round(n).toLocaleString('ru-RU')} �
 
 const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
+/** A step in his language: as the server worded it, or by heart when it is one of the usual ones. */
+export const sayStep = (m: Pick<Move, 'say' | 'what'>): string => m.say ?? LILITH.move.steps[m.what ?? ''] ?? m.what ?? '';
+
 export const LILITH = {
   piles: {
     names: { hack: 'Хакатоны', job: 'Работа', intern: 'Стажировки', school: 'Школы и курсы', grant: 'Гранты' } as Record<Pile, string>,
@@ -112,7 +115,7 @@ export const LILITH = {
     } as Record<string, string>,
     goal: (s: Season) => `${sayTjs(s.tjs)} к ${sayDay(s.by)}`,
     title: (m: Move): string => ({
-      step: LILITH.move.steps[m.what ?? ''] ?? m.what ?? '', work: LILITH.move.steps[m.what ?? ''] ?? m.what ?? '', track: 'Отправь, что собрал', pick: LILITH.move.pick[m.cat ?? 'hack'], body: m.why === 'back' ? 'Выйди на десять минут' : 'Разомни тушу',
+      step: sayStep(m), work: sayStep(m), track: 'Отправь, что собрал', pick: LILITH.move.pick[m.cat ?? 'hack'], body: m.why === 'back' ? 'Выйди на десять минут' : 'Разомни тушу',
       film: m.promise ? 'Пообещай на камеру' : 'Сними кусок', post: `Выложи серию ${m.what}`, biz: 'Напиши клиенту', money: 'Посчитай бабки', idea: 'Наговори мысль', own: m.what ?? '',
     })[m.kind],
     how: (m: Move, s: Season): string => ({
@@ -132,7 +135,7 @@ export const LILITH = {
     scene: { step: 'шаг', work: 'подход', post: 'серия вышла', sent: 'подача', won: 'победа', idea: 'мысль', body: 'тело', film: 'съёмка', biz: 'клиент', money: 'деньги', own: 'своё' } as Record<SceneKind, string>,
     /** A line of the day: what part of his life it is, and what to do about it. */
     row: (t: Task): { name: string; sub: string } => {
-      const step = LILITH.move.steps[t.what ?? ''] ?? t.what ?? 'Шаги закрыты, отправляй';
+      const step = sayStep(t) || 'Шаги закрыты, отправляй';
       if (t.of && t.kind !== 'pick') return { name: t.of, sub: t.kind === 'own' ? '' : step };
       const names: Partial<Record<Task['kind'], [string, string]>> = {
         pick: ['Подача', t.of ?? LILITH.move.pick[t.cat ?? 'hack']], biz: ['Бизнес', 'Одно сообщение живому клиенту'], body: ['Тренировка', 'Зал, бег или полчаса пешком'],

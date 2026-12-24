@@ -1,4 +1,5 @@
 import { WEEK_PLAN, weekPlan, type WeekPlan } from '../../supabase/functions/_shared/moves';
+import { sayStep } from '../../supabase/functions/_shared/voice';
 import { z } from 'zod';
 import { categoryOf } from '../lib/category';
 import { safeHref } from '../lib/ideaModel';
@@ -53,40 +54,54 @@ export function toOpp(card: TodayCard, o: MyOpportunity, rate: number): Opp {
  * A closed step says when and by whom: `ai` is a report from a Claude session or the nightly check, `hand` a tick
  * in the app. `note` is the step's evidence: what proves it for a closed step, what to do or what is missing for an open one.
  */
-export type StepMark = { at?: number; by?: 'ai' | 'hand'; note?: string };
+export type StepMark = { at?: number; by?: 'ai' | 'hand'; note?: string; due?: number };
 export type Step = [string, boolean, StepMark?];
 export type LogLine = { at: number; t: string; note?: string };
-export type Result = { won: true; usd: number } | { won: false; why?: string };
+export type Result = { won: true; usd: number; award?: string } | { won: false; why?: string };
+/** What he sent: its name, its page and a line about it. */
+export type Work = { name: string; url?: string; summary?: string };
+/** `cat` is there only when the steps are the app's own, `kind` always. `folder` is where the project lives on the Mac. */
 /** `now`, `nowAt` and `log` are the AI's own progress reports, newest first; hand ticks are not in them. */
 export type Track = {
-  id: string; trackId: string; t: string; o: string; u: string; dl: string | null; cat?: Cat; stage: number;
+  id: string; trackId: string; t: string; o: string; u: string; dl: string | null; cat?: Cat; kind: Cat; stage: number;
   steps: Step[]; stepIds: string[]; draft: string; next?: string; result?: Result; submittedAt?: number; resultsAt?: number;
-  now?: string; nowAt?: number; log: LogLine[];
+  now?: string; nowAt?: number; log: LogLine[]; works: Work[]; via?: string; folder?: string;
 };
 export type PipeRow = {
   id: string; status: TrackStatus; draft: string | null; loss_reason: string | null; stalled_step: string | null;
   prize_won_usd: number | null; applied_at: string | null; results_at: string | null;
+  applied_via: string | null; project_path: string | null; award: string | null; award_ru: string | null; projects: Work[];
 };
 const LOG_LINES = 5;
 
 const STAGE: Partial<Record<TrackStatus, number>> = { want: 0, in_progress: 1, drafting: 2, ready: 2, submitted: 3, accepted: 4, rejected: 4 };
 
 const resultOf = (status: TrackStatus, row: PipeRow): Result | undefined =>
-  status === 'accepted' ? { won: true, usd: row.prize_won_usd ?? 0 }
+  status === 'accepted' ? { won: true, usd: row.prize_won_usd ?? 0, ...(row.award ? { award: row.award_ru ?? row.award } : {}) }
   : status === 'rejected' ? { won: false, ...(row.loss_reason ? { why: row.loss_reason } : {}) }
   : undefined;
 
 const nextOf = (stage: number, result: Result | undefined) =>
-  result?.won ? (result.usd ? `Приз $${num(result.usd)}` : undefined)
+  result?.won ? (result.usd ? `Приз $${num(result.usd)}` : result.award)
   : result ? (result.why ? `Мимо: ${result.why.toLowerCase()}` : undefined)
   : stage === 3 ? 'Ждём итог' : undefined;
 
-const noteOf = (m: Milestone) => (m.evidence?.trim() ? { note: m.evidence.trim() } : {});
+const sayOf = (m: Milestone) => sayStep({ say: m.ru?.t, what: m.title });
+function noteOf(m: Milestone) {
+  const note = m.ru ? m.ru.n : m.evidence?.trim();
+  return note ? { note } : {};
+}
 
 function stepOf(m: Milestone): Step {
-  if (m.done_at) return [m.title, true, { at: Date.parse(m.done_at), by: m.source === 'manual' ? 'hand' : 'ai', ...noteOf(m) }];
-  return m.evidence?.trim() ? [m.title, false, noteOf(m)] : [m.title, false];
+  if (m.done_at) return [sayOf(m), true, { at: Date.parse(m.done_at), by: m.source === 'manual' ? 'hand' : 'ai', ...noteOf(m) }];
+  const mark = { ...noteOf(m), ...(m.due_at ? { due: Date.parse(m.due_at) } : {}) };
+  return Object.keys(mark).length ? [sayOf(m), false, mark] : [sayOf(m), false];
 }
+
+const dueOf = (m: Milestone) => (m.due_at ? Date.parse(m.due_at) : Infinity);
+/** Steps with no day go last; two with the same day keep the order they were written in. */
+const byDue = (a: Milestone, b: Milestone) => (dueOf(a) === dueOf(b) ? a.sort - b.sort : dueOf(a) - dueOf(b));
+const folderOf = (path: string | null) => path?.split('/').filter(Boolean).pop();
 
 /**
  * A taken opportunity on its stage. Its kind's hour estimates apply only when its steps are the app's own
@@ -95,17 +110,20 @@ function stepOf(m: Milestone): Step {
 export function toTrack(o: MyOpportunity, row: PipeRow, milestones: Milestone[], templates: Record<Cat, string[]>): Track | null {
   const stage = STAGE[o.track_status];
   if (stage === undefined || !o.track_id) return null;
-  const own = milestones.filter((m) => m.track_id === o.track_id).sort((a, b) => a.sort - b.sort);
+  const written = milestones.filter((m) => m.track_id === o.track_id).sort((a, b) => a.sort - b.sort);
   const cat = CAT_OF_PILE[categoryOf(o.kind)];
   const template = templates[cat];
-  const ours = own.length === template.length && own.every((m, i) => m.title === template[i]);
+  const ours = written.length === template.length && written.every((m, i) => m.title === template[i]);
+  const own = ours ? written : [...written].sort(byDue);
+  const folder = folderOf(row.project_path);
   const result = resultOf(o.track_status, row);
   const log = own.filter((m) => m.done_at && m.source !== 'manual')
-    .map((m): LogLine => ({ at: Date.parse(m.done_at!), t: m.title, ...noteOf(m) }))
+    .map((m): LogLine => ({ at: Date.parse(m.done_at!), t: sayOf(m), ...noteOf(m) }))
     .sort((a, b) => b.at - a.at).slice(0, LOG_LINES);
   return {
     id: o.id, trackId: o.track_id, t: o.title, o: o.org ?? '', u: safeHref(o.url) ?? '', dl: o.apply_deadline,
-    ...(ours ? { cat } : {}),
+    ...(ours ? { cat } : {}), kind: cat, works: row.projects,
+    ...(row.applied_via ? { via: row.applied_via } : {}), ...(folder ? { folder } : {}),
     stage, steps: own.map(stepOf), stepIds: own.map((m) => m.id),
     draft: row.draft ?? '', next: nextOf(stage, result), result,
     ...(row.applied_at && stage >= 3 ? { submittedAt: Date.parse(row.applied_at) } : {}),
@@ -137,7 +155,8 @@ const usdOf = (amount: number, currency: string, rates: Rates) => {
  * that reached the jury, won is accepted (a job offer included). Misses are the reasons he gave, stalls the step
  * a dropped track stopped at. Paid is what has come in of the prizes so far.
  */
-export function toStats(rows: PipeRow[], incomes: IncomeRow[], rates: Rates): Stats {
+export function toStats(rows: PipeRow[], incomes: IncomeRow[], rates: Rates, steps: Milestone[] = []): Stats {
+  const sayAs = new Map(steps.flatMap((m) => (m.ru ? [[m.title, m.ru.t] as const] : [])));
   const with_ = (...status: TrackStatus[]) => rows.filter((r) => status.includes(r.status));
   return {
     taken: rows.filter((r) => r.status !== 'new' && r.status !== 'skip').length,
@@ -149,7 +168,7 @@ export function toStats(rows: PipeRow[], incomes: IncomeRow[], rates: Rates): St
     prizesUsd: with_('accepted').reduce((a, r) => a + (r.prize_won_usd ?? 0), 0),
     paidUsd: incomes.filter((r) => r.kind === 'prize').reduce((a, r) => a + usdOf(r.arrived ? r.amount : r.paid, r.currency, rates), 0),
     misses: tally(rows.map((r) => r.loss_reason)),
-    stalls: tally(with_('dropped').map((r) => r.stalled_step)),
+    stalls: tally(with_('dropped').map((r) => r.stalled_step && sayStep({ say: sayAs.get(r.stalled_step), what: r.stalled_step }))),
   };
 }
 
@@ -257,10 +276,17 @@ export const statusOfWord = (word: string): IdeaStatus | undefined =>
 export type IdeaRow = {
   id: string; title: string; status: IdeaStatus | 'new'; words: string[]; next_step: string | null; next_due: string | null;
   opportunity_id: string | null; owners_asked: number; owners_yes: number; pitch: string; fit: string | null; adaptation: string | null;
-  source_url: string | null; ru: Partial<Record<'title' | 'pitch' | 'fit' | 'adaptation', string>> | null;
+  source_url: string | null; project: string | null; state: string | null; blocker: string | null; live_url: string | null; touched_at: string | null;
+  ru: Partial<Record<'title' | 'pitch' | 'fit' | 'adaptation', string>> | null;
 };
-/** `track` is the opportunity the idea became; `asked` and `yes` are people he asked and those ready to pay. */
-export type Idea = { id: string; t: string; st: string; words: string[]; asked: number; yes: number; next?: string; due?: number; track?: string };
+/**
+ * `track` is the opportunity the idea became; `asked` and `yes` are people he asked and those ready to pay.
+ * A `project` is a folder on his Mac: `state` and `at` say how the last session there left it.
+ */
+export type Idea = {
+  id: string; t: string; st: string; words: string[]; asked: number; yes: number; next?: string; due?: number; track?: string;
+  pitch?: string; project?: string; state?: string; blocker?: string; live?: string; at?: number;
+};
 export type Find = { id: string; t: string; pitch: string; fit: string; plan: string[]; pay?: string; u?: string };
 
 export const toIdea = (i: IdeaRow & { status: IdeaStatus }): Idea => ({
@@ -269,6 +295,12 @@ export const toIdea = (i: IdeaRow & { status: IdeaStatus }): Idea => ({
   // An idea step is due at the end of its day, as the app sets it.
   ...(i.next_due ? { due: msOfDay(i.next_due) + DAY_MS - 60e3 } : {}),
   ...(i.opportunity_id ? { track: i.opportunity_id } : {}),
+  ...(i.pitch ? { pitch: i.ru?.pitch ?? i.pitch } : {}),
+  ...(i.project ? { project: i.project } : {}),
+  ...(i.state ? { state: i.state } : {}),
+  ...(i.blocker ? { blocker: i.blocker } : {}),
+  ...(safeHref(i.live_url) ? { live: safeHref(i.live_url)! } : {}),
+  ...(i.touched_at ? { at: Date.parse(i.touched_at) } : {}),
 });
 export const isKept = (i: IdeaRow): i is IdeaRow & { status: IdeaStatus } => i.status !== 'new';
 

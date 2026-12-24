@@ -88,6 +88,23 @@ export const progressBody = z.discriminatedUnion('action', [
     pitch: z.string().trim().max(2000).optional(),
     niche: z.string().trim().max(80).optional(),
   }),
+  // The projects on his Mac, as each session left them. A field that is not sent stays as it is in the atlas.
+  z.object({
+    action: z.literal('atlas'),
+    items: z.array(z.object({
+      project: z.string().trim().regex(/^[\w.-]+$/).max(80),
+      title: z.string().trim().min(1).max(120).optional(),
+      pitch: z.string().trim().min(1).max(600).optional(),
+      status: z.enum(['spark', 'research', 'building', 'launched', 'shelved']).optional(),
+      state: z.string().trim().max(400).optional(),
+      next: z.string().trim().max(300).optional(),
+      // An empty one says the blocker is gone.
+      blocker: z.string().trim().max(300).optional(),
+      live: z.url({ protocol: /^https?$/ }).max(500).optional(),
+      words: z.array(z.string().trim().min(3).max(40)).max(12).optional(),
+      at: z.iso.datetime({ offset: true }).optional(),
+    })).min(1).max(60),
+  }),
   // Demand check from a session: owners asked and owners who said yes, for the idea whose title contains query.
   z.object({
     action: z.literal('idea_demand'),
