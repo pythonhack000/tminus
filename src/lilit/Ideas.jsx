@@ -8,6 +8,8 @@ import { openMic } from './mic';
 import { Demand, NEED_YES } from './Demand.jsx';
 import { Finds } from './Finds.jsx';
 import { Links } from './Links.jsx';
+import { tracksOf } from './links.js';
+import { trackFacts } from './Track.jsx';
 import { Ask } from './Ask.jsx';
 
 const BARS = 34;
@@ -239,9 +241,9 @@ function Recorder({ onDone, onCancel, onTap }) {
 }
 
 const QUICK = ['С чего начать сегодня?', 'Где я проебусь?', 'Кто за это заплатит?'];
-const factsOf = i => [`Проект «${i.t}»${i.pitch ? `: ${i.pitch}` : ''}`, `Статус: ${i.st}`, i.state && `Сейчас: ${i.state}`, i.next && `Следующий шаг: ${i.next}`, i.blocker && `Стоит из-за: ${i.blocker}`].filter(Boolean).join('\n');
+const factsOf = (i, tracks) => [`Проект «${i.t}»${i.pitch ? `: ${i.pitch}` : ''}`, `Статус: ${i.st}`, i.state && `Сейчас: ${i.state}`, i.next && `Следующий шаг: ${i.next}`, i.blocker && `Стоит из-за: ${i.blocker}`, ...tracks.filter(t => !t.result).map(trackFacts)].filter(Boolean).join('\n');
 
-function IdeaSheet({ idea, notes, links, onPatch, onPost, onStatus, onCount, onBuild }) {
+function IdeaSheet({ idea, tracks, notes, links, onPatch, onPost, onStatus, onCount, onBuild }) {
   const postRef = useRef(null);
   if (!idea) return null;
   const linked = notes.filter(n => n.idea === idea.id);
@@ -277,7 +279,7 @@ function IdeaSheet({ idea, notes, links, onPatch, onPost, onStatus, onCount, onB
       </div>
       {idea.due && <div className="mute" style={{ fontSize: 13, marginTop: 8 }}>{isLate(idea) ? `Просрочено с ${fmtDate(idea.due)}` : `До ${fmtDate(idea.due)}`}</div>}
       {!idea.track && !idea.project && <Demand idea={idea} onCount={(asked, yes) => onCount(idea.id, asked, yes)} onBuild={(launch, el) => onBuild(idea, launch, el)} />}
-      <Ask about={idea.id} facts={factsOf(idea)} quick={QUICK} />
+      <Ask about={idea.id} facts={factsOf(idea, tracks)} quick={QUICK} />
       {links}
       {heard.length > 0 && (
         <button ref={postRef} className="btn" style={{ width: '100%', marginTop: 18 }} onClick={() => onPost(idea, heard, postRef.current)}>
@@ -312,6 +314,7 @@ export function Ideas({ st, set, act, aim }) {
   const [seg, setSeg] = useState(aim?.seg ?? (st.notes.length || !st.finds.length ? 'notes' : 'finds')); // пустую вкладку первой не показываем
   const [q, setQ] = useState('');
   const [ideaId, setIdeaId] = useState(null);
+  const opened = st.ideas.find(i => i.id === ideaId);
   const [writing, setWriting] = useState(false);
   const [text, setText] = useState('');
   const [filing, setFiling] = useState(null);
@@ -454,7 +457,7 @@ export function Ideas({ st, set, act, aim }) {
         {seg !== 'finds' && <Recorder onDone={addVoice} onCancel={() => say(SAY.voiceCancel, 2)} onTap={() => say('Держи кнопку, а не тыкай. Пишу, пока держишь.', 1)} />}
       </Overlay>
       <Sheet open={!!ideaId} onClose={() => setIdeaId(null)} label="Идея">
-        <IdeaSheet idea={st.ideas.find(i => i.id === ideaId)} notes={st.notes} onPost={post} onPatch={patch} onStatus={status} onCount={count} onBuild={build}
+        <IdeaSheet idea={opened} tracks={opened ? tracksOf(st, opened) : []} notes={st.notes} onPost={post} onPatch={patch} onStatus={status} onCount={count} onBuild={build}
           links={ideaId && <Links st={st} kind="idea" id={ideaId} />} />
       </Sheet>
       <Sheet open={!!filing} onClose={() => setFiling(null)} label="В идею">

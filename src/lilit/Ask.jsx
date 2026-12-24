@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { useNow } from '../life/useNow';
 import { HEARD_MS, ask, askedOf, isHeard, isThinking, useMinds, useTalk } from './minds';
+import { fmtDl } from './data.js';
 import { SOFT, haptic } from './ui.jsx';
 
 const NAMES = { lilit: 'Лилит', gemini: 'Gemini', deepseek: 'DeepSeek', grok: 'Grok' };
@@ -41,7 +42,7 @@ export function Ask({ about, facts, quick }) {
     return () => clearTimeout(id);
   }, [talk]);
   const thinking = !!talk && isThinking(talk, Math.max(now, Date.now()));
-  const go = to => { haptic('medium'); ask(about, facts, to, q.trim()); setQ(''); };
+  const go = to => { haptic('medium'); ask(about, `Сегодня ${fmtDl(new Date().toISOString())}.\n${facts}`, to, q.trim()); setQ(''); };
   return (
     <>
       <div className="sec">Спросить</div>

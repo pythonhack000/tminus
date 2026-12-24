@@ -212,9 +212,9 @@ function Screens({ st, set, act, sayRef }) {
 const queries = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 2 } } });
 const RECALLED = recall(queries);
 keep(queries);
-// Окно на маке и свёрнутая телега живут днями. Вернулся к ним: берём свежую сборку, если он ничего не пишет и не держит открытым.
-const BACK_MS = 10 * 6e4;
-let leftAt = Date.now();
+// Окно на маке и телега живут днями. Вернулся к ним или давно не трогал: берём свежую сборку, если он ничего не пишет и не держит открытым.
+const BACK_MS = 6e4, IDLE_MS = 5 * 6e4;
+let leftAt = Date.now(), touchedAt = Date.now();
 const freshen = () => {
   const busy = document.querySelector('.sheet,.detail') || document.activeElement?.matches('input,textarea');
   if (!busy) void window.lifeFresh();
@@ -223,6 +223,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) leftAt = Date.now();
   else if (Date.now() - leftAt > BACK_MS) freshen();
 });
+document.addEventListener('pointerdown', () => { touchedAt = Date.now(); }, true);
+setInterval(() => { if (!document.hidden && Date.now() - touchedAt > IDLE_MS) freshen(); }, IDLE_MS);
 answerMac({
   refresh: all => { if (all) freshen(); queries.invalidateQueries(all ? undefined : { queryKey: LIVE.board }); },
   pull: what => { const said = pullSchema.safeParse(what); if (said.success) relay(said.data); },

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { linksOf, looseWorks } from '../links.js';
+import { linksOf, looseWorks, tracksOf } from '../links.js';
 
 const st = {
   tracks: [{ id: 'hack', t: 'Codegeist', stage: 3 }, { id: 'lone', t: 'CERN', stage: 0 }],
@@ -35,6 +35,7 @@ test('a project on the Mac is tied to everything sent from its folder', () => {
   assert.deepEqual(ids(linksOf(jam, 'track', 'reddit')), ['a']);
   assert.deepEqual(ids(linksOf(jam, 'idea', 'a')), ['reddit']);
   assert.deepEqual(linksOf(jam, 'idea', 'b'), []);
+  assert.deepEqual(tracksOf(jam, jam.ideas[0]).map(t => t.id), ['reddit']);
   assert.deepEqual(looseWorks(jam, 'reddit').map(w => w.name), ['Quiz']);
 });
 

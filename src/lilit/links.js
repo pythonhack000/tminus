@@ -26,6 +26,9 @@ export const placeOf = (st, kind, id) => link[kind](listOf(st, kind).find(x => x
 // В папке может лежать несколько проектов («jam.kiosk» и «jam.quiz»): заявка у них общая.
 const isOf = (idea, track) => idea.track === track.id || (!!track.folder && idea.project?.split('.')[0] === track.folder);
 
+/** Заявки, в которые ушла идея или проект. */
+export const tracksOf = (st, idea) => st.tracks.filter(t => isOf(idea, t));
+
 /** Работы заявки, которых в атласе ещё нет: остальные и так видны среди связанного. */
 export function looseWorks(st, trackId) {
   const works = st.tracks.find(t => t.id === trackId)?.works ?? [];
@@ -38,7 +41,7 @@ export function linksOf(st, kind, id) {
   const it = listOf(st, kind).find(x => x.id === id);
   if (!it) return [];
   const grown = kind === 'track' || kind === 'idea';
-  const own = kind === 'track' ? [it] : st.tracks.filter(t => (kind === 'idea' ? isOf(it, t) : t.id === it.track));
+  const own = kind === 'track' ? [it] : (kind === 'idea' ? tracksOf(st, it) : st.tracks.filter(t => t.id === it.track));
   const tracks = kind === 'track' ? [] : own;
   const ideas = kind === 'idea' ? [] : st.ideas.filter(i => (it.idea ? i.id === it.idea : own.some(t => isOf(i, t))));
   const from = new Set(own.map(t => t.id));
