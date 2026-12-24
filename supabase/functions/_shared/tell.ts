@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Incoming } from './inbox.ts';
-import { dayAt } from './moves.ts';
+import { dayAt, type Item } from './moves.ts';
 import { WEEK_PLAN, weekPlan, type WeekPlan } from './plan.ts';
 
 /**
@@ -13,13 +13,15 @@ export type Around = {
   ideas: { id: string; title: string }[];
   /** Today's own things and habits not done yet: item:<uuid> or a habit by name. */
   today: { key: string; title: string }[];
-  goals: { id: string; title: string }[];
+  goals: { id: string; title: string; by: string | null }[];
+  /** Everything on his own list, whatever the day. `when` is for the model to read. */
+  items: (Pick<Item, 'id' | 'title' | 'days' | 'on' | 'time'> & { when: string })[];
   plan: WeekPlan | null;
   tracks: { id: string; title: string; steps: { id: string; title: string }[] }[];
   /** What the app knows about him, a line each: she answers his questions from it. */
   known: string[];
 };
-export const DEED_KINDS = ['task', 'done', 'step', 'goal', 'plan', 'income', 'invest', 'idea', 'post'] as const;
+export const DEED_KINDS = ['task', 'done', 'step', 'goal', 'plan', 'change', 'drop', 'income', 'invest', 'idea', 'post'] as const;
 export type DeedKind = (typeof DEED_KINDS)[number];
 export type Facts = {
   day?: string | null; time?: string | null; days?: number[] | null;
@@ -31,6 +33,8 @@ export type Facts = {
   /** The goal a thing leads to: its id when he had it before, its name in any case. */
   goal?: string; toward?: string;
   area?: keyof WeekPlan; n?: number; was?: unknown; base?: WeekPlan;
+  /** What changes in a thing or a goal; the rest of it stays. */
+  set?: { title?: string; day?: string; days?: number[]; time?: string | null };
 };
 export type Deed = { kind: DeedKind; title: string; facts: Facts };
 /** One that is done: its own id, to take it back by, and the row it made. */
@@ -77,6 +81,8 @@ export function tellPrompt(kind: Incoming['kind'], at: Date, a: Around): string 
 {"do":"task","title":"Тренировка","day":"2026-12-25","time":"18:00","days":null} дело или напоминание. time ставь, только если назван час или он просит напомнить. Для повторов вместо day дай days: 0 понедельник, 6 воскресенье.
 {"do":"goal","title":"IELTS 7.5","day":"2027-06-01"} чего он хочет добиться за недели или месяцы. day это срок, если назвал («к лету» это 1 июня), иначе null. Хочет ЗАРАБОТАТЬ или НАКОПИТЬ всего столько-то: добавь "amount":50000,"currency":"TJS". Сумма на одну покупку это обычная цель без amount.
 {"do":"plan","area":"job","n":3} сколько раз в неделю. area: hack хакатоны, intern стажировки, job заявки на работу, grant школы и гранты, body тренировки, film съёмки, biz сообщения клиентам, money подсчёт денег. Только когда назвал число раз, а дни не назвал.
+{"do":"change","ref":"i:...","title":null,"day":"2026-12-28","time":"16:00","days":null} он передвигает или переименовывает то, что уже есть в списке «Все его дела» (i:) или «Цели» (g:). Пиши только то, что меняется, остальное null. Просит больше не напоминать: "time":"нет". Повторяющееся нельзя сдвинуть на один раз: заведи на этот день новое task.
+{"do":"drop","ref":"i:..."} он просит убрать дело (i:) или цель (g:) из списка: передумал, больше не нужно.
 {"do":"done","ref":"d:..."} он говорит, что уже сделал дело из списка «Сегодня» (d:), шаг из списка «Подачи» (s:) или добился цели (g:).
 {"do":"step","ref":"t:...","title":"Взять транскрипт","day":"2026-12-28"} новый шаг для подачи из списка. day это срок или null.
 {"do":"income","title":"Сайт для кафе","amount":500,"currency":"TJS","from":"swarm","day":null} деньги, которые уже пришли. from: swarm (его сайты и клиенты), prize, job, investment, other. currency: TJS, USD, RUB, EUR; без названия валюты это TJS.
@@ -102,7 +108,10 @@ export function tellPrompt(kind: Incoming['kind'], at: Date, a: Around): string 
 ${list(a.ideas.map((i) => `p:${short(i.id)} ${i.title}`))}
 
 Цели:
-${list(a.goals.map((g) => `g:${short(g.id)} ${g.title}`))}
+${list(a.goals.map((g) => `g:${short(g.id)} ${g.title}${g.by ? ` (к ${g.by})` : ''}`))}
+
+Все его дела:
+${list(a.items.map((i) => `i:${short(i.id)} ${i.title} (${i.when})`))}
 
 Сегодня:
 ${list(a.today.map((t) => `d:${dayRef(t.key)} ${t.title}`))}
@@ -116,13 +125,17 @@ ${list(a.known)}`;
 const dayRef = (key: string) => (key.startsWith('item:') ? short(key.slice(5)) : key);
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(d))).nullish().catch(null);
-const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullish().catch(null);
+const hour = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), time = hour.nullish().catch(null);
+const days = z.array(z.number().int().min(0).max(6)).nullish().catch(null);
+const NO_HOUR = 'нет';
 const title = z.string().trim().min(1).transform((t) => t.slice(0, TITLE_MAX).trim());
 const amount = z.coerce.number().positive().max(SUM_MAX).transform((n) => Math.round(n * 100) / 100).refine((n) => n > 0);
 const answered = z.discriminatedUnion('do', [
-  z.object({ do: z.literal('task'), title, day, time, days: z.array(z.number().int().min(0).max(6)).nullish().catch(null), goal: z.string().nullish().catch(null) }),
+  z.object({ do: z.literal('task'), title, day, time, days, goal: z.string().nullish().catch(null) }),
   z.object({ do: z.literal('goal'), title, day, amount: amount.nullish().catch(null), currency: z.string().nullish().catch(null) }),
   z.object({ do: z.literal('plan'), area: weekPlan.keyof(), n: z.coerce.number().pipe(weekPlan.shape.job) }),
+  z.object({ do: z.literal('change'), ref: z.string(), title: title.nullish().catch(null), day, days, time: hour.or(z.literal(NO_HOUR)).nullish().catch(null) }),
+  z.object({ do: z.literal('drop'), ref: z.string() }),
   z.object({ do: z.literal('done'), ref: z.string() }),
   z.object({ do: z.literal('step'), ref: z.string(), title, day }),
   z.object({
@@ -156,9 +169,18 @@ const missed = (asked: string | null | undefined, at: string, now: number, saidA
   return meant > saidAt && meant <= now;
 };
 
+/** What moves in a thing of his. A day alone says nothing about one that comes back every week. */
+function itemChange(item: Around['items'][number], d: Extract<Answered, { do: 'change' }>, now: number): NonNullable<Facts['set']> {
+  const days = [...new Set(d.days ?? [])].sort(), hour = d.time === NO_HOUR ? null : d.time;
+  const once = !item.days && (d.day || hour) ? { day: dayFor(d.day ?? item.on, hour === undefined ? item.time : hour, now) } : {};
+  return { ...(days.length ? { days } : once), ...(d.time ? { time: hour } : {}) };
+}
+
 /** `named`: the goals of the same note. They have no id yet, so a thing finds them by name. */
 function deedOf(d: Answered, a: Around, named: string[], now: number, saidAt: number): Deed | null {
   const by = (kind: string) => (id: string) => 'ref' in d && d.ref === `${kind}:${short(id)}`;
+  // The same thing stands in two lists, and a model may take its name from either.
+  const listed = (ref: string) => a.items.find((i) => ref === `i:${short(i.id)}` || ref === `d:${short(i.id)}`);
   switch (d.do) {
     case 'task': {
       const days = [...new Set(d.days ?? [])].sort();
@@ -172,6 +194,18 @@ function deedOf(d: Answered, a: Around, named: string[], now: number, saidAt: nu
       // The money goal is one, and the season counts it in somoni or dollars.
       if (d.amount && GOAL_MONEY.includes(currency)) return { kind: 'goal', title: d.title, facts: { day, amount: d.amount, currency } };
       return a.goals.some((g) => same(d.title, g.title)) ? null : { kind: 'goal', title: d.title, facts: { day } };
+    }
+    case 'change': {
+      const item = listed(d.ref), goal = a.goals.find((g) => by('g')(g.id)), old = item ?? goal;
+      if (!old) return null;
+      const named = d.title && !same(d.title, old.title) ? { title: d.title } : {};
+      const set = { ...named, ...(item ? itemChange(item, d, now) : d.day && d.day > dayAt(now) ? { day: d.day } : {}) };
+      return Object.keys(set).length ? { kind: 'change', title: d.title ?? old.title, facts: { ...(item ? { item: item.id } : { goal: old.id }), set } } : null;
+    }
+    case 'drop': {
+      const item = listed(d.ref), goal = a.goals.find((g) => by('g')(g.id));
+      if (item) return { kind: 'drop', title: item.title, facts: { item: item.id } };
+      return goal ? { kind: 'drop', title: goal.title, facts: { goal: goal.id } } : null;
     }
     case 'plan': {
       const base = a.plan ?? WEEK_PLAN;

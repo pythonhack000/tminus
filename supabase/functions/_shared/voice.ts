@@ -12,6 +12,9 @@ export function plural(n: number, one: string, few: string, many: string): strin
   return form === 'one' ? one : form === 'few' ? few : many;
 }
 
+/** Deeds that touch what he already had. */
+const CHANGES = ['change', 'drop', 'plan'];
+
 /** Same line all day, a different one tomorrow: picked by the day. Swear words inside it still change every time. */
 export function pickBy(seed: string, variants: readonly string[]): string {
   let h = 0;
@@ -446,6 +449,12 @@ export const LILITH = {
       if (kind === 'task' && f.late) return `было на ${f.time}, напомню прямо сейчас`;
       if (kind === 'task') return `${f.days ? T.days(f.days) : T.day(f.day ?? today, today)}${f.time ? ` в ${f.time}, напомню` : ''}${f.toward ? `, к цели «${f.toward}»` : ''}`;
       if (kind === 'goal') return f.amount ? `цель по деньгам: ${T.sum(f.amount, f.currency ?? 'TJS')}${f.day ? ` к ${sayDay(f.day)}` : ''}` : `в цели${f.day ? ` к ${sayDay(f.day)}` : ', без срока'}`;
+      if (kind === 'drop') return f.goal ? 'вычеркнута из целей' : 'вычеркнуто из дел';
+      if (kind === 'change' && f.goal) return f.set?.day ? `теперь к ${sayDay(f.set.day)}` : 'теперь зовётся так';
+      if (kind === 'change') {
+        const on = f.set?.days ? T.days(f.set.days) : f.set?.day ? T.day(f.set.day, today) : '', at = f.set?.time ? `в ${f.set.time}` : f.set?.time === null ? 'без напоминания' : '';
+        return on || at ? `теперь ${[on, at].filter(Boolean).join(' ')}` : 'теперь зовётся так';
+      }
       if (kind === 'plan') return `${f.n} в неделю, было ${f.was}`;
       if (kind === 'done' && f.goal) return 'цель взята';
       if (kind === 'done') return f.of ? `вычеркнула в «${f.of}»` : 'вычеркнула';
@@ -457,10 +466,12 @@ export const LILITH = {
     heads: ['Разложила, {ты}.', 'Всё по местам, {бля}.', 'Разгребла твой словесный понос.', 'Готово, барин хуев.', 'Записала, а ты попробуй теперь сделай, {ты}.'],
     done: (deeds: Made[], idea: string | null, today: string): string => [
       pickBy(deeds[0].id, LILITH.tell.heads), '',
-      ...deeds.map((d) => (d.undone ? `× ${d.title}: убрала` : `• ${d.title}: ${LILITH.tell.where(d, today)}`)),
+      ...deeds.map((d) => (d.undone ? `× ${d.title}: ${LILITH.tell.back(d.kind)}` : `• ${d.title}: ${LILITH.tell.where(d, today)}`)),
       ...(idea ? ['', `Сама запись в «${idea}».`] : []),
     ].join('\n'),
-    undo: (title: string): string => `Убрать: ${title}`,
+    /** What taking it back is called: a new thing goes away, an old one becomes what it was. */
+    undo: (kind: string, title: string): string => `${CHANGES.includes(kind) ? 'Вернуть' : 'Убрать'}: ${title}`,
+    back: (kind: string): string => (CHANGES.includes(kind) ? 'вернула как было' : 'убрала'),
     undone: 'Убрала, как не было.',
     stuck: 'Уже не уберу: либо убрано, либо к этому успело прирасти что-то ещё.',
     waiting: 'Записала, но мозги на сервере сейчас лежат, {бля}. Разложу, как встанут, а если нет, то сама, с мака.',

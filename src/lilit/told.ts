@@ -4,11 +4,11 @@ import { LINES } from '../life/voice';
 
 export type Place = { tab: string; seg?: string; id?: string; open?: boolean };
 /** One line of what she made of it. Without `deed` there is nothing to take back. */
-export type Row = { key: string; icon: string; name: string; where: string; to: Place; deed?: string; undone: boolean; plays?: string; about?: string };
+export type Row = { key: string; icon: string; name: string; where: string; to: Place; deed?: string; kind?: Made['kind']; undone: boolean; plays?: string; about?: string };
 
-const ICON: Record<Made['kind'], string> = { task: 'now', done: 'check', step: 'deck', goal: 'flag', plan: 'now', income: 'money', invest: 'growth', idea: 'ideas', post: 'content' };
+const ICON: Record<Made['kind'], string> = { task: 'now', done: 'check', step: 'deck', goal: 'flag', plan: 'now', change: 'swap', drop: 'x', income: 'money', invest: 'growth', idea: 'ideas', post: 'content' };
 
-const PLAYS: Record<Made['kind'], string> = { task: 'strike', done: 'strike', step: 'step', goal: 'step', plan: 'save', income: 'income', invest: 'invest', idea: 'spark', post: 'draft' };
+const PLAYS: Record<Made['kind'], string> = { task: 'strike', done: 'strike', step: 'step', goal: 'step', plan: 'save', change: 'save', drop: 'drop', income: 'income', invest: 'invest', idea: 'spark', post: 'draft' };
 const SPORT = /тренир|качал|(^|\s)зал|пробеж|бег(ать|ом)?($|\s)|отжим|турник|футбол|спорт/i;
 /** What she does about a thing for the day, by the names in goo/deeds.js; null when it is nothing special. */
 export const dayPlay = (title: string, time?: string | null): string | null => (SPORT.test(title) ? 'workout' : time ? 'remind' : null);
@@ -32,7 +32,7 @@ function placeOf(d: Made, oppOf: (trackId: string) => string | undefined): Place
 /** Everything that came of one note, in the order he said it, and last the project the note itself went to. */
 export function rowsOf(told: Told, today: string, oppOf: (trackId: string) => string | undefined): Row[] {
   const rows = told.deeds.map((d): Row => ({
-    key: d.id, icon: ICON[d.kind], name: d.title, where: LINES.tell.where(d, today), to: placeOf(d, oppOf), deed: d.id, undone: d.undone, plays: playOf(d), about: d.facts.time ?? undefined,
+    key: d.id, icon: ICON[d.kind], name: d.title, where: d.undone ? LINES.tell.back(d.kind) : LINES.tell.where(d, today), to: placeOf(d, oppOf), deed: d.id, kind: d.kind, undone: d.undone, plays: playOf(d), about: d.facts.time ?? undefined,
   }));
   const { filed } = told;
   return filed ? [...rows, { key: filed.ideaId, icon: 'ideas', name: filed.title, where: 'запись легла в проект', to: { tab: 'ideas', seg: 'atlas', id: filed.ideaId, open: true }, undone: false }] : rows;

@@ -4,12 +4,16 @@ import { LINES } from './voice';
 
 const NOW = Date.parse('2026-12-24T21:00:00+05:00');
 const IDEA = 'aaaaaaaa-0000-4000-8000-000000000001', ITEM = 'bbbbbbbb-0000-4000-8000-000000000001';
-const TRACK = 'cccccccc-0000-4000-8000-000000000001', STEP = 'dddddddd-0000-4000-8000-000000000001', GOAL = 'eeeeeeee-0000-4000-8000-000000000001';
+const TRACK = 'cccccccc-0000-4000-8000-000000000001', STEP = 'dddddddd-0000-4000-8000-000000000001', GOAL = 'eeeeeeee-0000-4000-8000-000000000001', WEEKLY = 'ffffffff-0000-4000-8000-000000000001';
 const around: Around = {
   ideas: [{ id: IDEA, title: 'Лилит' }],
   today: [{ key: 'body', title: 'Тренировка' }, { key: `item:${ITEM}`, title: 'Врач' }],
   tracks: [{ id: TRACK, title: 'RC Trust', steps: [{ id: STEP, title: 'Найти рефери' }] }],
-  goals: [{ id: GOAL, title: 'IELTS 7.5' }], plan: null,
+  goals: [{ id: GOAL, title: 'IELTS 7.5', by: '2027-05-31' }], plan: null,
+  items: [
+    { id: ITEM, title: 'Врач', days: null, on: '2026-12-24', time: '15:00', when: '2026-12-24 в 15:00' },
+    { id: WEEKLY, title: 'Английский', days: [0, 2], on: null, time: '07:00', when: 'пн, ср в 07:00' },
+  ],
   known: ['Намазов отмечено сегодня: 2 из 5.'],
 };
 const told = (deeds: unknown[], project: string | null = null) => parseTold({ text: 'слова', project, deeds }, around, NOW);
@@ -20,7 +24,7 @@ describe('tellPrompt', () => {
     const prompt = tellPrompt('voice', new Date(NOW), around);
     expect(prompt).toContain('четверг, 24 декабря 2026');
     expect(prompt).toContain('21:00');
-    for (const line of ['p:aaaaaaaa Лилит', 'd:body Тренировка', 'd:bbbbbbbb Врач', 't:cccccccc RC Trust', 's:dddddddd Найти рефери', 'g:eeeeeeee IELTS 7.5', 'Намазов отмечено сегодня: 2 из 5.']) expect(prompt).toContain(line);
+    for (const line of ['p:aaaaaaaa Лилит', 'd:body Тренировка', 'd:bbbbbbbb Врач', 't:cccccccc RC Trust', 's:dddddddd Найти рефери', 'g:eeeeeeee IELTS 7.5 (к 2027-05-31)', 'i:ffffffff Английский (пн, ср в 07:00)', 'Намазов отмечено сегодня: 2 из 5.']) expect(prompt).toContain(line);
   });
 });
 
@@ -97,6 +101,27 @@ describe('parseTold', () => {
     expect(told([{ do: 'done', ref: 'g:eeeeeeee' }])?.deeds).toEqual([{ kind: 'done', title: 'IELTS 7.5', facts: { goal: GOAL } }]);
   });
 
+  it('moves what he has, and touches only what he named', () => {
+    const set = (over: object) => told([{ do: 'change', title: null, day: null, time: null, days: null, ...over }])?.deeds[0];
+    expect(set({ ref: 'i:bbbbbbbb', day: '2026-12-28', time: '16:00' })).toEqual({ kind: 'change', title: 'Врач', facts: { item: ITEM, set: { day: '2026-12-28', time: '16:00' } } });
+    expect(set({ ref: 'd:bbbbbbbb', day: '2026-12-26' })?.facts.set).toEqual({ day: '2026-12-26' });
+    expect(set({ ref: 'i:ffffffff', time: '08:00', day: '2026-12-25' })?.facts.set).toEqual({ time: '08:00' });
+    expect(set({ ref: 'i:ffffffff', days: [4, 0, 4] })?.facts.set).toEqual({ days: [0, 4] });
+    expect(set({ ref: 'i:ffffffff', time: 'нет' })?.facts.set).toEqual({ time: null });
+    expect(set({ ref: 'i:ffffffff', title: 'Английский с репетитором' })).toMatchObject({ title: 'Английский с репетитором', facts: { set: { title: 'Английский с репетитором' } } });
+    expect(set({ ref: 'g:eeeeeeee', day: '2027-08-31' })).toEqual({ kind: 'change', title: 'IELTS 7.5', facts: { goal: GOAL, set: { day: '2027-08-31' } } });
+  });
+
+  it('does not take a change that changes nothing, or of what is not there', () => {
+    expect(told([{ do: 'change', ref: 'i:ffffffff' }, { do: 'change', ref: 'g:eeeeeeee', day: '2020-01-01' }, { do: 'change', ref: 'i:99999999', time: '08:00' }, { do: 'drop', ref: 'i:99999999' }])?.deeds).toEqual([]);
+  });
+
+  it('drops a thing or a goal by its name in the list', () => {
+    expect(told([{ do: 'drop', ref: 'i:ffffffff' }, { do: 'drop', ref: 'g:eeeeeeee' }])?.deeds).toEqual([
+      { kind: 'drop', title: 'Английский', facts: { item: WEEKLY } }, { kind: 'drop', title: 'IELTS 7.5', facts: { goal: GOAL } },
+    ]);
+  });
+
   it('changes how many a week, and remembers how many it was', () => {
     expect(told([{ do: 'plan', area: 'body', n: 5 }])?.deeds).toEqual([{ kind: 'plan', title: 'Тренировки', facts: { area: 'body', n: 5, was: WEEK_PLAN.body, base: WEEK_PLAN } }]);
     expect(told([{ do: 'plan', area: 'sleep', n: 5 }, { do: 'plan', area: 'job', n: 200 }])?.deeds).toEqual([]);
@@ -151,6 +176,16 @@ describe('what she says about it', () => {
     expect(where({ kind: 'goal', facts: { day: null } })).toBe('в цели, без срока');
     expect(where({ kind: 'plan', facts: { area: 'body', n: 5, was: 3 } })).toBe('5 в неделю, было 3');
     expect(where({ facts: { days: [0, 2], toward: 'IELTS 7.5' } })).toBe('пн, ср, к цели «IELTS 7.5»');
+  });
+
+  it('says what has moved, and that it can become what it was', () => {
+    const where = (over: Partial<Made>) => LINES.tell.where(made(over), '2026-12-24');
+    expect(where({ kind: 'change', facts: { item: ITEM, set: { day: '2026-12-25', time: '16:00' } } })).toBe('теперь завтра в 16:00');
+    expect(where({ kind: 'change', facts: { item: ITEM, set: { time: null } } })).toBe('теперь без напоминания');
+    expect(where({ kind: 'change', facts: { goal: GOAL, set: { day: '2027-08-31' } } })).toBe('теперь к 31 августа');
+    expect(where({ kind: 'drop', facts: { goal: GOAL } })).toBe('вычеркнута из целей');
+    expect(LINES.tell.undo('drop', 'Врач')).toBe('Вернуть: Врач');
+    expect(LINES.tell.done([made({ kind: 'drop', undone: true })], null, '2026-12-24')).toContain('вернула как было');
   });
 
   it('counts the days in his words', () => {

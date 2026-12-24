@@ -274,7 +274,7 @@ export async function sortAgain(notes: { id: string; inc: Incoming; tries: numbe
 const COLUMN = 5, NARROW = 18; // more buttons than that stand in twos, with shorter names
 export function undoKeys(deeds: Made[]): Keyboard {
   const kept = deeds.filter((d) => !d.undone), key = (d: Made, text: string) => ({ text, callback_data: `un:${d.id}` });
-  if (kept.length <= COLUMN) return kept.map((d) => [key(d, LINES.tell.undo(d.title))]);
+  if (kept.length <= COLUMN) return kept.map((d) => [key(d, LINES.tell.undo(d.kind, d.title))]);
   const small = kept.map((d) => key(d, `× ${d.title.length > NARROW ? `${d.title.slice(0, NARROW - 1).trimEnd()}…` : d.title}`));
   return small.flatMap((_, i) => (i % 2 ? [] : [small.slice(i, i + 2)]));
 }
