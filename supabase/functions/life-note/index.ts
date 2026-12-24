@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
     }
   }
   const { id } = parsed.data;
-  const blank = { messageId: null, fileId: null, mime: null, text: '', duration: null, size: null, at: saidAt(parsed.data.at, Date.now()), replyTo: null };
+  const blank = { messageId: null, fileId: null, mime: null, text: '', duration: null, size: null, at: saidAt(parsed.data.at, Date.now()), replyTo: null, forwarded: false };
   let note: Incoming;
   if ('voice' in parsed.data) {
     const { path, duration, mime } = parsed.data.voice, heardAs = audioMime(mime);

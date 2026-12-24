@@ -3,7 +3,7 @@ import { redactToken } from './http.ts';
 import type { Keyboard } from './bot.ts';
 import { dayAt } from './moves.ts';
 import { matchTitle, routeNote, stems, type IdeaWords, type Prior } from './route.ts';
-import { parseTold, tellPrompt, type Around, type Deed, type Made, type Said } from './tell.ts';
+import { parseTold, tellPrompt, type Around, type Deed, type DeedKind, type Made, type Said } from './tell.ts';
 import { LINES } from './voice.ts';
 
 /** Voice notes, photos and text become notes, and what they ask for is done: a thing on the list, money, a step, an idea. */
@@ -27,6 +27,7 @@ export type TgMessage = {
   /** Unix seconds when he sent it. */
   date?: number;
   reply_to_message?: { message_id: number };
+  forward_origin?: { type: string; sender_user?: { id: number } };
   text?: string;
   caption?: string;
   voice?: TgFile & { duration: number; mime_type?: string };
@@ -49,6 +50,8 @@ export type Incoming = {
   at: Date;
   /** The message this one answers, when he replied to one. */
   replyTo: number | null;
+  /** Somebody else's words, passed on. */
+  forwarded: boolean;
 };
 
 export type NoteRow = {
@@ -63,6 +66,7 @@ export type NoteRow = {
   audio_path: string | null;
   photo_path: string | null;
   duration_s: number | null;
+  forwarded: boolean;
   created_at: string;
 };
 
@@ -103,7 +107,8 @@ export type InboxDeps = {
 /** What a message carries, or null when it is a command or empty. */
 export function incomingFrom(msg: TgMessage): Incoming | null {
   const caption = (msg.caption ?? '').trim();
-  const sent = { at: msg.date ? new Date(msg.date * 1000) : new Date(), replyTo: msg.reply_to_message?.message_id ?? null };
+  const origin = msg.forward_origin; // his own message passed on, from Saved or another chat, is still his
+  const sent = { at: msg.date ? new Date(msg.date * 1000) : new Date(), replyTo: msg.reply_to_message?.message_id ?? null, forwarded: Boolean(origin) && origin?.sender_user?.id !== msg.chat.id };
   const sound = msg.voice ?? msg.audio;
   if (sound) {
     return {
@@ -142,6 +147,7 @@ export function fileNote(inc: Incoming, deps: InboxDeps, id?: string): Promise<{
     audio_path: inc.messageId === null && inc.kind === 'voice' ? inc.fileId : null,
     photo_path: inc.messageId === null && inc.kind === 'photo' ? inc.fileId : null,
     duration_s: inc.duration,
+    forwarded: inc.forwarded,
     // Forwarded messages share one second of Telegram's clock, so theirs is the moment they came in.
     created_at: (inc.messageId === null ? inc.at : new Date()).toISOString(),
   });
@@ -214,8 +220,17 @@ async function folderOf(id: string, inc: Incoming, said: Said | null, words: str
   return idea && route ? { title: idea.title, ...route } : null;
 }
 
+const TOUCHES: DeedKind[] = ['change', 'drop', 'plan'];
+/** What stands on a photo or in a forwarded message was written by somebody else, so it can only add. */
+function ofHisOwn(inc: Incoming, said: Said): Said {
+  if (inc.kind !== 'photo' && !inc.forwarded) return said;
+  const deeds = said.deeds.filter((d) => !TOUCHES.includes(d.kind) && !(d.kind === 'goal' && d.facts.amount));
+  return deeds.length === said.deeds.length ? said : { ...said, deeds, answer: said.answer ?? LINES.tell.notHis };
+}
+
 /** Step three, whoever has understood it: writes the words down, does what they ask for, files the note and says so. */
-export async function settleNote(id: string, inc: Incoming, said: Said | null, by: Sorter, deps: InboxDeps): Promise<Told | null> {
+export async function settleNote(id: string, inc: Incoming, understood: Said | null, by: Sorter, deps: InboxDeps): Promise<Told | null> {
+  const said = understood && ofHisOwn(inc, understood);
   const ideas = await deps.ideas();
   const heard = inc.kind === 'text' ? inc.text : said?.text ?? null;
   const about = inc.kind === 'photo' ? inc.text : `${inc.kind === 'voice' ? inc.text : ''} ${heard ?? ''}`;

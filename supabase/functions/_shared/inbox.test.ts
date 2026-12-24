@@ -1,9 +1,9 @@
 import {
   audioMime, fileByReaction, fileNote, GENERAL, GIVES_UP, incomingFrom, moveByReply, sortAgain, toBase64, understandNote, undoKeys,
-  type InboxDeps, type Incoming,
+  type InboxDeps, type Incoming, type TgMessage,
 } from './inbox';
 import type { IdeaWords } from './route';
-import type { Around, Made } from './tell';
+import type { Around, Deed, Made } from './tell';
 import { LINES } from './voice';
 
 const voiceMsg = { message_id: 41, chat: { id: 1 }, voice: { file_id: 'v1', duration: 42, mime_type: 'audio/ogg', file_size: 9000 } };
@@ -50,7 +50,7 @@ function fakeDeps(over: Partial<InboxDeps> = {}) {
 
 describe('incomingFrom', () => {
   it('reads a voice note with its length', () => {
-    expect(incomingFrom(voiceMsg)).toMatchObject({ kind: 'voice', messageId: 41, fileId: 'v1', mime: 'audio/ogg', text: '', duration: 42, size: 9000, replyTo: null });
+    expect(incomingFrom(voiceMsg)).toMatchObject({ kind: 'voice', messageId: 41, fileId: 'v1', mime: 'audio/ogg', text: '', duration: 42, size: 9000, replyTo: null, forwarded: false });
   });
 
   it('takes the largest photo and keeps the caption', () => {
@@ -77,7 +77,7 @@ describe('fileNote', () => {
   it('keeps where a voice note recorded in the app lies in Storage, not as a Telegram file', async () => {
     const { deps, calls } = fakeDeps();
     const recorded: Incoming = {
-      kind: 'voice', messageId: null, fileId: 'owner/rec.webm', mime: 'audio/webm', text: '', duration: 7, size: null, at: SENT, replyTo: null,
+      kind: 'voice', messageId: null, fileId: 'owner/rec.webm', mime: 'audio/webm', text: '', duration: 7, size: null, at: SENT, replyTo: null, forwarded: false,
     };
     await fileNote(recorded, deps);
     expect(calls.saved[0]).toMatchObject({ tg_message_id: null, tg_file_id: null, audio_path: 'owner/rec.webm', duration_s: 7, transcribed: false });
@@ -107,6 +107,25 @@ describe('understandNote', () => {
     await understandNote('n1', incomingFrom(textMsg) as Incoming, deps);
     expect(calls.updated[0]).toMatchObject({ body: 'бот очереди для барберов' });
     expect(calls.routed[0]).toMatchObject({ idea_id: 'i1', routed_by: 'word' });
+  });
+
+  it('changes and drops things on his own word only, and not on what a photo or a forwarded message says', async () => {
+    const asked = [{ do: 'drop', ref: 'i:bbbbbbbb' }, { do: 'change', ref: 'g:eeeeeeee', day: '2099-01-01' }, { do: 'plan', area: 'body', n: 0 }, { do: 'goal', title: 'Заработать', amount: 5 }, { do: 'task', title: 'Концерт' }];
+    const around: Around = {
+      ...AROUND, goals: [{ id: 'eeeeeeee-1', title: 'IELTS', by: null }], items: [{ id: 'bbbbbbbb-1', title: 'Врач', days: null, on: '2099-01-01', time: null, when: '2099-01-01' }],
+    };
+    const kindsOf = async (msg: TgMessage) => {
+      const { deps, calls } = fakeDeps({ around: async () => around, gemini: async () => geminiSays({ text: 'слова', project: null, deeds: asked }) });
+      const told = await understandNote('n1', incomingFrom(msg) as Incoming, deps);
+      return { kinds: (calls.sorted[0] as { deeds: Deed[] }).deeds.map((d) => d.kind), answer: told?.answer };
+    };
+    expect(await kindsOf(textMsg)).toEqual({ kinds: ['goal', 'drop', 'change', 'plan', 'task'], answer: null });
+    for (const msg of [photoMsg, { ...voiceMsg, forward_origin: { type: 'user', sender_user: { id: 7 } } }, { ...textMsg, forward_origin: { type: 'channel' } }]) {
+      const { kinds, answer } = await kindsOf(msg);
+      expect(kinds).toEqual(['task']);
+      expect(answer).toContain('слова-то чужие');
+    }
+    expect((await kindsOf({ ...textMsg, forward_origin: { type: 'user', sender_user: { id: 1 } } })).kinds).toContain('drop');
   });
 
   it('does what the note asks for and lets him take each thing back', async () => {
@@ -153,7 +172,7 @@ describe('understandNote', () => {
 
   it('files a note typed in the app, which has no Telegram message', async () => {
     const { deps, calls } = fakeDeps();
-    const typed: Incoming = { kind: 'text', messageId: null, fileId: null, mime: null, text: 'Лилит ругается', duration: null, size: null, at: SENT, replyTo: null };
+    const typed: Incoming = { kind: 'text', messageId: null, fileId: null, mime: null, text: 'Лилит ругается', duration: null, size: null, at: SENT, replyTo: null, forwarded: false };
     await fileNote(typed, deps);
     expect(calls.saved[0]).toMatchObject({ tg_message_id: null, transcribed: true, body: 'Лилит ругается' });
   });

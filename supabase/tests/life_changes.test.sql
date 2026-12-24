@@ -1,5 +1,5 @@
 begin;
-select plan(17);
+select plan(18);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000c1', 'c1@test.local'),
@@ -13,6 +13,7 @@ insert into day_items (id, user_id, title, days, on_day, at_time, goal_id) value
   ('00000000-0000-0000-0000-00000000c403', '00000000-0000-0000-0000-0000000000c1', 'Чтение', '{2}', null, null, '00000000-0000-0000-0000-00000000c302'),
   ('00000000-0000-0000-0000-00000000c404', '00000000-0000-0000-0000-0000000000c2', 'Чужое', '{2}', null, null, null);
 insert into inbox_notes (id, user_id, kind, body) values ('00000000-0000-0000-0000-00000000c501', '00000000-0000-0000-0000-0000000000c1', 'text', 'поменяй');
+insert into scenes (user_id, kind, note, item_id) values ('00000000-0000-0000-0000-0000000000c1', 'own', 'Чтение', '00000000-0000-0000-0000-00000000c403');
 create temp table before as select id, title, days, on_day, at_time, goal_id, rings_at from day_items where user_id = '00000000-0000-0000-0000-0000000000c1';
 
 create temp table told as select tell_note('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-00000000c501', 'gemini', '[
@@ -38,6 +39,7 @@ select is((select bool_and(untell(id)) from note_deeds), true, 'all of it can be
 reset role;
 select is((select count(*)::int from (select id, title, days, on_day, at_time, goal_id, rings_at from day_items where user_id = '00000000-0000-0000-0000-0000000000c1' except select * from before) x), 0, 'every thing is as it was, the ring too');
 select is((select count(*)::int from day_items where user_id = '00000000-0000-0000-0000-0000000000c1'), 3, 'and none is missing');
+select is((select item_id from scenes where note = 'Чтение'), '00000000-0000-0000-0000-00000000c403'::uuid, 'what he did for it counts again');
 select is((select by_day from goals where title = 'IELTS'), '2027-05-31'::date, 'and the goal');
 
 insert into inbox_notes (id, user_id, kind, body) values ('00000000-0000-0000-0000-00000000c502', '00000000-0000-0000-0000-0000000000c1', 'text', 'не хочу машину');
