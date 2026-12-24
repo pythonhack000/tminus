@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { useIdeas } from '../lib/ideas';
 import { KEYS, TRACK_WRITES, unwrap, useMilestones, useMyOpportunities } from '../lib/queries';
 import { supabase } from '../lib/supabase';
+import { isSignedIn } from './session';
 import type { MyOpportunity } from '../lib/types';
 import { buildIdeas } from './atlas';
 import { buildPortfolio, INVEST_KINDS, type Investment } from './invest';
@@ -139,7 +140,8 @@ export function useToday(now: Date) {
   // The key flips once the radar has something to propose, so an early empty answer is asked again.
   const picks = useQuery({
     queryKey: [...LIFE.today, day, Boolean(proposal?.length)],
-    enabled: Boolean(proposal),
+    // Before signing in it would answer with nothing, and nothing would stay for the whole day.
+    enabled: () => isSignedIn() && Boolean(proposal),
     staleTime: Infinity,
     queryFn: () => unwrap<StoredPick[]>(supabase.rpc('claim_today', { p_day: day, p_picks: proposal ?? [] })),
   });
