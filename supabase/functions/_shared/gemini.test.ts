@@ -24,6 +24,14 @@ describe('callGemini', () => {
     expect(await callGemini({})).toEqual({ said: 'ok' });
   });
 
+  it('tells both not to think for long, and keeps what the caller asked for', async () => {
+    const sent: unknown[] = [];
+    vi.stubGlobal('Deno', { env: { get: () => 'key' } });
+    vi.stubGlobal('fetch', async (_: string, init: RequestInit) => { sent.push(JSON.parse(String(init.body)).generationConfig); return sent.length < 2 ? busy() : good(); });
+    await callGemini({ contents: [], generationConfig: { responseMimeType: 'application/json' } });
+    expect(sent).toEqual(Array(2).fill({ thinkingConfig: { thinkingLevel: 'low' }, responseMimeType: 'application/json' }));
+  });
+
   it('fails with what the last one said', async () => {
     answers(busy(), new Response('quota', { status: 429 }));
     await expect(callGemini({})).rejects.toThrow('gemini 429: quota');

@@ -5,12 +5,15 @@ import { env, redactToken } from './http.ts';
 export const MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 // Both have to fit into the time a function may run.
 const ANSWERS_WITHIN_MS = 50_000;
+// Left to itself, the first model thought over a page of plans for more than a minute; on low it took five seconds and lost nothing.
+const THINKING = { thinkingLevel: 'low' };
 
 async function ask(model: string, body: unknown): Promise<unknown> {
+  const own = body as { generationConfig?: object };
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...own, generationConfig: { thinkingConfig: THINKING, ...own.generationConfig } }),
     signal: AbortSignal.timeout(ANSWERS_WITHIN_MS),
   });
   if (!res.ok) throw new Error(`gemini ${res.status}: ${redactToken(await res.text())}`); // it may quote the key
