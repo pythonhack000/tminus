@@ -247,7 +247,15 @@ function TellBar() {
   );
 }
 
+// Каждый раз другой пример: так он узнаёт, что ещё можно сказать.
+const EXAMPLES = [
+  'К марту хочу 50 тысяч, к лету IELTS 7.5. Английский каждый день в семь, заявок пять в неделю',
+  'Встречу перенеси на понедельник в четыре, чтение убери, английский теперь в восемь',
+  'Завтра в шесть тренировка, за сайт заплатили 500, и есть идея: касса для пекарни',
+];
+
 function Write({ onDone, onTalk }) {
+  const [example] = useState(() => rot('write.example', EXAMPLES));
   const say = useSay();
   const [text, setText] = useState('');
   const [photo, setPhoto] = useState(null);
@@ -271,7 +279,7 @@ function Write({ onDone, onTalk }) {
       <h2>Вываливай всё подряд</h2>
       <textarea className="draft" autoFocus maxLength={TEXT_MAX} value={text} onChange={e => setText(e.target.value)} style={{ marginTop: 12 }}
         onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(); }}
-        placeholder="Завтра в шесть тренировка, за сайт заплатили 500, и есть идея: касса для пекарни" />
+        placeholder={example} />
       {url && <div className="sayphoto"><img src={url} alt="Выбранное фото" /><button className="iconbtn" onClick={() => setPhoto(null)} aria-label="Убрать фото"><I.x width={18} height={18} /></button></div>}
       <div className="btnrow">
         <button className="btn round" data-deed="speak" onClick={onTalk} aria-label="Сказать голосом"><I.mic /></button>
