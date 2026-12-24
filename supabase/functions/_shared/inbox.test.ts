@@ -110,7 +110,7 @@ describe('understandNote', () => {
   });
 
   it('changes and drops things on his own word only, and not on what a photo or a forwarded message says', async () => {
-    const asked = [{ do: 'drop', ref: 'i:bbbbbbbb' }, { do: 'change', ref: 'g:eeeeeeee', day: '2099-01-01' }, { do: 'plan', area: 'body', n: 0 }, { do: 'goal', title: 'Заработать', amount: 5 }, { do: 'task', title: 'Концерт' }];
+    const asked = [{ do: 'drop', ref: 'i:bbbbbbbb' }, { do: 'change', ref: 'g:eeeeeeee', day: '2099-01-01' }, { do: 'plan', area: 'body', n: 0 }, { do: 'goal', title: 'Заработать', amount: 5 }, { do: 'done', ref: 'g:eeeeeeee' }, { do: 'done', ref: 'd:body' }, { do: 'task', title: 'Концерт' }];
     const around: Around = {
       ...AROUND, goals: [{ id: 'eeeeeeee-1', title: 'IELTS', by: null }], items: [{ id: 'bbbbbbbb-1', title: 'Врач', days: null, on: '2099-01-01', time: null, when: '2099-01-01' }],
     };
@@ -119,10 +119,10 @@ describe('understandNote', () => {
       const told = await understandNote('n1', incomingFrom(msg) as Incoming, deps);
       return { kinds: (calls.sorted[0] as { deeds: Deed[] }).deeds.map((d) => d.kind), answer: told?.answer };
     };
-    expect(await kindsOf(textMsg)).toEqual({ kinds: ['goal', 'drop', 'change', 'plan', 'task'], answer: null });
-    for (const msg of [photoMsg, { ...voiceMsg, forward_origin: { type: 'user', sender_user: { id: 7 } } }, { ...textMsg, forward_origin: { type: 'channel' } }]) {
+    expect(await kindsOf(textMsg)).toEqual({ kinds: ['goal', 'drop', 'change', 'plan', 'done', 'done', 'task'], answer: null });
+    for (const msg of [photoMsg, { ...voiceMsg, forward_origin: { type: 'user', sender_user: { id: 7 } } }, { ...textMsg, forward_origin: { type: 'channel' } }, { ...voiceMsg, voice: undefined, audio: voiceMsg.voice }]) {
       const { kinds, answer } = await kindsOf(msg);
-      expect(kinds).toEqual(['task']);
+      expect(kinds).toEqual(['done', 'task']); // the workout, and not the goal
       expect(answer).toContain('слова-то чужие');
     }
     expect((await kindsOf({ ...textMsg, forward_origin: { type: 'user', sender_user: { id: 1 } } })).kinds).toContain('drop');

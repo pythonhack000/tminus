@@ -114,6 +114,8 @@ export function incomingFrom(msg: TgMessage): Incoming | null {
     return {
       kind: 'voice', messageId: msg.message_id, fileId: sound.file_id, mime: sound.mime_type ?? 'audio/ogg',
       text: caption, duration: sound.duration, size: sound.file_size ?? null, ...sent,
+      // A sound file, unlike a voice message, may be anybody's.
+      ...(msg.voice ? {} : { forwarded: true }),
     };
   }
   if (msg.photo?.length) {
@@ -220,11 +222,13 @@ async function folderOf(id: string, inc: Incoming, said: Said | null, words: str
   return idea && route ? { title: idea.title, ...route } : null;
 }
 
-const TOUCHES: DeedKind[] = ['change', 'drop', 'plan'];
+const ADDS: DeedKind[] = ['task', 'step', 'income', 'invest', 'idea', 'post'];
+/** True for what leaves everything he had as it was. A workout or a filming closed for today is a new row too. */
+const onlyAdds = ({ kind, facts }: Deed): boolean => ADDS.includes(kind) || (kind === 'goal' && !facts.amount) || (kind === 'done' && facts.habit !== undefined);
 /** What stands on a photo or in a forwarded message was written by somebody else, so it can only add. */
 function ofHisOwn(inc: Incoming, said: Said): Said {
   if (inc.kind !== 'photo' && !inc.forwarded) return said;
-  const deeds = said.deeds.filter((d) => !TOUCHES.includes(d.kind) && !(d.kind === 'goal' && d.facts.amount));
+  const deeds = said.deeds.filter(onlyAdds);
   return deeds.length === said.deeds.length ? said : { ...said, deeds, answer: said.answer ?? LINES.tell.notHis };
 }
 
