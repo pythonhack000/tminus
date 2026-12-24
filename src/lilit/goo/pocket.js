@@ -20,7 +20,9 @@ const CONTROLS = 'button,a,input,textarea,select,label,[role=slider],.slide';
 const LEAST = [56, 26]; // points; a smaller thing is no place to sit on
 const PALM = 1.5; // the part of it you can take hold of, in its own size
 const LESS = 0.72,
-  WIDE = 110; // over a button that part is smaller, and a button narrower than so many points it leaves alone: there would be nothing left of it to press
+  TAP = 350, // milliseconds; a longer press is a hold
+  CARD = 64; // over a card that part is smaller, and a button with a side under so many points it leaves alone: a tap there is meant for the button
+const small = button => !!button && Math.min(button.offsetWidth, button.offsetHeight) < CARD;
 const FEEL = [
   [0, 0],
   [0.7, 0],
@@ -122,14 +124,15 @@ export class Pocket {
       this.finger = true;
       this.at(t ? [t.clientX, t.clientY] : null);
       if (e.type === 'touchstart') this.press(e.target);
-      if (!t) this.down = false;
+      if (e.type === 'touchcancel') this.meant = null; // the system took the finger away: nobody tapped
+      if (!t) this.release([e.changedTouches[0].clientX, e.changedTouches[0].clientY]);
     };
     const onMouse = e => {
       if (e.pointerType !== 'mouse') return;
       this.finger = false;
       this.at([e.clientX, e.clientY]);
       if (e.type === 'pointerdown') this.press(e.target);
-      if (e.type === 'pointerup') this.down = false;
+      if (e.type === 'pointerup') this.release([e.clientX, e.clientY]);
     };
     for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) window.addEventListener(type, onTouch, passive);
     for (const type of ['pointerdown', 'pointermove', 'pointerup']) window.addEventListener(type, onMouse, passive);
@@ -177,10 +180,15 @@ export class Pocket {
       this.held = { from: point, since: t };
   }
 
-  /** A press on it takes hold of it. A press on a button it happens to lie on is meant for the button: it pulls itself out of the way. */
+  /** A press on it takes hold of it: you can drag it off a button, but a tap there still presses the button. A press beside that place, on a button it happens to lie on, makes it pull itself out of the way. */
   press(target) {
     this.down = target === this.palm;
-    if (this.down) return;
+    if (this.down) {
+      const button = this.under(this.touch);
+      this.meant = small(button) ? { button, at: this.touch, t: performance.now() } : null;
+      this.passed = false;
+      return;
+    }
     const { desk } = this,
       { left, top } = this.root.getBoundingClientRect(),
       at = [(this.touch[0] - left) * U, (this.touch[1] - top) * U];
@@ -192,6 +200,15 @@ export class Pocket {
       desk.body.kick(0.5, at);
       desk.next = 0;
     }
+  }
+
+  release(at) {
+    this.down = false;
+    const { meant } = this;
+    this.meant = null;
+    if (!meant || performance.now() - meant.t > TAP || Math.hypot(at[0] - meant.at[0], at[1] - meant.at[1]) > STILL) return;
+    this.passed = true;
+    meant.button.click();
   }
 
   /** A button has done its work. It has an opinion on some of them; at any other it looks, and pokes it too when it is near. */
@@ -338,7 +355,7 @@ export class Pocket {
       desk.hunt();
     }
     if (desk.called || desk.touched) {
-      this.onPoke(desk.called);
+      if (!this.passed) this.onPoke(desk.called);
       desk.called = desk.touched = false;
     }
     if (this.lined) desk.tricks.speakAt = Math.max(desk.tricks.speakAt, t + MUM); // letters that big would hide what it says there
@@ -349,7 +366,13 @@ export class Pocket {
     this.act();
     this.pace(dt);
   }
-  /** The place you can take hold of it by goes with it, except where a small button lies under it or it lies under a card. */
+  under(at) {
+    return document
+      .elementsFromPoint(...at)
+      .find(el => el !== this.palm)
+      ?.closest(CONTROLS);
+  }
+  /** The place you can take hold of it by goes with it, except where a button lies under it or it lies under a card. */
   offer() {
     const { desk, palm } = this,
       [x, y] = desk.x.map(v => v / U),
@@ -357,10 +380,9 @@ export class Pocket {
     palm.style.transform = `translate(${(x - half).toFixed(1)}px,${(y - half).toFixed(1)}px) scale(${this.over ? LESS : 1})`;
     if (desk.t < this.checked) return;
     this.checked = desk.t + CHECK;
-    const { left, top } = this.root.getBoundingClientRect(),
-      under = document.elementsFromPoint(x + left, y + top).find(el => el !== palm);
-    this.over = under?.closest(CONTROLS);
-    palm.hidden = !this.down && (desk.depth.hides(desk.x) || this.over?.offsetWidth < WIDE);
+    const { left, top } = this.root.getBoundingClientRect();
+    this.over = this.under([x + left, y + top]);
+    palm.hidden = !this.down && (desk.depth.hides(desk.x) || small(this.over));
   }
 
   /** A line of hers has come up: it goes to the plate the line stands on, and every word runs through it. */
