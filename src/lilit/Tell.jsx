@@ -57,7 +57,7 @@ function Card({ card, rows, onOpen, onUndo, onClose }) {
       {rows.length > 0 && (
         <ul>
           {rows.map((r, i) => (
-            <motion.li key={r.key} layout="position" data-told={r.key} className={r.undone ? 'gone' : r.key === card.now ? 'now' : ''} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SOFT, delay: 0.12 + i * 0.09 }}>
+            <motion.li key={r.key} layout="position" data-told={r.key} className={r.undone ? 'gone' : r.key === card.now ? 'now' : ''} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SOFT, delay: 0.12 + Math.min(i, THROWS) * 0.09, layout: SOFT }}>
               <button className="toldgo" data-deed="silent" disabled={r.undone} onClick={() => onOpen(r)}><Glyph icon={r.icon} /><span className="grow"><b>{r.name}</b><span className="sub">{r.undone ? 'убрала' : r.where}</span></span></button>
               {r.deed && !r.undone && <button className="iconbtn" data-deed="undo" onClick={() => onUndo(r)} aria-label={`Убрать: ${r.name}`}><I.undo /></button>}
             </motion.li>
