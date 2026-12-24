@@ -1042,6 +1042,11 @@ window.LilitTricks = (() => {
     get outline() {
       return this.act?.outline && !this.off ? this.act.outline(this.age) : undefined;
     }
+    /** How smooth and wet its skin is just now: letters are read, and folds would get in the way. */
+    get sleek() {
+      const to = this.act?.sleek ?? 0;
+      return this.off ? to * (1 - ease((this.desk.body.t - this.off) / HOME)) : to * ease(this.age / 0.6);
+    }
     get age() {
       return this.desk.body.t - this.born;
     }
@@ -1114,10 +1119,11 @@ window.LilitTricks = (() => {
           body.flowing = null;
           if (!body.pieces.length) body.wounds = [];
           for (const l of body.lobes) l.grab = 1;
-        }
+        } else this.act.paint?.(this.age, body, 1 - ease((body.t - this.off) / HOME));
         return;
       }
       body.free = this.act.open ? 1 : (body.cover ?? 1); // arms that have come through lie on top of the window
+      this.act.paint?.(this.age, body);
       for (const { a, b, w, web = 0.28, bow = 0, both, taut, line } of this.act.cords?.(this.age, (k, n) => this.real(k, n)) ?? []) {
         const from = both ? a : this.desk.flow.root({ p: b, aside: 0 });
         if (line) {

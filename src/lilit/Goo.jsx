@@ -2,16 +2,22 @@ import { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { rot } from './lines.js';
 import { haptic, useSay } from './ui.jsx';
-import { hush, settle, show, tease } from './creature.js';
-import { BACK, BORED, POKED, SHAKEN, TWICE } from './chatter.js';
+import { home, hush, settle, show, stir, tease } from './creature.js';
+import { BACK, BORED, CLAUDE, NEWS, POKED, SHAKEN, TOUCHED, TWICE, VISIT } from './chatter.js';
 import { BURN, burning } from './burn.js';
-import { onMac, teaseMac } from './mac';
-import { DEEDS, deedOf } from './goo/deeds.js';
+import { feelMac, onMac, teaseMac } from './mac';
+import { DEEDS, SHARED, deedOf } from './goo/deeds.js';
+import { onPull, onSides, pull, reaches } from '../life/wire';
 
 const WAKE_MS = 900;
 const TELL_MS = 120; // раздел уже открылся, и её строка встаёт в нём, а не в прошлом
 const AGAIN_MS = 3 * 6e4; // тычок за тычком ведёт дальше по списку, потом снова с самого горящего
 const LULL_MS = [40e3, 85e3], AWAY_MS = 5 * 6e4; // столько он сидит и ничего не трогает, прежде чем она влезет; столько его не было, чтоб она заметила
+
+const TOUCHED_MS = 9e4; // за столько про чужие тычки она говорит один раз
+const LANDS_MS = 1400; // вернулась и ещё падает сверху, говорить рано
+
+const share = what => { if (SHARED.includes(what)) pull({ kind: 'deed', what }); };
 
 // Лилит без тела: живёт поверх карточек, держится за них и за палец. Без WebGL2 и при выключенной анимации её просто нет.
 export function Goo(props) {
@@ -22,10 +28,13 @@ export function Goo(props) {
 function Desk({ rootRef }) {
   useEffect(() => {
     const tell = what => { const acts = DEEDS[what]?.acts; if (acts) teaseMac(acts); };
-    const root = rootRef.current, press = e => tell(deedOf(e.target)?.what);
-    settle({ tease: tell, mute() {}, say() {}, show: () => false, where: () => null, carry: () => false, cross: () => false, tug: () => false, swallow() {} });
+    const press = e => { const what = deedOf(e.target)?.what; if (what) { tell(what); share(what); } };
+    const root = rootRef.current;
+    const deaf = onPull(felt => { if (felt.kind === 'deed') tell(felt.what); else if (felt.kind !== 'claude') feelMac(felt); });
+    const blind = onSides(() => feelMac({ phone: reaches('phone') }));
+    settle({ tease: tell, onDeed: share, mute() {}, say() {}, show: () => false, where: () => null, carry: () => false, cross: () => false, tug: () => false, swallow() {} });
     root.addEventListener('click', press);
-    return () => { root.removeEventListener('click', press); settle(null); };
+    return () => { root.removeEventListener('click', press); deaf(); blind(); settle(null); };
   }, [rootRef]);
   return null;
 }
@@ -33,13 +42,14 @@ function Desk({ rootRef }) {
 function Body({ rootRef, muted, st, onAim }) {
   const reduced = useReducedMotion();
   const say = useSay();
-  const glass = useRef(null), palm = useRef(null), being = useRef(null), poke = useRef(null), shake = useRef(null);
+  const glass = useRef(null), palm = useRef(null), being = useRef(null), poke = useRef(null), shake = useRef(null), thrown = useRef(null);
   const led = useRef({ at: 0, ids: [] });
   const sayNow = useRef(say);
   useEffect(() => { sayNow.current = say; }, [say]);
 
   poke.current = twice => {
     haptic(twice ? 'heavy' : 'light');
+    pull({ kind: 'poke' });
     const next = !twice && !rootRef.current.querySelector('.sheet,.detail') && nextToShow();
     if (!next) { say(rot(twice ? 'goo.twice' : 'goo.poke', twice ? TWICE : POKED), 2); return; }
     const button = rootRef.current.querySelector(`[data-tab=${next.tab}]`);
@@ -61,6 +71,29 @@ function Body({ rootRef, muted, st, onAim }) {
   };
 
   shake.current = () => { haptic('error'); say(rot('goo.shaken', SHAKEN), 3); };
+
+  // Швырнул за край: она летит на мак, если он на связи, и возвращается с новостями оттуда.
+  thrown.current = () => {
+    if (!reaches('mac')) return false;
+    haptic('heavy');
+    pull({ kind: 'jump' });
+    return true;
+  };
+  // Что случилось с ней на маке.
+  const touched = useRef(0);
+  useEffect(() => onPull(felt => {
+    if (felt.kind === 'deed') stir(felt.what);
+    if (felt.kind === 'jump') { haptic('heavy'); stir('visit'); setTimeout(() => sayNow.current(rot('goo.visit', VISIT), 2), LANDS_MS); }
+    if (felt.kind === 'poke') {
+      haptic('light');
+      stir('touch');
+      if (Date.now() - touched.current > TOUCHED_MS) sayNow.current(rot('goo.touched', TOUCHED), 1);
+      touched.current = Date.now();
+    }
+    if (felt.kind !== 'claude') return;
+    if (felt.back) { home(); setTimeout(() => sayNow.current(rot(`goo.news.${felt.state}`, NEWS[felt.state]), 2), LANDS_MS); return; }
+    if (CLAUDE[felt.state]) { haptic('success'); stir('back'); sayNow.current(rot(`goo.claude.${felt.state}`, CLAUDE[felt.state]), 2); }
+  }), []);
 
   // Сама лезет с разговором: от скуки, пока он залип, и когда он пропадал. За открытой шторкой молчит, там он занят.
   useEffect(() => {
@@ -99,7 +132,7 @@ function Body({ rootRef, muted, st, onAim }) {
         if (gone) return;
         being.current = new Pocket({
           glass: glass.current, palm: palm.current, root: rootRef.current,
-          onPoke: twice => poke.current(twice), onShake: () => shake.current(),
+          onPoke: twice => poke.current(twice), onShake: () => shake.current(), onDeed: share, onThrown: () => thrown.current(),
         });
         settle(being.current);
         hush(muted);

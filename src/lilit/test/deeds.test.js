@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 globalThis.window = globalThis;
 globalThis.document = { addEventListener() {} };
-for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'seal', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'rude', 'odd', 'roam', 'scrawl']) {
+for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'seal', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'rude', 'odd', 'helix', 'lure', 'roam', 'scrawl']) {
   await import(`../goo/${part}.js`);
 }
 const { DEEDS, deedOf } = await import('../goo/deeds.js');

@@ -92,12 +92,13 @@ window.LilitGoo = (() => {
           this.count++ * SIZE,
         );
     }
-    /** A run of cones that reads as one smooth piece: [x, y, r, height, raw, frame] each, the last three if they matter. */
+    /** A run of cones that reads as one smooth piece: [x, y, r, height, raw, frame, free] each, the last four if they matter. */
     chain(points) {
       for (let k = 1; k < points.length; k++) {
         const was = this.count;
         this.raw = points[k][4] ?? this.raw;
         this.frame = points[k][5] ?? this.frame;
+        this.free = points[k][6] ?? this.free;
         this.from = points[k - 1][5];
         this.rawFrom = points[k - 1][4];
         this.add(...points[k - 1].slice(0, 3), ...points[k].slice(0, 3), points[k - 1][3] ?? 0, +(k > 1), +(k < points.length - 1));
@@ -112,6 +113,7 @@ window.LilitGoo = (() => {
           [a, b] = [points[k - 1], points[k]];
         this.raw = b[4] ?? this.raw;
         this.frame = b[5] ?? this.frame;
+        this.free = b[6] ?? this.free;
         this.from = a[5];
         this.rawFrom = a[4];
         this.add(a[0], a[1], a[2], b[0], b[1], b[2], a[3] ?? 0);

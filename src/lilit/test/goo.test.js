@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.window = globalThis;
-for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'seal', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'rude', 'odd', 'roam', 'scrawl', 'glue', 'dive', 'depth', 'meet', 'fetch', 'pass', 'ferry', 'desk']) {
+for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendril', 'whim', 'flow', 'wound', 'crumbs', 'seal', 'being', 'hands', 'letters', 'tricks', 'cheek', 'below', 'feats', 'rude', 'odd', 'helix', 'lure', 'roam', 'scrawl', 'glue', 'dive', 'depth', 'meet', 'fetch', 'pass', 'ferry', 'desk']) {
   await import(`../goo/${part}.js`);
 }
 const { Being } = window.LilitBeing, { Desk, U } = window.LilitDesk, { SIZE } = window.LilitGoo;
@@ -96,20 +96,17 @@ test('meat shows only where there is a gap', t => {
   assert.ok(opened, 'it never opened');
 });
 
-test('a word has room on the phone, a lobe or a cord for every stroke, and does not come twice in a row', t => {
+test('a word has room on the phone, a letter for every sign, and does not come twice in a row', t => {
   dice(t, 3);
-  const { desk, step } = wake(), { WORDS, LETTERS, written } = window.LilitLetters, LOBES = 22, [x0, y0, x1, y1] = [0, 0, ...PHONE].map(v => v * U);
+  const { desk, step } = wake(), { WORDS, LETTERS } = window.LilitLetters, [x1, y1] = PHONE.map(v => v * U);
   for (let frame = 0; frame < 60; frame += 1) step();
   for (const [about, words] of Object.entries(WORDS)) {
-    for (const word of words) {
-      const { strokes, rest } = written(word, LOBES), wanted = [...word.replaceAll(' ', '')].reduce((sum, c) => sum + LETTERS[c][1].length, 0);
-      assert.equal(strokes.length, LOBES, `${word} leaves lobes with nothing to do`);
-      assert.equal(rest.length, Math.max(wanted - LOBES, 0), `${word} loses strokes`);
-    }
+    for (const sign of words.join('').replaceAll(' ', '')) assert.ok(LETTERS[sign], `${about}: nobody can write ${sign}`);
     const act = window.LilitTricks.STAY.word(desk, undefined, undefined, about);
-    for (const [a, b, r, c, d, q] of act.shape(1.5)) {
-      assert.ok(a - r > x0 && c - q > x0 && a + r < x1 && c + q < x1 && b - r > y0 && d - q > y0 && b + r < y1 && d + q < y1, `${act.said} runs over the edge`);
+    for (const [a, b, r, c, d, q] of act.shape(2.5)) {
+      assert.ok(Math.min(a - r, c - q, b - r, d - q) > 0 && Math.max(a + r, c + q) < x1 && Math.max(b + r, d + q) < y1, `${act.said} runs over the edge`);
     }
+    assert.ok(act.paint, `${act.said} has no letters`);
   }
   const said = Array.from({ length: 30 }, () => { const act = window.LilitTricks.STAY.word(desk, undefined, undefined, 'idle'); desk.tricks.start('word', act); desk.tricks.said = [...desk.tricks.said, act.said].slice(-9); return act.said; });
   assert.ok(said.every((word, i) => word !== said[i - 1]));
@@ -239,4 +236,37 @@ test('the pattern runs in a ring with no seam: every speed fits it a whole numbe
   for (const v of speeds.filter(v => v < 1)) assert.ok(Math.abs(((v * loop) / cells) % 1) < 1e-6, `${v}`);
   const turns = (wave * loop) / (2 * Math.PI);
   assert.ok(Math.abs(turns - Math.round(turns)) < 0.01, `${turns}`);
+});
+
+test('the snake, the spiral and the one that falls in from above keep all their lumps on the phone', t => {
+  dice(t, 5);
+  const { desk, step } = wake(), { STAY } = window.LilitTricks, LOBES = 22;
+  for (let frame = 0; frame < 60; frame += 1) step();
+  desk.windows = [{ id: 7, box: [0.05 * PHONE[0] * U, 0.6 * PHONE[1] * U, 0.95 * PHONE[0] * U, 0.8 * PHONE[1] * U] }];
+  desk.perch = { id: 7, kind: 'sit', side: 'top', f: 0.5, out: 0.6 };
+  desk.x = [PHONE[0] * U * 0.5, 0.6 * PHONE[1] * U - 250];
+  for (const name of ['kiss', 'helix', 'visit']) {
+    const act = STAY[name](desk);
+    assert.ok(act, `${name} finds no room`);
+    for (let at = 0; at < act.life; at += 0.1) {
+      const lumps = act.shape(at);
+      assert.equal(lumps.length, LOBES, `${name} at ${at.toFixed(1)}`);
+      assert.ok(lumps.flat().every(Number.isFinite) && lumps.every(q => q[2] > 0 && q[5] > 0), `${name} breaks at ${at.toFixed(1)}`);
+    }
+  }
+});
+
+test('thrown at the edge it goes over to the other screen when there is one, and comes back when it is called', t => {
+  dice(t, 9);
+  const { desk, step } = wake();
+  for (let frame = 0; frame < 60; frame += 1) step();
+  const thrown = () => { desk.stage = 'fly'; desk.since = desk.t; desk.x = [600, 900]; desk.v = [-9000, -2000]; for (let frame = 0; frame < 30; frame += 1) step(); };
+  thrown();
+  assert.ok(!desk.gone, 'with no other screen it bounces off the edge');
+  desk.beyond = () => true;
+  thrown();
+  assert.ok(desk.gone);
+  desk.out = desk.t;
+  for (let frame = 0; frame < 120; frame += 1) step();
+  assert.ok(!desk.gone);
 });

@@ -3,7 +3,11 @@ let being = null;
 export const settle = next => { being = next; };
 export const hush = muted => { being?.mute(muted); };
 // what: имя из goo/deeds.js. Кнопки она видит сама, сюда идёт то, что по кнопке не узнать.
-export const tease = what => { being?.tease(what); };
+export const tease = what => { being?.tease(what); being?.onDeed?.(what); };
+// То же, но не по его кнопке, а с другого экрана: дальше не передаётся.
+export const stir = what => { being?.tease(what); };
+// Вернулась с другого экрана.
+export const home = () => { being?.home?.(); };
 // Показать, где горит: сама откроет вкладку и сожмёт карточку. false: её нет или она молчит, открывай без неё.
 export const show = what => being?.show(what) ?? false;
 export const mouth = (text, level) => { being?.say(text, level); };

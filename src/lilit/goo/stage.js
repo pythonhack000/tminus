@@ -113,6 +113,7 @@ window.LilitStage = (() => {
         t,
         flow: t,
         ...body.look(e),
+        morph: desk.tricks.sleek,
         voice,
         rim: 0.85,
         windows: depth.over.flatMap(q => q.box),

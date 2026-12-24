@@ -60,11 +60,11 @@ const CORNER = 140; // points; with less room than this on the left of the pane 
 const readable = el => [...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.data.trim());
 
 export class Pocket {
-  /** onPoke(twice) and onShake() are told what you did to it. */
-  constructor({ glass, palm, root, onPoke, onShake }) {
+  /** onPoke(twice), onShake() and onDeed(what) are told what you did to it or with the app; onThrown() whether there is another screen to go to when you throw it over the edge. */
+  constructor({ glass, palm, root, onPoke, onShake, onDeed, onThrown }) {
     this.stage = new Stage(glass);
     this.desk = this.stage.desk;
-    Object.assign(this, { glass, palm, root, onPoke, onShake });
+    Object.assign(this, { glass, palm, root, onPoke, onShake, onDeed });
     Object.assign(this, {
       ids: new WeakMap(),
       rounds: new WeakMap(),
@@ -93,6 +93,7 @@ export class Pocket {
     this.desk.haste = HASTE;
     this.desk.deep = DEEP;
     this.desk.dear = at => this.dear(at);
+    this.desk.beyond = onThrown;
     this.stage.also = dt => this.live(dt);
     this.off = new AbortController();
     this.listen();
@@ -189,6 +190,7 @@ export class Pocket {
     if (!deed || this.muted || this.showing) return;
     if (deed.what) {
       this.tease(deed.what);
+      this.onDeed(deed.what);
       return;
     }
     const { desk } = this,
@@ -303,7 +305,7 @@ export class Pocket {
     if (this.beat % LOOK === 0 || t - this.stirred < STIR) this.look();
     if (desk.gone) {
       this.palm.hidden = true;
-      if (t - this.left > GONE) {
+      if (this.muted && t - this.left > GONE) {
         stage.hold = true;
         this.glass.hidden = true;
       }
@@ -398,8 +400,9 @@ export class Pocket {
   cross({ at, put, landed }) {
     return this.lend('cross', own => cross(this.desk, { at: part => own(at(part)), put, landed }));
   }
-  /** It pulls at a thing. False if it cannot: then nothing happens at all. */
+  /** It pulls at a thing, unless it is in the middle of an act of its own. False if it cannot: then nothing happens at all. */
   tug({ at, put, landed }) {
+    if (this.desk.stage === 'trick') return false;
     return this.lend('yank', own => tug(this.desk, { at: pull => own(at(pull)), put, landed }));
   }
   lend(name, act) {
@@ -424,6 +427,10 @@ export class Pocket {
     desk.turn('trick');
   }
 
+  /** Back from your other screen, down from the top. */
+  home() {
+    this.desk.out = Math.min(this.desk.out, this.desk.t);
+  }
   /** You did something, and it has an opinion on that: it breaks off whatever else it is doing. Only on its way somewhere it gets there first, unless that takes too long. */
   tease(what) {
     const { desk } = this,

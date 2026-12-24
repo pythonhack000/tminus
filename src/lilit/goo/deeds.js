@@ -13,14 +13,20 @@ export const DEEDS = {
   lost: { mood: 'anger', acts: ['tantrum', 'splat', 'melt', 'box'], says: 'anger', kick: 0.4 },
   drop: { acts: ['bite', 'gulp', 'spit', 'fig'], kick: 0.3 },
   save: { acts: ['gulp', 'knead', 'knot', 'juggle'], kick: 0.25 },
+  idea: { mood: 'charge', acts: ['helix'], kick: 0.4 }, // it takes the thought in and shows what it is made of
+  touch: { acts: ['shake', 'laugh', 'wag', 'boo'], kick: 0.6 }, // you touched it on your other screen
+  visit: { mood: 'charge', acts: ['visit'], kick: 0.2 }, // it came over from there
   undo: { acts: ['yoyo', 'hourglass', 'bungee', 'cradle'], kick: 0.2 },
   link: { acts: ['wag', 'periscope', 'peek', 'bird'], kick: 0.2 },
   listen: { acts: ['dance', 'drum', 'helix'], kick: 0.2 },
   speak: { acts: ['drum', 'helix', 'echo'], kick: 0.2 },
   paint: { acts: ['crown', 'sneeze', 'shake', 'knot'], kick: 0.35 },
-  bored: { acts: ['yawn', 'nap', 'knot', 'juggle', 'totem', 'tail', 'press', 'whack', 'fish', 'tripod'], kick: 0.1 },
-  back: { mood: 'charge', acts: ['boo', 'beckon', 'clap', 'sneeze'], says: 'meet', kick: 0.5 },
+  bored: { acts: ['kiss', 'yawn', 'nap', 'knot', 'juggle', 'totem', 'tail', 'press', 'whack', 'fish', 'tripod'], kick: 0.1 },
+  back: { mood: 'charge', acts: ['kiss', 'boo', 'beckon', 'clap', 'sneeze'], says: 'meet', kick: 0.5 },
 };
+
+/** What is worth feeling on the other screen too. */
+export const SHARED = ['right', 'left', 'money', 'tick', 'closed', 'lost', 'save', 'idea', 'drop'];
 
 // When none of them fits the place it is in.
 export const ANYWHERE = ['shake', 'knead', 'laugh'];

@@ -4,10 +4,11 @@ import { motion } from 'motion/react';
 import { useNow } from '../life/useNow';
 import { ago, dayKey, hoursLeft, num, plural } from './data.js';
 import { prayersOf } from './day.js';
-import { dayPlan, dayScore, nextMove, sceneOf, season } from '../../supabase/functions/_shared/moves';
+import { dayPlan, dayScore, nextMove, season } from '../../supabase/functions/_shared/moves';
 import { LINES } from '../life/voice';
 import { opener, rot } from './lines.js';
 import { nowOf } from './now.js';
+import { closeMove } from './close';
 import { LilitLine, SOFT, SPRING, haptic, useOpener, useSay } from './ui.jsx';
 import { useGo } from './Links.jsx';
 import { mkTrack } from './Track.jsx';
@@ -143,13 +144,7 @@ export function Now({ st, set, act }) {
     set.marks(ms => (on ? [...ms, what] : ms.filter(m => m !== what)));
     act.mark(today.day, what, on);
   };
-  /** Дело сделано: сцена сразу на доске, сервер догонит. Вернёт имя его строки. */
-  const close = m => {
-    const title = sceneOf(m), item = m.kind === 'own' ? m.key.split(':')[1] : null;
-    set.board(b => ({ ...b, scenes: [...b.scenes, { kind: m.kind, at: Date.now(), title, cat: null, item }] }));
-    act.did(m.key, title);
-    return rowId({ ...m, item });
-  };
+  const close = m => rowId(closeMove(set, act, m));
   const rowOf = id => document.querySelector(`[data-task="${CSS.escape(id)}"]`);
   const last = score.done + 1 === score.of;
   const crossed = row => strike(row?.querySelector('.cut')).then(() => {

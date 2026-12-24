@@ -1,7 +1,7 @@
 /* It has no mouth: a word stands on its surface. */
 window.LilitTongue = (() => {
-  const WORD = 0.1,
-    LETTER = 0.013,
+  const WORD = 0.13,
+    LETTER = 0.016,
     PAUSE = 0.34; // seconds to a word, to each of its letters, and after a full stop
   /** What each vowel does to the surface: how many ridges stand on it and how loud it is. No ring ever closes: a ring looks like an eye. */
   const SOUNDS = {

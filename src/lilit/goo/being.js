@@ -55,16 +55,18 @@ window.LilitBeing = (() => {
     return how;
   };
 
-  /* Painted in several lots: itself, and `over`: four slabs that come away from it to take hold of the pointer, the small stuff, the twin that grows where the pointer was and the flesh its words stand on, each with an edge of its own. */
+  /* Painted in several lots: itself, and `over`: four slabs that come away from it to take hold of the pointer, the small stuff, the twin that grows where the pointer was the flesh its words stand on, and what of an act passes in front of the rest of it, each with an edge of its own. */
   class Being extends Cones {
     constructor() {
       super();
-      this.over = Array.from({ length: 7 }, () => new Cones(110));
+      this.over = Array.from({ length: 8 }, () => new Cones(110));
       this.SMALL = 4;
       this.TWIN = 5;
       this.WORDS = 6;
+      this.FRONT = 7;
       this.over[this.WORDS] = new Cones(420);
       this.over[this.SMALL] = new Cones(240);
+      this.over[this.FRONT] = new Cones(260);
       Object.assign(this.over[this.SMALL], { drop: 7, K: 4 });
       this.grip = new window.LilitGrasp.Grasp(this);
       this.buds = new window.LilitBuds.Buds(this);

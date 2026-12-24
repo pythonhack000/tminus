@@ -18,6 +18,9 @@ import { Now } from './Now.jsx';
 import { Splash } from './Splash.jsx';
 import { keep, recall } from './remember';
 import { answerMac, onMac, tellMac } from './mac';
+import { onPull, pull, pullSchema, string } from '../life/wire';
+import { closeMove } from './close';
+import { dayPlan } from '../../supabase/functions/_shared/moves';
 import { Door } from './Door.jsx';
 import { useNow } from '../life/useNow';
 import { Opps } from './Opps.jsx';
@@ -41,6 +44,7 @@ const FAIL = [
   'Не сохранилось, {бля}. Интернет или база, хуй знает. Вернула как было.',
 ];
 const REVEAL_MS = 800;
+const LANDED_MS = 1500;
 const GOAL_NAME = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: TZ });
 
 const today = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).format(new Date());
@@ -95,6 +99,17 @@ function Screens({ st, set, act, sayRef }) {
   useEffect(() => { window.ebatoriaSplash?.open(); }, []);
   const now = useNow().getTime();
   useEffect(() => { tellMac(st.board, now); }, [st.board, now]);
+  useEffect(() => string(onMac() ? 'mac' : 'phone'), []);
+  // На маке она вычёркивает ход и записывает мысль сама, окно для этого открывать не надо.
+  useEffect(() => answerMac({
+    did: key => {
+      const move = dayPlan(st.board, Date.now()).find(t => t.key === key && t.at === null);
+      if (!move) return;
+      closeMove(set, act, move);
+      pull({ kind: 'deed', what: 'tick' });
+    },
+    idea: text => { act.addNote(text); pull({ kind: 'deed', what: 'idea' }); },
+  }), [st.board, set, act]);
   const prizesUsd = st.incomes.filter(i => i.stream === 'Призы').reduce((a, i) => a + (i.tjs ?? 0), 0) / RATE;
 
   // Поле с цифрой пишет её на blur, а шторку можно смахнуть, не убрав палец: blur здесь успевает записать.
@@ -196,7 +211,12 @@ function Screens({ st, set, act, sayRef }) {
 const queries = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 2 } } });
 const RECALLED = recall(queries);
 keep(queries);
-answerMac(all => { queries.invalidateQueries(all ? undefined : { queryKey: LIVE.board }); });
+answerMac({
+  refresh: all => { queries.invalidateQueries(all ? undefined : { queryKey: LIVE.board }); },
+  pull: what => { const said = pullSchema.safeParse(what); if (said.success) pull(said.data); },
+});
+// На другом экране что-то сделано: когда оно доедет до базы, показываем и тут.
+onPull(felt => { if (felt.kind === 'deed') setTimeout(() => queries.invalidateQueries(), LANDED_MS); });
 if (onMac()) document.documentElement.dataset.mac = '';
 await window.telegramReady;
 const tg = window.Telegram?.WebApp;

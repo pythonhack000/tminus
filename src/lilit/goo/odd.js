@@ -56,51 +56,6 @@
         },
       };
     },
-    /** Two strands of it wound about each other turn on the spot, with threads from one to the other. */
-    helix(desk) {
-      const c = off(desk.x, 0, onTop(desk) ? -0.95 : 0),
-        tall = 2.9,
-        wide = 0.56;
-      if (!within(desk.screen, around(c, 0.95, tall / 2 + 0.3, 0.95, tall / 2 + 0.1))) return null;
-      const life = any(4, 5.4),
-        turn = any(2.0, 2.8) * sign(),
-        wind = (1.25 * TAU) / tall,
-        n = N / 2,
-        at = (m, y, t, on) => {
-          const a = wind * y + turn * t + m * Math.PI;
-          return [...off(c, Math.cos(a) * wide * on + 0.05 * Math.sin(t * 2 + y), y * mix(0.35, 1, on)), Math.sin(a) * on];
-        },
-        open = t => rise(t, 0, 0.8) * gone(t, life - 0.6, life);
-      return {
-        life,
-        clean: true,
-        slow: 0.4,
-        firm: 5,
-        shape: t => {
-          const on = open(t);
-          return [0, 1].flatMap(m =>
-            span(n - 1, (_, k) => {
-              const y = ((k + 0.5) / n - 0.5) * tall,
-                p = at(m, y - (tall / n) * 0.42, t, on),
-                q = at(m, y + (tall / n) * 0.42, t, on),
-                r = R * mix(0.3, 0.15, on) * (1 + 0.22 * p[2]) * (1 - 0.25 * Math.abs((y / tall) * 2) ** 3);
-              return [p[0], p[1], r, q[0], q[1], r * 0.97, 0.17 * R * p[2]];
-            }),
-          );
-        },
-        cords: t => {
-          const on = open(t);
-          return on < 0.7
-            ? []
-            : span(5, (_, i) => {
-                const y = ((i + 0.5) / 6 - 0.5) * tall * 0.86,
-                  a = at(0, y, t, on),
-                  b = at(1, y, t, on);
-                return { a, b, w: 0.04, web: 0.1, both: true, taut: true };
-              }).filter(q => far(q.a, q.b) > 0.52);
-        },
-      };
-    },
     /** Leaps up and falls flat into itself: a crown of it stands up round the place, and out of the middle comes one last drop. */
     crown(desk) {
       const l = onTop(desk) && ledge(desk);

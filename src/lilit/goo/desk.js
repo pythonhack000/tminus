@@ -31,6 +31,8 @@ window.LilitDesk = (() => {
     TRAIL = 2.4,
     FLOWING = ['crawl', 'stalk'],
     REACH = [1.15, 2.5]; // how often it goes through a window when it could go round its edge; how often it gets about by a trick; a place nearer than this, in R, is hardly another place; seconds of peace between two tricks; seconds of the pointer's way it remembers; how near a thing has to be to be touched from where it sits, in R
+  const OVER = 5.5,
+    ELSEWHERE = 9; // thrown at an edge faster than this, in R a second, it goes over it to your other screen; seconds it stays there when nobody calls it back
   const MOODS = {
     calm: {},
     fright: { tight: 0.78, shake: 1, last: [0.35, 0.6] },
@@ -120,6 +122,7 @@ window.LilitDesk = (() => {
         stage: 'born',
         since: 0,
         t: 0,
+        out: 0,
         next: 0,
         huntAt: any(9, 18),
         lookAt: any(4, 7),
@@ -536,6 +539,10 @@ window.LilitDesk = (() => {
         this.v[j] *= Math.exp(-dt * 0.9);
         this.x[j] += this.v[j] * dt;
         if (this.x[j] < lo[j] || this.x[j] > hi[j]) {
+          if (Math.abs(this.v[j]) > R * OVER && this.beyond?.()) {
+            this.out = this.t + ELSEWHERE;
+            return;
+          }
           this.x[j] = clamp(this.x[j], lo[j], hi[j]);
           if (Math.abs(this.v[j]) > R * 2) {
             this.body.kick(0.55, [this.x[0] + (j ? 0 : Math.sign(this.v[0]) * R), this.x[1] + (j ? Math.sign(this.v[1]) * R : 0)]);
@@ -635,7 +642,7 @@ window.LilitDesk = (() => {
         this.grabbed = null;
         return;
       }
-      if (this.grabbed && this.stage !== 'carried' && ptr && far(ptr, this.grabbed.at) > 0.32 && !body.pieces.length) {
+      if (this.grabbed && this.stage !== 'carried' && !this.tricks.act?.turns && ptr && far(ptr, this.grabbed.at) > 0.32 && !body.pieces.length) {
         this.hands.drop();
         this.turn('carried');
       }
@@ -980,15 +987,16 @@ window.LilitDesk = (() => {
       this.hand = at;
       if (this.stage === 'born') this.arrive();
       this.ferry.mind();
-      if (world.full !== !!this.gone && !this.ferry.on) {
-        this.gone = world.full;
+      const away = !!world.full || t < this.out;
+      if (away !== !!this.gone && !this.ferry.on) {
+        this.gone = away;
         this.hands.drop();
         this.tricks.leave();
         for (const q of body.strands.all) q.home();
         if (this.gone) {
           this.was = [...this.x];
           this.turn('sit');
-          this.exit = [this.x[0] < x1 / 2 ? x0 - R * 1.8 : x1 + R * 1.8, this.x[1]];
+          this.exit = world.full ? [this.x[0] < x1 / 2 ? x0 - R * 1.8 : x1 + R * 1.8, this.x[1]] : this.x.map((v, j) => v + Math.sign(this.v[j]) * (Math.abs(this.v[j]) > R * OVER ? 4 : 1) * R);
         } else {
           this.flow.on = false;
           body.flowing = null;
