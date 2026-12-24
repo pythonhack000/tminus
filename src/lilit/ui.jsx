@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, animate, motion, useDragControls, useMotionTemplate, useMotionValue, usePresence, useReducedMotion, useTransform } from 'motion/react';
 import { swear } from './lines.js';
 import { mouth, nudge, swallow, where } from './creature.js';
-import { WHOLE, foldOf, homeRect, justPressed } from './fold.js';
+import { WHOLE, foldOf, homeRect, justPressed, wholeOf } from './fold.js';
 import './goo/tongue.js';
 
 // Всё едет мягко и без отскока: затухание не ниже 2√жёсткости.
@@ -38,11 +38,13 @@ const LANDS = [{ scale: 1 }, { scale: 0.975 }, { scale: 1 }], LANDS_MS = 420;
 /**
  * Окно box растёт из home и складывается обратно; inside проявляется уже внутри. Дома нет, тогда снизу и вниз.
  * ghost: лицо того, что нажали. Оно тает, пока окно растёт, и встаёт на место, когда окно сложилось.
+ * Отдаёт обрез окна для его style: напиши мы его в DOM сами, motion вернул бы старый при первой же перерисовке.
  */
 export function useFold({ box, inside, ghost, x, y, home }) {
   const [here, gone] = usePresence();
   const reduced = useReducedMotion();
   const from = useRef(home), once = useRef(false);
+  const clip = useMotionValue('none');
   useLayoutEffect(() => {
     const el = box.current, r = el.getBoundingClientRect(), dx = x.get(), dy = y.get(), again = once.current;
     once.current = true;
@@ -62,12 +64,12 @@ export function useFold({ box, inside, ghost, x, y, home }) {
         x.set(fold?.x ?? 0);
         y.set(fold ? fold.y : r.height);
         el.style.transform = `translate(${x.get()}px,${y.get()}px)`; // значения доедут только к следующему кадру, а окно не должно мелькнуть
-        if (fold) el.style.clipPath = fold.clip;
+        if (fold) { clip.set(fold.clip); el.style.clipPath = fold.clip; }
       }
       run(x, 0, SOFT);
       run(y, 0, fold ? SOFT : SHEET);
       run(el, { opacity: 1 }, { duration: 0.1 });
-      if (fold || again) run(el, { clipPath: WHOLE }, SOFT).then(() => { el.style.clipPath = ''; });
+      if (fold || again) run(clip, wholeOf(el), SOFT).then(() => clip.set('none'));
       face(0, { duration: 0.24 });
       run(inside.current, { opacity: 1, y: again ? 0 : [22, 0] }, { ...SOFT, delay: again ? 0 : 0.08 });
     } else {
@@ -77,7 +79,7 @@ export function useFold({ box, inside, ghost, x, y, home }) {
         run(x, dx + fold.x, FOLD);
         run(y, dy + fold.y, FOLD);
         if (!ghost) run(el, { opacity: [1, 1, 0] }, { ...FOLD, times: FADES });
-        run(el, { clipPath: [WHOLE, fold.clip] }, FOLD).then(() => {
+        run(clip, [wholeOf(el), fold.clip], FOLD).then(() => {
           from.current.animate(LANDS, { duration: LANDS_MS, easing: 'cubic-bezier(.3,0,.2,1)' });
           nudge(from.current);
           gone();
@@ -86,6 +88,7 @@ export function useFold({ box, inside, ghost, x, y, home }) {
     }
     return () => { for (const a of runs) a.stop(); };
   }, [here]); // eslint-disable-line react-hooks/exhaustive-deps
+  return clip;
 }
 const OPENER_DELAY_MS = 350;
 const READ_MS = 3000, LETTER_MS = 40; // столько реплика висит, и ещё по столько на букву
@@ -236,10 +239,10 @@ function SheetBox({ onClose, label, children, tall }) {
   const x = useMotionValue(0), y = useMotionValue(0);
   const radius = useTransform(y, [0, 160], [30, 44]);
   const [home] = useState(justPressed);
-  useFold({ box, inside: body, x, y, home });
+  const clipPath = useFold({ box, inside: body, x, y, home });
   return (
     <motion.section ref={box} className={`sheet${tall ? ' tall' : ''}`} role="dialog" aria-modal="true" aria-label={label}
-      style={{ x, y, borderTopLeftRadius: radius, borderTopRightRadius: radius }}
+      style={{ x, y, clipPath, borderTopLeftRadius: radius, borderTopRightRadius: radius }}
       drag="y" dragControls={controls} dragListener={false}
       dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.04, bottom: 0.7 }}
       onPointerDown={e => { if (e.target.closest(GRIPS)) controls.start(e); }}

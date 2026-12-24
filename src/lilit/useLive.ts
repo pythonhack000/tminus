@@ -10,12 +10,16 @@ import { bestShots } from '../life/shots';
 import { toCard } from '../life/today';
 import { useNow } from '../life/useNow';
 import {
-  dayOf, isKept, mergeSettings, msOfDay, rowOfPatch, SERVER_KEYS, settingsPatch, toDraft, toFind, toHolding, toIdea, toIncomes, toNote,
-  toOpp, toPlay, toSettings, toStats, toTrack, toWeek, weekStart,
+  dayOf, isKept, LATE_KEYS, mergeSettings, msOfDay, rowOfPatch, SERVER_KEYS, settingsPatch, toDraft, toFind, toHolding, toIdea, toIncomes, toNote,
+  studyRow, toOpp, toPlay, toSettings, toStats, toStudy, toTrack, toWeek, weekStart,
   type Cat, type IdeaRow, type IncomeRow, type InvestmentRow, type LifeEvent, type PipeRow, type PostRow, type Rates, type ServerKey,
   type Settings,
 } from './live';
 import { LIVE, makeActs, type Acts, type Writer } from './acts';
+
+const STUDIES_SHOWN = 30;
+// Claude takes a minute or a few; after that the slow refresh of everything else is enough.
+const STUDY_LOOK_MS = 6_000, STUDY_WATCH_MS = 20 * 60_000;
 
 export type Config = { steps: Record<Cat, string[]>; rate: number; goal: { n: string; tjs: number; by: string } };
 
@@ -106,10 +110,16 @@ function useServer(now: Date) {
     queryKey: [...LIVE.board, day],
     queryFn: async () => boardRow.parse(await unwrap(supabase.rpc('move_board', { p_day: day }))),
   });
+  const studies = useQuery({
+    queryKey: LIVE.studies,
+    queryFn: async () => z.array(studyRow).parse(await unwrap(supabase.from('idea_studies')
+      .select('id, idea_ids, wish, tries, created_at, answer, solver, done_at, idea_id').order('created_at', { ascending: false }).limit(STUDIES_SHOWN))),
+    refetchInterval: (q) => (q.state.data?.some((s) => !s.done_at && now.getTime() - Date.parse(s.created_at) < STUDY_WATCH_MS) ? STUDY_LOOK_MS : false),
+  });
   const all = [opps, milestones, today, snoozes, notes, pipe, ideas, money, investments, posts, events, marks, board];
   return {
     opps: opps.data, milestones: milestones.data, today: today.data, snoozes: snoozes.data, notes: notes.data,
-    pipe: pipe.data, ideas: ideas.data, money: money.data, investments: investments.data, posts: posts.data, events: events.data, marks: marks.data, board: board.data,
+    pipe: pipe.data, ideas: ideas.data, money: money.data, investments: investments.data, posts: posts.data, events: events.data, marks: marks.data, board: board.data, studies: studies.data,
     error: all.find((q) => q.error)?.error ?? null,
   };
 }
@@ -166,11 +176,12 @@ function useMapped(cfg: Config, now: Date) {
   const marks = useMemo(() => s.marks?.map((m) => m.what), [s.marks]);
   const shots = useMemo(() => s.opps && bestShots(s.opps, now.getTime())
     .map((o) => ({ ...toOpp(toCard(o, 'hack', now), o, rate), people: o.participants })), [s.opps, rate, now]);
+  const studies = useMemo(() => s.studies?.map(toStudy), [s.studies]);
   const settings = useMemo(() => (s.money ? toSettings(saved ?? null, cfg) : undefined), [s.money, saved, cfg]);
 
   const server = useMemo(
-    () => ({ opps, decided, later, tracks, stats, notes, ideas, finds, incomes, play, holdings, drafts, week, settings, marks, board: s.board, shots }),
-    [opps, decided, later, tracks, stats, notes, ideas, finds, incomes, play, holdings, drafts, week, settings, marks, s.board, shots],
+    () => ({ opps, decided, later, tracks, stats, notes, ideas, finds, incomes, play, holdings, drafts, week, settings, marks, board: s.board, shots, studies }),
+    [opps, decided, later, tracks, stats, notes, ideas, finds, incomes, play, holdings, drafts, week, settings, marks, s.board, shots, studies],
   );
   return { server, error: s.error, opps: s.opps };
 }
@@ -193,7 +204,7 @@ export function useLive(cfg: Config, onError: (e: unknown) => void) {
   useEffect(() => {
     if (now !== opened.current) MOVING.forEach((queryKey) => void qc.invalidateQueries({ queryKey }));
   }, [now, qc]);
-  const [st, setSt] = useState<Store>({ greeted: {}, history: [], ...Object.fromEntries(SERVER_KEYS.map((k) => [k, undefined])) } as Store);
+  const [st, setSt] = useState<Store>({ greeted: {}, history: [], ...Object.fromEntries(SERVER_KEYS.map((k) => [k, LATE_KEYS.includes(k) ? [] : undefined])) } as Store);
   const holds = useRef(new Map<ServerKey, number>());
   const [released, setReleased] = useState(0);
   const errorRef = useRef(onError);
@@ -250,7 +261,7 @@ export function useLive(cfg: Config, onError: (e: unknown) => void) {
     },
   }), [set, acts, cfg]);
 
-  const loaded = SERVER_KEYS.filter((k) => st[k] !== undefined).length / SERVER_KEYS.length;
+  const needed = SERVER_KEYS.filter((k) => !LATE_KEYS.includes(k)), loaded = needed.filter((k) => st[k] !== undefined).length / needed.length;
   return { st, set: setAll, acts, loaded, ready: loaded === 1, error: mapped.error, rate, goal };
 }
 

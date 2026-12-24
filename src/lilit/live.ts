@@ -1,4 +1,5 @@
 import { WEEK_PLAN, weekPlan, type WeekPlan } from '../../supabase/functions/_shared/moves';
+import { studied, type Answer, type Solver } from '../../supabase/functions/_shared/study';
 import { sayStep } from '../../supabase/functions/_shared/voice';
 import { z } from 'zod';
 import { categoryOf } from '../lib/category';
@@ -19,9 +20,11 @@ export const dayOf = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone
 /** Midnight of a calendar day in Dushanbe. */
 export const msOfDay = (day: string) => Date.parse(`${day}T00:00:00+05:00`);
 
+/** Keys the screens can open without: they start empty and fill when the server answers. */
+export const LATE_KEYS: readonly ServerKey[] = ['studies'];
 /** The store keys that come from the server; greeted and history stay on the phone. */
 export const SERVER_KEYS = [
-  'opps', 'decided', 'later', 'tracks', 'stats', 'notes', 'ideas', 'finds', 'incomes', 'play', 'holdings', 'drafts', 'week', 'settings', 'marks', 'board', 'shots',
+  'opps', 'decided', 'later', 'tracks', 'stats', 'notes', 'ideas', 'finds', 'incomes', 'play', 'holdings', 'drafts', 'week', 'settings', 'marks', 'board', 'shots', 'studies',
 ] as const;
 export type ServerKey = (typeof SERVER_KEYS)[number];
 
@@ -322,6 +325,19 @@ export function toFind(i: IdeaRow): Find {
   const title = i.ru?.title ?? i.title, pitch = i.ru?.pitch ?? i.pitch;
   return { id: i.id, t: inRussian(title) || !plan.length ? title : plan[0].replace(/\.$/, ''), pitch: inRussian(pitch) || !plan.length ? pitch : '', fit: i.ru?.fit ?? i.fit ?? '', plan, ...(pay ? { pay } : {}), ...(u ? { u } : {}) };
 }
+
+export const studyRow = z.object({
+  id: z.string(), idea_ids: z.array(z.string()), wish: z.string(), tries: z.number(), created_at: z.string(),
+  answer: studied.nullable().catch(null), solver: z.enum(['claude', 'gemini']).nullable(), done_at: z.string().nullable(), idea_id: z.string().nullable(),
+});
+/** Ideas he gave to Claude. lost: nobody could answer, and nobody tries any more. made: the idea he took out of it. */
+export type Study = { id: string; ideas: string[]; wish: string; at: number; lost: boolean; doneAt?: number; by?: Solver; answer?: Answer; made?: string };
+const STUDY_TRIES = 6;
+export const toStudy = (s: z.infer<typeof studyRow>): Study => ({
+  id: s.id, ideas: s.idea_ids, wish: s.wish, at: Date.parse(s.created_at), lost: !s.done_at && s.tries >= STUDY_TRIES,
+  ...(s.answer && s.done_at ? { answer: s.answer, doneAt: Date.parse(s.done_at), by: s.solver ?? 'claude' } : {}),
+  ...(s.idea_id ? { made: s.idea_id } : {}),
+});
 
 export const STREAM = { swarm: 'Swarm', prize: 'Призы', job: 'Работа', investment: 'Вложения', other: 'Прочее' } as const;
 export type IncomeKind = keyof typeof STREAM;

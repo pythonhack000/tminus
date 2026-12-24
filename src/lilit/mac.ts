@@ -32,6 +32,9 @@ export const agreeMac = (): void => port()?.postMessage({ agreed: true });
 /** A question for the minds the shell can reach. */
 export const askMac = ({ id, to, text }: { id: string; to: string; text: string }): void => port()?.postMessage({ ask: { id, to, text } });
 
+/** There are ideas waiting for Claude: the shell looks for them at once. */
+export const studyMac = (): void => port()?.postMessage({ study: true });
+
 /** What she does about a button, by the names of her tricks. */
 export const teaseMac = (acts: string[]): void => port()?.postMessage({ tease: acts });
 

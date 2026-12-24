@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Sorts the notes Gemini could not: words from the voice on this Mac, the sorting by Claude Code without tools.
+Studies the ideas he picked, too: there Claude may search the web, and nothing else.
 
 usage: life-home.py path/to/ear     (ear: prints the words of a sound file; one at a time, a second run leaves at once)
        life-home.py brief           (what he is at, for a new Claude session)
@@ -17,6 +18,7 @@ POST = Path(__file__).with_name("tminus-post.sh")
 CLAUDE = Path.home() / ".local/bin/claude"
 FFMPEG = "/opt/homebrew/bin/ffmpeg"
 WAIT_S = 180
+STUDY_S = 600
 
 
 def post(**body):
@@ -38,13 +40,13 @@ def words(sound, ear):
         return subprocess.run([ear, wav], capture_output=True, text=True, check=True, timeout=WAIT_S).stdout.strip()
 
 
-def ask(prompt, content):
+def ask(prompt, content, tools="", wait=WAIT_S):
     line = json.dumps({"type": "user", "message": {"role": "user", "content": content}})
     out = subprocess.run(
-        [CLAUDE, "-p", "--model", "sonnet", "--system-prompt", prompt, "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
+        [CLAUDE, "-p", "--model", "sonnet", "--system-prompt", prompt, "--tools", tools, "--allowedTools", tools, "--strict-mcp-config", "--disable-slash-commands",
          "--no-session-persistence", "--setting-sources", "", "--settings", '{"disableAllHooks":true}',
          "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"],
-        input=line + "\n", capture_output=True, text=True, timeout=WAIT_S, check=True, cwd=tempfile.gettempdir()).stdout
+        input=line + "\n", capture_output=True, text=True, timeout=wait, check=True, cwd=tempfile.gettempdir()).stdout
     return next(e["result"] for e in map(json.loads, out.splitlines()) if e.get("type") == "result")
 
 
@@ -60,6 +62,10 @@ def sort(note, ear):
     return post(action="settle", id=note["id"], answer=ask(note["prompt"], content))
 
 
+def study(asked):
+    return post(action="study", id=asked["id"], answer=ask(asked["prompt"], [{"type": "text", "text": "Изучи и ответь."}], "WebSearch", STUDY_S))
+
+
 def main():
     if sys.argv[1] == "brief":
         print(post(action="brief")["text"])
@@ -69,11 +75,13 @@ def main():
         fcntl.flock(turn, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         return
-    for note in post(action="waiting")["notes"]:
+    ear, waiting = os.path.abspath(sys.argv[1]), post(action="waiting")
+    work = [(n["id"], lambda n=n: sort(n, ear)) for n in waiting["notes"]] + [(s["id"], lambda s=s: study(s)) for s in waiting.get("studies", [])]
+    for name, do in work:
         try:
-            print(note["id"], sort(note, os.path.abspath(sys.argv[1])))
+            print(name, do())
         except (subprocess.SubprocessError, OSError, RuntimeError, StopIteration, ValueError) as e:
-            print(note["id"], "still waits:", type(e).__name__, file=sys.stderr)
+            print(name, "still waits:", type(e).__name__, file=sys.stderr)
 
 
 if __name__ == "__main__":

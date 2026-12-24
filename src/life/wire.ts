@@ -15,11 +15,12 @@ export const pullSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('deed'), what: z.string().regex(/^[a-z]{1,16}$/) }),
   z.object({ kind: z.literal('poke') }),
   z.object({ kind: z.literal('jump') }),
+  z.object({ kind: z.literal('study') }),
   z.object({ kind: z.literal('claude'), state: z.enum(CLAUDE), back: z.boolean() }),
   z.object({ kind: z.literal('ask'), id: z.uuid(), to: z.enum(['lilit', 'all']), text: z.string().min(1).max(QUESTION_MAX) }),
   z.object({ kind: z.literal('answer'), id: z.uuid(), who: z.enum(MINDS), text: z.string().max(ANSWER_MAX), over: z.boolean(), lost: z.boolean() }),
 ]);
-/** deed: a button did its work. poke: she was touched. jump: she was thrown over here. claude: what Claude is at on the Mac; back: it is the answer to a jump.
+/** deed: a button did its work. poke: she was touched. jump: she was thrown over here. study: there are ideas for Claude to look into. claude: what Claude is at on the Mac; back: it is the answer to a jump.
     ask: a question for the minds on the Mac. answer: what one of them has said so far; over: that is all; lost: nothing will come. */
 export type Pull = z.infer<typeof pullSchema>;
 export type Side = 'phone' | 'mac';

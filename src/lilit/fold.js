@@ -15,7 +15,10 @@ export function foldOf(box, to) {
     y: cy - h / 2 - box.top - top,
   };
 }
-export const WHOLE = inset(-SHADOW, -SHADOW, -SHADOW, -SHADOW, SHADOW);
+const whole = above => inset(-SHADOW - above, -SHADOW, -SHADOW, -SHADOW, SHADOW);
+export const WHOLE = whole(0);
+/** Окно целиком вместе с её репликой: та висит над краем и растёт с окном. */
+export const wholeOf = box => whole(box.querySelector(':scope>.float')?.offsetHeight ?? 0);
 
 const FRESH_MS = 700;
 let pressed = { el: null, at: -Infinity };

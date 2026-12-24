@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { rot } from './lines.js';
+import { Gone } from './Gone.jsx';
 import { I, SOFT, Sheet, haptic, useFly, useSay } from './ui.jsx';
 import { arrive, eat } from './toss.js';
 import { useFit } from './fitText.js';
@@ -106,12 +107,7 @@ export function Finds({ st, set, act, match }) {
   return (
     <>
       <AnimatePresence initial={false}>
-        {gone && (
-          <motion.div key="gone" className="line gone" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={SOFT}>
-            <span className="grow">Выкинула: {gone.t}</span>
-            <button className="btn sm" data-deed="undo" onClick={restore}>Вернуть</button>
-          </motion.div>
-        )}
+        {gone && <Gone key="gone" name={gone.t} onBack={restore} />}
       </AnimatePresence>
       {first && <Offer key={first.id} f={first} came={came} onTake={take} onDrop={drop} onOpen={setOpenId} />}
       <AnimatePresence initial={false}>

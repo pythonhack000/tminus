@@ -14,6 +14,7 @@ import { pickToday, takenThemes, type Candidate } from '../_shared/today.ts';
 import { ring } from '../_shared/tellBot.ts';
 import { LINES } from '../_shared/voice.ts';
 import { parseWeekPlan, weekRequest, type AtlasRef, type WeekNote } from '../_shared/weekIdeas.ts';
+import { askGemini, STUDY, type StudyRow } from '../_shared/studyDb.ts';
 
 type Db = ReturnType<typeof serviceClient>;
 
@@ -22,6 +23,7 @@ const KEPT_IDEAS = ['spark', 'research', 'building', 'launched'];
 const RADAR_ALL = 500;
 const WEEK_MS = 7 * 86400_000;
 const SORT_AT_ONCE = 5;
+const STUDY_AT_ONCE = 1; // it is slow, and the next run is ten minutes away
 // What Google says when the money or the day's share is gone, or the key no longer opens the door.
 const REFUSED = /gemini (401|402|403|429)/, UNREAD = /gemini 400/;
 // Notes that got stuck within a day of each other are one outage, and he hears about it once.
@@ -107,6 +109,20 @@ async function sortWaiting(db: Db, owner: string, now: Date) {
   return done;
 }
 
+/** The studies the Mac did not get to. */
+async function studyWaiting(db: Db, owner: string) {
+  const { data, error } = await db.rpc('studies_to_do').eq('user_id', owner).order('tries').limit(STUDY_AT_ONCE).select(STUDY);
+  if (error) throw error;
+  let studied = 0;
+  for (const study of (data ?? []) as StudyRow[]) {
+    const answer = await askGemini(db, owner, study, callGemini);
+    if (!answer) continue;
+    studied += 1;
+    await sendTelegram(LINES.ideas.studied(answer.say, 'Gemini'));
+  }
+  return studied;
+}
+
 /** Sorts the week's loose notes into the atlas: onto ideas he has, or into new sparks. */
 async function weekIdeas(db: Db, owner: string, now: Date) {
   const since = new Date(now.getTime() - WEEK_MS).toISOString();
@@ -142,7 +158,7 @@ async function weekIdeas(db: Db, owner: string, now: Date) {
 }
 
 // Called by cron: every morning at 08:00 Dushanbe, ?run=move every quarter of an hour, ?run=week and ?run=episode on Sunday evening,
-// ?run=ring every minute something is due, ?run=sort while a note waits. By hand: ?run=reword.
+// ?run=ring every minute something is due, ?run=sort while a note or a study waits. By hand: ?run=reword.
 Deno.serve(async (req) => {
   const denied = checkKey(req, 'x-cron-key', 'CRON_KEY');
   if (denied) return denied;
@@ -153,7 +169,7 @@ Deno.serve(async (req) => {
     const run = new URL(req.url).searchParams.get('run');
     const jobs: Record<string, () => Promise<unknown>> = {
       week: () => weekIdeas(db, owner, now), move: () => slotMove(db, owner, now.getTime()), episode: () => sayEpisode(db, owner, now.getTime()),
-      ring: () => ring(db, owner), sort: () => sortWaiting(db, owner, now),
+      ring: () => ring(db, owner), sort: async () => ({ ...(await sortWaiting(db, owner, now)), studied: await studyWaiting(db, owner) }),
       reword: async () => ({ reworded: await rewordSteps(db, owner) }),
     };
     return json(ok(await (jobs[run ?? ''] ?? (() => morning(db, owner, now)))()));

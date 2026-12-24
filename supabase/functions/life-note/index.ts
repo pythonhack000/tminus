@@ -5,6 +5,7 @@ import { audioMime, fileNote, toBase64, understandNote, type Incoming } from '..
 import { inboxDb } from '../_shared/inboxDb.ts';
 import { incomingOf, noteFile, WAITING, type WaitingRow } from '../_shared/noteFiles.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
+import { askGemini, STUDY, type StudyRow } from '../_shared/studyDb.ts';
 import { toldOf } from '../_shared/tellBot.ts';
 
 declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void };
@@ -21,6 +22,7 @@ const named = { id: z.guid().default(() => crypto.randomUUID()), at: z.iso.datet
 const text = z.string().trim().min(1).max(MAX_TEXT);
 const body = z.union([
   z.object({ hear: z.guid() }),
+  z.object({ study: z.guid() }),
   z.object({ ...named, voice: z.object({ path: z.string().regex(VOICE_PATH), duration: z.number().int().min(1).max(MAX_VOICE_S), mime: z.string().max(60) }) }),
   z.object({ ...named, photo: z.object({ path: z.string().regex(PHOTO_PATH) }), text: text.optional() }),
   z.object({ ...named, text }),
@@ -54,6 +56,19 @@ Deno.serve(async (req) => {
     } catch (e) {
       console.error('life-note: no sound', redactToken(e instanceof Error ? e.message : JSON.stringify(e)));
       return withCors(json(fail('the sound did not open'), 502));
+    }
+  }
+  // His Mac sleeps, so Gemini studies the ideas he picked, and the app reads the answer from the table.
+  if ('study' in parsed.data) {
+    const { data, error } = await db.from('idea_studies').select(STUDY).eq('user_id', owner).eq('id', parsed.data.study).is('answer', null).maybeSingle();
+    if (error || !data) return withCors(json(fail('no such study waiting'), 404));
+    try {
+      const work = askGemini(db, owner, data as StudyRow, callGemini);
+      EdgeRuntime.waitUntil(work.catch(() => null));
+      return withCors(json(ok({ studied: Boolean(await work) })));
+    } catch (e) {
+      console.error('life-note: not studied', redactToken(e instanceof Error ? e.message : JSON.stringify(e)));
+      return withCors(json(fail('not studied'), 502));
     }
   }
   const { id } = parsed.data;

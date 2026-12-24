@@ -177,9 +177,9 @@ function Detail({ open, now, onClose, onDecide }) {
   const { item, card } = open;
   const still = useMotionValue(0), x = useMotionValue(0), y = useMotionValue(0);
   const box = useRef(null), inside = useRef(null), ghost = useRef(null);
-  useFold({ box, inside, ghost, x, y, home: card });
+  const clipPath = useFold({ box, inside, ghost, x, y, home: card });
   return (
-    <motion.div ref={box} className="detail" role="dialog" aria-label={item.t} style={{ x, y }}>
+    <motion.div ref={box} className="detail" role="dialog" aria-label={item.t} style={{ x, y, clipPath }}>
       <div ref={inside} className="detailbody">
         <div className="row2">
           <button className="iconbtn" onClick={onClose} aria-label="Назад"><I.back /></button>

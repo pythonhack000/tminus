@@ -519,7 +519,7 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 :is(.btn,.iconbtn,.chip,.cur,.opt button,.kindbtn,.key,.pbtn,.recgo,.recstop,.vundo,.tabs button,.seg button,.prayers button,.weekdays button,.month button,.draftcard,.track,.toldgo,.taskname,.line.row,.flow){transition:scale .34s cubic-bezier(.2,.8,.2,1),background-color .3s,color .3s,border-color .3s,opacity .3s}
 :is(.btn,.iconbtn,.chip,.cur,.opt button,.kindbtn,.pbtn,.recgo,.recstop,.vundo,.tabs button,.seg button,.prayers button,.weekdays button,.month button):active{scale:.93;transition-duration:.1s}
 :is(.draftcard,.track,.toldgo,.taskname,.line.row,.flow):active{scale:.98;transition-duration:.1s}
-@media (prefers-reduced-motion:reduce){*{transition-duration:0s!important}.lilit .slab i,.toldwait,.player.coming .pbtn{animation:none}}
+@media (prefers-reduced-motion:reduce){*{transition-duration:0s!important}.lilit .slab i,.toldwait,.player.coming .pbtn,.study.wait .mixed{animation:none}}
 
 /* Лилит без тела ползает поверх всего, даже поверх шторок. Жать на неё можно только там, где под ней нет кнопки. */
 .goo{position:absolute;left:0;top:0;z-index:55;pointer-events:none;transition:opacity .26s ease-out}
@@ -587,6 +587,32 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .find{display:grid;gap:4px}
 .find .when{font-size:13px;line-height:1.35;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .findpay{font-family:'Roboto Flex',Onest,sans-serif;font-size:17px;font-variation-settings:'wght' 760,'wdth' 74}
+.give{display:flex;align-items:center;gap:14px;width:100%;text-align:left;margin-top:6px;padding:18px 18px 18px 20px;border-radius:24px;background:var(--inv-bg);color:var(--inv-fg)}
+.give .grow{flex:1;display:grid;gap:5px;font-size:14px;line-height:1.35}
+.give b{font-family:'Roboto Flex',Onest,sans-serif;font-size:26px;line-height:1;font-variation-settings:'wght' 840,'wdth' 74;letter-spacing:-.015em}
+.give svg{width:26px;height:26px}
+.study{display:grid;gap:7px;width:100%;text-align:left;padding:16px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.4}
+.study .mute{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.study.wait .mixed{animation:thinks 1.6s ease-in-out infinite alternate}
+.studyt{font-family:'Roboto Flex',Onest,sans-serif;font-size:24px;line-height:1.02;font-variation-settings:'wght' 820,'wdth' 76;letter-spacing:-.01em}
+.mixed{display:block;font-size:14px;line-height:1.4;color:var(--mute)}
+.study.wait .mixed{font-family:'Roboto Flex',Onest,sans-serif;font-size:21px;line-height:1.12;color:var(--text);font-variation-settings:'wght' 700,'wdth' 82}
+.mixed i{font-style:normal;margin:0 .35em;opacity:.55}
+.sheetbody>.mixed{padding-bottom:8px}
+.verdictline{margin-top:16px}
+.weighed{padding:14px 0;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.weighed h4{font-family:'Roboto Flex',Onest,sans-serif;font-size:19px;line-height:1.1;font-variation-settings:'wght' 700,'wdth' 84}
+.weighed p{display:flex;gap:10px;font-size:15px;line-height:1.4}
+.weighed svg{width:16px;height:16px;flex:none;margin-top:3px}
+.pickrow h4{transition:font-variation-settings .3s}
+.pickrow.on h4{font-variation-settings:'wght' 860,'wdth' 86}
+.pickrow.full{opacity:.4}
+.tickbox{flex:none;width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--faint);display:grid;place-items:center}
+.tickbox i{width:28px;height:28px;border-radius:50%;background:var(--inv-bg);color:var(--inv-fg);display:grid;place-items:center}
+.tickbox svg{width:16px;height:16px}
+.givebar{position:sticky;bottom:calc(-1*max(24px,env(safe-area-inset-bottom)));margin:0 -20px calc(-1*max(24px,env(safe-area-inset-bottom)));padding:12px 20px max(20px,env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line);display:grid;gap:10px}
+.line.did{align-items:flex-start}
+.line.did b{font-weight:500;line-height:1.35}
 .counter .num{font-size:28px;min-width:34px;text-align:center}
 .counter .vundo:disabled{opacity:.3}
 

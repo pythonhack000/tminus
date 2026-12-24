@@ -16,8 +16,9 @@ import { LIVE } from './acts';
 import { GoCtx } from './Links.jsx';
 import { Now } from './Now.jsx';
 import { Splash } from './Splash.jsx';
+import { StudyNews } from './Study.jsx';
 import { keep, recall } from './remember';
-import { answerMac, onMac, tellMac } from './mac';
+import { answerMac, onMac, studyMac, tellMac } from './mac';
 import { onPull, pull, pullSchema, string } from '../life/wire';
 import { relay } from './minds';
 import { closeMove } from './close';
@@ -181,6 +182,7 @@ function Screens({ st, set, act, sayRef }) {
         <OverlayCtx.Provider value={overlay}>
           <LilitProvider muted={settings.voice === 'mute'} quiet={settings.voice === 'quiet'} scope={tab}>
             <SayInto sayRef={sayRef} />
+            <StudyNews studies={st.studies} />
             <FlyHost rootRef={rootRef}>
               <GoCtx.Provider value={go}>
                 <TellProvider st={st} act={act} tellRef={tellRef}>
@@ -245,6 +247,7 @@ answerMac({
   refresh: all => { if (all) freshen(); queries.invalidateQueries(all ? undefined : { queryKey: LIVE.board }); },
   pull: what => { const said = pullSchema.safeParse(what); if (said.success) relay(said.data); },
 });
+onPull(felt => { if (felt.kind === 'study') studyMac(); });
 // На другом экране что-то сделано: когда оно доедет до базы, показываем и тут.
 onPull(felt => { if (felt.kind === 'deed') setTimeout(() => queries.invalidateQueries(), LANDED_MS); });
 if (onMac()) document.documentElement.dataset.mac = '';

@@ -3,6 +3,8 @@ import { KEYS, unwrap } from '../lib/queries';
 import { supabase } from '../lib/supabase';
 import type { Item } from '../../supabase/functions/_shared/moves';
 import type { Told } from '../../supabase/functions/_shared/inbox';
+import { pull, reaches } from '../life/wire';
+import { onMac, studyMac } from './mac';
 import type { Said } from './outbox';
 import {
   dayOf, msOfDay, kindOfHolding, kindOfStream, postKindOf, postStatusOf, statusOfWord,
@@ -15,6 +17,7 @@ export const LIVE = {
   money: ['life', 'lilit-money'] as const,
   investments: ['life', 'investments'] as const,
   posts: ['life', 'posts'] as const,
+  studies: ['life', 'studies'] as const,
   events: ['life', 'week'] as const,
   marks: ['life', 'marks'] as const,
   board: ['life', 'board'] as const,
@@ -26,6 +29,7 @@ const REFRESH = {
   snooze: [['life', 'snoozes']],
   note: [['life', 'notes'], LIVE.ideas, LIVE.board],
   idea: [LIVE.ideas, LIVE.events],
+  study: [LIVE.studies],
   money: [LIVE.money, LIVE.events, LIVE.investments, LIVE.board],
   post: [LIVE.posts],
   settings: [LIVE.money, LIVE.board],
@@ -246,6 +250,20 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
         .insert({ user_id: await ownerId(), title: title.slice(0, TITLE_MAX), status: 'spark' }).select('id').single());
       if (isUuid(noteId)) await unwrap(supabase.from('inbox_notes').update({ idea_id: idea.id }).eq('id', noteId));
     }),
+    /** His own idea, written down by hand. */
+    addIdea: ({ id, t, pitch }: { id: string; t: string; pitch: string }) => w.run(['ideas'], REFRESH.idea, async () =>
+      unwrap(supabase.from('ideas').insert({ id, user_id: await ownerId(), title: t.slice(0, TITLE_MAX), pitch, status: 'spark' }))),
+    /** Claude on the Mac studies them. If the Mac sleeps, Gemini does, and the answer is waited for outside of the queue of writes. */
+    study: (id: string, ideas: string[], wish: string) => w.run(['studies'], REFRESH.study, async () => {
+      await unwrap(supabase.from('idea_studies').insert({ id, idea_ids: ideas, wish }));
+      if (onMac()) studyMac();
+      else if (reaches('mac')) pull({ kind: 'study' });
+      else void supabase.functions.invoke('life-note', { body: { study: id } }).then(() => w.refresh(REFRESH.study));
+    }),
+    /** Gone for good only once the undo is gone. */
+    dropStudy: (id: string) => w.soon(`drop-study:${id}`, ['studies'], REFRESH.study, () => unwrap(supabase.from('idea_studies').delete().eq('id', id)), w.undoMs),
+    keepStudy: (id: string) => w.cancel(`drop-study:${id}`),
+    takeStudy: (id: string) => w.run(['ideas', 'studies'], [...REFRESH.idea, ...REFRESH.study], () => unwrap(supabase.rpc('take_study', { p_study: id }))),
     /** A find he keeps becomes his idea, under its Russian name: the track started from it takes the name too. */
     takeFind: (f: Find) => w.run(['ideas', 'finds'], REFRESH.idea, () => unwrap(supabase.from('ideas')
       .update({ status: 'spark', title: f.t.slice(0, TITLE_MAX), ...(f.pitch ? { pitch: f.pitch } : {}) }).eq('id', f.id))),
