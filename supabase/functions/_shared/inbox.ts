@@ -236,11 +236,14 @@ function ofHisOwn(inc: Incoming, said: Said): Said {
   return deeds.length === said.deeds.length ? said : { ...said, deeds, answer: said.answer ?? LINES.tell.notHis };
 }
 
+/** What a voice note said. A model may leave the words out and still make things of it: such a note is heard, or listening again would make them twice. */
+const heardIn = (said: Said): string | null => said.text ?? (said.deeds.map((d) => d.title).join(', ') || said.answer);
+
 /** Step three, whoever has understood it: writes the words down, does what they ask for, files the note and says so. */
 export async function settleNote(id: string, inc: Incoming, understood: Said | null, by: Sorter, deps: InboxDeps): Promise<Told | null> {
   const said = understood && ofHisOwn(inc, understood);
   const ideas = await deps.ideas();
-  const heard = inc.kind === 'text' ? inc.text : said?.text ?? null;
+  const heard = inc.kind === 'text' ? inc.text : inc.kind === 'voice' && said ? heardIn(said) : said?.text ?? null;
   const about = inc.kind === 'photo' ? inc.text : `${inc.kind === 'voice' ? inc.text : ''} ${heard ?? ''}`;
   // He moved it while Gemini listened: his folder stands.
   const free = await deps.update(id, {

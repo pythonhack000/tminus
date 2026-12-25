@@ -247,6 +247,13 @@ describe('understandNote', () => {
     expect(calls.replies).toHaveLength(1);
   });
 
+  it('takes a voice note for heard when the model made things of it and left the words out', async () => {
+    const { deps, calls } = fakeDeps({ gemini: async () => geminiSays({ text: '', deeds: [{ do: 'task', title: 'Врач', day: '2099-01-01' }] }) });
+    await understandNote('n1', incomingFrom(voiceMsg) as Incoming, deps);
+    expect(calls.updated[0]).toMatchObject({ body: 'Врач', transcribed: true });
+    expect(calls.sorted).toHaveLength(1);
+  });
+
   it('lets the other model listen when the first hears no words', async () => {
     const asked: boolean[] = [];
     const { deps, calls } = fakeDeps({ gemini: async (_, other = false) => { asked.push(other); return geminiSays({ text: other ? 'купить хлеба' : '', deeds: [] }); } });
