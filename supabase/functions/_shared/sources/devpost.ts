@@ -17,6 +17,7 @@ type DevpostHackathon = {
   prize_amount?: string;
   themes?: { name: string }[];
   registrations_count?: number;
+  thumbnail_url?: string | null;
 };
 
 /** "Oct 30 - Dec 04, 2026" | "Nov 11 - 30, 2026" | "Nov 11, 2026 - Jan 11, 2027" -> ISO of the end date. */
@@ -52,6 +53,10 @@ export function parsePrize(html: string | undefined): number | null {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
+/** The list carries a 200 px square, the full picture lies next to it. The stock placeholder is not a cover. */
+export const devpostCover = (thumb: string | null | undefined): string | null =>
+  thumb?.includes('/challenge_thumbnails/') ? `https:${thumb.replace(/^https:/, '').replace('/medium_square.', '/original.')}` : null;
+
 export function parseDevpost(body: { hackathons?: DevpostHackathon[] }, now: Date): ScannedItem[] {
   return (body.hackathons ?? []).flatMap((h) => {
     if (h.invite_only || h.displayed_location?.location !== 'Online') return [];
@@ -73,6 +78,7 @@ export function parseDevpost(body: { hackathons?: DevpostHackathon[] }, now: Dat
       prize_usd: parsePrize(h.prize_amount),
       participants: typeof h.registrations_count === 'number' ? h.registrations_count : null,
       themes,
+      cover: devpostCover(h.thumbnail_url),
       source: 'devpost',
     }];
   });

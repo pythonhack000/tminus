@@ -17,6 +17,7 @@ type CtftimeEvent = {
   weight?: number;
   participants?: number;
   prizes?: string;
+  logo?: string | null;
 };
 
 /** The largest US-dollar amount in free-form prize text ("$1,000", "USD 512"). */
@@ -45,6 +46,7 @@ export function parseCtftime(events: CtftimeEvent[], now: Date): ScannedItem[] {
       prize_usd: parseCtfPrize(e.prizes),
       participants: e.participants && e.participants > 0 ? e.participants : null,
       themes: ['CTF', 'Security', ...(e.format ? [e.format] : [])],
+      cover: e.logo?.startsWith('https://') ? e.logo : null,
       source: 'ctftime',
     }];
   });

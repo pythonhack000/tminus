@@ -13,6 +13,7 @@ type DevfolioHit = {
     is_online?: boolean;
     private?: boolean;
     country?: string | null;
+    cover_img?: string | null;
     starts_at?: string | null;
     ends_at?: string | null;
     hackathon_setting?: { reg_ends_at?: string | null; subdomain?: string | null } | null;
@@ -39,6 +40,7 @@ export function parseDevfolio(body: { hits?: { hits?: DevfolioHit[] } }, now: Da
       prize_usd: null,
       participants: typeof h.participants_count === 'number' ? h.participants_count : null,
       themes: (h.themes ?? []).map((t) => t.name ?? '').filter(Boolean),
+      cover: h.cover_img?.startsWith('https://') ? h.cover_img : null,
       source: 'devfolio',
     }];
   });

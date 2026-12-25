@@ -63,6 +63,7 @@ export const opportunityInput = z.preprocess(withoutNullRequirements, z
     participants: z.number().int().nonnegative().nullish(),
     themes: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
     requirements: requirementsInput.optional(),
+    cover: z.url({ protocol: /^https$/ }).max(500).nullish(),
     source: z.string().max(100).nullish(),
     status: z.enum(['open', 'closed', 'unknown']).optional(),
     verdict: z.enum(['yes', 'maybe', 'no']).optional(),

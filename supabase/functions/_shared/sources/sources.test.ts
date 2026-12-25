@@ -3,7 +3,7 @@ import { opportunityInput } from '../opportunity';
 import devfolioFixture from './fixtures/devfolio.json';
 import devpostFixture from './fixtures/devpost.json';
 import { parseDevfolio } from './devfolio';
-import { devpostEndDate, parseDevpost, parsePrize } from './devpost';
+import { devpostCover, devpostEndDate, parseDevpost, parsePrize } from './devpost';
 
 const NOW = new Date('2026-11-29T12:00:00Z');
 
@@ -29,6 +29,17 @@ describe('parsePrize', () => {
   it('ignores other currencies and empty prizes', () => {
     expect(parsePrize('€<span data-currency-value>5,000</span>')).toBeNull();
     expect(parsePrize('$<span data-currency-value>0</span>')).toBeNull();
+  });
+});
+
+describe('devpostCover', () => {
+  it('asks for the full picture instead of the small square', () => {
+    expect(devpostCover('//cdn.example/photos/production/challenge_thumbnails/1/datas/medium_square.jpg'))
+      .toBe('https://cdn.example/photos/production/challenge_thumbnails/1/datas/original.jpg');
+  });
+  it('has no cover for the stock placeholder or for nothing', () => {
+    expect(devpostCover('https://assets.devpost.com/assets/defaults/thumbnail-placeholder.gif')).toBeNull();
+    expect(devpostCover(undefined)).toBeNull();
   });
 });
 

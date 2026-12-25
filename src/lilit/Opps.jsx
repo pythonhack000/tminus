@@ -5,6 +5,7 @@ import { GLIDE, I, LilitLine, Overlay, SOFT, SPRING, Segmented, Sheet, haptic, u
 import { tease } from './creature.js';
 import { opener, rot, swear } from './lines.js';
 import { ARM, Verdict } from './Verdict.jsx';
+import { Poster } from './Poster.jsx';
 import { Pipeline, Stats, hoursWord, isLive, missTally, mkTrack, tickStep } from './Track.jsx';
 import { TrackSheet } from './TrackSheet.jsx';
 import { Days } from './Days.jsx';
@@ -45,16 +46,16 @@ function Odds({ item }) {
   return <dl className="odds">{[...(item.odds ?? []), [`${Math.round(hours)} ч`, 'работы']].map(([v, of]) => <div key={of}><dd>{v}</dd><dt>{of}</dt></div>)}</dl>;
 }
 
-// Сверху вниз ответы на его вопросы: что дадут, что это, какие шансы и сколько на это дней.
-function CardFace({ item, now, leadStyle, kindStyle }) {
+// Приз врезан в плакат своим куском карты: тянешь её, цифра толстеет, и вырез едет за ней.
+function CardFace({ item, now, leadStyle, x }) {
+  const [lost, setLost] = useState(false), art = Boolean(item.cover) && !lost;
   return (
     <div className="face">
-      <motion.div className="kind" style={kindStyle}><span>{item.kind}</span><span className="org">{item.o}</span></motion.div>
-      <motion.div className={`lead${item.usd ? '' : ' w'}`} style={leadStyle}>{item.lead}</motion.div>
+      <Poster item={item} now={now} x={x} art={art} onLost={() => setLost(true)} />
+      <div className="cut"><motion.div className={`lead${item.usd ? '' : ' w'}`} style={leadStyle}>{item.lead}</motion.div></div>
+      {art && <h3>{item.t}</h3>}
       <div className="sub">{[item.sub, ...item.f].filter(Boolean).join(' · ')}</div>
-      <h3>{item.t}</h3>
       <Odds item={item} />
-      <TimeLeft item={item} now={now} />
     </div>
   );
 }
@@ -73,7 +74,6 @@ function TopCard({ item, now, x, cmd, onDecide, onOpen, reveal }) {
   const noScale = useTransform(no, [0, 1], [0.72, 1]);
   const later = useTransform(y, [24, ARM_DOWN], [0, 1]);
   const laterScale = useTransform(later, [0, 1], [0.72, 1]);
-  const kindOpacity = useTransform(x, [-60, 0, 60], [0, 1, 0]);
   const [inv, setInv] = useState(false);
   const busy = useRef(false);
   const moved = useRef(false);
@@ -139,7 +139,7 @@ function TopCard({ item, now, x, cmd, onDecide, onOpen, reveal }) {
       }}
       onClick={() => { if (!moved.current && !busy.current) onOpen(item, scope.current); }}
       aria-label={`${item.t}, ${item.lead}`}>
-      <CardFace item={item} now={now} leadStyle={{ fontVariationSettings: leadFvs }} kindStyle={{ opacity: kindOpacity }} />
+      <CardFace item={item} now={now} leadStyle={{ fontVariationSettings: leadFvs }} x={x} />
       <div className="stamps" aria-hidden="true">
         <motion.span className="stamp" style={{ opacity: yes, scale: yesScale }}>БЕРУ</motion.span>
         <motion.span className="stamp" style={{ opacity: no, scale: noScale }}>НАХУЙ</motion.span>
@@ -180,17 +180,19 @@ function Deck({ items, now, x, cmd, onDecide, onOpen, emptyText, onReset }) {
 
 function Detail({ open, now, onClose, onDecide }) {
   const { item, card } = open;
+  const [lost, setLost] = useState(false), art = Boolean(item.cover) && !lost;
   const still = useMotionValue(0), x = useMotionValue(0), y = useMotionValue(0);
   const box = useRef(null), inside = useRef(null), ghost = useRef(null);
   const clipPath = useFold({ box, inside, ghost, x, y, home: card });
   return (
     <motion.div ref={box} className="detail" role="dialog" aria-label={item.t} style={{ x, y, clipPath }}>
       <div ref={inside} className="detailbody">
+        {art && <Poster item={item} now={now} art onLost={() => setLost(true)} />}
         <div className="row2">
           <button className="iconbtn" onClick={onClose} aria-label="Назад"><I.back /></button>
-          <span>{item.kind}</span>
+          {!art && <span>{item.kind}</span>}
         </div>
-        <div className={`lead${item.usd ? '' : ' w'}`}>{item.lead}</div>
+        <div className={art ? 'cut' : ''}><div className={`lead${item.usd ? '' : ' w'}`}>{item.lead}</div></div>
         <div className="mute" style={{ marginTop: 8 }}>{[item.sub, ...item.f].filter(Boolean).join(' · ')}</div>
         <h2>{item.t}</h2>
         <div className="mute">{item.o}</div>

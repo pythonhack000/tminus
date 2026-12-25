@@ -26,6 +26,7 @@ export type MyOpportunity = {
   track_status: TrackStatus;
   project_path?: string | null;
   participants?: number | null;
+  cover?: string | null;
   themes?: string[] | null;
   checked_at?: string | null;
 };

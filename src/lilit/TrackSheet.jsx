@@ -181,7 +181,7 @@ export function TrackSheet({ track: t, tracks, own, works, links, onClose, updat
       <div className="mute">{t.o}</div>
       <Stages stage={t.stage} names />
       {open && t.dl && (
-        <div className="dl"><b>{hoursLeft(t.dl, now) > 0 ? bigLeft(hoursLeft(t.dl, now)) : 'Срок вышел'}</b><span>до {fmtDl(t.dl)}</span>{(plan.work > 0 || plan.due.length > 0) && <Days plan={plan} legend={!!t.cat} />}</div>
+        <div className="dl"><b>{hoursLeft(t.dl, now) > 0 ? bigLeft(hoursLeft(t.dl, now)) : 'Срок вышел'}</b><span>до {fmtDl(t.dl)}</span>{(plan.work > 0 || plan.cells.includes('due')) && <Days plan={plan} legend={!!t.cat} />}</div>
       )}
       {open && <NowStep t={t} i={nxt} isLast={isLast} now={now} onDone={toggle} send={send} />}
       {t.stage === 3 && <Outcome t={t} now={now} onWon={won} onLost={lost} />}

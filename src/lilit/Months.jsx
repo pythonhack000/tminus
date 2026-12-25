@@ -25,8 +25,8 @@ export function DayGrid({ days, today, day, label, cell, off, onDay }) {
   );
 }
 
-/** Уровень в стакане: штриховка поднимается снизу. */
-export const Level = ({ part }) => part > 0 && <i className="level pat1" style={{ '--part': part }} />;
+/** Уровень в стакане поднимается снизу. */
+export const Level = ({ part }) => part > 0 && <i className="level" style={{ '--part': part }} />;
 
 /** Месяц: день наливается делами. */
 export function Month({ days, by, today, day, only, onDay }) {

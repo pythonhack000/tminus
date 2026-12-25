@@ -13,6 +13,8 @@ export type ScannedItem = {
   prize_usd: number | null;
   participants: number | null;
   themes: string[];
+  /** The event's own picture. */
+  cover?: string | null;
   source: string;
 };
 

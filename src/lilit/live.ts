@@ -38,7 +38,7 @@ const KIND: Record<OppKind, string> = {
 
 export type Opp = {
   id: string; trackId: string | null; cat: Cat; kind: string; t: string; o: string; usd: number | null;
-  lead: string; sub: string; f: string[]; dl: string | null; u: string; s: string; odds: [value: string, of: string][];
+  lead: string; sub: string; f: string[]; dl: string | null; u: string; s: string; odds: [value: string, of: string][]; cover: string | null;
 };
 
 const PRIZE = /^приз /;
@@ -57,7 +57,7 @@ export function toOpp(card: TodayCard, o: MyOpportunity, rate: number): Opp {
     sub: usd ? `≈ ${num(usd * rate)} сомони` : facts[0] ?? '',
     f: (usd ? facts : facts.slice(1)).slice(0, 2),
     dl: card.deadline, u: card.url ?? '', s: words.length ? `${upper1(words.join(', '))}.` : '',
-    odds: oddsOf(card.why),
+    odds: oddsOf(card.why), cover: o.cover ?? null,
   };
 }
 
@@ -76,7 +76,7 @@ export type Work = { name: string; url?: string; summary?: string };
 export type Track = {
   id: string; trackId: string; t: string; o: string; u: string; dl: string | null; cat?: Cat; kind: Cat; stage: number;
   steps: Step[]; stepIds: string[]; draft: string; next?: string; result?: Result; submittedAt?: number; resultsAt?: number;
-  now?: string; nowAt?: number; log: LogLine[]; works: Work[]; via?: string; folder?: string;
+  now?: string; nowAt?: number; log: LogLine[]; works: Work[]; via?: string; folder?: string; cover?: string;
 };
 export type PipeRow = {
   id: string; status: TrackStatus; draft: string | null; loss_reason: string | null; stalled_step: string | null;
@@ -133,7 +133,7 @@ export function toTrack(o: MyOpportunity, row: PipeRow, milestones: Milestone[],
     .sort((a, b) => b.at - a.at).slice(0, LOG_LINES);
   return {
     id: o.id, trackId: o.track_id, t: o.title, o: o.org ?? '', u: safeHref(o.url) ?? '', dl: o.apply_deadline,
-    ...(ours ? { cat } : {}), kind: cat, works: row.projects,
+    ...(ours ? { cat } : {}), kind: cat, works: row.projects, ...(o.cover ? { cover: o.cover } : {}),
     ...(row.applied_via ? { via: row.applied_via } : {}), ...(folder ? { folder } : {}),
     stage, steps: own.map(stepOf), stepIds: own.map((m) => m.id),
     draft: row.draft ?? '', next: nextOf(stage, result), result,

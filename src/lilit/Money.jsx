@@ -14,8 +14,7 @@ import { Tank } from './Tank.jsx';
 import { mondayOf } from '../../supabase/functions/_shared/moves';
 
 const WEEK_MS = 6048e5;
-// Узор куска в полосе. Swarm платит чаще всех, ему штриховка: сплошной кусок во всю полосу выглядел бы белой плитой.
-const STREAM_PAT = { Swarm: 1, 'Призы': 0, 'Работа': 2, 'Вложения': 4 }, OTHER_PAT = 3;
+const STREAM_PAT = { Swarm: 0, 'Призы': 1, 'Работа': 2, 'Вложения': 3 }, OTHER_PAT = 4;
 const STREAM_ICON = { Swarm: 'code', 'Призы': 'cup', 'Работа': 'briefcase', 'Вложения': 'growth', 'Прочее': 'spark' };
 const ADD_LINES = {
   'Крипта': ['Крипта. Всё, ты инвестор из телеграм-канала, поздравляю, {бля}.', 'Записала монеты. Цену вбивай сам, я на биржу не хожу.'],
@@ -149,7 +148,7 @@ export function Money({ st, set, act, aim }) {
               </div>
               <div data-total><Num value={shown} /></div>
             </div>
-            <Mix key={month} parts={flow.sources.map(s => ({ k: s.id, v: s.v, icon: STREAM_ICON[s.id], pat: STREAM_PAT[s.id] ?? OTHER_PAT, dim: only && only !== s.id, wide: only === s.id }))} onPick={pickSource} />
+            <Mix key={month} parts={flow.sources.map(s => ({ k: s.id, v: s.v, icon: STREAM_ICON[s.id], pat: STREAM_PAT[s.id] ?? OTHER_PAT, dim: only && only !== s.id }))} onPick={pickSource} />
             {flow.sources.map(s => (
               <button key={s.id} className={`line flow${only && only !== s.id ? ' dim' : ''}`} data-deed="silent" aria-pressed={only === s.id} onClick={() => pickSource(s.id)}>
                 <Glyph icon={STREAM_ICON[s.id]} />

@@ -18,7 +18,7 @@ export const KINDS = [
   { k: 'Зависло', l: 'Не вывел', icon: 'stuck', cur: 'usd', ask: 'где', ph: 'Payoneer, карта, призовые', hints: ['Payoneer', 'карта', 'у организаторов'], stuck: true },
 ];
 const kindOf = k => KINDS.find(x => x.k === k);
-const patOf = k => (KINDS.findIndex(x => x.k === k) + 1) % 5; // крипте штриховка: она чаще всех одна во всю полосу
+const patOf = k => KINDS.findIndex(x => x.k === k) % 5;
 // Узор остаётся легендой полосы долей, а в списках вид узнают по предмету.
 const label = kd => kd.l ?? kd.k;
 function KindIcon({ kind }) {
@@ -176,6 +176,7 @@ export function Invest({ holdings, overdue, onAdd, onOpen, onRemove }) {
     return (
       <>
         <div className="lilit" style={{ marginTop: 4 }}><div className="slab l2"><b>Л</b><span>{SAY.noInvest}</span></div></div>
+        <Mix parts={[]} />
         <KindGrid onAdd={onAdd} />
       </>
     );

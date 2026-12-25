@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { EST, STAGES, STEPS, ago, dueWord, fmtDl, hoursLeft, left, num, whenOf } from './data.js';
 import { rot, swear } from './lines.js';
 import { I, Num, SOFT, SPRING } from './ui.jsx';
+import { Thumb } from './Poster.jsx';
 
 const DAY_MS = 864e5;
 const RIBBON_MIN = 10;
@@ -84,8 +85,13 @@ function TrackCard({ t, now, onOpen, onTick }) {
   return (
     <motion.div layout data-hold={t.id} className={`track${hot ? ' hot' : ''}`} initial={{ opacity: 0, scaleY: 0.4 }} animate={{ opacity: 1, scaleY: 1 }} transition={SOFT}>
       <button className="topen" onClick={() => onOpen(t.id)}>
-        <div className="row2"><span className="torg">{t.o}</span><b className="tleft">{t.dl ? left(t.dl, now) : 'без срока'}</b></div>
-        <h3>{t.t}</h3>
+        <div className="thead">
+          <Thumb src={t.cover} />
+          <div className="grow">
+            <div className="row2"><span className="torg">{t.o}</span><b className="tleft">{t.dl ? left(t.dl, now) : 'без срока'}</b></div>
+            <h3>{t.t}</h3>
+          </div>
+        </div>
         <div className="tnow">
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.span key={nextStep(t)} className="tline" initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -12, opacity: 0 }} transition={SPRING}>{nextStep(t)}</motion.span>
@@ -120,6 +126,7 @@ export function Pipeline({ tracks, now, onOpen, onTick }) {
           <div className="sec row2"><span>{p.name}</span><span>{p.list.length}</span></div>
           {p.list.map(t => (
             <motion.button layout="position" key={t.id} data-hold={t.id} className="line row" onClick={() => onOpen(t.id)} transition={SOFT}>
+              <Thumb src={t.cover} />
               <span className="grow"><b>{nameOf(t)}</b><span className="sub">{(p.under ?? underOf)(t)}</span></span><span className="amt">{p.side(t, now)}</span>
             </motion.button>
           ))}

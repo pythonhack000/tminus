@@ -377,16 +377,17 @@ export function Glyph({ icon, dashed = false }) {
 }
 
 // Полоса долей: узор заливает кусок, а значок на куске тот же, что в строке под ней.
-const MIX_ICON_MIN = 0.1, WIDER = 2.4, FILL = { duration: 1, ease: [0.3, 0, 0.1, 1] };
+// Одинокий кусок всегда штриховкой: сплошной во всю полосу выглядит белой плитой. Пусто, и остаётся контур.
+const MIX_ICON_MIN = 0.14;
 export function Mix({ parts, onPick }) {
-  const total = parts.reduce((a, p) => a + p.v, 0) || 1;
+  const shown = parts.filter(p => p.v > 0), total = shown.reduce((a, p) => a + p.v, 0);
   return (
-    <div className="mix" aria-hidden="true">
-      {parts.filter(p => p.v > 0).map(p => {
+    <div className={`mix${total ? '' : ' none'}`} aria-hidden="true">
+      {shown.map(p => {
         const Icon = I[p.icon];
         return (
-          <motion.i key={p.k} className={`pat${p.pat}${p.dim ? ' dim' : ''}`} initial={{ flexGrow: 0 }} animate={{ flexGrow: (p.v / total) * (p.wide ? WIDER : 1) }} transition={FILL} onClick={onPick && (() => onPick(p.k))}>
-            {(Icon || p.label) && p.v / total >= MIX_ICON_MIN && <span className="mixicon">{Icon ? <Icon /> : p.label}</span>}
+          <motion.i key={p.k} className={`pat${shown.length === 1 ? 1 : p.pat}${p.dim ? ' dim' : ''}`} layout initial={{ flexGrow: 0 }} animate={{ flexGrow: p.v / total }} transition={SOFT} onClick={onPick && (() => onPick(p.k))}>
+            {Icon && p.v / total >= MIX_ICON_MIN && <span className="mixicon"><Icon /></span>}
           </motion.i>
         );
       })}
