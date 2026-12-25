@@ -51,6 +51,11 @@ describe('slotMessage', () => {
     expect(new TextEncoder().encode(keyboard[1][0].callback_data).length).toBeLessThanOrEqual(64);
     expect(key).toBe('body');
   });
+  it('names three things left behind and counts the rest, but leaves him alone before sleep', () => {
+    const items = ['Раз', 'Два', 'Три', 'Четыре', 'Пять'].map((title) => item(title, title, 'fajr', 5));
+    expect(slotMessage({ ...board, items }, 'maghrib', at('17:30'), APP).text).toContain('Висит с дня: Раз, Два, Три и ещё 2.');
+    expect(slotMessage({ ...board, items }, 'bed', at('22:00'), APP).text).not.toContain('Висит');
+  });
   it('remembers that a clip may answer it', () => {
     expect(slotMessage(board, 'isha', at('19:00'), APP).key).toBe('film');
   });

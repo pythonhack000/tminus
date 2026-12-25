@@ -143,7 +143,9 @@ export const LILITH = {
     /** A line of the day: what part of his life it is, and what to do about it. */
     row: (t: Task): { name: string; sub: string } => {
       const step = sayStep(t) || 'Шаги закрыты, отправляй';
-      if (t.of && t.kind !== 'pick') return { name: t.of, sub: t.kind !== 'own' ? step : t.say ?? (t.what ? `к цели «${t.what}»` : '') };
+      if (t.of && t.kind === 'own') return { name: t.of, sub: t.say ?? (t.what ? `к цели «${t.what}»` : '') };
+      // What stands in brackets after an official name says nothing he does not know.
+      if (t.of && t.kind !== 'pick') return { name: t.of.replace(/\s+\([^()]*\)$/, ''), sub: step };
       const names: Partial<Record<Task['kind'], [string, string]>> = {
         pick: ['Подача', t.of ?? LILITH.move.pick[t.cat ?? 'hack']], biz: ['Бизнес', 'Одно сообщение живому клиенту'], body: ['Тренировка', t.say ?? ''],
         film: ['Съёмка', 'Двадцать секунд на камеру'], money: ['Деньги', 'Что пришло и что ушло'], post: ['Блог', t.what ? `Выложи серию ${t.what}` : 'Серия вышла'],
@@ -186,7 +188,7 @@ export const LILITH = {
     /** What is left of this part of the day after he closed one thing. */
     rest: (tasks: Task[]): string => ['Ещё тут же:', ...tasks.map(LILITH.move.line)].join('\n'),
     /** What earlier parts of the day left behind. */
-    late: (tasks: Task[]): string => `Висит с дня: ${tasks.map((t) => LILITH.move.row(t).name).join(', ')}.`,
+    late: (tasks: Task[], more: number): string => `Висит с дня: ${tasks.map((t) => LILITH.move.row(t).name).join(', ')}${more ? ` и ещё ${more}` : ''}.`,
     idleGoal: (title: string, late: boolean): string => (late
       ? `Срок цели «${title}» вышел. Возьми её, передвинь или вычеркни, {ты}, но не делай вид, что её нет.`
       : `Под цель «${title}» у тебя ни одного дела. Скажи, какое поставить, или признай, что пиздел.`),

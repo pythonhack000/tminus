@@ -58,16 +58,17 @@ const setAt = (board: Board, place: Place, day: string): string | null => {
   return owed && !owed.moved ? meantAt(board.drills, owed.prayer, day) : null;
 };
 
-const DAY_MS = 864e5;
+const DAY_MS = 864e5, LATE = 3;
 /** A part of the day has begun, or an hour of it is gone with nothing done. `key` is what a clip sent in answer would close. */
 export function slotMessage(board: Board, slot: Slot, now: number, appUrl: string): Msg & { key: string } {
   const place = slot.replace('+', '') as Place, day = dayAt(now), all = dayPlan(board, now), tasks = waitingAt(all, place);
-  const late = all.filter((t) => t.from < rhythmOf(day)[place] && t.at === null && !t.skipped);
+  // Ten things at bedtime are a wall, not a push: a few are named, and before sleep none.
+  const open = place === 'bed' ? [] : all.filter((t) => t.from < rhythmOf(day)[place] && t.at === null && !t.skipped), late = open.slice(0, LATE);
   const text = slot === place
     ? LINES.move.begins(place, tasks, isFree(day), clockOf(prayerTimes(day).sunrise.getTime()), clockOf(prayerTimes(dayAt(now + DAY_MS)).fajr.getTime()), setAt(board, place, day))
     : LINES.move.poke(tasks);
   return {
-    text: [text, late.length ? LINES.move.late(late) : ''].filter(Boolean).join('\n\n'),
+    text: [text, late.length ? LINES.move.late(late, open.length - late.length) : ''].filter(Boolean).join('\n\n'),
     keyboard: [...pressable(board, place, [...tasks, ...late]), [{ text: LINES.bot.look, web_app: { url: appUrl } }]],
     key: (['film', 'body'] as const).find((h) => tasks.some((t) => habitOf(t) === h)) ?? tasks[0]?.key ?? `pray:${place}`,
   };
