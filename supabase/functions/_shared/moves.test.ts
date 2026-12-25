@@ -1,4 +1,4 @@
-import { answers, dayPlan, dayScore, dueSlot, episode, episodeOf, firstAfterBreak, idleGoal, minutesLeft, nextMove, openMoves, posted, sceneRow, season, share, spanOf, tally, type Board } from './moves';
+import { answers, dayPlan, dayScore, dueSlot, episode, episodeOf, firstAfterBreak, idleGoal, isClaudes, minutesLeft, nextMove, openMoves, posted, sceneRow, season, share, spanOf, tally, type Board } from './moves';
 import { rhythmOf, type Part } from './rhythm';
 import { PRAYERS, setMark } from './sets';
 
@@ -120,6 +120,16 @@ describe('dayPlan', () => {
     const b = board({ skips: ['pick:job'] }), picks = dayPlan(b, THU).filter((t) => t.kind === 'pick');
     expect(picks).toMatchObject([{ key: 'pick:job', skipped: true }]);
     expect(dayScore(dayPlan(b, THU), 0).of).toBe(dayPlan(b, THU).length - 1 + 5);
+  });
+});
+
+describe('whose work a step is', () => {
+  const step = (what: string, say: string | null = null, cat: 'hack' | 'intern' = 'hack') => isClaudes({ kind: 'step', cat, what, say });
+  it('gives the building of a hackathon to Claude and leaves him what only he can do', () => {
+    expect(step('Working MVP')).toBe(true);
+    expect(step('PLE kit running on the dev set', 'Запусти PLE kit на dev-наборе')).toBe(true);
+    for (const his of ['Demo video', 'Joined and rules accepted', 'Twilio promo code requested', 'Idea picked', 'Submitted']) expect(step(his)).toBe(false);
+    expect(step('Documents', 'Собери документы', 'intern')).toBe(false);
   });
 });
 

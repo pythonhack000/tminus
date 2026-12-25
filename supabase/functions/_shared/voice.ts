@@ -2,7 +2,7 @@
 // every jab built from his own numbers. A cleaner voice for other people is another object of the same
 // type passed in place of LILITH; nothing else in the code holds user-facing text.
 import type { Pile } from './today.ts';
-import { minutesLeft, type Episode, type Move, type SceneKind, type Season, type Send, type Sphere, type Task } from './moves.ts';
+import { isClaudes, minutesLeft, type Episode, type Move, type SceneKind, type Season, type Send, type Sphere, type Task } from './moves.ts';
 import type { Part, Place } from './rhythm.ts';
 import type { Cols, RowKind } from './reach.ts';
 import type { Deed, Made, Stage } from './tell.ts';
@@ -125,9 +125,10 @@ export const LILITH = {
       step: sayStep(m), work: sayStep(m), track: 'Отправь, что собрал', pick: LILITH.move.pick[m.cat ?? 'hack'], body: 'Разомни тушу',
       film: m.promise ? 'Пообещай на камеру' : 'Сними кусок', post: `Выложи серию ${m.what}`, biz: 'Напиши клиенту', money: 'Посчитай бабки', idea: 'Наговори мысль', own: m.what ?? '',
     })[m.kind],
+    mine: (of: string): string => `${of}. Это на мне. Набери в терминале hack и пиздуй к клиентам, вечером глянешь, что вышло.`,
     how: (m: Move, s: Season): string => ({
-      step: `${m.of}. Один шаг, остальное не трогай.`,
-      work: `${m.of}. Двадцать пять минут, а не всё сразу. Скажи Клоду «продолжай» и сиди рядом.`,
+      step: isClaudes(m) ? LILITH.move.mine(m.of ?? '') : `${m.of}. Один шаг, остальное не трогай.`,
+      work: isClaudes(m) ? LILITH.move.mine(m.of ?? '') : `${m.of}. Двадцать пять минут, а не всё сразу. Скажи Клоду «продолжай» и сиди рядом.`,
       track: `${m.of}. Шаги закрыты, а кнопку «отправить» так и не нажал, {ты}.`,
       pick: 'Открой стопку, возьми одну, остальное выкинь. Пять минут, не диссертация.',
       body: m.why === 'back' ? 'Сколько сможешь. Вернулся, и хорошо.' : 'Чем, решай сам. Фото кинь мне в чат, сама закрою.',
@@ -145,7 +146,7 @@ export const LILITH = {
       const step = sayStep(t) || 'Шаги закрыты, отправляй';
       if (t.of && t.kind === 'own') return { name: t.of, sub: t.say ?? (t.what ? `к цели «${t.what}»` : '') };
       // What stands in brackets after an official name says nothing he does not know.
-      if (t.of && t.kind !== 'pick') return { name: t.of.replace(/\s+\([^()]*\)$/, ''), sub: step };
+      if (t.of && t.kind !== 'pick') return { name: t.of.replace(/\s+\([^()]*\)$/, ''), sub: isClaudes(t) ? `${step}, это на мне` : step };
       const names: Partial<Record<Task['kind'], [string, string]>> = {
         pick: ['Подача', t.of ?? LILITH.move.pick[t.cat ?? 'hack']], biz: ['Бизнес', 'Одно сообщение живому клиенту'], body: ['Тренировка', t.say ?? ''],
         film: ['Съёмка', 'Двадцать секунд на камеру'], money: ['Деньги', 'Что пришло и что ушло'], post: ['Блог', t.what ? `Выложи серию ${t.what}` : 'Серия вышла'],

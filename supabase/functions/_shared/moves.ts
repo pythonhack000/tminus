@@ -286,6 +286,12 @@ const dueBy = (perWeek: number, id: Habit | 'send', day: number) => Math.floor((
 const STANDS: Partial<Record<Move['kind'], Part>> = { body: 'sport', film: 'eve', money: 'eve' };
 const TAKES: Partial<Record<Move['kind'], number>> = { step: 45, work: 45, track: 15, pick: 10, post: 15, body: 60, film: 5, biz: 5, money: 10 };
 
+/** Building for a hackathon is Claude's work. His is what nobody can do for him: a face, a voice, a choice, a yes to the rules, the last button. */
+const HIS_HANDS = /видео|демо|запиш|сними|голос|вступ|прими|зарегистр|промокод|отправ|пода[йт]|выбер|video|join|accept|submit|promo|picked/i;
+export const isClaudes = (t: Pick<Move, 'kind' | 'cat' | 'say' | 'what'>): boolean =>
+  t.cat === 'hack' && (t.kind === 'step' || t.kind === 'work') && !HIS_HANDS.test(`${t.say ?? ''} ${t.what ?? ''}`);
+const LOOKS_IN = 10;
+
 /** Everything today asks of him, in the order of his day. Prayers are not here: they are his alone. */
 export function dayPlan(board: Board, now: number): Task[] {
   const w = weekOf(board, now), skipped = new Set(board.skips), rhythm = rhythmOf(w.today);
@@ -330,7 +336,7 @@ export function dayPlan(board: Board, now: number): Task[] {
   const stands = (t: Bare): Pick<Task, 'place' | 'from' | 'min'> => {
     const item = t.item ? board.items.find((i) => i.id === t.item) : undefined, part = item?.part ?? STANDS[t.kind] ?? 'desk';
     const place = t.time && !item?.part ? placeAt(Date.parse(`${w.today}T${t.time}:00+05:00`), rhythm) ?? 'fajr' : placeOf(part, rhythm);
-    return { place, from: rhythm[place], min: item?.min ?? TAKES[t.kind] ?? null };
+    return { place, from: rhythm[place], min: item?.min ?? (isClaudes(t) ? LOOKS_IN : TAKES[t.kind]) ?? null };
   };
   return [...desk, ...people, ...rest('biz'), ...own, ...rest('body'), ...rest('film'), ...post, ...rest('money')]
     .map((t): Task => ({ ...t, ...stands(t) })).sort((a, b) => a.from - b.from);
