@@ -21,7 +21,7 @@ export type Around = {
   items: (Pick<Item, 'id' | 'title' | 'days' | 'on' | 'time'> & { when: string })[];
   plan: WeekPlan | null;
   /** `sent`: it is out of his hands, and only an answer can change it. */
-  tracks: { id: string; title: string; sent?: boolean; steps: { id: string; title: string }[] }[];
+  tracks: { id: string; title: string; sent?: boolean; steps: { id: string; title: string; when?: string }[] }[];
   /** The rest that is written down and can be changed by a word. */
   rows: Row[];
   /** What the app knows about him, a line each: she answers his questions from it. */
@@ -147,7 +147,7 @@ ${list(a.items.map((i) => `i:${short(i.id)} ${i.title} (${i.when})`))}
 ${list(a.today.map((t) => `d:${dayRef(t.key)} ${t.title}`))}
 
 Подачи:
-${list(a.tracks.map((t) => [`t:${short(t.id)} ${t.title}${t.sent ? ' (отправлено, ждёт ответа)' : ''}`, ...t.steps.map((s) => `  s:${short(s.id)} ${s.title}`)].join('\n')))}
+${list(a.tracks.map((t) => [`t:${short(t.id)} ${t.title}${t.sent ? ' (отправлено, ждёт ответа)' : ''}`, ...t.steps.map((s) => `  s:${short(s.id)} ${s.title}${s.when ? ` (${s.when})` : ''}`)].join('\n')))}
 
 Остальное, что записано:
 ${list(a.rows.map((r) => `r:${short(r.id)} [${ROW_NAMES[r.what]}] ${r.title}${r.note ? `, ${r.note}` : ''}`))}

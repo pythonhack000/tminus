@@ -1,3 +1,4 @@
+import { stepWhen } from './inboxDb';
 import { jsonIn, parseTold, tellPrompt, type Around, type Made } from './tell';
 import { WEEK_PLAN } from './moves';
 import { LINES } from './voice';
@@ -301,5 +302,18 @@ describe('what she says about it', () => {
     expect(LINES.tell.day('2026-12-26', '2026-12-24')).toBe('послезавтра');
     expect(LINES.tell.days([0, 1, 2, 3, 4])).toBe('по будням');
     expect(LINES.tell.days([0, 2])).toBe('пн, ср');
+  });
+});
+
+describe('stepWhen', () => {
+  const step = { title: 'Demo video', ru: { t: 'Запиши видео' }, due_at: '2026-12-26T18:59:00Z', minutes: 45 };
+
+  it('gives a planned step its day and length, and another one its deadline', () => {
+    expect(stepWhen(step, 'hackathon')).toBe('2026-12-26, 45 мин');
+    expect(stepWhen({ ...step, minutes: null }, 'hackathon')).toBe('до 2026-12-26');
+    expect(stepWhen({ ...step, due_at: null, minutes: null }, 'internship')).toBe('');
+  });
+  it('says which ones Claude does', () => {
+    expect(stepWhen({ ...step, title: 'Working MVP', ru: null }, 'hackathon')).toBe('делает Claude');
   });
 });
