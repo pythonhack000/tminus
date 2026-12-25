@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, animate, motion, useAnimate, useMotionTemplate, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
+import { AnimatePresence, motion, useMotionValue } from 'motion/react';
 import { CATS, EST, SAY, STEPS, bigLeft, fmtDl, hoursLeft, num } from './data.js';
-import { GLIDE, I, LilitLine, Overlay, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useFold, useOpener, useSay } from './ui.jsx';
-import { tease } from './creature.js';
+import { I, LilitLine, Overlay, Segmented, Sheet, haptic, useFly, useFold, useOpener, useSay } from './ui.jsx';
 import { opener, rot, swear } from './lines.js';
-import { ARM, Verdict } from './Verdict.jsx';
+import { Deck, useCommand } from './Deck.jsx';
+import { DIR, Verdict, useTaken } from './Verdict.jsx';
 import { Poster } from './Poster.jsx';
 import { Pipeline, Stats, hoursWord, isLive, missTally, mkTrack, tickStep } from './Track.jsx';
 import { TrackSheet } from './TrackSheet.jsx';
@@ -16,7 +16,7 @@ import { looseWorks } from './links.js';
 import { linesOf, oddsOf } from './cardfacts.js';
 
 const FACTS = 3; // строк на самой карте, в подробностях все
-const DIR = { yes: 'right', no: 'left', later: 'later' };
+const WAYS = { right: { stamp: 'БЕРУ' }, left: { stamp: 'НАХУЙ' }, down: { stamp: 'ПОТОМ', to: '[data-chip=later]', say: 'потом' } };
 
 export function useNow(ms = 30000) {
   const [now, setNow] = useState(Date.now());
@@ -49,131 +49,14 @@ const Lines = ({ lines }) => <dl className="facts">{lines.map(([k, v]) => <div k
 function CardFace({ item, now, tracks, leadStyle, x }) {
   const [lost, setLost] = useState(false), art = Boolean(item.cover) && !lost;
   return (
-    <div className="face">
+    <div className={`face${item.brief ? ' rich' : ''}`}>
       <Poster item={item} now={now} x={x} art={art} onLost={() => setLost(true)} />
       <div className="cut"><motion.div className={`lead${item.usd ? '' : ' w'}`} style={leadStyle}>{item.lead}</motion.div></div>
       {art && <h3>{item.t}</h3>}
       <div className="sub">{item.sub}</div>
+      {item.brief && <p className="about">{item.brief.about}</p>}
       <Odds item={item} now={now} />
       <Lines lines={linesOf(item, tracks, now, FACTS)} />
-    </div>
-  );
-}
-
-function TopCard({ item, now, tracks, x, cmd, onDecide, onOpen, reveal }) {
-  const [scope, animateEl] = useAnimate();
-  const fly = useFly();
-  const y = useMotionValue(0);
-  const rotate = useTransform(x, [-240, 0, 240], [-8, 0, 8]);
-  const wght = useTransform(x, [-170, 0, 170], [200, 820, 1000]);
-  const wdth = useTransform(x, [-170, 0, 170], [28, 66, 100]);
-  const leadFvs = useMotionTemplate`'wght' ${wght}, 'wdth' ${wdth}`;
-  const yes = useTransform(x, [24, ARM], [0, 1]);
-  const no = useTransform(x, [-ARM, -24], [1, 0]);
-  const yesScale = useTransform(yes, [0, 1], [0.72, 1]);
-  const noScale = useTransform(no, [0, 1], [0.72, 1]);
-  const later = useTransform(y, [24, ARM_DOWN], [0, 1]);
-  const laterScale = useTransform(later, [0, 1], [0.72, 1]);
-  const [inv, setInv] = useState(false);
-  const busy = useRef(false);
-  const moved = useRef(false);
-  const armed = useRef(false);
-
-  useMotionValueEvent(x, 'change', v => {
-    reveal.set(Math.min(1, Math.abs(v) / ARM));
-    const on = Math.abs(v) > ARM;
-    if (on !== armed.current) { armed.current = on; if (on) haptic('select'); }
-  });
-
-  // x и y держит и жест: ждём только scale и opacity, их никто не перебьёт.
-  const go = async dir => {
-    if (busy.current) return;
-    busy.current = true;
-    tease(dir);
-    const el = scope.current;
-    setInv(true);
-    animate(reveal, 1, { duration: 0.34 });
-    if (dir === 'right') {
-      haptic('medium');
-      animate(x, 0, SOFT);
-      await animateEl('.face', { opacity: 0 }, { duration: 0.16 });
-      const squash = SPRING, away = { duration: 0.4, ease: GLIDE };
-      animate(y, -140, squash);
-      await animateEl(el, { scaleY: 0.12 }, squash);
-      animate(y, -330, away);
-      await animateEl(el, { scaleX: 0.36, opacity: 0 }, away);
-    } else if (dir === 'later') {
-      haptic('light');
-      animate(x, 0, SOFT);
-      await animateEl('.face', { opacity: 0 }, { duration: 0.16 });
-      fly(el, '[data-chip=later]', 'потом');
-      const drop = { duration: 0.44, ease: GLIDE };
-      animate(y, Math.max(34, y.get() + 60), drop);
-      await animateEl(el, { scale: 0.82, opacity: 0 }, drop);
-    } else {
-      haptic('light');
-      await animateEl('.face', { opacity: 0 }, { duration: 0.16 });
-      await animateEl(el, { scaleY: 0.006 }, { duration: 0.3, ease: GLIDE });
-      const fall = { duration: 0.56, ease: [0.5, 0, 0.75, 0.6] };
-      animate(y, 640, fall);
-      await animateEl(el, { opacity: 0.3 }, fall);
-    }
-    onDecide(item, dir);
-  };
-
-  useEffect(() => { x.set(0); reveal.set(0); }, [x, reveal]);
-  useEffect(() => { if (cmd) go(cmd.dir); }, [cmd]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  return (
-    <motion.article ref={scope} data-hold={item.id} className={`card top${inv ? ' inv' : ''}`} style={{ x, y, rotate, zIndex: 10 }}
-      initial={{ scale: 0.95 }} animate={{ scale: 1 }} transition={SOFT}
-      drag dragDirectionLock dragMomentum={false} dragConstraints={{ top: 0 }} dragElastic={{ top: 0.06 }}
-      onDragStart={() => { moved.current = true; }}
-      onDragEnd={(_, info) => {
-        const { x: dx, y: dy } = info.offset, { x: vx, y: vy } = info.velocity;
-        const down = dy > Math.abs(dx);
-        if (down && (dy > ARM_DOWN || (vy > FLICK_V && dy > FLICK_MIN))) go('later');
-        else if (!down && (Math.abs(dx) > ARM || (Math.abs(vx) > FLICK_V && Math.abs(dx) > FLICK_MIN))) go((Math.abs(dx) > ARM ? dx : vx) > 0 ? 'right' : 'left');
-        else { animate(x, 0, SPRING); animate(y, 0, SPRING); }
-        setTimeout(() => { moved.current = false; }, 0);
-      }}
-      onClick={() => { if (!moved.current && !busy.current) onOpen(item, scope.current); }}
-      aria-label={`${item.t}, ${item.lead}`}>
-      <CardFace item={item} now={now} tracks={tracks} leadStyle={{ fontVariationSettings: leadFvs }} x={x} />
-      <div className="stamps" aria-hidden="true">
-        <motion.span className="stamp" style={{ opacity: yes, scale: yesScale }}>БЕРУ</motion.span>
-        <motion.span className="stamp" style={{ opacity: no, scale: noScale }}>НАХУЙ</motion.span>
-        <motion.span className="stamp" style={{ opacity: later, scale: laterScale }}>ПОТОМ</motion.span>
-      </div>
-    </motion.article>
-  );
-}
-
-// Стопка берёт всё место, что осталось между чипами и приговором: заговорила Лилит, и карта стала ниже.
-function Deck({ items, now, tracks, x, cmd, onDecide, onOpen, emptyText, onReset }) {
-  const [top, ...rest] = items;
-  const reveal = useMotionValue(0);
-  return (
-    <div className="deck">
-      {!top && (
-        <div className="empty">
-          <div>
-            <p>{emptyText}</p>
-            {onReset && <button className="btn sm" style={{ marginTop: 16 }} data-deed="undo" onClick={onReset}>Вернуть стопку</button>}
-          </div>
-        </div>
-      )}
-      {rest.slice(0, 2).reverse().map((it, i, arr) => {
-        const depth = arr.length - i;
-        return (
-          <motion.article key={it.id} className="card" aria-hidden="true"
-            animate={{ scale: 1 - depth * 0.05, y: depth * 14 }} transition={SOFT}
-            style={{ zIndex: 5 - depth }}>
-            <motion.div className="face" style={{ opacity: depth === 1 ? reveal : 0 }}><CardFace item={it} now={now} tracks={tracks} leadStyle={{ fontVariationSettings: "'wght' 820, 'wdth' 66" }} /></motion.div>
-          </motion.article>
-        );
-      })}
-      {top && <TopCard key={top.id} item={top} now={now} tracks={tracks} x={x} cmd={cmd} onDecide={onDecide} onOpen={onOpen} reveal={reveal} />}
     </div>
   );
 }
@@ -195,6 +78,7 @@ function Detail({ open, now, tracks, onClose, onDecide }) {
         <div className={art ? 'cut' : ''}><div className={`lead${item.usd ? '' : ' w'}`}>{item.lead}</div></div>
         <div className="mute" style={{ marginTop: 8 }}>{item.sub}</div>
         <h2>{item.t}</h2>
+        {item.brief && <p className="about">{item.brief.about}</p>}
         <Odds item={item} now={now} />
         <Lines lines={linesOf(item, tracks, now)} />
         <div className="sec">Успею?</div>
@@ -204,7 +88,7 @@ function Detail({ open, now, tracks, onClose, onDecide }) {
           <div key={s} className="check"><span className="box" style={{ fontSize: 12, fontWeight: 600 }}>{i + 1}</span><span className="lbl">{s}</span><span className="hrs">{hoursWord(EST[item.cat].h[i])}</span></div>
         ))}
         <a className="btn" style={{ width: '100%', margin: '18px 0 22px', textDecoration: 'none' }} href={item.u} target="_blank" rel="noopener noreferrer"><I.link /> Открыть страницу</a>
-        <Verdict id="detail" item={item} now={now} dragX={still} onPick={v => onDecide(item, DIR[v])} />
+        <Verdict id="detail" item={item} now={now} dragX={still} onPick={dir => onDecide(item, dir)} />
       </div>
       <div ref={ghost} className="detailface" aria-hidden="true"><div className="card"><CardFace item={item} now={now} tracks={tracks} leadStyle={{ fontVariationSettings: "'wght' 820, 'wdth' 66" }} /></div></div>
     </motion.div>
@@ -212,11 +96,6 @@ function Detail({ open, now, tracks, onClose, onDecide }) {
 }
 
 const HOT_H = 48;
-// Вниз карту тянут короче, чем вбок: палец у нижнего края, а под стопкой слово «потом».
-const ARM_DOWN = 96;
-const FLICK_V = 600;
-const FLICK_MIN = 40;
-const TAKEN_MS = 7000;
 const FOLDED_MS = 520; // подробности сложились в карту, теперь летит сама карта
 
 const intoView = el => el?.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -230,13 +109,8 @@ export function Opps({ st, set, act, aim }) {
   const [cat, setCat] = useState(aim?.cat ?? 'all');
   const [open, setOpen] = useState(null);
   const [trackId, setTrackId] = useState(null);
-  const [cmd, setCmd] = useState(null);
-  const [taken, setTaken] = useState(null);
-  useEffect(() => {
-    if (!taken) return undefined;
-    const id = setTimeout(() => setTaken(null), TAKEN_MS);
-    return () => clearTimeout(id);
-  }, [taken]);
+  const [cmd, order, done] = useCommand(seg === 'stack' && !open);
+  const [taken, setTaken] = useTaken();
 
   const snoozed = id => (st.later[id] ?? 0) > now;
   const fresh = st.opps.filter(o => !st.decided.includes(o.id));
@@ -263,22 +137,11 @@ export function Opps({ st, set, act, aim }) {
     setTrackId(aim.open ? aim.id : null);
   }, [aim]);
 
-  useEffect(() => {
-    if (seg !== 'stack' || open) return undefined;
-    const keys = { ArrowRight: 'right', ArrowLeft: 'left', ArrowDown: 'later' };
-    const key = e => {
-      if (e.target.closest('input,textarea') || !keys[e.key]) return;
-      e.preventDefault();
-      setCmd({ dir: keys[e.key], n: Date.now() });
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [seg, open]);
-
-  const decide = (item, dir) => {
-    setCmd(null);
-    const pick = verdict(item, now).v;
-    const against = Boolean(pick) && DIR[pick] !== dir;
+  const face = (item, look) => <CardFace item={item} now={now} tracks={st.tracks} {...look} />;
+  const decide = (item, side) => {
+    done();
+    const pick = verdict(item, now).v, dir = side === 'down' ? 'later' : side;
+    const against = Boolean(pick) && DIR[pick] !== side;
     if (dir === 'later') {
       const back = backAt(item, now);
       set.later(m => ({ ...m, [item.id]: back }));
@@ -293,7 +156,7 @@ export function Opps({ st, set, act, aim }) {
       set.tracks(ts => (ts.some(t => t.id === item.id) ? ts : [plan, ...ts]));
       act.take(item, plan);
     }
-    setTaken(dir === 'right' ? { id: item.id, step: STEPS[item.cat][0].toLowerCase(), open: () => { haptic('select'); setTaken(null); setSeg('pipe'); setTrackId(item.id); } } : null);
+    setTaken(dir === 'right' ? { id: item.id, said: 'Взял. Первый шаг:', step: STEPS[item.cat][0].toLowerCase(), open: () => { haptic('select'); setTaken(null); setSeg('pipe'); setTrackId(item.id); } } : null);
     if (dir === 'left') act.skip(item);
     const last = pool.length === 1 && cat !== 'later' && dir !== 'later';
     const lines = { right: SAY.yes, left: SAY.no, later: SAY.later }[dir];
@@ -313,7 +176,7 @@ export function Opps({ st, set, act, aim }) {
   const openDetail = (item, card) => setOpen({ item, card });
   const fromDetail = (item, dir) => {
     setOpen(null);
-    setTimeout(() => setCmd({ dir, n: Date.now() }), FOLDED_MS);
+    setTimeout(() => order(dir), FOLDED_MS);
   };
   const update = (id, fn) => {
     const was = st.tracks.find(t => t.id === id);
@@ -348,8 +211,8 @@ export function Opps({ st, set, act, aim }) {
               {CATS.map(c => chip(c.id, c.name, count(c.id)))}
               {chip('later', 'Потом', laterPool.length)}
             </div>
-            <Deck items={items} now={now} tracks={st.tracks} x={dragX} cmd={cmd} onDecide={decide} onOpen={openDetail} emptyText={emptyText} onReset={null} />
-            <Verdict id="deck" item={items[0]} now={now} dragX={dragX} onPick={v => setCmd({ dir: DIR[v], n: Date.now() })}
+            <Deck items={items} face={face} ways={WAYS} x={dragX} cmd={cmd} onDecide={decide} onOpen={openDetail} emptyText={emptyText} />
+            <Verdict id="deck" item={items[0]} now={now} dragX={dragX} onPick={order}
               undo={lastH ? { fn: undo, label: undoName } : null} taken={taken} />
           </>
         )}

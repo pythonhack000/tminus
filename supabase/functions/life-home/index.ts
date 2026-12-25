@@ -8,14 +8,17 @@ import { fail, ok } from '../_shared/opportunity.ts';
 import { jsonIn, parseTold, tellPrompt } from '../_shared/tell.ts';
 import { askForMac, openAsk, openAsks, takeAnswer } from '../_shared/asks.ts';
 import { VOICES } from '../_shared/study.ts';
+import { huntDue, takeHunt } from '../_shared/hunt.ts';
+import { dayAt } from '../_shared/moves.ts';
+import { LINES } from '../_shared/voice.ts';
 import { brief } from '../_shared/tellBot.ts';
-import { sendTelegram } from '../_shared/telegram.ts';
+import { intoApp, sendTelegram } from '../_shared/telegram.ts';
 
 const TAKEN_AT_ONCE = 10;
-const ANSWER_MAX = 20_000;
+const ANSWER_MAX = 20_000, HUNT_MAX = 60_000;
 // Gemini has had its chance by then, unless it said at once that it could not.
 const LEFT_ALONE_MS = 10 * 60_000;
-const LINKS_MAX = 200, LINK_MAX = 2000;
+const LINKS_MAX = 400, LINK_MAX = 2000;
 
 const body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('waiting') }),
@@ -23,6 +26,7 @@ const body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('settle'), id: z.guid(), answer: z.string().max(ANSWER_MAX) }),
   z.object({ action: z.literal('study'), id: z.guid(), answer: z.string().max(ANSWER_MAX), links: z.array(z.string().max(LINK_MAX)).max(LINKS_MAX), by: z.array(z.enum(VOICES)).max(VOICES.length).default([]) }),
   z.object({ action: z.literal('take'), id: z.guid() }),
+  z.object({ action: z.literal('hunt'), answer: z.string().max(HUNT_MAX), links: z.array(z.string().max(LINK_MAX)).max(LINKS_MAX) }),
   z.object({ action: z.literal('brief') }),
 ]);
 
@@ -31,7 +35,7 @@ Deno.serve(async (req) => {
   const denied = checkKey(req, 'x-home-key', 'HOME_KEY');
   if (denied) return denied;
   const parsed = body.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return json(fail('action: waiting, file, settle, take, study or brief'), 400);
+  if (!parsed.success) return json(fail('action: waiting, file, settle, take, study, hunt or brief'), 400);
 
   const db = serviceClient(), owner = env('OWNER_USER_ID'), now = Date.now(), asked = parsed.data;
   const deps = inboxDb(db, owner, { reply: sendTelegram, fileBytes: noteFile(db), gemini: callGemini });
@@ -55,6 +59,7 @@ Deno.serve(async (req) => {
           return { id: row.id, kind: inc.kind, said: inc.text, prompt: tellPrompt(inc.kind, inc.at, around) };
         }) : [],
         studies: await Promise.all((await openAsks(db, owner, TAKEN_AT_ONCE, 'claude', now)).map((a) => askForMac(db, owner, a))),
+        hunt: await huntDue(db, owner, dayAt(now), now),
       }));
     }
 
@@ -71,6 +76,13 @@ Deno.serve(async (req) => {
       if (!read) return json(fail('the answer is not the JSON that was asked for'), 422);
       if (told) await sendTelegram(told.text, told.keyboard);
       return json(ok({ settled: told !== null }));
+    }
+
+    if (asked.action === 'hunt') {
+      const taken = await takeHunt(db, owner, jsonIn(asked.answer), asked.links, dayAt(now), now);
+      if (!taken) return json(fail('the answer is not the JSON that was asked for'), 422);
+      if (taken.titles.length) await sendTelegram([LINES.bot.hunted(taken.titles.length), ...taken.titles.map((t) => `· ${t}`)].join('\n'), intoApp());
+      return json(ok({ fresh: taken.titles.length, told: taken.told }));
     }
 
     const inc = await one(asked.id);

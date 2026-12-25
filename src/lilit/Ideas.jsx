@@ -10,8 +10,10 @@ import { useAgain } from './Tell.jsx';
 import { Demand, NEED_YES } from './Demand.jsx';
 import { Forge } from './Forge.jsx';
 import { OwnIdea } from './OwnIdea.jsx';
-import { StudyPick, StudySheet } from './Study.jsx';
-import { namesOf, offersOf } from './forge.js';
+import { StudySheet } from './Study.jsx';
+import { Finds } from './Finds.jsx';
+import { namesOf, offersOf, ownOf } from './forge.js';
+import { kinOf } from './kin.js';
 import { Links } from './Links.jsx';
 import { tracksOf } from './links.js';
 import { trackFacts } from './Track.jsx';
@@ -212,13 +214,13 @@ function FilePick({ note, ideas, onPick }) {
 export function Ideas({ st, set, act, aim }) {
   const say = useSay();
   const fly = useFly();
-  const [seg, setSeg] = useState(aim?.seg ?? 'forge');
+  const [seg, setSeg] = useState(() => aim?.seg ?? (offersOf(st).length ? 'stack' : 'forge'));
   const [q, setQ] = useState('');
   const [ideaId, setIdeaId] = useState(null);
   const opened = st.ideas.find(i => i.id === ideaId);
   const [filing, setFiling] = useState(null);
   const [own, setOwn] = useState(false);
-  const [giving, setGiving] = useState(null); // что уже отмечено, когда он выбирает, что пойдёт в кузню
+  const [picked, setPicked] = useState([]); // что из своих лежит на наковальне
   const [studyId, setStudyId] = useState(null);
   const [gone, setGone] = useState(null);
   const goneTimer = useRef(0);
@@ -228,7 +230,7 @@ export function Ideas({ st, set, act, aim }) {
     if (!aim) return;
     setSeg(aim.seg ?? 'notes');
     setQ('');
-    setIdeaId(aim.open && aim.seg !== 'forge' ? aim.id : null);
+    setIdeaId(aim.open ? aim.id : null);
   }, [aim]);
 
   const match = s => !q.trim() || s.toLowerCase().includes(q.trim().toLowerCase());
@@ -275,29 +277,33 @@ export function Ideas({ st, set, act, aim }) {
       : 'Новая идея. Ещё одна, которую ты не доделаешь.', 1);
   };
   const add = ({ t, pitch }, el) => {
-    const idea = { id: crypto.randomUUID(), t, pitch };
-    fly(el, '[data-seg=atlas]', '+ идея');
+    const idea = { id: crypto.randomUUID(), t, pitch }, kin = kinOf(idea, [...ownOf(st), ...offersOf(st)]);
+    fly(el, '[data-seg=forge]', '+ идея');
     setOwn(false);
-    setSeg('atlas');
+    setSeg('forge');
+    if (kin) setPicked([idea.id, kin.id]);
     set.ideas(xs => [{ ...idea, st: 'искра', words: [], asked: 0, yes: 0, at: Date.now() }, ...xs]);
     act.addIdea(idea);
-    say(rot('idea.own', ['Записала. Теперь в кузню её, пусть скажут, где ты пиздишь себе.', 'Лежит в Атласе. Мысль твоя, стыд тоже твой, {ты}.', 'О, сам придумал, {бля}. Сходи спроси трёх людей, пока не остыл.']), 2);
+    say(kin ? `Это же «${short(kin.t)}», только другими словами, {ты}. Жми, скую из двух одну.`
+      : rot('idea.own', ['Записала. Теперь в кузню её, пусть скажут, где ты пиздишь себе.', 'Лежит первой в «Твоих». Мысль твоя, стыд тоже твой, {ты}.', 'О, сам придумал, {бля}. Сходи спроси трёх людей, пока не остыл.']), 2);
   };
-  const give = (ideas, wish, el) => {
+  const give = (ideas, wish = '') => {
     const study = { id: crypto.randomUUID(), ideas, wish, at: Date.now(), taken: false, lost: false };
-    if (ideas.length) fly(el, '[data-seg=forge]', 'в кузню');
-    setGiving(null);
-    setIdeaId(null);
-    setSeg('forge');
     set.studies(xs => [study, ...xs]);
     act.study(study.id, ideas, wish);
     say(ideas.length ? rot('study.give', ['Отнесла в кузню. Там скажут правду, готовь жопу.', 'Лупят. Можешь закрыть, напишу в бота, когда выйдет, {бля}.', 'Ушло под молот. Пока там стучат, сделай хоть что-то руками, {ты}.'])
       : rot('study.new', ['Разжигаю. Всё, что придумают двое, выкину нахуй.', 'Пошла ковать. Среднюю хуйню не принесу, {ты}.']), 2);
+    return study;
+  };
+  const giveFrom = (ideas, wish, el) => {
+    fly(el, '[data-seg=forge]', 'в кузню');
+    setPicked([]);
+    give(ideas, wish);
   };
   const again = s => {
     set.studies(xs => xs.filter(x => x.id !== s.id));
     act.dropStudy(s.id);
-    give(s.ideas, s.wish, document.querySelector('[data-seg=forge]'));
+    give(s.ideas, s.wish);
   };
   const takeMix = (s, el) => {
     const { mix } = s.answer;
@@ -352,13 +358,16 @@ export function Ideas({ st, set, act, aim }) {
 
   return (
     <>
-      <div className="scroll">
+      <div className={`scroll${seg === 'stack' ? ' fits' : ''}`}>
         <LilitLine />
-        <div className="searchrow">
-          <label className="search"><I.search /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Найти, что ты там нёс" /></label>
-          <button className="btn solid sm" data-deed="silent" onClick={() => setOwn(true)}><I.plus /> Своя</button>
-        </div>
-        <Segmented id="ideas" value={seg} onChange={setSeg} items={[{ v: 'forge', l: 'Кузня', n: st.studies.filter(s => !s.made).length + offersOf(st).length }, { v: 'atlas', l: 'Атлас', n: st.ideas.length }, { v: 'notes', l: 'Записи', n: st.notes.length }]} />
+        <Segmented id="ideas" value={seg} onChange={setSeg} items={[{ v: 'stack', l: 'Стопка', n: offersOf(st).length }, { v: 'forge', l: 'Кузня', n: st.studies.filter(s => !s.made).length }, { v: 'atlas', l: 'Атлас', n: st.ideas.length }, { v: 'notes', l: 'Записи', n: st.notes.length }]} />
+        {(seg === 'atlas' || seg === 'notes') && (
+          <div className="searchrow">
+            <label className="search"><I.search /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Найти, что ты там нёс" /></label>
+            <button className="btn solid sm" data-deed="silent" onClick={() => setOwn(true)}><I.plus /> Своя</button>
+          </div>
+        )}
+        {seg === 'stack' && <Finds st={st} set={set} act={act} own={ownOf(st)} onGive={ids => give(ids)} onOpen={id => { setSeg('atlas'); setIdeaId(id); }} />}
         {seg === 'notes' && (
           <>
             {fresh.map(row)}
@@ -374,18 +383,15 @@ export function Ideas({ st, set, act, aim }) {
             {!ideas.length && <p className="mute" style={{ padding: '24px 0' }}>Идей ноль. Голова пустая, как моя совесть, блядь.</p>}
           </>
         )}
-        {seg === 'forge' && <Forge st={st} set={set} act={act} match={match} gone={gone && (gone.answer?.mix?.title ?? namesOf(gone, st).join(' + '))} onBack={returnStudy} onNew={() => give([], '')} onGive={give} onPick={() => setGiving([])} onOpen={setStudyId} onAgain={again} />}
+        {seg === 'forge' && <Forge st={st} picked={picked} onPicked={setPicked} gone={gone && (gone.answer?.mix?.title ?? namesOf(gone, st).join(' + '))} onBack={returnStudy} onNew={() => give([])} onGive={giveFrom} onOwn={() => setOwn(true)} onOpen={setStudyId} onAgain={again} />}
       </div>
       <Sheet open={!!opened} onClose={() => setIdeaId(null)} label="Идея">
         <IdeaSheet idea={opened} tracks={opened ? tracksOf(st, opened) : []} notes={st.notes} onPost={post} onPatch={patch} onStatus={status} onCount={count} onBuild={build}
-          studied={opened && <Studied idea={opened} st={st} onStudy={id => { setIdeaId(null); setGiving([id]); }} onOpen={id => { setIdeaId(null); setStudyId(id); }} />}
+          studied={opened && <Studied idea={opened} st={st} onStudy={id => { setIdeaId(null); setPicked([id]); setSeg('forge'); }} onOpen={id => { setIdeaId(null); setStudyId(id); }} />}
           links={ideaId && <Links st={st} kind="idea" id={ideaId} />} />
       </Sheet>
       <Sheet open={own} onClose={() => setOwn(false)} label="Своя идея">
         <OwnIdea onSave={add} />
-      </Sheet>
-      <Sheet open={!!giving} onClose={() => setGiving(null)} label="Что в кузню" tall>
-        {giving && <StudyPick st={st} start={giving} onGive={give} />}
       </Sheet>
       <Sheet open={!!studyId} onClose={() => setStudyId(null)} label="Из кузни" tall>
         <StudySheet study={st.studies.find(s => s.id === studyId)} st={st} onTake={takeMix} onDrop={dropStudy} onOpenIdea={id => { setStudyId(null); setSeg('atlas'); setIdeaId(id); }} />

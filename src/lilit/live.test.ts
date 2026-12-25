@@ -42,6 +42,14 @@ describe('toOpp', () => {
     });
   });
 
+  it('counts the prize he is after in somoni once it is known, and drops the pot divided by the crowd', () => {
+    const brief = { about: 'Собрать агента', prizes: ['1 место: $12 000'], aim: 'Второе место', win_usd: 3000 };
+    const crowd = card({ why: ['$220 на участника', '68 участников'] });
+    expect(toOpp(crowd, opp(), RATE).odds).toEqual([['$220', 'на брата'], ['68', 'участников']]);
+    expect(toOpp(crowd, opp({ brief }), RATE)).toMatchObject({ brief, sub: 'Atlassian, Онлайн', odds: [[n(30000), 'сомони нам'], ['68', 'участников']] });
+    expect(toOpp(crowd, opp({ brief: { ...brief, win_usd: null } }), RATE).odds[0]).toEqual(['$220', 'на брата']);
+  });
+
   it('files a school under grants and leads with its main fact', () => {
     const school = toOpp(card({ pile: 'school', kind: 'summer_school', headline: 'Всё оплачено', facts: [{ label: 'Когда', value: 'лето' }] }),
       opp({ kind: 'summer_school', prize_usd: null }), RATE);

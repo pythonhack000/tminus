@@ -19,10 +19,12 @@ export function clashOf(item, tracks, now) {
     .sort((a, b) => Math.abs(till - a.at) - Math.abs(till - b.at))[0] ?? null;
 }
 
-/** Строки под цифрами: только то, без чего не решить, не больше `most`. Срок первым, помеха последней. */
+/** Строки под цифрами: только то, без чего не решить, не больше `most`. Сперва за что бьёмся, потом срок, помеха последней. */
 export function linesOf(item, tracks, now, most = Infinity) {
-  const clash = clashOf(item, tracks, now);
+  const clash = clashOf(item, tracks, now), { prizes = [], aim } = item.brief ?? {};
   return [
+    ...(prizes.length ? [['Призы', prizes.join(',\n')]] : []),
+    ...(aim ? [['Целимся', aim]] : []),
     ...(item.dl ? [['Сдать до', fmtDl(item.dl)]] : []),
     ...item.facts.map(f => [f.label, f.value]),
     ...(item.s ? [['Почему', item.s]] : []),

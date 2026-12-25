@@ -7,10 +7,10 @@ const preview = url => url.replace('/original.', '/large.'); // у Девпос�
 
 // Слово во весь плакат: шире поля не вылезает самое длинное слово, выше поля все строки вместе.
 const WIDE = 176, AREA = 88, BIGGEST = 25;
-const sizeOf = text => Math.min(BIGGEST, WIDE / Math.max(...text.split(/\s+/).map(w => w.length)), AREA / Math.sqrt(text.length));
+const sizeOf = (text, area) => Math.min(BIGGEST, WIDE / Math.max(...text.split(/\s+/).map(w => w.length)), area / Math.sqrt(text.length));
 
-/** Плакат карточки: обложка самого хакатона, а когда её нет, его имя. Тянешь к «нахуй», и краски уходят. */
-export function Poster({ item, now, x, art, onLost }) {
+/** Плакат карточки: обложка самого хакатона, а когда её нет, его имя. Тянешь к «нахуй», и краски уходят. area: сколько места имени. */
+export function Poster({ item, now, x, art, area = AREA, onLost }) {
   const [sharp, setSharp] = useState(false);
   const still = useMotionValue(0), pull = x ?? still;
   const drift = useTransform(pull, [-SWING, SWING], [DRIFT, -DRIFT]);
@@ -24,7 +24,7 @@ export function Poster({ item, now, x, art, onLost }) {
           <img src={item.cover} alt="" referrerPolicy="no-referrer" draggable="false" style={{ opacity: sharp ? 1 : 0 }} onLoad={() => setSharp(true)} onError={onLost} />
         </motion.div>
       ) : (
-        <><span className="kind">{[item.kind, item.o].filter(Boolean).join(', ')}</span><b style={{ fontSize: `${sizeOf(item.t)}cqw` }}>{item.t}</b></>
+        <><span className="kind">{[item.kind, item.o].filter(Boolean).join(', ')}</span><b style={{ fontSize: `${sizeOf(item.t, area)}cqw` }}>{item.t}</b></>
       )}
       {h !== null && <span className={`until${h < HOT_H ? ' hot' : ''}`}>{h <= 0 ? 'Закрыто' : bigLeft(h)}</span>}
     </div>

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import { z } from 'zod';
-import { PRAYERS_A_DAY, distinct, dayAt, sceneRow, share, spanOf, tally, STARTED, WEEK_PLAN } from '../../supabase/functions/_shared/moves';
+import { PRAYERS_A_DAY, countsFor, distinct, dayAt, sceneRow, share, spanOf, tally, STARTED, WEEK_PLAN } from '../../supabase/functions/_shared/moves';
 import { unwrap } from '../lib/queries';
 import { supabase } from '../lib/supabase';
 import { LINES } from '../life/voice';
@@ -26,6 +26,7 @@ const shift = (day, n) => new Date(utc(day).getTime() + n * DAY_MS).toISOString(
 const daysOf = (from, until) => Array.from({ length: Math.round((utc(until) - utc(from)) / DAY_MS) }, (_, i) => shift(from, i));
 const format = opts => { const f = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', ...opts }); return day => f.format(utc(day)); };
 const dayMonth = format({ day: 'numeric', month: 'long' });
+const weekdayOf = format({ weekday: 'short' });
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 const nameOf = { // словами, а не датами: «21–27 декабря», «Декабрь», «2026»
@@ -83,13 +84,23 @@ function Week({ days, by, today, day, onDay }) {
   );
 }
 
-function Tally({ t }) {
+/** Строка недели: сколько из скольких, а по тапу поимённо, что сделано и когда. */
+function Tally({ t, scenes, open, onOpen }) {
   const part = t.of ? Math.min(t.done / t.of, 1) : 0;
   return (
     <li className={t.of ? (t.done >= t.of ? 'full' : '') : 'free'}>
-      <span>{LINES.move.spheres[t.id]}</span>
-      <i><motion.b initial={false} animate={{ scaleX: part }} transition={SOFT} /></i>
-      <em>{t.of ? `${t.done} из ${t.of}` : t.done}</em>
+      <button className="tallyrow" data-deed="silent" aria-expanded={open} onClick={onOpen}>
+        <span>{LINES.move.spheres[t.id]}</span>
+        <i><motion.b initial={false} animate={{ scaleX: part }} transition={SOFT} /></i>
+        <em>{t.of ? `${t.done} из ${t.of}` : t.done}</em>
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.ul className="takes" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={SOFT}>
+            {scenes.length ? scenes.map(s => <li key={s.kind + s.at}><b>{s.title ?? cap(LINES.move.scene[s.kind])}</b><time>{weekdayOf(s.day)}</time></li>) : <li>Ноль. Пока ни хуя.</li>}
+          </motion.ul>
+        )}
+      </AnimatePresence>
     </li>
   );
 }
@@ -113,6 +124,7 @@ export function Wins({ board, today, marks, soon, onMark }) {
   const [anchor, setAnchor] = useState(today);
   const [picked, setPicked] = useState(null);
   const [only, setOnly] = useState(null);
+  const [told, setTold] = useState(null);
   const [zoom, setZoom] = useState({ step: 0, x: 0.5 });
   const { scenes: lived, error } = useScenes(board, today);
   const { prayed, put } = usePrayed(marks, today);
@@ -167,7 +179,7 @@ export function Wins({ board, today, marks, soon, onMark }) {
         </AnimatePresence>
       </div>
       {day && <ul className="takes">{own.length ? own.map(s => <li key={s.kind + s.at}><b>{LINES.move.scene[s.kind]}</b>{s.title && ` ${s.title}`}</li>) : <li>{day === today ? 'Сегодня пока пусто.' : `${cap(dayMonth(day))}: пусто.`}</li>}</ul>}
-      {span === 'week' ? <ul className="tallies">{rows.filter(t => t.id !== 'pray').map(t => <Tally key={t.id} t={t} />)}</ul>
+      {span === 'week' ? <ul className="tallies">{rows.filter(t => t.id !== 'pray').map(t => <Tally key={t.id} t={t} scenes={inside.filter(s => countsFor(s, t.id))} open={told === t.id} onOpen={() => { haptic('select'); setTold(told === t.id ? null : t.id); }} />)}</ul>
         : <Lived groups={weights(inside, prayedIn(from, until))} only={only} onOnly={choose} />}
       {trophies.length > 0 && <ul className="takes trophies">{trophies.map(s => <li key={s.kind + s.at}><I.cup /><b>{s.title}</b><time>{dayMonth(s.day)}</time></li>)}</ul>}
       {best && <button className="line row best" data-deed="silent" onClick={() => { haptic('select'); if (span === 'year') look('month', best.day); setPicked(best.day); }}><span className="grow">Лучший день: {dayMonth(best.day)}</span><b>{things(best.n)}</b></button>}

@@ -138,15 +138,15 @@ export function Money({ st, set, act, aim }) {
         {seg === 'income' && (
           <>
             <div className="total">
-              <div className="monthrow">
+              {st.incomes.length > 0 && <div className="monthrow">
                 {months.length > 1 && <button className="iconbtn" aria-label="Раньше" disabled={!months[at - 1]} onClick={() => turn(at - 1)}><I.back /></button>}
                 <b>{monthTitle(month)}</b>
                 {months.length > 1 && <button className="iconbtn" aria-label="Позже" disabled={!months[at + 1]} onClick={() => turn(at + 1)}><I.back style={{ transform: 'scaleX(-1)' }} /></button>}
                 <button className="cur" data-deed="silent" onClick={() => { haptic('select'); setCur(c => (c === 'tjs' ? 'usd' : 'tjs')); }}>{cur === 'tjs' ? 'сомони' : 'доллары'} <I.swap /></button>
-              </div>
+              </div>}
               <div data-total><Num value={shown} /></div>
             </div>
-            <Mix key={month} parts={flow.sources.map(s => ({ k: s.id, v: s.v, icon: STREAM_ICON[s.id], pat: STREAM_PAT[s.id] ?? OTHER_PAT, dim: only && only !== s.id }))} onPick={pickSource} />
+            {flow.sources.length > 0 && <Mix key={month} parts={flow.sources.map(s => ({ k: s.id, v: s.v, icon: STREAM_ICON[s.id], pat: STREAM_PAT[s.id] ?? OTHER_PAT, dim: only && only !== s.id }))} onPick={pickSource} />}
             {flow.sources.map(s => (
               <button key={s.id} className={`line flow${only && only !== s.id ? ' dim' : ''}`} data-deed="silent" aria-pressed={only === s.id} onClick={() => pickSource(s.id)}>
                 <Glyph icon={STREAM_ICON[s.id]} />
@@ -164,7 +164,7 @@ export function Money({ st, set, act, aim }) {
               </button>
             )}
             <button className="btn solid wide" onClick={() => setSheet({})}><I.plus /> Пришли деньги</button>
-            <Tank saved={saved}><Weeks incomes={st.incomes} saved={saved} /></Tank>
+            {st.incomes.length > 0 && <Tank saved={saved}><Weeks incomes={st.incomes} saved={saved} /></Tank>}
             {st.play.length > 0 && <div className="sec">Тебе должны</div>}
             {st.play.map(p => {
               const late = p.due && p.due < Date.now();

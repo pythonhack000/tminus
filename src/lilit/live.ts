@@ -4,6 +4,7 @@ import { LINES, sayStep } from '../../supabase/functions/_shared/voice';
 import { z } from 'zod';
 import { categoryOf } from '../lib/category';
 import { safeHref } from '../lib/ideaModel';
+import type { Brief } from '../../supabase/functions/_shared/opportunity';
 import type { Milestone, MyOpportunity, OppKind, TrackStatus } from '../lib/types';
 import type { Note as NoteRow } from '../life/model';
 import type { TodayCard } from '../life/today';
@@ -37,14 +38,14 @@ const KIND: Record<OppKind, string> = {
 
 export type Opp = {
   id: string; trackId: string | null; cat: Cat; kind: string; t: string; o: string; usd: number | null;
-  lead: string; sub: string; facts: TodayCard['facts']; dl: string | null; u: string; s: string; odds: [value: string, of: string][]; cover: string | null;
+  lead: string; sub: string; facts: TodayCard['facts']; dl: string | null; u: string; s: string; odds: [value: string, of: string][]; cover: string | null; brief: Brief | null;
 };
 
 const PRIZE = /^приз /;
-const SHARE = 'на участника';
+const SHARE = 'на участника', EACH = 'на брата';
 const ODDS = /^(?:всего )?(\$?[\d.,]+k?) (на участника|участник\S*)/;
 /** The chances in numbers, out of her reasons: the share of the prize and how many are in. */
-export const oddsOf = (why: string[]): Opp['odds'] => why.flatMap((w): Opp['odds'] => { const m = w.match(ODDS); return m ? [[m[1], m[2] === SHARE ? 'на брата' : m[2]]] : []; });
+export const oddsOf = (why: string[]): Opp['odds'] => why.flatMap((w): Opp['odds'] => { const m = w.match(ODDS); return m ? [[m[1], m[2] === SHARE ? EACH : m[2]]] : []; });
 
 /** A card of the stack: the prize in dollars leads on hackathons, the main fact of the kind leads elsewhere. */
 export function toOpp(card: TodayCard, o: MyOpportunity, rate: number): Opp {
@@ -53,13 +54,15 @@ export function toOpp(card: TodayCard, o: MyOpportunity, rate: number): Opp {
   const format = usd ? card.facts.find((f) => f.label === LINES.card.format)?.value : undefined;
   const facts = card.facts.filter((f) => f.label !== LINES.card.crowd && f.value !== format && (usd !== null || f.value !== o.org));
   const words = card.why.filter((w) => !ODDS.test(w) && !PRIZE.test(w));
+  // Once it is known which prize he is after, that sum counts, and the pot divided by the crowd says nothing.
+  const win = o.brief?.win_usd ?? 0, odds = oddsOf(card.why);
   return {
     id: card.id, trackId: o.track_id, cat: CAT_OF_PILE[card.pile], kind: KIND[card.kind], t: card.title, o: card.org ?? '',
     usd, lead: usd ? `$${num(usd)}` : card.headline ?? KIND[card.kind],
-    sub: usd ? [`≈ ${num(usd * rate)} сомони`, format].filter(Boolean).join(', ') : card.org ?? '',
+    sub: usd ? [win ? card.org : `≈ ${num(usd * rate)} сомони`, format].filter(Boolean).join(', ') : card.org ?? '',
     facts,
     dl: card.deadline, u: card.url ?? '', s: words.length ? `${upper1(words.join(', '))}.` : '',
-    odds: oddsOf(card.why), cover: o.cover ?? null,
+    odds: win ? [[num(win * rate), 'сомони нам'], ...odds.filter(([, of]) => of !== EACH)] : odds, cover: o.cover ?? null, brief: o.brief ?? null,
   };
 }
 

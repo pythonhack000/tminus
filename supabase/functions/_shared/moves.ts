@@ -375,15 +375,18 @@ export function spanOf(span: Span, day: string): { from: string; until: string }
 }
 
 /** What a week, a month or a year came to, against the weekly plan over as many days. Without a plan it only counts. */
+const KINDS_IN: Record<Exclude<Sphere, 'pray' | 'money'>, SceneKind[]> = { work: ['step', 'work'], send: ['sent'], biz: ['biz'], body: ['body'], film: ['film'], own: ['own'] };
+/** Whether a scene is one of those the tally counts for this part of his life. */
+export const countsFor = (s: Pick<Scene, 'kind' | 'cat'>, id: Sphere): boolean => (id === 'money' ? closes(s, 'money') : id !== 'pray' && KINDS_IN[id].includes(s.kind));
+
 export function tally(scenes: Scene[], plan: WeekPlan | null, from: string, until: string, prayed = 0): Tally[] {
   const own = distinct(scenes).filter((s) => dayAt(s.at) >= from && dayAt(s.at) < until);
   const weeks = plan ? (utc(until) - utc(from)) / (7 * DAY) : 0, p = plan ?? WEEK_PLAN;
-  const count = (kinds: SceneKind[]) => own.filter((s) => kinds.includes(s.kind)).length;
-  const row = (id: Sphere, kinds: SceneKind[], perWeek: number): Tally => ({ id, done: count(kinds), of: perWeek && weeks ? Math.max(Math.round(perWeek * weeks), 1) : 0 });
+  const row = (id: Sphere, perWeek: number): Tally => ({ id, done: own.filter((s) => countsFor(s, id)).length, of: perWeek && weeks ? Math.max(Math.round(perWeek * weeks), 1) : 0 });
   return [
     { id: 'pray' as const, done: prayed, of: Math.round(weeks * 7) * PRAYERS_A_DAY },
-    row('work', ['step', 'work'], STEPS), row('send', ['sent'], SENDS.reduce((n, cat) => n + p[cat], 0)),
-    row('biz', ['biz'], p.biz), row('body', ['body'], p.body), row('film', ['film'], p.film), { ...row('money', [], p.money), done: own.filter((s) => closes(s, 'money')).length }, row('own', ['own'], 0),
+    row('work', STEPS), row('send', SENDS.reduce((n, cat) => n + p[cat], 0)),
+    row('biz', p.biz), row('body', p.body), row('film', p.film), row('money', p.money), row('own', 0),
   ].filter((t) => t.done || t.of);
 }
 

@@ -285,7 +285,11 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
     /** Thrown out for good only once the undo is gone. */
     dropFind: (id: string) => w.soon(`drop-find:${id}`, ['finds'], [LIVE.ideas], () =>
       unwrap(supabase.from('ideas').update({ status: 'dismissed' }).eq('id', id)), w.undoMs),
-    keepFind: (id: string) => w.cancel(`drop-find:${id}`),
+    /** Back among the finds, whether it was thrown out or taken. */
+    keepFind: (id: string) => {
+      w.cancel(`drop-find:${id}`);
+      return w.run(['ideas', 'finds'], REFRESH.idea, () => unwrap(supabase.from('ideas').update({ status: 'new' }).eq('id', id)));
+    },
     demand: (id: string, asked: number, yes: number) => {
       if (isUuid(id)) w.soon(`idea-demand:${id}`, ['ideas'], REFRESH.idea, () => unwrap(supabase.from('ideas').update({ owners_asked: asked, owners_yes: yes }).eq('id', id)));
     },

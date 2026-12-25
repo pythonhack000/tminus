@@ -1,5 +1,5 @@
 begin;
-select plan(9);
+select plan(14);
 
 -- Critical 1: two spellings of one opportunity in one batch (already normalized to one url).
 select lives_ok(
@@ -25,6 +25,17 @@ select is(
   (select array_agg(existed order by url) from upsert_opportunities('[{"kind":"job","title":"C","url":"https://z.dev/c"},{"kind":"internship","title":"B","url":"https://y.dev/b"}]'::jsonb)),
   array[true, false], 'reports which rows existed');
 select is((select (status::text, requirements) from opportunities where url = 'https://z.dev/c')::text, '(open,{})', 'new row gets defaults');
+
+-- What the card tells about the prizes.
+select upsert_opportunities('[{"kind":"hackathon","title":"D","url":"https://w.dev/d","brief":{"about":"first","win_usd":3000}}]'::jsonb);
+select is((select brief ->> 'about' from opportunities where url = 'https://w.dev/d'), 'first', 'a new row keeps its brief');
+select upsert_opportunities('[{"kind":"hackathon","title":"D","url":"https://w.dev/d","brief":{"about":"second"}}]'::jsonb, true);
+select is((select brief ->> 'about' from opportunities where url = 'https://w.dev/d'), 'first', 'filling the gaps leaves a brief alone');
+select upsert_opportunities('[{"kind":"hackathon","title":"D","url":"https://w.dev/d"}]'::jsonb);
+select is((select brief ->> 'about' from opportunities where url = 'https://w.dev/d'), 'first', 'a source without a brief keeps it');
+select upsert_opportunities('[{"kind":"hackathon","title":"D","url":"https://w.dev/d","brief":{"about":"third"}}]'::jsonb);
+select is((select brief ->> 'about' from opportunities where url = 'https://w.dev/d'), 'third', 'a newer brief takes its place');
+select is((select brief ->> 'about' from my_opportunities where url = 'https://w.dev/d'), 'third', 'the cards read it');
 
 select * from finish();
 rollback;

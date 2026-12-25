@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { RATE, SAY, dayKey, fmtDate, num, plural } from './data.js';
+import { RATE, dayKey, fmtDate, num, plural } from './data.js';
 import { Glyph, Mix, Num, SOFT, haptic } from './ui.jsx';
 import { SwipeRow } from './controls.jsx';
 import { Phrase } from './Phrase.jsx';
@@ -175,8 +175,7 @@ export function Invest({ holdings, overdue, onAdd, onOpen, onRemove }) {
   if (!holdings.length && !overdue.length) {
     return (
       <>
-        <div className="lilit" style={{ marginTop: 4 }}><div className="slab l2"><b>Л</b><span>{SAY.noInvest}</span></div></div>
-        <Mix parts={[]} />
+        <div className="total"><Num value="0" /></div>
         <KindGrid onAdd={onAdd} />
       </>
     );

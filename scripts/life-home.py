@@ -27,8 +27,9 @@ CODEX_HANDS = ("shell_tool", "unified_exec", "apps", "plugins", "browser_use", "
 FFMPEG = "/opt/homebrew/bin/ffmpeg"
 WAIT_S = 180
 STUDY_S = 600
+HUNT_S = 900
 COUNCIL_S = 540
-LINKS = 200
+LINKS = 400
 
 
 def post(**body):
@@ -96,6 +97,11 @@ def council(brief):
     return {name: text.strip() for name, text in said if text.strip() and not text.startswith("[no answer]")}
 
 
+def links_in(searched):
+    found = dict.fromkeys(re.findall(r'https?://[^\s"\\<>]+', json.dumps(searched, ensure_ascii=False)))
+    return [u for u in found if len(u) <= 2000][:LINKS]
+
+
 def study(asked):
     matter, others = asked["matter"], {}
     if asked.get("brief"):
@@ -103,8 +109,12 @@ def study(asked):
         others = council(asked["brief"])
         matter += f"\n<council>{json.dumps(others, ensure_ascii=False).replace('<', chr(92) + 'u003c')}</council>"
     answer, searched = ask(asked["prompt"], [{"type": "text", "text": matter}], "WebSearch" if asked["search"] else "", STUDY_S, "opus" if others else "sonnet")
-    links = dict.fromkeys(re.findall(r'https?://[^\s"\\<>]+', json.dumps(searched, ensure_ascii=False)))
-    return post(action="study", id=asked["id"], answer=answer, links=[u for u in links if len(u) <= 2000][:LINKS], by=list(others))
+    return post(action="study", id=asked["id"], answer=answer, links=links_in(searched), by=list(others))
+
+
+def hunt(asked):
+    answer, searched = ask(asked["prompt"], [{"type": "text", "text": asked["matter"]}], "WebSearch", HUNT_S)
+    return post(action="hunt", answer=answer, links=links_in(searched))
 
 
 def main():
@@ -118,6 +128,8 @@ def main():
         return
     ear, waiting = os.path.abspath(sys.argv[1]), post(action="waiting")
     work = [(n["id"], lambda n=n: sort(n, ear)) for n in waiting["notes"]] + [(s["id"], lambda s=s: study(s)) for s in waiting.get("studies", [])]
+    if waiting.get("hunt"):
+        work.append(("hunt", lambda: hunt(waiting["hunt"])))
     for name, do in work:
         try:
             print(name, do())

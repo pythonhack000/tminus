@@ -45,12 +45,21 @@ const withoutNullRequirements = (value: unknown) => {
   return rest;
 };
 
+/** What a card tells him, in Russian. win_usd is the money of the prize he can really take, null when it is not money. */
+export const briefInput = z.object({
+  about: z.string().trim().min(1).max(320),
+  prizes: z.array(z.string().trim().min(1).max(90)).max(6).default([]),
+  aim: z.string().trim().min(1).max(160).nullish().transform((v) => v ?? null),
+  win_usd: z.number().nonnegative().nullish().transform((v) => v ?? null),
+});
+export type Brief = z.infer<typeof briefInput>;
+
 export const opportunityInput = z.preprocess(withoutNullRequirements, z
   .object({
     kind: z.enum(['hackathon', 'job', 'internship', 'summer_school', 'fellowship', 'conference', 'course', 'credits', 'other']),
     title: z.string().trim().min(1).max(300),
     org: z.string().max(200).nullish(),
-    url: z.url(),
+    url: z.url({ protocol: /^https?$/ }),
     summary: z.string().max(2000).nullish(),
     location_country: z.string().max(100).nullish(),
     mode: z.enum(['online', 'onsite', 'hybrid']).nullish(),
@@ -64,6 +73,7 @@ export const opportunityInput = z.preprocess(withoutNullRequirements, z
     themes: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
     requirements: requirementsInput.optional(),
     cover: z.url({ protocol: /^https$/ }).max(500).nullish(),
+    brief: briefInput.optional(),
     source: z.string().max(100).nullish(),
     status: z.enum(['open', 'closed', 'unknown']).optional(),
     verdict: z.enum(['yes', 'maybe', 'no']).optional(),

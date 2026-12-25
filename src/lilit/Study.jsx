@@ -1,17 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useRef } from 'react';
+import { motion } from 'motion/react';
 import { plural, whenOf } from './data.js';
 import { rot } from './lines.js';
-import { I, SOFT, SPRING, haptic, useSay } from './ui.jsx';
+import { I, SOFT, haptic, useSay } from './ui.jsx';
 import { namesOf, tallyOf } from './forge.js';
 import { payOf } from './live';
 import { tease } from './creature.js';
 import { Struck } from './Struck.jsx';
-import { eat } from './toss.js';
 import { useMinds } from './minds.ts';
 
-export const MOST = 5;
-const WISH_MAX = 300;
 const NOTHING = 'Ни одну не делай';
 export const WHO = { claude: 'Клод', gemini: 'Gemini' };
 const NEWS = [
@@ -116,47 +113,6 @@ export function StudySheet({ study, st, onTake, onDrop, onOpenIdea }) {
         {study.made
           ? <button className="btn solid" onClick={() => onOpenIdea(study.made)}>Открыть идею</button>
           : mix && <button ref={take} className="btn solid" data-deed="silent" onClick={() => onTake(study, take.current)}>Беру</button>}
-      </div>
-    </>
-  );
-}
-
-function Pick({ idea, on, full, onTap }) {
-  const title = useRef(null);
-  const tap = () => {
-    if (!on && full) { haptic('error'); return; }
-    haptic('select');
-    if (!on) eat(title.current);
-    onTap();
-  };
-  return (
-    <button className={`idea pickrow${on ? ' on' : ''}${!on && full ? ' full' : ''}`} data-deed="silent" aria-pressed={on} onClick={tap}>
-      <span className="grow"><h4 ref={title}>{idea.t}</h4>{idea.pitch && <span className="when">{idea.pitch}</span>}</span>
-      <span className="tickbox" aria-hidden="true"><AnimatePresence>{on && <motion.i initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={SPRING}><I.tick /></motion.i>}</AnimatePresence></span>
-    </button>
-  );
-}
-
-/** Он выбирает, что пойдёт в кузню: свои идеи и то, что ему нашли. */
-export function StudyPick({ st, start, onGive }) {
-  const [picked, setPicked] = useState(start), [wish, setWish] = useState('');
-  const give = useRef(null);
-  const full = picked.length >= MOST;
-  const toggle = id => setPicked(xs => (xs.includes(id) ? xs.filter(x => x !== id) : [...xs, id]));
-  const row = i => <Pick key={i.id} idea={i} on={picked.includes(i.id)} full={full} onTap={() => toggle(i.id)} />;
-  const own = [...st.ideas].sort((a, b) => start.includes(b.id) - start.includes(a.id) || (b.at ?? 0) - (a.at ?? 0));
-  return (
-    <>
-      <h2>Что в кузню</h2>
-      <p className="mute">До пяти.</p>
-      {own.map(row)}
-      {st.finds.length > 0 && <div className="sec">Найденные</div>}
-      {st.finds.map(row)}
-      <div className="givebar">
-        <input className="field" value={wish} maxLength={WISH_MAX} onChange={e => setWish(e.target.value)} placeholder="Что учесть: неделя времени, денег ноль" aria-label="Что учесть" />
-        <button ref={give} className="btn solid" data-deed="chew" disabled={!picked.length} onClick={() => onGive(picked, wish.trim(), give.current)}>
-          {picked.length ? `Отдать ${picked.length} ${plural(picked.length, 'идею', 'идеи', 'идей')}` : 'Выбери хоть одну'}
-        </button>
       </div>
     </>
   );
