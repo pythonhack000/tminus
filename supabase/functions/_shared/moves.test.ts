@@ -7,7 +7,7 @@ const at = (day: string, time = '10:00') => Date.parse(`${day}T${time}:00+05:00`
 const THU = at('2026-12-24');
 const scene = (kind: Board['scenes'][number]['kind'], when: number, title: string | null = null, cat: string | null = null) => ({ kind, at: when, title, cat, item: null });
 const track = (id: string, kind: string, left: number | null, step: string | null = 'Demo video') =>
-  ({ id, opp: `o-${id}`, kind, title: `T ${id}`, prize: false, took: null as number | null, deadline: left === null ? null : THU + left, step: step ? { id: `s-${id}`, title: step } : null });
+  ({ id, opp: `o-${id}`, kind, title: `T ${id}`, prize: false, took: null as number | null, deadline: left === null ? null : THU + left, step: step ? { id: `s-${id}`, title: step } : null, due: [] as Board['tracks'][number]['due'] });
 const board = (over: Partial<Board> = {}): Board => ({ tracks: [], scenes: [scene('idea', THU - 5 * H)], skips: [], prayed: 0, marks: [], drills: [], items: [], goals: [], plan: null, voice: 'loud', filmed: true, cash: [], goal: null, ...over });
 
 describe('nextMove', () => {
@@ -130,6 +130,27 @@ describe('whose work a step is', () => {
     expect(step('PLE kit running on the dev set', 'Запусти PLE kit на dev-наборе')).toBe(true);
     for (const his of ['Demo video', 'Joined and rules accepted', 'Twilio promo code requested', 'Idea picked', 'Submitted']) expect(step(his)).toBe(false);
     expect(step('Documents', 'Собери документы', 'intern')).toBe(false);
+  });
+});
+
+describe('steps with a day of their own', () => {
+  const step = (id: string, title: string, on: string, min: number | null = null) => ({ id, title, on, min });
+  const held = (b: Board) => dayPlan(b, THU).filter((t) => t.kind === 'step' || t.kind === 'work').map((t) => [t.what, t.min]);
+
+  it('stand in the day they were given, all of them, each with its own length', () => {
+    const due = [step('a', 'Ask recommenders', '2026-12-24', 10), step('b', 'Demo video', '2026-12-23', 45)];
+    expect(held(board({ tracks: [{ ...track('x', 'internship', 9 * D), step: due[0], due }, { ...track('y', 'fellowship', 20 * D, 'Documents') }] })))
+      .toEqual([['Ask recommenders', 10], ['Demo video', 45]]);
+  });
+  it('do not come before their day, unless the deadline is two days away', () => {
+    const later = step('a', 'Ask recommenders', '2026-12-28', 10);
+    expect(held(board({ tracks: [{ ...track('x', 'internship', 9 * D), step: later }] }))).toEqual([]);
+    expect(held(board({ tracks: [{ ...track('x', 'internship', D), step: later }] }))).toEqual([['Ask recommenders', 10]]);
+  });
+  it('leave out what Claude does', () => {
+    const due = [step('a', 'Working MVP', '2026-12-24')];
+    expect(held(board({ tracks: [{ ...track('x', 'hackathon', 9 * D), step: due[0], due }] }))).toEqual([]);
+    expect(held(board({ tracks: [{ ...track('x', 'hackathon', D), step: due[0], due }] }))).toEqual([['Working MVP', 10]]);
   });
 });
 

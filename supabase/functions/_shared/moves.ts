@@ -58,11 +58,15 @@ export type Item = z.infer<typeof itemRow>;
 /** What he wants, by a day or just some day. `at`: he got there; `done`: how many times he did something for it. */
 export const goalRow = z.object({ id: z.string(), title: z.string(), by: z.string().nullable(), at: at.nullable().default(null), done: z.number().int().default(0) });
 export type Goal = z.infer<typeof goalRow>;
+/** A step of an application. `on`: the day it is meant for; `min`: how long it takes him. */
+const stepRow = z.object({ id: z.string(), title: z.string(), say: z.string().nullish(), on: z.string().nullish(), min: z.number().int().nullish() });
 export const boardRow = z.object({
   tracks: z.array(z.object({
     id: z.string(), opp: z.string(), kind: z.string(), title: z.string(), deadline: at.nullable(), prize: z.boolean(),
     took: at.nullable().default(null),
-    step: z.object({ id: z.string(), title: z.string(), say: z.string().nullish() }).nullable(),
+    step: stepRow.nullable(),
+    /** Steps whose day has come. */
+    due: z.array(stepRow).default([]),
   })),
   scenes: z.array(sceneRow),
   items: z.array(itemRow).default([]),
@@ -103,6 +107,10 @@ export type Move = {
   left: number | null;
   /** The first thing he films in a season: what he promises people by its end. */
   promise?: boolean;
+  /** Minutes, when the step says how long it takes. */
+  min?: number | null;
+  /** Its day has come. */
+  today?: boolean;
 };
 
 const hourFmt = new Intl.DateTimeFormat('en-GB', { timeZone: DUSHANBE_TZ, hour: '2-digit', hourCycle: 'h23' });
@@ -191,6 +199,8 @@ const PAYS = 0.3;
 /** Each sitting at the desk today makes the next one less likely: a week is not only projects. */
 const TIRED = 0.7;
 const PROMISE = 1;
+/** A step he gave this very day goes before one that is only next. */
+const TODAY = 0.6;
 /** His own things: he put them on the list himself, so they stand with the middle of it. One he gave a place in the day comes up in its time and not before. */
 const OWN = 0.8, IN_TIME = 2, TOO_EARLY = -3;
 /** Until Wednesday the last episode still waits to be put out. */
@@ -221,19 +231,21 @@ const openTracks = (board: Board, now: number) => board.tracks
   .map((t) => ({ ...t, cat: sendOf(t.kind), left: t.deadline === null ? null : (t.deadline - now) / HOUR }))
   .filter((t) => (t.left === null || t.left > 0) && (!t.step || !WAITING.test(t.step.title)));
 
-/** The next step of everything he has taken and not touched today, the most pressing first. */
+/** Steps for him, the most pressing first: those whose day has come, else the next one of what he has not touched today. What Claude does and what waits for its day are left out, unless the deadline is here. */
 function trackMoves(board: Board, now: number, w: Week): Scored[] {
   const pace = Math.min(Math.max(STEPS - w.ep.scenes.filter(isWork).length, 0) / w.daysLeft, 1) * 0.6;
   const sat = w.done.filter(isWork).length;
+  const touched = (title: string) => w.done.some((s) => isWork(s) && s.title?.startsWith(`${title}: `));
   return openTracks(board, now)
-    .filter((t) => !w.done.some((s) => isWork(s) && s.title?.startsWith(`${t.title}: `)))
+    .flatMap((t) => (t.due.length ? t.due : touched(t.title) ? [] : [t.step]).map((step) => ({ ...t, step })))
+    .filter(({ step, left, cat }) => !step || (left !== null && left < SOON) || !((step.on ?? w.today) > w.today || isClaudes({ kind: 'step', cat, what: step.title, say: step.say ?? null })))
     .map((t): Scored => {
-      const kind = !t.step ? 'track' : isBig(t.step.title) ? 'work' : 'step';
+      const kind = !t.step ? 'track' : isBig(t.step.title) ? 'work' : 'step', today = Boolean(t.step?.on && t.step.on <= w.today);
       return {
-        score: press(t.left) + (t.left !== null && t.left < SOON ? 0 : pace - sat * TIRED) + (t.prize || t.cat === 'job' ? PAYS : 0),
+        score: (today ? TODAY : 0) + press(t.left) + (t.left !== null && t.left < SOON ? 0 : pace - sat * TIRED) + (t.prize || t.cat === 'job' ? PAYS : 0),
         move: {
           ...BASE, key: `${kind}:${t.step?.id ?? t.id}`, kind, why: t.left !== null && t.left < SOON ? 'deadline' : 'next',
-          what: t.step?.title ?? null, say: t.step?.say ?? null, of: t.title, opp: t.opp, cat: t.cat, left: t.left,
+          what: t.step?.title ?? null, say: t.step?.say ?? null, min: t.step?.min, today, of: t.title, opp: t.opp, cat: t.cat, left: t.left,
         },
       };
     }).sort(best);
@@ -295,17 +307,18 @@ const LOOKS_IN = 10;
 /** Everything today asks of him, in the order of his day. Prayers are not here: they are his alone. */
 export function dayPlan(board: Board, now: number): Task[] {
   const w = weekOf(board, now), skipped = new Set(board.skips), rhythm = rhythmOf(w.today);
-  type Bare = Omit<Task, 'place' | 'from' | 'min'>;
+  type Bare = Omit<Task, 'place' | 'from' | 'min'> & { min?: number | null };
   const blank = { of: null, what: null, opp: null, cat: null, item: null, time: null, week: null, at: null, kept: false, skipped: false };
-  const open = (m: Move, more: Partial<Bare> = {}): Bare => ({ ...blank, key: m.key, kind: m.kind, of: m.of, what: m.what, say: m.say, opp: m.opp, cat: m.cat, skipped: skipped.has(m.key), ...more });
+  const open = (m: Move, more: Partial<Bare> = {}): Bare => ({ ...blank, key: m.key, kind: m.kind, of: m.of, what: m.what, say: m.say, opp: m.opp, cat: m.cat, min: m.min, skipped: skipped.has(m.key), ...more });
 
   const worked = w.done.filter(isWork).map((s): Bare => {
     const track = board.tracks.find((t) => s.title?.startsWith(`${t.title}: `)), cut = track ? track.title.length : (s.title ?? '').lastIndexOf(': ');
     return { ...blank, key: `was:${s.at}`, kind: 'step', of: s.title?.slice(0, cut) || s.title, what: cut > 0 ? s.title!.slice(cut + 2) : null, opp: track?.opp ?? null, at: s.at };
   });
-  const tracks = trackMoves(board, now, w).map((c) => c.move), burning = tracks.filter((m) => m.why === 'deadline').length;
+  const tracks = trackMoves(board, now, w).map((c) => c.move).sort((a, b) => Number(b.today ?? false) - Number(a.today ?? false));
+  const pressing = tracks.filter((m) => m.why === 'deadline' || m.today).length;
   const close = tracks.filter((m) => m.left !== null && m.left < WEEK).length;
-  const desk = [...worked, ...tracks.slice(0, Math.max(burning, (close > 1 ? 2 : 1) - worked.length)).map((m) => open(m))];
+  const desk = [...worked, ...tracks.slice(0, Math.max(pressing, (close > 1 ? 2 : 1) - worked.length)).map((m) => open(m))];
 
   const sent = w.done.filter((s) => s.kind === 'sent').map((s): Bare => ({ ...blank, key: `was:${s.at}`, kind: 'pick', of: s.title, cat: sendOf(s.cat), at: s.at }));
   const took = board.tracks.filter((t) => t.took !== null && dayAt(t.took) === w.today)
@@ -336,7 +349,7 @@ export function dayPlan(board: Board, now: number): Task[] {
   const stands = (t: Bare): Pick<Task, 'place' | 'from' | 'min'> => {
     const item = t.item ? board.items.find((i) => i.id === t.item) : undefined, part = item?.part ?? STANDS[t.kind] ?? 'desk';
     const place = t.time && !item?.part ? placeAt(Date.parse(`${w.today}T${t.time}:00+05:00`), rhythm) ?? 'fajr' : placeOf(part, rhythm);
-    return { place, from: rhythm[place], min: item?.min ?? (isClaudes(t) ? LOOKS_IN : TAKES[t.kind]) ?? null };
+    return { place, from: rhythm[place], min: item?.min ?? t.min ?? (isClaudes(t) ? LOOKS_IN : TAKES[t.kind]) ?? null };
   };
   return [...desk, ...people, ...rest('biz'), ...own, ...rest('body'), ...rest('film'), ...post, ...rest('money')]
     .map((t): Task => ({ ...t, ...stands(t) })).sort((a, b) => a.from - b.from);

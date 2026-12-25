@@ -14,7 +14,7 @@ export type Row = {
   counted?: boolean;
 };
 export type Asked = {
-  title?: string | null; day?: string | null; text?: string | null; amount?: number | null; currency?: string | null; qty?: number | null; price?: number | null;
+  title?: string | null; day?: string | null; text?: string | null; amount?: number | null; currency?: string | null; qty?: number | null; price?: number | null; min?: number | null;
 };
 type Value = string | number | boolean | null | { t: string };
 export type Cols = Record<string, Value>;
@@ -39,7 +39,7 @@ export function colsOf(row: Row, d: Asked, today: string): Cols | null {
         return given({ title: d.title, amount: d.amount, currency: INVEST_CURRENCIES.includes(d.currency ?? '') && d.currency, ...(row.counted ? { qty: d.qty, price: d.price } : {}) });
       case 'post': return given({ body: said?.slice(0, POST), on_day: d.day });
       // The name in the database stays: the app finds its own steps by it.
-      case 'step': return given({ ru: d.title ? { t: d.title } : null, due_at: d.day ? `${d.day}T23:59:00+05:00` : null });
+      case 'step': return given({ ru: d.title ? { t: d.title } : null, due_at: d.day ? `${d.day}T23:59:00+05:00` : null, minutes: d.min });
       case 'idea': return given({ title: d.title, pitch: said?.slice(0, PITCH) });
       case 'drill': return given({ words: one?.slice(0, WORDS) });
       case 'scene': return given({ note: one?.slice(0, NOTE) });
