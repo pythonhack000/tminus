@@ -9,7 +9,7 @@ export type Row = { key: string; icon: string; name: string; where: string; to: 
 const ICON: Record<Made['kind'], string> = { task: 'now', done: 'check', step: 'deck', goal: 'flag', plan: 'now', change: 'swap', drop: 'x', income: 'money', invest: 'growth', idea: 'ideas', post: 'content' };
 
 const PLAYS: Record<Made['kind'], string> = { task: 'strike', done: 'strike', step: 'step', goal: 'step', plan: 'save', change: 'save', drop: 'drop', income: 'income', invest: 'invest', idea: 'spark', post: 'draft' };
-const SPORT = /тренир|качал|(^|\s)зал|пробеж|бег(ать|ом)?($|\s)|отжим|турник|футбол|спорт/i;
+const SPORT = /тренир|качал|(^|\s)зал|пробеж|бег(ать|ом)?($|\s)|отжим|заряд|турник|футбол|спорт/i;
 /** What she does about a thing for the day, by the names in goo/deeds.js; null when it is nothing special. */
 export const dayPlay = (title: string, time?: string | null): string | null => (SPORT.test(title) ? 'workout' : time ? 'remind' : null);
 /** And about one he has just closed. */

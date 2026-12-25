@@ -1,5 +1,5 @@
 import { parseUpdate } from './bot';
-import { episodeMessage, moveMessage } from './moveBot';
+import { episodeMessage, moveMessage, slotMessage } from './moveBot';
 import { season, type Board, type Move } from './moves';
 
 const APP = 'https://app.test/';
@@ -33,6 +33,41 @@ describe('moveMessage', () => {
   });
 });
 
+describe('slotMessage', () => {
+  const at = (time: string) => Date.parse(`2026-12-28T${time}:00+05:00`);
+  const item = (id: string, title: string, part: 'fajr' | 'sport' | 'eve' | 'bed', min: number) => ({ id, title, days: [0, 1, 2, 3, 4, 5, 6], on: null, time: null, part, min });
+  const ID = '11111111-2222-4333-8444-555555555555';
+  const board: Board = {
+    tracks: [], scenes: [], skips: [], prayed: 0, marks: [], goals: [], voice: 'loud', filmed: true, cash: [], goal: null,
+    plan: { hack: 0, intern: 0, job: 0, grant: 0, body: 0, film: 7, biz: 0, money: 0 },
+    items: [item('w', 'Умыться', 'fajr', 5), item(ID, 'Тренировка: футбол, дом или MMA', 'sport', 60), item('t', 'Трейдинг', 'eve', 40), item('b', 'Книга', 'bed', 20)],
+  };
+  it('lists the part with its minutes and a button for each thing', () => {
+    const { text, keyboard, key } = slotMessage(board, 'maghrib', at('17:30'), APP);
+    expect(text).toMatch(/^После шома, на 1 ч\. /);
+    expect(text).toContain('• Тренировка: футбол, дом или MMA, 60 мин');
+    expect(text).toMatch(/• Турник: /);
+    expect(text).toContain('Висит с дня: Умыться.');
+    expect(keyboard.slice(0, 2).map((row) => row.map((b) => press(b.callback_data ?? '')))).toMatchObject([[{ key: 'pray:maghrib' }, { key: 'set:maghrib' }], [{ op: 'did', key: `own:${ID}` }, { key: 'own:w' }]]);
+    expect(new TextEncoder().encode(keyboard[1][0].callback_data).length).toBeLessThanOrEqual(64);
+    expect(key).toBe('body');
+  });
+  it('remembers that a clip may answer it', () => {
+    expect(slotMessage(board, 'isha', at('19:00'), APP).key).toBe('film');
+  });
+  it('is short and clean when only the prayer is left', () => {
+    const { text, keyboard, key } = slotMessage({ ...board, items: [], marks: ['asr'] }, 'asr', at('16:00'), APP);
+    expect(text).toMatch(/^После асра:\n• Пресс: [^\n]+$/);
+    expect(keyboard[0]).toHaveLength(1);
+    expect(key).toBe('pray:asr');
+  });
+  it('is clean around the dawn prayer, and names the next one before sleep', () => {
+    const dawn = slotMessage(board, 'fajr', at('06:30'), APP).text;
+    expect(dawn).toMatch(/^Бомдод до 0\d:\d\d\. Помолился, и обратно не ложись:\n• Отжимания: [^\n]+\n• Умыться, 5 мин$/);
+    expect(slotMessage(board, 'bed', at('21:30'), APP).text).toMatch(/Бомдод завтра в 06:\d\d\./);
+  });
+});
+
 describe('clips', () => {
   const clip = (extra: object, chat = OWNER) => parseUpdate({ message: { message_id: 3, chat: { id: chat }, ...extra } }, OWNER);
   it('reads a round video and a plain one, from the owner only', () => {
@@ -44,7 +79,7 @@ describe('clips', () => {
 
 describe('the Sunday episode', () => {
   const now = Date.parse('2026-12-27T20:30:00+05:00');
-  const board = (scenes: Board['scenes']): Board => ({ tracks: [], scenes, skips: [], prayed: 0, items: [], goals: [], plan: null, voice: 'loud', filmed: true, cash: [], goal: null });
+  const board = (scenes: Board['scenes']): Board => ({ tracks: [], scenes, skips: [], prayed: 0, marks: [], items: [], goals: [], plan: null, voice: 'loud', filmed: true, cash: [], goal: null });
   it('leads with the biggest thing that happened', () => {
     const at = Date.parse('2026-12-23T18:00:00+05:00');
     const { text, keyboard } = episodeMessage(board([

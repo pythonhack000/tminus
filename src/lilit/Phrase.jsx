@@ -94,14 +94,15 @@ export function Phrase({ parts, start = {}, save, deed, onSave }) {
   const [values, setValues] = useState(start);
   const [active, setActive] = useState(() => (slots.find(s => !isFilled(s, start)) ?? slots[0]).id);
   const [seen, setSeen] = useState([]);
+  const [fixing] = useState(() => isReady(slots, start)); // правят готовое: сохранить можно с любого слова, и фраза сама никуда не прыгает
   const saveRef = useRef(null);
   const slot = slots.find(s => s.id === active), Editor = EDITORS[slot.kind];
   const put = patch => setValues(v => ({ ...v, ...patch }));
   const visited = [...seen, active];
   const go = id => { setSeen(visited); setActive(id); };
   const next = nextSlot(slots, values, visited, active);
-  const forward = (now = values) => { const to = nextSlot(slots, now, visited, active); if (to) go(to.id); };
-  const ready = isReady(slots, values), asks = next && !(ready && next.optional && seen.includes(next.id));
+  const forward = (now = values) => { const to = nextSlot(slots, now, visited, active); if (to && !fixing) go(to.id); };
+  const ready = isReady(slots, values), asks = next && !(fixing && ready) && !(ready && next.optional && seen.includes(next.id));
   const act = typeof deed === 'function' ? deed(values) : { name: deed };
   return (
     <div className="phrasebox">

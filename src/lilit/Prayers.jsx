@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { AnimatePresence, animate, motion, useMotionTemplate, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
+import { setMark } from '../../supabase/functions/_shared/sets.ts';
 import { fmtTime } from './data.js';
 import { skyOf } from './sky.js';
 import { GLIDE, I, SOFT, haptic } from './ui.jsx';
@@ -40,28 +41,32 @@ function Sun({ sky, now, toPx }) {
   );
 }
 
-/** Намаз по солнцу: пять отметок на его пути, нажал на колонку, и прочитан. */
+/** Намаз по солнцу: пять отметок на его пути, нажал на колонку, и прочитан. Прочитал, и на том же месте встаёт подход. */
 export function Prayers({ today, now, onMark }) {
-  const { prayers, current, next, day } = today;
+  const { prayers, current, next, day, set } = today;
   const due = current && !current.done ? current : null, all = prayers.every(p => p.done);
+  const [big, small] = due ? [due.name, due.id === LAST ? 'до полуночи' : `ещё ${span(due.till - now)}`]
+    : set ? [set.name, set.how]
+      : all ? ['Все пять', `${next.name} в ${fmtTime(next.at)}`] : [next.name, `через ${span(next.at - now)}`];
   const sky = useMemo(() => skyOf(prayers), [day]); // eslint-disable-line react-hooks/exhaustive-deps
   const toPx = y => TOP + ((1 - y) / (1 - sky.low)) * (TALL - TOP - BOTTOM);
   return (
     <section className={`pray${due ? ' due' : ''}`} aria-label="Намаз">
       <AnimatePresence mode="popLayout" initial={false}>
-        <motion.div key={due?.id ?? 'rest'} className="praynow" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -14 }} transition={SOFT}>
+        <motion.div key={due?.id ?? (set ? setMark(set.after) : 'rest')} className="praynow" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -14 }} transition={SOFT}>
           <div className="grow">
-            <b className="prayname">{due?.name ?? (all ? 'Все пять' : next.name)}</b>
-            <span>{due ? (due.id === LAST ? 'до полуночи' : `ещё ${span(due.till - now)}`) : all ? `${next.name} в ${fmtTime(next.at)}` : `через ${span(next.at - now)}`}</span>
+            <b className={`prayname${!due && set ? ' set' : ''}`}>{big}</b>
+            <span>{small}</span>
           </div>
           {due && <button className="btn solid" data-deed="tick" onClick={() => { haptic('success'); onMark(due.id, true); }}>Прочитал</button>}
+          {!due && set && <button className="btn solid" data-deed="workout" onClick={() => { haptic('success'); onMark(setMark(set.after), true); }}>Сделал</button>}
         </motion.div>
       </AnimatePresence>
       <div className="sky">
         <Sun key={day} sky={sky} now={now} toPx={toPx} />
         <div className="prayers" role="group" aria-label="Пять намазов">
           {prayers.map(p => (
-            <button key={p.id} className={p.state} style={{ paddingTop: TALL }} aria-pressed={p.done} aria-label={`${p.name}, ${fmtTime(p.at)}: ${SAID[p.state]}`} onClick={() => onMark(p.id, !p.done)}>
+            <button key={p.id} className={`${p.state}${p.moved ? ' moved' : ''}`} style={{ paddingTop: TALL }} aria-pressed={p.done} aria-label={`${p.name}, ${fmtTime(p.at)}: ${SAID[p.state]}${p.moved ? ', подход сделан' : ''}`} onClick={() => onMark(p.id, !p.done)}>
               <i style={{ top: toPx(sky.at(p.at).y) }}><AnimatePresence initial={false}>{p.done && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={SOFT}><I.tick /></motion.span>}</AnimatePresence></i>
               <b>{p.name}</b>{fmtTime(p.at)}
             </button>

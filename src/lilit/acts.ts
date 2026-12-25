@@ -217,8 +217,8 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
       });
     },
     /** His own thing on the list. It has its id from the phone, so it can be ticked before the server answers. */
-    item: ({ id, title, days, on, time, goal }: Item) => w.run(['board'], REFRESH.move, () =>
-      unwrap(supabase.from('day_items').upsert({ id, title, days, on_day: on, at_time: time, goal_id: goal ?? null }, { onConflict: 'id' }))),
+    item: ({ id, title, days, on, time, goal, part, min }: Item) => w.run(['board'], REFRESH.move, () =>
+      unwrap(supabase.from('day_items').upsert({ id, title, days, on_day: on, at_time: time, goal_id: goal ?? null, part: part ?? null, minutes: min ?? null }, { onConflict: 'id' }))),
     dropItem: (id: string) => w.run(['board'], REFRESH.move, () => unwrap(supabase.from('day_items').delete().eq('id', id))),
     goal: ({ id, title, by }: Pick<Goal, 'id' | 'title' | 'by'>) => w.run(['board'], REFRESH.move, () =>
       unwrap(supabase.from('goals').upsert({ id, title, by_day: by }, { onConflict: 'id' }))),

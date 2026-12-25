@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { plural } from './data.js';
+import { fmtTime, plural } from './data.js';
 import { Phrase } from './Phrase.jsx';
 import { LINES } from '../life/voice';
 import { dayPlay } from './told';
 import { Struck } from './Struck.jsx';
-import { shortDay } from './day.js';
+import { byParts, shortDay } from './day.js';
+import { minutesLeft } from '../../supabase/functions/_shared/moves';
+import { PARTS } from '../../supabase/functions/_shared/rhythm';
 import { I, Num, SOFT, Sheet, haptic } from './ui.jsx';
 
 export const FRAME = { step: I.code, work: I.code, track: I.code, pick: I.arrow, post: I.content, sent: I.arrow, won: I.cup, idea: I.ideas, body: I.body, film: I.play, biz: I.shop, money: I.money, own: I.tick, pray: I.moon };
@@ -26,6 +28,8 @@ function Task({ t, left, now, away, onTick, onOpen }) {
   const { name, sub } = LINES.move.row(t), done = t.at !== null;
   const Icon = FRAME[t.kind], ticks = t.kind !== 'pick' && t.kind !== 'track' && !(done && t.kind === 'step');
   const press = ticks ? onTick : onOpen;
+  const side = done ? t.week && `${t.week.done} из ${t.week.of}`
+    : t.time ?? (left < HOURS ? `до сдачи ${Math.max(Math.floor(left), 1)} ч` : t.min ? LINES.move.took(t.min) : t.week && `${t.week.done} из ${t.week.of}`);
   return (
     <motion.li layout="position" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={SOFT} className={`task${done ? ' done' : ''}${t.skipped ? ' waved' : ''}${now ? ' now' : ''}`} data-task={t.id}>
       <button className="taskbox" aria-pressed={ticks ? done : undefined} aria-label={ticks ? `${name}: ${done ? 'вернуть' : 'сделал'}` : `${name}: открыть`} data-deed="silent" onClick={press}>
@@ -35,33 +39,47 @@ function Task({ t, left, now, away, onTick, onOpen }) {
         <Struck on={done}>{name}</Struck>
         {sub && <span className="sub">{sub}</span>}
       </button>
-      {t.time && !done ? <span className="taskn">{t.time}</span> : t.week ? <span className="taskn">{t.week.done} из {t.week.of}</span> : !done && left < HOURS && <span className="taskn">{Math.max(Math.floor(left), 1)} ч</span>}
+      {side && <span className="taskn">{side}</span>}
     </motion.li>
   );
 }
 
-/** День свёрнут до ближайших дел. Нажал, и он весь тут. */
-export function Day({ tasks, score, move, flying, held, leftOf, onTick, onOpen, onAdd }) {
+/** Имя части дня и когда она начинается. Та, что идёт сейчас, светлее. */
+function Part({ id, name, at, now }) {
+  return (
+    <motion.li layout="position" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={SOFT} className={`daypart${now ? ' now' : ''}`} data-part={id}>
+      <b>{name}</b><span>{fmtTime(at)}</span>
+    </motion.li>
+  );
+}
+
+/** День свёрнут до ближайших дел. Нажал, и он весь тут, по частям. start: когда началась та, что идёт сейчас. */
+export function Day({ tasks, score, start, free, move, flying, held, leftOf, onTick, onOpen, onAdd }) {
   const [all, setAll] = useState(false);
-  const short = shortDay(tasks, held), hidden = tasks.length - short.length;
+  const short = shortDay(tasks, held, start), hidden = tasks.length - short.length, left = LINES.move.took(minutesLeft(tasks));
   return (
     <section className="today">
       <div className="parthead"><h2 className="part">День</h2><span className="dayn"><Num value={score.done} wght={780} wdth={76} /> из {score.of}</span><button className="iconbtn plus" aria-label="Добавить своё дело" onClick={onAdd}><I.plus /></button></div>
       <div className="dayline" aria-hidden="true">{Array.from({ length: score.of }, (_, i) => <i key={i} className={i < score.done ? 'on' : ''} />)}</div>
       <ul className="tasks">
         <AnimatePresence initial={false}>
-          {(all ? tasks : short).map(t => (
-            <Task key={t.id} t={t} left={leftOf(t)} now={move?.key === t.key} away={flying === t.id} onTick={e => onTick(t, e.currentTarget.closest('.task'))} onOpen={onOpen(t)} />
+          {byParts(all ? tasks : short).map(t => (t.head
+            ? <Part key={t.id} id={t.head} name={LINES.move.place(t.head, free)} at={t.from} now={t.from === start} />
+            : <Task key={t.id} t={t} left={leftOf(t)} now={move?.key === t.key} away={flying === t.id} onTick={e => onTick(t, e.currentTarget.closest('.task'))} onOpen={onOpen(t)} />
           ))}
         </AnimatePresence>
       </ul>
-      {hidden > 0 && <button className="unfold" data-deed="silent" aria-expanded={all} onClick={() => { haptic('select'); setAll(a => !a); }}>{all ? 'Свернуть' : `Весь день, ещё ${hidden}`}<I.back style={{ rotate: all ? '90deg' : '-90deg' }} /></button>}
+      {hidden > 0 && <button className="unfold" data-deed="silent" aria-expanded={all} onClick={() => { haptic('select'); setAll(a => !a); }}>{all ? 'Свернуть' : `Весь день, ещё ${hidden}${left ? `, на ${left}` : ''}`}<I.back style={{ rotate: all ? '90deg' : '-90deg' }} /></button>}
     </section>
   );
 }
 
-const BLANK = { id: null, title: '', days: WORKDAYS, time: '', goal: '' };
-const formOf = item => ({ ...item, days: item.days ?? [], time: item.time ?? '', goal: item.goal ?? '' });
+const BLANK = { id: null, title: '', days: WORKDAYS, part: '', min: '', time: '', goal: '' };
+const formOf = item => ({ ...item, days: item.days ?? [], part: item.part ?? '', min: item.min ? String(item.min) : '', time: item.time ?? '', goal: item.goal ?? '' });
+const WHERE = [['', 'когда смогу'], ...PARTS.map(p => [p, LINES.move.part[p]])];
+const LONG = [['', 'сколько выйдет'], ...[5, 10, 15, 20, 30, 45, 60, 90].map(m => [String(m), LINES.move.took(m)])];
+/** Когда дело стоит: по каким дням, в какой части дня, во сколько. */
+export const standsAt = (i, today) => [i.days ? when(i.days) : LINES.tell.day(i.on, today), i.part && LINES.move.part[i.part], i.time && `в ${i.time}`].filter(Boolean).join(' ');
 const OFTEN = [[WORKDAYS.join(), 'по будням'], ['0,1,2,3,4,5,6', 'каждый день'], ['', 'один раз']];
 const CALLS = [['', 'не надо'], ['09:00', 'в 09:00'], ['18:00', 'в 18:00'], ['21:00', 'в 21:00']];
 
@@ -70,14 +88,16 @@ export function ItemSheet({ open, items, goals, seed, today, onSave, onDrop, onC
   const [picked, setPicked] = useState(null);
   const own = picked ?? (seed?.id ? formOf(seed) : { ...BLANK, ...seed });
   const close = () => { onClose(); setPicked(null); };
-  const save = ({ title, days, time, goal }) => {
+  const save = ({ title, days, part, min, time, goal }) => {
     haptic('success');
-    onSave({ id: own.id ?? crypto.randomUUID(), title: title.trim().slice(0, TITLE_MAX), days: days.length ? days : null, on: days.length ? null : own.on ?? today, time: time || null, goal: goal || null });
+    onSave({ id: own.id ?? crypto.randomUUID(), title: title.trim().slice(0, TITLE_MAX), days: days.length ? days : null, on: days.length ? null : own.on ?? today, part: part || null, min: Number(min) || null, time: time || null, goal: goal || null });
     setPicked(null);
   };
   const parts = [
     { id: 'title', kind: 'word', empty: 'Что делать', ph: 'Английский, полчаса', hints: HINTS.filter(h => !items.some(i => i.title === h)) }, ' ',
-    { id: 'days', kind: 'days', names: DAYS, options: OFTEN, empty: 'один раз', say: when, optional: true }, '. Напомнить ',
+    { id: 'days', kind: 'days', names: DAYS, options: OFTEN, empty: 'один раз', say: when, optional: true }, ' ',
+    { id: 'part', kind: 'pick', options: WHERE, empty: 'когда смогу', say: p => LINES.move.part[p], optional: true }, ', на ',
+    { id: 'min', kind: 'pick', options: LONG, empty: 'сколько выйдет', say: m => LINES.move.took(Number(m)), optional: true }, '. Напомнить ',
     { id: 'time', kind: 'time', options: CALLS, empty: 'не надо', say: at => `в ${at}`, optional: true }, '.',
     ...(goals.length ? [' Ведёт ', { id: 'goal', kind: 'pick', options: [['', 'ни к какой цели'], ...goals.map(g => [g.id, g.title])], empty: 'ни к какой цели', say: id => `к цели «${goals.find(g => g.id === id)?.title}»`, optional: true }] : []),
   ];
@@ -89,7 +109,7 @@ export function ItemSheet({ open, items, goals, seed, today, onSave, onDrop, onC
       {own.id && <button className="btn owndrop" data-deed="drop" onClick={() => { onDrop(own.id); setPicked(null); }}>Убрать из списка</button>}
       {items.length > 0 && !own.id && !own.goal && (
         <ul className="ownlist">
-          {items.map(i => <li key={i.id}><button className="line row" onClick={() => setPicked(formOf(i))}><span className="grow"><b>{i.title}</b><span className="sub">{i.days ? when(i.days) : LINES.tell.day(i.on, today)}{i.time ? ` в ${i.time}` : ''}</span></span><I.back style={{ transform: 'scaleX(-1)' }} /></button></li>)}
+          {items.map(i => <li key={i.id}><button className="line row" onClick={() => setPicked(formOf(i))}><span className="grow"><b>{i.title}</b><span className="sub">{standsAt(i, today)}</span></span><I.back style={{ transform: 'scaleX(-1)' }} /></button></li>)}
         </ul>
       )}
     </Sheet>

@@ -4,10 +4,9 @@ import { GIVES_UP, sortAgain } from '../_shared/inbox.ts';
 import { inboxDb } from '../_shared/inboxDb.ts';
 import { incomingOf, noteFile, WAITING, type WaitingRow } from '../_shared/noteFiles.ts';
 import { morningMessage, type MorningRow } from '../_shared/morning.ts';
-import { bookSlot, episodeMessage, freeSlot, leadOf, moveMessage, pastVoice, readBoard, slotsSent, type Msg, type Once } from '../_shared/moveBot.ts';
-import { dayPlan, dueSlot, idleGoal, nextMove, sceneRow, season, type Slot } from '../_shared/moves.ts';
+import { bookSlot, episodeMessage, freeSlot, leadOf, moveMessage, pastVoice, readBoard, slotMessage, slotsSent, type Msg, type Once } from '../_shared/moveBot.ts';
+import { dayPlan, dueSlot, idleGoal, isFree, nextMove, sceneRow, season, type Slot } from '../_shared/moves.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
-import { hoursOf } from '../_shared/prayer.ts';
 import { rewordSteps } from '../_shared/stepsRu.ts';
 import { intoApp, sendTelegram, sendVoice } from '../_shared/telegram.ts';
 import { pickToday, takenThemes, type Candidate } from '../_shared/today.ts';
@@ -59,8 +58,8 @@ async function morning(db: Db, owner: string, now: Date) {
     await sendTelegram(msg.text, msg.keyboard);
     return { picks: stored?.length ?? 0, move: null };
   }
-  const first = moveMessage(move, season(board, at), leadOf('morning', at), env('LIFE_APP_URL')), idle = idleGoal(board, at);
-  const key = await sayOnce(db, owner, at, 'morning', move.key, { text: [msg.text, LINES.move.day(dayPlan(board, at)), idle && LINES.move.idleGoal(idle.title, idle.late), first.text].filter(Boolean).join('\n\n'), keyboard: first.keyboard });
+  const first = moveMessage(move, season(board, at), leadOf(at), env('LIFE_APP_URL')), idle = idleGoal(board, at);
+  const key = await sayOnce(db, owner, at, 'morning', move.key, { text: [msg.text, LINES.move.day(dayPlan(board, at), isFree(dushanbeDay(now))), idle && LINES.move.idleGoal(idle.title, idle.late), first.text].filter(Boolean).join('\n\n'), keyboard: first.keyboard });
   return { picks: stored?.length ?? 0, move: key };
 }
 
@@ -76,13 +75,13 @@ async function sayOnce(db: Db, owner: string, now: number, slot: Slot | Once, ke
   return key;
 }
 
-/** The move for this part of the day; silent when the slot has not come, he has no moves left or he silenced her. */
+/** What this part of the day asks for, as it begins. After a break his own Sunday voice follows it. */
 async function slotMove(db: Db, owner: string, now: number) {
   const [board, sent] = await Promise.all([readBoard(db, owner, now), slotsSent(db, owner, now)]);
-  const slot = dueSlot(board, hoursOf(now), sent, now), move = slot && nextMove(board, now);
-  if (!slot || !move) return { slot, move: null };
-  const voice = move.why === 'back' ? await pastVoice(db, owner, board, now) : null;
-  const said = await sayOnce(db, owner, now, slot, move.key, moveMessage(move, season(board, now), leadOf(slot, now), env('LIFE_APP_URL')));
+  const slot = dueSlot(board, sent, now);
+  if (!slot) return { slot, move: null };
+  const voice = await pastVoice(db, owner, board, now), { key, ...msg } = slotMessage(board, slot, now, env('LIFE_APP_URL'));
+  const said = await sayOnce(db, owner, now, slot, key, msg);
   if (said && voice) await sendVoice(voice, LINES.move.pastSelf).catch((e) => console.error('life-daily: voice not played', redactToken(String(e))));
   return { slot, move: said };
 }

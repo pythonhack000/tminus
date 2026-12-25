@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { prayersOf, shortDay } from '../day.js';
+import { byParts, prayersOf, shortDay } from '../day.js';
 import { fmtTime } from '../data.js';
 
 const NOON = Date.parse('2026-12-24T14:00:00+05:00');
@@ -37,8 +37,30 @@ test('late in the evening the next one is tomorrow morning', () => {
   assert.ok(next.at > at('23:59'));
 });
 
-test('a folded day keeps the three nearest things and those being crossed out', () => {
-  const t = (id, at = null, skipped = false) => ({ id, at, skipped });
-  const tasks = [t('old', 100), t('a'), t('waved', null, true), t('b'), t('held', 900), t('c'), t('d')];
-  assert.deepEqual(shortDay(tasks, ['held']).map(x => x.id), ['a', 'b', 'held', 'c']);
+test('after a prayer the set of that prayer waits, until it is done or the next one is due', () => {
+  const set = (marks, clock) => prayersOf(marks, at(clock)).set?.after ?? null;
+  assert.equal(set([], '16:00'), null);
+  assert.equal(set(['fajr', 'asr'], '16:00'), 'asr');
+  assert.equal(set(['fajr', 'asr', 'asr+'], '16:00'), null);
+  assert.equal(set(['fajr'], '10:00'), 'fajr');
+  assert.equal(set(['fajr'], '13:00'), null);
+  assert.equal(prayersOf(['asr+'], at('16:00')).prayers.find(p => p.id === 'asr').moved, true);
+});
+
+const thing = (id, from, at = null, skipped = false) => ({ id, from, place: `p${from}`, at, skipped });
+const DAY = [thing('wash', 1), thing('old', 1, 100), thing('essay', 5), thing('gym', 8), thing('waved', 8, null, true), thing('held', 8, 900), thing('book', 9)];
+const short = (held, start) => shortDay(DAY, held, start).map(x => x.id);
+
+test('a folded day starts from the part that goes on, then what hangs from the nearest hours, then what is ahead', () => {
+  assert.deepEqual(short([], 8), ['gym', 'essay', 'wash']);
+  assert.deepEqual(short([], 5), ['essay', 'wash', 'gym']);
+  assert.deepEqual(short([], 0), ['wash', 'essay', 'gym']);
+});
+
+test('what is being crossed out stays in its place', () => {
+  assert.deepEqual(short(['held'], 8), ['gym', 'held', 'essay', 'wash']);
+});
+
+test('every part of the day is named once, before its things', () => {
+  assert.deepEqual(byParts(DAY).map(x => x.id), ['part:p1', 'wash', 'old', 'part:p5', 'essay', 'part:p8', 'gym', 'waved', 'held', 'part:p9', 'book']);
 });

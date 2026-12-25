@@ -57,6 +57,7 @@ describe('parseTold', () => {
 
   it('moves an hour that is already over to tomorrow and never sets a day in the past', () => {
     expect(facts({ do: 'task', title: 'Хлеб', day: '2026-12-24', time: '10:00' })).toEqual({ day: '2026-12-25', time: '10:00' });
+    expect(facts({ do: 'task', title: 'Арабский', day: null, days: [0, 1], part: 'eve', min: 20 })).toEqual({ days: [0, 1], part: 'eve', min: 20 });
     expect(facts({ do: 'task', title: 'Хлеб', day: '2020-01-01' })).toEqual({ day: '2026-12-24' });
     expect(facts({ do: 'task', title: 'Хлеб', day: 'завтра', time: '25:99' })).toEqual({ day: '2026-12-24' });
   });
@@ -109,6 +110,8 @@ describe('parseTold', () => {
     expect(set({ ref: 'i:ffffffff', days: [4, 0, 4] })?.facts.set).toEqual({ days: [0, 4] });
     expect(set({ ref: 'i:ffffffff', time: 'нет' })?.facts.set).toEqual({ time: null });
     expect(set({ ref: 'i:ffffffff', title: 'Английский с репетитором' })).toMatchObject({ title: 'Английский с репетитором', facts: { set: { title: 'Английский с репетитором' } } });
+    expect(set({ ref: 'i:bbbbbbbb', part: 'maghrib', min: 40 })?.facts.set).toEqual({ part: 'maghrib', min: 40 });
+    expect(set({ ref: 'i:bbbbbbbb', part: 'полдень', min: 0, title: 'Зубной' })?.facts.set).toEqual({ title: 'Зубной' });
     expect(set({ ref: 'g:eeeeeeee', day: '2027-08-31' })).toEqual({ kind: 'change', title: 'IELTS 7.5', facts: { goal: GOAL, set: { day: '2027-08-31' } } });
   });
 
@@ -181,6 +184,7 @@ describe('what she says about it', () => {
   it('says what has moved, and that it can become what it was', () => {
     const where = (over: Partial<Made>) => LINES.tell.where(made(over), '2026-12-24');
     expect(where({ kind: 'change', facts: { item: ITEM, set: { day: '2026-12-25', time: '16:00' } } })).toBe('теперь завтра в 16:00');
+    expect(where({ kind: 'change', facts: { item: ITEM, set: { part: 'eve', min: 40 } } })).toBe('теперь вечером 40 мин');
     expect(where({ kind: 'change', facts: { item: ITEM, set: { time: null } } })).toBe('теперь без напоминания');
     expect(where({ kind: 'change', facts: { goal: GOAL, set: { day: '2027-08-31' } } })).toBe('теперь к 31 августа');
     expect(where({ kind: 'drop', facts: { goal: GOAL } })).toBe('вычеркнута из целей');

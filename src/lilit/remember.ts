@@ -1,7 +1,7 @@
 import { dehydrate, hydrate, type QueryClient } from '@tanstack/react-query';
 import { forget, KEPT } from '../life/kept';
 
-const SHAPE = 7;
+const SHAPE = 8;
 let from = 0;
 /** When the remembered screen was kept, 0 when nothing was. */
 export const rememberedAt = (): number => from;

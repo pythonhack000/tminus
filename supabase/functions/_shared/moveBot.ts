@@ -1,6 +1,9 @@
 import type { Button, Keyboard } from './bot.ts';
 import type { serviceClient } from './http.ts';
-import { answers, boardRow, closes, dayAt, dayPlan, dayScore, episode, firstAfterBreak, HABITS, nextMove, posted, season, type Board, type Habit, type Move, type SceneKind, type Season, type Slot } from './moves.ts';
+import { answers, boardRow, closes, dayAt, dayPlan, dayScore, episode, firstAfterBreak, habitOf, HABITS, isFree, nextMove, posted, season, waitingAt, type Board, type Habit, type Move, type SceneKind, type Season, type Slot, type Task } from './moves.ts';
+import { prayerTimes } from './prayer.ts';
+import { clockOf, rhythmOf, type Place } from './rhythm.ts';
+import { isPrayer, owedAt, setMark, setOf, type Prayer } from './sets.ts';
 import { LINES, pickBy } from './voice.ts';
 
 /** What the bot says and does about moves. The rules live in moves.ts; here are the messages and the rows. */
@@ -30,7 +33,44 @@ export const episodeMessage = (board: Board, now: number): Msg => {
   return { text: LINES.move.episode(ep, season(board, now)), keyboard: ep.scenes.length ? [[{ text: LINES.move.put, callback_data: 'mv:did:post' }]] : [] };
 };
 
-export const leadOf = (slot: Slot | 'morning', now: number) => pickBy(`${dayAt(now)} ${slot}`, LINES.move.lead[slot]);
+export const leadOf = (now: number) => pickBy(`${dayAt(now)} morning`, LINES.move.lead);
+
+const NAME_MAX = 28;
+/** A button for each thing he can tick right here, two in a row. */
+const ticks = (tasks: Task[]): Keyboard => {
+  const buttons = tasks.filter((t) => !IN_APP.includes(t.kind)).map((t): Button => ({ text: LINES.move.row(t).name.slice(0, NAME_MAX), callback_data: `mv:did:${t.key}` }));
+  return buttons.flatMap((_, i) => (i % 2 ? [] : [buttons.slice(i, i + 2)]));
+};
+
+/** The set after the prayer of this part, while it is not done. */
+const setAt = (board: Board, place: Place, now: number) => {
+  const owed = owedAt(place, board.marks);
+  return owed && !owed.moved ? setOf(owed.prayer, dayAt(now)) : null;
+};
+/** What he can press about a part of the day: the prayer, the set after it, his things. */
+function pressable(board: Board, place: Place, now: number, tasks: Task[]): Keyboard {
+  const owed = owedAt(place, board.marks), set = setAt(board, place, now);
+  const row: Button[] = [
+    ...(owed && !owed.read ? [{ text: LINES.move.prayed, callback_data: `mv:did:pray:${owed.prayer}` }] : []),
+    ...(owed && set ? [{ text: set.name, callback_data: `mv:did:set:${owed.prayer}` }] : []),
+  ];
+  return [...(row.length ? [row] : []), ...ticks(tasks)];
+}
+
+const DAY_MS = 864e5;
+/** A part of the day has begun, or an hour of it is gone with nothing done. `key` is what a clip sent in answer would close. */
+export function slotMessage(board: Board, slot: Slot, now: number, appUrl: string): Msg & { key: string } {
+  const place = slot.replace('+', '') as Place, day = dayAt(now), all = dayPlan(board, now), tasks = waitingAt(all, place);
+  const late = all.filter((t) => t.from < rhythmOf(day)[place] && t.at === null && !t.skipped);
+  const text = slot === place
+    ? LINES.move.begins(place, tasks, isFree(day), clockOf(prayerTimes(day).sunrise.getTime()), clockOf(prayerTimes(dayAt(now + DAY_MS)).fajr.getTime()), setAt(board, place, now))
+    : LINES.move.poke(tasks);
+  return {
+    text: [text, late.length ? LINES.move.late(late) : ''].filter(Boolean).join('\n\n'),
+    keyboard: [...pressable(board, place, now, [...tasks, ...late]), [{ text: LINES.bot.look, web_app: { url: appUrl } }]],
+    key: (['film', 'body'] as const).find((h) => tasks.some((t) => habitOf(t) === h)) ?? tasks[0]?.key ?? `pray:${place}`,
+  };
+}
 
 export async function readBoard(db: Db, owner: string, now: number): Promise<Board> {
   const { data, error } = await db.rpc('move_board', { p_day: dayAt(now), p_user: owner });
@@ -59,10 +99,26 @@ export async function slotsSent(db: Db, owner: string, now: number): Promise<Set
 async function sceneSaid(db: Db, owner: string, now: number, kind: SceneKind): Promise<Msg> {
   const board = await readBoard(db, owner, now), last = episode(board, now).scenes.findLast((s) => s.kind === kind);
   if (!last) return { text: LINES.move.stale, keyboard: [] };
-  return {
-    text: [LINES.move.closed(last.kind, dayScore(dayPlan(board, now), board.prayed)), last.back ? LINES.move.back : ''].filter(Boolean).join(' '),
-    keyboard: [[{ text: LINES.move.more, callback_data: 'mv:more:' }]],
-  };
+  const tasks = dayPlan(board, now), done = tasks.find((t) => t.at === last.at);
+  const said = [LINES.move.closed(last.kind, dayScore(tasks, board.prayed)), last.back ? LINES.move.back : ''].filter(Boolean).join(' ');
+  return stillHere(board, tasks, done?.place ?? null, said, now);
+}
+
+/** The answer to a press, with what is left of the same part of the day under it. */
+function stillHere(board: Board, tasks: Task[], place: Place | null, said: string, now: number): Msg {
+  const rest = place ? waitingAt(tasks, place) : [], keyboard = place ? pressable(board, place, now, rest) : [], set = place && setAt(board, place, now);
+  return keyboard.length ? { text: [said, LINES.move.rest(rest, set)].filter(Boolean).join('\n\n'), keyboard }
+    : { text: said, keyboard: [[{ text: LINES.move.more, callback_data: 'mv:more:' }]] };
+}
+
+/** A prayer marked as read, or the set after it. One whose time has not come was pressed under yesterday's message. */
+async function markPrayer(db: Db, owner: string, prayer: Prayer, what: string, now: number): Promise<Msg> {
+  const day = dayAt(now);
+  if (now < rhythmOf(day)[prayer]) return { text: LINES.move.stale, keyboard: [] };
+  const { error } = await db.from('day_marks').upsert({ user_id: owner, day, what }, { onConflict: 'user_id,day,what', ignoreDuplicates: true });
+  if (error) throw error;
+  const board = await readBoard(db, owner, now);
+  return stillHere(board, dayPlan(board, now), prayer, LINES.move.marked, now);
 }
 
 /** «Сделал»: a step is ticked where it lives, a habit becomes a scene. */
@@ -74,6 +130,7 @@ export async function closeMove(db: Db, owner: string, key: string, now: number)
     if (error) throw error;
     return data ? sceneSaid(db, owner, now, 'step') : { text: LINES.move.stale, keyboard: [] };
   }
+  if ((kind === 'pray' || kind === 'set') && isPrayer(id ?? '')) return markPrayer(db, owner, id as Prayer, kind === 'set' ? setMark(id as Prayer) : id, now);
   const board = await readBoard(db, owner, now);
   const track = kind === 'work' && board.tracks.find((t) => t.step?.id === id);
   if (track) {

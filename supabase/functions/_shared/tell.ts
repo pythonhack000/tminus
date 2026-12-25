@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Incoming } from './inbox.ts';
 import { dayAt, type Item } from './moves.ts';
 import { WEEK_PLAN, weekPlan, type WeekPlan } from './plan.ts';
+import { PARTS, type Part } from './rhythm.ts';
 
 /**
  * One note can hold a workout, a payment and an idea at once. Here is what a model is asked to make of it, and what
@@ -24,7 +25,7 @@ export type Around = {
 export const DEED_KINDS = ['task', 'done', 'step', 'goal', 'plan', 'change', 'drop', 'income', 'invest', 'idea', 'post'] as const;
 export type DeedKind = (typeof DEED_KINDS)[number];
 export type Facts = {
-  day?: string | null; time?: string | null; days?: number[] | null;
+  day?: string | null; time?: string | null; days?: number[] | null; part?: Part; min?: number;
   /** The hour passed while the note was on its way here, so she rings at once. */
   late?: boolean;
   step?: string; item?: string; habit?: string; track?: string; of?: string;
@@ -34,7 +35,7 @@ export type Facts = {
   goal?: string; toward?: string;
   area?: keyof WeekPlan; n?: number; was?: unknown; base?: WeekPlan;
   /** What changes in a thing or a goal; the rest of it stays. */
-  set?: { title?: string; day?: string; days?: number[]; time?: string | null };
+  set?: { title?: string; day?: string; days?: number[]; time?: string | null; part?: Part; min?: number };
 };
 export type Deed = { kind: DeedKind; title: string; facts: Facts };
 /** One that is done: its own id, to take it back by, and the row it made. */
@@ -51,6 +52,7 @@ const SUM_MAX = 1e11;
 const DAY_MS = 864e5;
 const YEARS_AHEAD = 2;
 const REF = 8;
+const LONGEST = 600; // as the column has it
 const COUNTED = ['crypto', 'gold', 'stock'];
 const GOAL_MONEY = ['TJS', 'USD'];
 /** The money goal is one and lives in the settings: no row, so nothing can be tied to it. */
@@ -80,10 +82,10 @@ export function tellPrompt(kind: Incoming['kind'], at: Date, a: Around): string 
 Верни строго JSON: {"text": "...", "project": "p:..." или null, "deeds": [...], "answer": "..." или null}
 
 Что бывает в deeds:
-{"do":"task","title":"Тренировка","day":"2026-12-25","time":"18:00","days":null} дело или напоминание. time ставь, только если назван час или он просит напомнить. Для повторов вместо day дай days: 0 понедельник, 6 воскресенье.
+{"do":"task","title":"Тренировка","day":"2026-12-25","time":"18:00","days":null,"part":null,"min":null} дело или напоминание. time ставь, только если назван час или он просит напомнить. Для повторов вместо day дай days: 0 понедельник, 6 воскресенье. part это место в его дне, когда час не назван, а место названо: fajr после бомдода и вообще утром, dhuhr после пешина (зухр), desk после учёбы и днём, asr после асра, maghrib после шома (магриб), isha после хуфтана (иша), sport вечерняя тренировка, футбол и MMA, eve вечером, bed перед сном. min сколько минут, если сказал.
 {"do":"goal","title":"IELTS 7.5","day":"2027-06-01"} чего он хочет добиться за недели или месяцы. day это срок, если назвал («к лету» это 1 июня), иначе null. Хочет ЗАРАБОТАТЬ или НАКОПИТЬ всего столько-то: добавь "amount":50000,"currency":"TJS". Сумма на одну покупку это обычная цель без amount.
 {"do":"plan","area":"job","n":3} сколько раз в неделю. area: hack хакатоны, intern стажировки, job заявки на работу, grant школы и гранты, body тренировки, film съёмки, biz сообщения клиентам, money подсчёт денег. Только когда назвал число раз, а дни не назвал.
-{"do":"change","ref":"i:...","title":null,"day":"2026-12-28","time":"16:00","days":null} он передвигает или переименовывает то, что уже есть в списке «Все его дела» (i:) или «Цели» (g:). Пиши только то, что меняется, остальное null. Просит больше не напоминать: "time":"нет". Повторяющееся нельзя сдвинуть на один раз: заведи на этот день новое task.
+{"do":"change","ref":"i:...","title":null,"day":"2026-12-28","time":"16:00","days":null,"part":null,"min":null} он передвигает или переименовывает то, что уже есть в списке «Все его дела» (i:) или «Цели» (g:). Пиши только то, что меняется, остальное null. Просит больше не напоминать: "time":"нет". Повторяющееся нельзя сдвинуть на один раз: заведи на этот день новое task.
 {"do":"drop","ref":"i:..."} он просит убрать дело (i:) или цель (g:) из списка: передумал, больше не нужно.
 {"do":"done","ref":"d:..."} он говорит, что уже сделал дело из списка «Сегодня» (d:), шаг из списка «Подачи» (s:) или добился цели (g:).
 {"do":"step","ref":"t:...","title":"Взять транскрипт","day":"2026-12-28"} новый шаг для подачи из списка. day это срок или null.
@@ -130,13 +132,14 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(
 const hour = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), time = hour.nullish().catch(null);
 const days = z.array(z.number().int().min(0).max(6)).nullish().catch(null);
 const NO_HOUR = 'нет';
+const part = z.enum(PARTS).nullish().catch(null), min = z.coerce.number().int().min(1).max(LONGEST).nullish().catch(null);
 const title = z.string().trim().min(1).transform((t) => t.slice(0, TITLE_MAX).trim());
 const amount = z.coerce.number().positive().max(SUM_MAX).transform((n) => Math.round(n * 100) / 100).refine((n) => n > 0);
 const answered = z.discriminatedUnion('do', [
-  z.object({ do: z.literal('task'), title, day, time, days, goal: z.string().nullish().catch(null) }),
+  z.object({ do: z.literal('task'), title, day, time, days, part, min, goal: z.string().nullish().catch(null) }),
   z.object({ do: z.literal('goal'), title, day, amount: amount.nullish().catch(null), currency: z.string().nullish().catch(null) }),
   z.object({ do: z.literal('plan'), area: weekPlan.keyof(), n: z.coerce.number().pipe(weekPlan.shape.job) }),
-  z.object({ do: z.literal('change'), ref: z.string(), title: title.nullish().catch(null), day, days, time: hour.or(z.literal(NO_HOUR)).nullish().catch(null) }),
+  z.object({ do: z.literal('change'), ref: z.string(), title: title.nullish().catch(null), day, days, part, min, time: hour.or(z.literal(NO_HOUR)).nullish().catch(null) }),
   z.object({ do: z.literal('drop'), ref: z.string() }),
   z.object({ do: z.literal('done'), ref: z.string() }),
   z.object({ do: z.literal('step'), ref: z.string(), title, day }),
@@ -171,11 +174,13 @@ const missed = (asked: string | null | undefined, at: string, now: number, saidA
   return meant > saidAt && meant <= now;
 };
 
+const stand = (d: { part?: Part | null; min?: number | null }) => ({ ...(d.part ? { part: d.part } : {}), ...(d.min ? { min: d.min } : {}) });
+
 /** What moves in a thing of his. A day alone says nothing about one that comes back every week. */
 function itemChange(item: Around['items'][number], d: Extract<Answered, { do: 'change' }>, now: number): NonNullable<Facts['set']> {
   const days = [...new Set(d.days ?? [])].sort(), hour = d.time === NO_HOUR ? null : d.time;
   const once = !item.days && (d.day || hour) ? { day: dayFor(d.day ?? item.on, hour === undefined ? item.time : hour, now) } : {};
-  return { ...(days.length ? { days } : once), ...(d.time ? { time: hour } : {}) };
+  return { ...(days.length ? { days } : once), ...(d.time ? { time: hour } : {}), ...stand(d) };
 }
 
 /** `named`: the goals of the same note. They have no id yet, so a thing finds them by name. */
@@ -189,7 +194,7 @@ function deedOf(d: Answered, a: Around, named: string[], now: number, saidAt: nu
       const had = a.goals.find((g) => d.goal === `g:${short(g.id)}` || same(d.goal, g.title)), fresh = named.find((t) => same(d.goal, t));
       const leads = had ? { goal: had.id, toward: had.title } : fresh ? { toward: fresh } : {};
       if (!days.length && d.time && missed(d.day, d.time, now, saidAt)) return { kind: 'task', title: d.title, facts: { day: dayAt(now), time: d.time, late: true, ...leads } };
-      return { kind: 'task', title: d.title, facts: { ...(days.length ? { days } : { day: dayFor(d.day, d.time, now) }), ...(d.time ? { time: d.time } : {}), ...leads } };
+      return { kind: 'task', title: d.title, facts: { ...(days.length ? { days } : { day: dayFor(d.day, d.time, now) }), ...(d.time ? { time: d.time } : {}), ...stand(d), ...leads } };
     }
     case 'goal': {
       const day = d.day && d.day > dayAt(now) ? d.day : null, currency = d.currency ?? 'TJS';

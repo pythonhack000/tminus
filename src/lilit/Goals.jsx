@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { motion } from 'motion/react';
-import { LINES } from '../life/voice';
 import { dayKey, fmtDate, plural } from './data.js';
-import { when } from './Day.jsx';
+import { standsAt, when } from './Day.jsx';
 import { rot } from './lines.js';
 import { Phrase } from './Phrase.jsx';
 import { tease } from './creature.js';
@@ -58,7 +57,7 @@ function GoalSheet({ open, goal, items, today, onSave, onDrop, onWay, onClose })
       {goal && (
         <>
           <ul className="ownlist">
-            {own.map(i => <li key={i.id}><button className="line row" onClick={() => onWay(goal, i)}><span className="grow"><b>{i.title}</b><span className="sub">{i.days ? when(i.days) : LINES.tell.day(i.on, today)}{i.time ? ` в ${i.time}` : ''}</span></span><I.back style={{ transform: 'scaleX(-1)' }} /></button></li>)}
+            {own.map(i => <li key={i.id}><button className="line row" onClick={() => onWay(goal, i)}><span className="grow"><b>{i.title}</b><span className="sub">{standsAt(i, today)}</span></span><I.back style={{ transform: 'scaleX(-1)' }} /></button></li>)}
           </ul>
           <button className="taskadd" onClick={() => onWay(goal, null)}><I.plus />Добавить дело под неё</button>
           <button className="btn owndrop" data-deed="drop" onClick={() => onDrop(goal.id)}>Убрать цель</button>

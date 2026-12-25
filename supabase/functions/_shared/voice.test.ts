@@ -4,14 +4,14 @@ import { heardAs, LILITH, LINES, MAT, swear } from './voice';
 const MOVE = { key: 'body', kind: 'body', why: 'next', what: 'Demo', of: 'Codegeist', opp: null, cat: 'hack', left: 5 };
 const EPISODE = { n: 2, monday: '2026-12-28', before: 1, left: [], scenes: [{ kind: 'body', at: 0, title: null, cat: null, day: 0, back: false }] };
 
-const TASK = { key: 'body', kind: 'body', of: null, what: null, opp: null, cat: null, item: null, time: null, week: null, at: null, skipped: false };
+const TASK = { key: 'body', kind: 'body', of: null, what: null, opp: null, cat: null, item: null, time: null, place: 'maghrib', from: 0, min: 60, week: null, at: null, skipped: false };
 const DEED = { id: 'd1', ref: 'r1', undone: false, kind: 'task', title: 'Codegeist', facts: { day: '2026-12-25', time: '18:00' } };
 const SEASON = { n: 2, total: 10, by: '2027-03-01', tjs: 20000, got: 0, week: 0, rest: 20000, over: false };
 
 // Arguments for the lines that need more than a name or a number.
 const SAMPLE: Record<string, unknown[]> = {
   score: [{ submitted: 3, replied: 1, won: 0 }],
-  'move.title': [MOVE], 'move.how': [MOVE, SEASON], 'move.goal': [SEASON], 'move.season': [SEASON], 'move.left': [5], 'move.closed': ['body', { done: 1, of: 2 }], 'move.row': [TASK], 'move.day': [[TASK]], 'move.episode': [EPISODE, SEASON], 'move.shots': [EPISODE, SEASON],
+  'move.title': [MOVE], 'move.how': [MOVE, SEASON], 'move.goal': [SEASON], 'move.season': [SEASON], 'move.left': [5], 'move.closed': ['body', { done: 1, of: 2 }], 'move.row': [TASK], 'move.day': [[TASK], false], 'move.line': [TASK], 'move.place': ['maghrib', false], 'move.took': [65], 'move.begins': ['maghrib', [TASK], false, '07:50', '06:22'], 'move.poke': [[TASK]], 'move.rest': [[TASK], null], 'move.late': [[TASK]], 'move.episode': [EPISODE, SEASON], 'move.shots': [EPISODE, SEASON],
   'tell.day': ['2027-01-09', '2026-12-24'], 'tell.days': [[0, 2]], 'tell.sum': [500, 'TJS'], 'tell.where': [DEED, '2026-12-24'], 'tell.done': [[DEED], 'Лилит', '2026-12-24'],
   'report.head': ['2026-12-25'], 'report.next': ['Codegeist', '2026-12-28', 3],
   'bot.morning': [[{ pile: 'hack', n: 2 }, { pile: 'job', n: 0 }], 'Codegeist'],

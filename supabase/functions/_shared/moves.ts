@@ -1,14 +1,19 @@
 import { weekPlan, WEEK_PLAN, type WeekPlan } from './plan.ts';
 import { z } from 'zod';
 import { categoryOf } from './bot.ts';
-import { DUSHANBE_TZ } from './time.ts';
+import { isFree, PARTS, PLACES, placeAt, placeOf, rhythmOf, type Part, type Place } from './rhythm.ts';
+import { owedAt } from './sets.ts';
+import { dayAt, DUSHANBE_TZ } from './time.ts';
+
+export { dayAt, isFree };
 
 /**
  * The day as a list, and one move out of it at a time. The app and the bot read the same board (move_board in the database)
  * and ask the same functions, so he never hears one thing in the chat and sees another on the screen.
  */
 
-const HOUR = 36e5;
+const MIN = 6e4;
+const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 /** The Monday his first episode started. */
 export const STARTED = '2026-12-21';
@@ -25,6 +30,7 @@ export type Send = (typeof SENDS)[number];
 export type SceneKind = Habit | 'step' | 'work' | 'post' | 'own' | 'sent' | 'won' | 'idea' | 'pray';
 
 const NO_HOUR = '24:00';
+const LONGEST = 600;
 /** Steps on what he has already taken. Not a setting: a week without them is a week without projects. */
 const STEPS = 5;
 
@@ -36,13 +42,18 @@ export const sceneRow = z.object({
 export type Scene = z.infer<typeof sceneRow>;
 /** «Тренировка в шесть» that he put on the list himself is the workout of that day, not a second one. So are his own words for clients and filming. */
 const OWN_WORDS: Partial<Record<Habit, RegExp>> = {
-  body: /^(тренировка|зал|спортзал|качалка|пробежка|бег)(\s|$)/i,
+  body: /^(тренировка|зал|спортзал|качалка|пробежка|бег)(?![а-яё])/i,
   biz: /^((на)?писать|(по)?звонить|ответить)\s.*клиент/i,
-  film: /^(снять|снимать|съ[её]мка)(\s|$)/i,
+  film: /^(снять|снимать|съ[её]мка)(?![а-яё])/i,
 };
 const habitIn = (title: string) => HABITS.find((id) => OWN_WORDS[id]?.test(title));
-/** His own thing: on these days of the week, or once from this day until it is done. */
-export const itemRow = z.object({ id: z.string(), title: z.string(), days: z.array(z.number().int()).nullable(), on: z.string().nullable(), time: z.string().nullable().default(null), goal: z.string().nullish() });
+/** The weekly number a thing of the day counts for, in her words or in his. */
+export const habitOf = (t: Pick<Task, 'kind' | 'of'>): Habit | undefined => (t.kind === 'own' ? habitIn(t.of ?? '') : HABITS.find((id) => id === t.kind));
+/** His own thing: on these days of the week, or once from this day until it is done. `part`: where in the day it stands; `min`: how long it takes. */
+export const itemRow = z.object({
+  id: z.string(), title: z.string(), days: z.array(z.number().int()).nullable(), on: z.string().nullable(), time: z.string().nullable().default(null), goal: z.string().nullish(),
+  part: z.enum(PARTS).nullish(), min: z.number().int().min(0).max(LONGEST).nullish(),
+});
 export type Item = z.infer<typeof itemRow>;
 /** What he wants, by a day or just some day. `at`: he got there; `done`: how many times he did something for it. */
 export const goalRow = z.object({ id: z.string(), title: z.string(), by: z.string().nullable(), at: at.nullable().default(null), done: z.number().int().default(0) });
@@ -59,6 +70,8 @@ export const boardRow = z.object({
   skips: z.array(z.string()),
   /** How many of the five prayers of the day are behind him. */
   prayed: z.number().int().default(0),
+  /** The marks of the day as they are: 'asr' is read, 'asr+' is the set after it. */
+  marks: z.array(z.string()).default([]),
   filmed: z.boolean(),
   cash: z.array(z.object({ sum: z.coerce.number(), currency: z.string(), day: z.string() })),
   goal: z.object({
@@ -90,9 +103,7 @@ export type Move = {
   promise?: boolean;
 };
 
-const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: DUSHANBE_TZ });
 const hourFmt = new Intl.DateTimeFormat('en-GB', { timeZone: DUSHANBE_TZ, hour: '2-digit', hourCycle: 'h23' });
-export const dayAt = (ms: number) => dayFmt.format(ms);
 const utc = (day: string) => Date.parse(`${day}T00:00:00Z`);
 /** 0 is Monday. */
 const weekday = (day: string) => (new Date(utc(day)).getUTCDay() + 6) % 7;
@@ -178,8 +189,8 @@ const PAYS = 0.3;
 /** Each sitting at the desk today makes the next one less likely: a week is not only projects. */
 const TIRED = 0.7;
 const PROMISE = 1;
-/** His own things: he put them on the list himself, so they stand with the middle of it. */
-const OWN = 0.8;
+/** His own things: he put them on the list himself, so they stand with the middle of it. One he gave a place in the day comes up in its time and not before. */
+const OWN = 0.8, IN_TIME = 2, TOO_EARLY = -3;
 /** Until Wednesday the last episode still waits to be put out. */
 const POST_DAYS = 3;
 const POST = 1.6;
@@ -251,6 +262,11 @@ export type Task = {
   item: string | null;
   /** The hour he set for it. */
   time: string | null;
+  /** The part of the day it belongs to, and when that part begins. */
+  place: Place;
+  from: number;
+  /** Minutes it takes, when that is known. */
+  min: number | null;
   /** How many of the week's number are behind him. */
   week: { done: number; of: number } | null;
   /** When he did it. */
@@ -264,13 +280,18 @@ export type Task = {
 const PHASE: Record<Habit | 'send', number> = { body: 0.99, send: 0.8, biz: 0.6, film: 0.2, money: 0 };
 const dueBy = (perWeek: number, id: Habit | 'send', day: number) => Math.floor((perWeek * (day + 1)) / 7 + PHASE[id]);
 
-/** Everything today asks of him, in the order of a day: desk, people, his own things, body and camera. Prayers are not here: they are his alone. */
-export function dayPlan(board: Board, now: number): Task[] {
-  const w = weekOf(board, now), skipped = new Set(board.skips);
-  const blank = { of: null, what: null, opp: null, cat: null, item: null, time: null, week: null, at: null, kept: false, skipped: false };
-  const open = (m: Move, more: Partial<Task> = {}): Task => ({ ...blank, key: m.key, kind: m.kind, of: m.of, what: m.what, say: m.say, opp: m.opp, cat: m.cat, skipped: skipped.has(m.key), ...more });
+/** Where the things she brings stand, and how long one of them takes. */
+const STANDS: Partial<Record<Move['kind'], Part>> = { body: 'sport', film: 'eve', money: 'eve' };
+const TAKES: Partial<Record<Move['kind'], number>> = { step: 45, work: 45, track: 15, pick: 10, post: 15, body: 60, film: 5, biz: 5, money: 10 };
 
-  const worked = w.done.filter(isWork).map((s): Task => {
+/** Everything today asks of him, in the order of his day. Prayers are not here: they are his alone. */
+export function dayPlan(board: Board, now: number): Task[] {
+  const w = weekOf(board, now), skipped = new Set(board.skips), rhythm = rhythmOf(w.today);
+  type Bare = Omit<Task, 'place' | 'from' | 'min'>;
+  const blank = { of: null, what: null, opp: null, cat: null, item: null, time: null, week: null, at: null, kept: false, skipped: false };
+  const open = (m: Move, more: Partial<Bare> = {}): Bare => ({ ...blank, key: m.key, kind: m.kind, of: m.of, what: m.what, say: m.say, opp: m.opp, cat: m.cat, skipped: skipped.has(m.key), ...more });
+
+  const worked = w.done.filter(isWork).map((s): Bare => {
     const track = board.tracks.find((t) => s.title?.startsWith(`${t.title}: `)), cut = track ? track.title.length : (s.title ?? '').lastIndexOf(': ');
     return { ...blank, key: `was:${s.at}`, kind: 'step', of: s.title?.slice(0, cut) || s.title, what: cut > 0 ? s.title!.slice(cut + 2) : null, opp: track?.opp ?? null, at: s.at };
   });
@@ -278,15 +299,15 @@ export function dayPlan(board: Board, now: number): Task[] {
   const close = tracks.filter((m) => m.left !== null && m.left < WEEK).length;
   const desk = [...worked, ...tracks.slice(0, Math.max(burning, (close > 1 ? 2 : 1) - worked.length)).map((m) => open(m))];
 
-  const sent = w.done.filter((s) => s.kind === 'sent').map((s): Task => ({ ...blank, key: `was:${s.at}`, kind: 'pick', of: s.title, cat: sendOf(s.cat), at: s.at }));
+  const sent = w.done.filter((s) => s.kind === 'sent').map((s): Bare => ({ ...blank, key: `was:${s.at}`, kind: 'pick', of: s.title, cat: sendOf(s.cat), at: s.at }));
   const took = board.tracks.filter((t) => t.took !== null && dayAt(t.took) === w.today)
-    .map((t): Task => ({ ...blank, key: `was:${t.id}`, kind: 'pick', of: t.title, opp: t.opp, cat: sendOf(t.kind), at: t.took }));
+    .map((t): Bare => ({ ...blank, key: `was:${t.id}`, kind: 'pick', of: t.title, opp: t.opp, cat: sendOf(t.kind), at: t.took }));
   const sends = SENDS.reduce((n, cat) => n + w.plan[cat], 0), out = w.ep.scenes.filter((s) => s.kind === 'sent').length;
   const picks = pickMoves(board, now, w).map((c) => c.move);
   const refused = picks.find((m) => skipped.has(m.key)), wanted = out < dueBy(sends, 'send', w.day) ? refused ?? picks[0] : undefined;
   const people = sent.length + took.length ? [...sent, ...took] : wanted ? [open(wanted)] : [];
 
-  const habit = (id: Habit): Task[] => {
+  const habit = (id: Habit): Bare[] => {
     const behind = w.ep.scenes.filter((s) => closes(s, id)).length, was = w.done.find((s) => closes(s, id)), week = { done: behind, of: w.plan[id] };
     if (was) return [{ ...blank, key: id, kind: id, week, at: was.at, kept: was.cat === 'file' }];
     const due = need(w, id) > 0 && (behind < dueBy(w.plan[id], id, w.day) || owesPromise(board, id));
@@ -294,16 +315,26 @@ export function dayPlan(board: Board, now: number): Task[] {
   };
   const mine = board.items.filter((i) => (i.days ? i.days.includes(w.day) : i.on !== null && i.on <= w.today))
     .sort((a, b) => (a.time ?? NO_HOUR).localeCompare(b.time ?? NO_HOUR));
-  const own = mine.map((i): Task => {
-    const key = `own:${i.id}`, was = w.done.find((s) => s.item === i.id);
-    return { ...blank, key, kind: 'own', of: i.title, what: board.goals.find((g) => g.id === i.goal)?.title ?? null, item: i.id, time: i.time, at: was?.at ?? null, skipped: !was && skipped.has(key) };
+  const own = mine.map((i): Bare => {
+    // A clip or a photo in the chat closes his own workout too, though it knows nothing of the list.
+    const key = `own:${i.id}`, id = habitIn(i.title), was = w.done.find((s) => s.item === i.id) ?? (id && w.done.find((s) => closes(s, id) && s.item === null));
+    return { ...blank, key, kind: 'own', of: i.title, what: board.goals.find((g) => g.id === i.goal)?.title ?? null, item: i.id, time: i.time, at: was?.at ?? null, kept: was?.cat === 'file', skipped: !was && skipped.has(key) };
   });
   const out7 = w.done.find((s) => s.kind === 'post');
-  const post: Task[] = out7 ? [{ ...blank, key: 'post', kind: 'post', at: out7.at }]
+  const post: Bare[] = out7 ? [{ ...blank, key: 'post', kind: 'post', at: out7.at }]
     : owesPost(board, now, w) ? [{ ...blank, key: 'post', kind: 'post', what: String(w.ep.n - 1), skipped: skipped.has('post') }] : [];
   const named = mine.map((i) => habitIn(i.title)), rest = (id: Habit) => (named.includes(id) ? [] : habit(id));
-  return [...desk, ...people, ...rest('biz'), ...own, ...rest('body'), ...rest('film'), ...post, ...rest('money')];
+  const stands = (t: Bare): Pick<Task, 'place' | 'from' | 'min'> => {
+    const item = t.item ? board.items.find((i) => i.id === t.item) : undefined, part = item?.part ?? STANDS[t.kind] ?? 'desk';
+    const place = t.time && !item?.part ? placeAt(Date.parse(`${w.today}T${t.time}:00+05:00`), rhythm) ?? 'fajr' : placeOf(part, rhythm);
+    return { place, from: rhythm[place], min: item?.min ?? TAKES[t.kind] ?? null };
+  };
+  return [...desk, ...people, ...rest('biz'), ...own, ...rest('body'), ...rest('film'), ...post, ...rest('money')]
+    .map((t): Task => ({ ...t, ...stands(t) })).sort((a, b) => a.from - b.from);
 }
+
+/** Minutes the day still asks for. */
+export const minutesLeft = (tasks: Task[]): number => tasks.reduce((sum, t) => sum + (t.at === null && !t.skipped ? t.min ?? 0 : 0), 0);
 
 /** The day's score: what he waved away does not count against him. */
 export const PRAYERS_A_DAY = 5;
@@ -325,8 +356,10 @@ function allMoves(board: Board, now: number): Move[] {
       move: { ...BASE, key: id, kind: id, why: need(w, id) >= w.daysLeft ? 'behind' : 'next', what: id === 'film' && !promise ? story : null, ...(promise ? { promise } : {}) },
     };
   });
-  const own = dayPlan(board, now).filter((t) => t.kind === 'own' && t.at === null)
-    .map((t): Scored => ({ score: Math.max(OWN, ...HABITS.filter((id) => id === habitIn(t.of ?? '') && need(w, id)).map(press)), move: { ...BASE, key: t.key, kind: 'own', why: 'next', what: t.of } }));
+  const plan = dayPlan(board, now), here = Math.max(0, ...plan.filter((t) => t.at === null && !t.skipped && t.from <= now).map((t) => t.from));
+  const inTime = (t: Task) => (!board.items.find((i) => i.id === t.item)?.part ? 0 : t.from > now ? TOO_EARLY : t.from === here ? IN_TIME : 0);
+  const own = plan.filter((t) => t.kind === 'own' && t.at === null)
+    .map((t): Scored => ({ score: inTime(t) + Math.max(OWN, ...HABITS.filter((id) => id === habitIn(t.of ?? '') && need(w, id)).map(press)), move: { ...BASE, key: t.key, kind: 'own', why: 'next', what: t.of } }));
   const post: Scored[] = owesPost(board, now, w) ? [{ score: POST, move: { ...BASE, key: 'post', kind: 'post', why: 'next', what: String(w.ep.n - 1) } }] : [];
   const idea: Scored[] = w.done.some((s) => s.kind === 'idea') ? [] : [{ score: 0.1, move: { ...BASE, key: 'idea', kind: 'idea', why: 'next' } }];
 
@@ -390,25 +423,34 @@ export function tally(scenes: Scene[], plan: WeekPlan | null, from: string, unti
   ].filter((t) => t.done || t.of);
 }
 
-export const SLOTS = ['noon', 'dusk', 'night'] as const;
-export type Slot = (typeof SLOTS)[number];
-/** The moments of the day she writes at, in milliseconds. They hang on his prayers, so they move with the sun; the messages never mention it. */
-export type Hours = Record<Slot, number>;
-const SLOT_OPEN = HOUR;
-const BUSY = HOUR;
-/** A day with this many scenes is a good one, and she leaves him alone. */
-export const ENOUGH = 4;
+/** What she writes at: each part of the day that has something in it, and a second time when an hour later nothing of it is done. */
+export type Slot = Place | `${Place}+`;
+/** Dawn is called at once, or he sleeps through it. After the other prayers she waits: she never writes on top of one. */
+const AFTER: Partial<Record<Place, number>> = { fajr: 0, desk: 0, bed: 0 };
+const AFTER_PRAYER = 20 * MIN, AFTER_JUMA = 60 * MIN;
+const SLOT_OPEN = HOUR, POKE = 75 * MIN;
+const FRIDAY = 4;
+
+/** The things of one part of the day that still wait. */
+export const waitingAt = (tasks: Task[], place: Place): Task[] => tasks.filter((t) => t.place === place && t.at === null && !t.skipped);
 
 /** The scene a finished move leaves behind, worded the way the database words a closed step. */
 export const sceneOf = (m: Move): string | null => (m.kind === 'step' || m.kind === 'work' ? `${m.of}: ${m.say ?? m.what}` : null);
 
-/** Which slot is due now, or null: outside the hours, already sent, silenced, or he is moving without her. */
-export function dueSlot(board: Board, hours: Hours, sent: ReadonlySet<string>, now: number): Slot | null {
-  const slot = SLOTS.find((s) => now >= hours[s] && now < hours[s] + SLOT_OPEN && !sent.has(s));
-  if (!slot || board.voice === 'mute' || (board.voice === 'quiet' && slot !== 'night')) return null;
-  const today = episode(board, now).scenes.filter((s) => dayAt(s.at) === dayAt(now));
-  if (today.length >= ENOUGH || today.some((s) => now - s.at < BUSY)) return null;
-  return slot;
+/** Which part of the day to write about now, or null: too early, too late, already written, nothing left in it, or he silenced her. */
+export function dueSlot(board: Board, sent: ReadonlySet<string>, now: number): Slot | null {
+  if (board.voice === 'mute') return null;
+  const day = dayAt(now), rhythm = rhythmOf(day), tasks = dayPlan(board, now), juma = weekday(day) === FRIDAY;
+  const own = PLACES.filter((p) => waitingAt(tasks, p).length || owedAt(p, board.marks)).sort((a, b) => rhythm[a] - rhythm[b]);
+  const open = (from: number) => now >= from && now < from + SLOT_OPEN;
+  for (const [i, place] of own.entries()) {
+    if (board.voice === 'quiet' && place !== 'bed') continue;
+    const from = rhythm[place] + (AFTER[place] ?? (juma && place === 'dhuhr' ? AFTER_JUMA : AFTER_PRAYER));
+    if (open(from) && !sent.has(place)) return place;
+    const next = own[i + 1], idle = waitingAt(tasks, place).length > 0 && !tasks.some((t) => t.place === place && t.at !== null);
+    if (sent.has(place) && idle && open(from + POKE) && !sent.has(`${place}+`) && !(next && now >= rhythm[next])) return `${place}+`;
+  }
+  return null;
 }
 
 /** The first word to him after a break: only then is his own Sunday voice played back. */

@@ -42,7 +42,7 @@ export function inboxDb(db: SupabaseClient, owner: string, outside: InboxOutside
       return {
         ideas: ideas.data ?? [],
         goals: board.goals.filter((g) => g.at === null).map(({ id, title, by }) => ({ id, title, by })),
-        items: board.items.map((i) => ({ ...i, when: `${i.days ? LINES.tell.days(i.days) : i.on}${i.time ? ` в ${i.time}` : ''}` })),
+        items: board.items.map((i) => ({ ...i, when: `${i.days ? LINES.tell.days(i.days) : i.on}${i.time ? ` в ${i.time}` : ''}${i.part ? `, ${LINES.move.part[i.part]}` : ''}` })),
         plan: board.plan,
         today: dayPlan(board, now).filter((t) => t.at === null && (t.kind === 'own' || HABIT_KINDS.includes(t.kind)))
           .map((t) => ({ key: t.item ? `item:${t.item}` : t.kind, title: LINES.move.row(t).name })),

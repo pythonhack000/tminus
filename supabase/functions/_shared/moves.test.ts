@@ -1,5 +1,6 @@
-import { answers, dayPlan, dayScore, dueSlot, episode, episodeOf, firstAfterBreak, idleGoal, nextMove, openMoves, posted, sceneRow, season, share, spanOf, tally, type Board } from './moves';
-import { hoursOf } from './prayer';
+import { answers, dayPlan, dayScore, dueSlot, episode, episodeOf, firstAfterBreak, idleGoal, minutesLeft, nextMove, openMoves, posted, sceneRow, season, share, spanOf, tally, type Board } from './moves';
+import { rhythmOf, type Part } from './rhythm';
+import { PRAYERS, setMark } from './sets';
 
 const D = 864e5, H = 36e5;
 const at = (day: string, time = '10:00') => Date.parse(`${day}T${time}:00+05:00`);
@@ -7,7 +8,7 @@ const THU = at('2026-12-24');
 const scene = (kind: Board['scenes'][number]['kind'], when: number, title: string | null = null, cat: string | null = null) => ({ kind, at: when, title, cat, item: null });
 const track = (id: string, kind: string, left: number | null, step: string | null = 'Demo video') =>
   ({ id, opp: `o-${id}`, kind, title: `T ${id}`, prize: false, took: null as number | null, deadline: left === null ? null : THU + left, step: step ? { id: `s-${id}`, title: step } : null });
-const board = (over: Partial<Board> = {}): Board => ({ tracks: [], scenes: [scene('idea', THU - 5 * H)], skips: [], prayed: 0, items: [], goals: [], plan: null, voice: 'loud', filmed: true, cash: [], goal: null, ...over });
+const board = (over: Partial<Board> = {}): Board => ({ tracks: [], scenes: [scene('idea', THU - 5 * H)], skips: [], prayed: 0, marks: [], items: [], goals: [], plan: null, voice: 'loud', filmed: true, cash: [], goal: null, ...over });
 
 describe('nextMove', () => {
   it('puts a deadline inside two days above everything', () => {
@@ -101,7 +102,7 @@ describe('dayPlan', () => {
   it('puts his own things by the hour, and his own workout in place of the usual one', () => {
     const items = [{ id: 'a', title: 'Почитать', days: [3], on: null, time: null }, { id: 'b', title: 'Тренировка с Алишером', days: [3], on: null, time: '18:00' }, { id: 'c', title: 'Позвонить', days: [3], on: null, time: '09:00' }];
     const plan = dayPlan(board({ items }), THU);
-    expect(plan.filter((t) => t.kind === 'own').map((t) => [t.item, t.time])).toEqual([['c', '09:00'], ['b', '18:00'], ['a', null]]);
+    expect(plan.filter((t) => t.kind === 'own').map((t) => [t.item, t.time])).toEqual([['c', '09:00'], ['a', null], ['b', '18:00']]);
     expect(plan.some((t) => t.kind === 'body')).toBe(false);
     expect(sceneRow.parse({ kind: 'own', at: '2026-12-24T13:00:00Z', title: 'Тренировка с Алишером', cat: null, item: 'b' })).toMatchObject({ kind: 'body', item: 'b' });
   });
@@ -222,26 +223,71 @@ describe('episode', () => {
 });
 
 describe('dueSlot', () => {
-  const hours = hoursOf(THU);
-  const none = new Set<string>();
-  it('writes after midday, at dusk and at night, once each', () => {
-    expect(dueSlot(board(), hours, none, hours.noon + 1)).toBe('noon');
-    expect(dueSlot(board(), hours, new Set(['noon']), hours.noon + 1)).toBeNull();
-    expect(dueSlot(board(), hours, none, hours.noon - 1)).toBeNull();
+  const none = new Set<string>(), MON = '2026-12-28';
+  const daily = (id: string, part: Part) => ({ id, title: id, days: [0, 1, 2, 3, 4, 5, 6], on: null, time: null, part, min: 20 });
+  const quietWeek = { hack: 0, intern: 0, job: 0, grant: 0, body: 0, film: 0, biz: 0, money: 0 };
+  const items = [daily('Умыться', 'fajr'), daily('Тренировка', 'sport'), daily('Книга', 'bed')];
+  const prayed = PRAYERS.flatMap((p) => [p, setMark(p)]);
+  const b = (over: Partial<Board> = {}) => board({ plan: quietWeek, items, scenes: [], marks: prayed, ...over });
+  const did = (item: string, when: number) => ({ ...scene('own', when, item), item });
+  it('writes when a part of the day with something in it begins, once', () => {
+    expect(dueSlot(b(), none, at(MON, '06:30'))).toBe('fajr');
+    expect(dueSlot(b(), new Set(['fajr']), at(MON, '06:45'))).toBeNull();
+    expect(dueSlot(b(), none, at(MON, '15:00'))).toBeNull();
+    expect(dueSlot(b(), none, at(MON, '17:40'))).toBe('maghrib');
+    expect(dueSlot(b(), none, at(MON, '21:30'))).toBe('bed');
   });
-  it('keeps to one message a day when whispering and to none when silent', () => {
-    expect(dueSlot(board({ voice: 'quiet' }), hours, none, hours.dusk + 1)).toBeNull();
-    expect(dueSlot(board({ voice: 'quiet' }), hours, none, hours.night + 1)).toBe('night');
-    expect(dueSlot(board({ voice: 'mute' }), hours, none, hours.night + 1)).toBeNull();
+  it('waits after a prayer and does not wait before class ends', () => {
+    expect(dueSlot(b(), none, rhythmOf(MON).maghrib + 5 * 6e4)).toBeNull();
+    expect(dueSlot(b({ items: [daily('Проект', 'desk')] }), none, at(MON, '14:50'))).toBe('desk');
   });
-  it('leaves him alone while he is moving and after a good day', () => {
-    expect(dueSlot(board({ scenes: [scene('step', hours.dusk - 1000, 'x')] }), hours, none, hours.dusk + 1)).toBeNull();
-    const four = [8, 9, 10, 11].map((h) => scene('step', at('2026-12-24', `${String(h).padStart(2, '0')}:00`), `T ${h}`));
-    expect(dueSlot(board({ scenes: four }), hours, none, hours.dusk + 1)).toBeNull();
+  it('comes back once when an hour later nothing of it is done', () => {
+    const later = rhythmOf(MON).maghrib + 100 * 6e4, sent = new Set(['maghrib']);
+    expect(dueSlot(b(), sent, later)).toBe('maghrib+');
+    expect(dueSlot(b(), new Set(['maghrib', 'maghrib+']), later)).toBeNull();
+    const two = { items: [...items, daily('Пробежаться', 'sport')], scenes: [did('Тренировка', later - H)] };
+    expect(dueSlot(b(two), sent, later)).toBeNull();
   });
-  it('moves with the sun but never past half past ten', () => {
-    expect(hoursOf(at('2027-06-21')).dusk).toBeGreaterThan(at('2027-06-21', '20:30'));
-    expect(hoursOf(at('2027-06-21')).night).toBe(at('2027-06-21', '22:30'));
+  it('writes after a prayer that is not marked, or whose set is not done, and never pokes about it', () => {
+    const asr = rhythmOf(MON).asr, marks = prayed.filter((m) => m !== 'asr+');
+    expect(dueSlot(b({ marks }), none, asr + 25 * 6e4)).toBe('asr');
+    expect(dueSlot(b({ marks }), new Set(['asr']), asr + 80 * 6e4)).toBeNull();
+  });
+  it('says nothing about a part that is done, whispers only at night and is silent when muted', () => {
+    expect(dueSlot(b({ scenes: [did('Тренировка', at(MON, '16:00'))] }), none, at(MON, '17:40'))).toBeNull();
+    expect([dueSlot(b({ voice: 'quiet' }), none, at(MON, '17:40')), dueSlot(b({ voice: 'quiet' }), none, at(MON, '21:30'))]).toEqual([null, 'bed']);
+    expect(dueSlot(b({ voice: 'mute' }), none, at(MON, '21:30'))).toBeNull();
+  });
+});
+
+describe('a day in parts', () => {
+  const MON = '2026-12-28', every = [0, 1, 2, 3, 4, 5, 6];
+  const item = (title: string, part: Part, min: number | null = null) => ({ id: title, title, days: every, on: null, time: null, part, min });
+  const items = [item('Книга', 'bed', 20), item('Трейдинг', 'eve', 40), item('Тренировка', 'sport', 60), item('Умыться', 'fajr', 5)];
+  const b = (over: Partial<Board> = {}) => board({ items, tracks: [track('a', 'hackathon', 20 * D)], ...over });
+  it('stands in the order of the day, winter and summer', () => {
+    const own = (day: string) => dayPlan(b(), at(day)).filter((t) => t.kind === 'own').map((t) => [t.of, t.place]);
+    expect(own(MON)).toEqual([['Умыться', 'fajr'], ['Тренировка', 'maghrib'], ['Трейдинг', 'isha'], ['Книга', 'bed']]);
+    expect(own('2027-06-21')).toEqual([['Умыться', 'fajr'], ['Тренировка', 'asr'], ['Трейдинг', 'maghrib'], ['Книга', 'bed']]);
+  });
+  it('offers a thing in its own time and not before', () => {
+    const first = (time: string, scenes: Board['scenes'] = []) => nextMove(b({ scenes: [scene('idea', at(MON, '05:00')), ...scenes] }), at(MON, time))?.what;
+    expect(first('06:40')).toBe('Умыться');
+    expect(first('17:40')).toBe('Тренировка');
+    expect(first('19:30')).toBe('Трейдинг');
+    expect(['Книга', 'Трейдинг', 'Тренировка']).not.toContain(first('07:30', [{ ...scene('own', at(MON, '07:00'), 'Умыться'), item: 'Умыться' }]));
+  });
+  it('lets a deadline inside two days cut in', () => {
+    expect(nextMove(b({ tracks: [{ ...track('a', 'hackathon', null), deadline: at(MON, '23:59') }], scenes: [scene('idea', at(MON, '05:00'))] }), at(MON, '19:30'))?.why).toBe('deadline');
+  });
+  it('counts the minutes that are left', () => {
+    const own = dayPlan(b({ tracks: [], scenes: [], plan: { hack: 0, intern: 0, job: 0, grant: 0, body: 0, film: 0, biz: 0, money: 0 } }), at(MON));
+    expect(minutesLeft(own)).toBe(125);
+    expect(minutesLeft(own.map((t) => (t.of === 'Тренировка' ? { ...t, at: 1 } : t)))).toBe(65);
+  });
+  it('takes a clip of the workout from the chat for his own workout', () => {
+    const clip = scene('body', at(MON, '18:00'), null, 'file');
+    expect(dayPlan(b({ scenes: [clip] }), at(MON, '19:00')).find((t) => t.of === 'Тренировка')).toMatchObject({ at: clip.at, kept: true });
   });
 });
 

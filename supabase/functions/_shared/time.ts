@@ -1,6 +1,9 @@
 export const URGENT_HOURS = 72;
 export const DUSHANBE_TZ = 'Asia/Dushanbe';
 
+const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: DUSHANBE_TZ });
+export const dayAt = (ms: number): string => dayFmt.format(ms);
+
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;

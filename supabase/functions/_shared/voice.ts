@@ -2,7 +2,9 @@
 // every jab built from his own numbers. A cleaner voice for other people is another object of the same
 // type passed in place of LILITH; nothing else in the code holds user-facing text.
 import type { Pile } from './today.ts';
-import type { Episode, Move, SceneKind, Season, Send, Sphere, Task } from './moves.ts';
+import { minutesLeft, type Episode, type Move, type SceneKind, type Season, type Send, type Sphere, type Task } from './moves.ts';
+import type { Part, Place } from './rhythm.ts';
+import type { Exercise } from './sets.ts';
 import type { Deed, Made } from './tell.ts';
 
 const ru = new Intl.PluralRules('ru');
@@ -150,19 +152,46 @@ export const LILITH = {
       return { name, sub };
     },
     spheres: { pray: 'Намаз', work: 'Проекты', send: 'Подачи', biz: 'Бизнес', body: 'Тренировки', film: 'Съёмки', money: 'Подсчёт денег', own: 'Свои дела' } as Record<Sphere, string>,
-    day: (tasks: Task[]): string => ['На сегодня:', ...tasks.filter((t) => t.at === null && !t.skipped).map((t) => {
+    /** One line of a message: what it is, its hour if he set one, and how long it takes. */
+    line: (t: Task): string => {
       const { name, sub } = LILITH.move.row(t);
-      return `• ${name}${t.time ? ` в ${t.time}` : ''}${sub && t.kind !== 'own' ? `: ${sub}` : ''}`;
-    })].join('\n'),
+      return `• ${name}${t.time ? ` в ${t.time}` : ''}${sub && t.kind !== 'own' ? `: ${sub}` : ''}${t.min ? `, ${t.min} мин` : ''}`;
+    },
+    /** The part of the day by its name. */
+    place: (place: Place, free: boolean): string => ({
+      fajr: 'После бомдода', dhuhr: 'После пешина', desk: free ? 'Днём' : 'После учёбы', asr: 'После асра', maghrib: 'После шома', isha: 'После хуфтана', bed: 'Перед сном',
+    })[place],
+    part: { fajr: 'после бомдода', dhuhr: 'после пешина', desk: 'после учёбы', asr: 'после асра', sport: 'под вечер', maghrib: 'после шома', eve: 'вечером', isha: 'после хуфтана', bed: 'перед сном' } as Record<Part, string>,
+    took: (min: number): string => [Math.floor(min / 60) && `${Math.floor(min / 60)} ч`, min % 60 && `${min % 60} мин`].filter(Boolean).join(' '),
+    /** The day in the morning: a line for every part of it. */
+    day: (tasks: Task[], free: boolean): string => {
+      const open = tasks.filter((t) => t.at === null && !t.skipped), places = [...new Set(open.map((t) => t.place))];
+      return [`На сегодня, всего ${LILITH.move.took(minutesLeft(open)) || 'ничего'}:`, ...places.map((p) => `• ${LILITH.move.place(p, free)}: ${open.filter((t) => t.place === p).map((t) => LILITH.move.row(t).name).join(', ')}`)].join('\n');
+    },
+    /** What she writes when a part of the day begins. Around the dawn prayer she keeps her mouth clean. */
+    begins: (place: Place, tasks: Task[], free: boolean, sunrise: string, dawn: string, set?: Exercise | null): string => {
+      const all = LILITH.move.took(minutesLeft(tasks)), rest = [...(set ? [`• ${set.name}: ${set.how}`] : []), ...tasks.map(LILITH.move.line)];
+      if (place === 'fajr') return [`Бомдод до ${sunrise}. Помолился, и обратно не ложись:`, ...rest].join('\n');
+      if (!tasks.length) return [`${LILITH.move.place(place, free)}:`, ...rest].join('\n');
+      const head = `${LILITH.move.place(place, free)}${all ? `, на ${all}` : ''}. ${pickBy(`${place}${tasks.length}`, LILITH.move.starts)}`;
+      return [head, ...rest, ...(place === 'bed' ? ['', `Бомдод завтра в ${dawn}. Телефон положи так, чтобы до него надо было встать.`] : [])].join('\n');
+    },
+    starts: ['Поехали, {ты}.', 'Жопу поднял и пошёл.', 'Время пришло, {бля}.', 'Начни с первого, остальное само пойдёт.'],
+    poke: (tasks: Task[]): string => [pickBy(tasks[0].key, LILITH.move.pokes), ...tasks.map(LILITH.move.line)].join('\n'),
+    pokes: ['Час прошёл, а ты и не шевельнулся, {ты}. Возьми одно и сделай пять минут, дальше втянешься.', 'Я всё ещё тут, {бля}. Одно любое, прямо сейчас.', 'Лежишь? Так и знала. Самое короткое сделай, и отстану.'],
+    prayed: 'Прочитал',
+    marked: 'Отметила.',
+    /** What is left of this part of the day after he closed one thing. */
+    rest: (tasks: Task[], set?: Exercise | null): string => {
+      const lines = [...(set ? [`• ${set.name}: ${set.how}`] : []), ...tasks.map(LILITH.move.line)];
+      return lines.length ? ['Ещё тут же:', ...lines].join('\n') : '';
+    },
+    /** What earlier parts of the day left behind. */
+    late: (tasks: Task[]): string => `Висит с дня: ${tasks.map((t) => LILITH.move.row(t).name).join(', ')}.`,
     idleGoal: (title: string, late: boolean): string => (late
       ? `Срок цели «${title}» вышел. Возьми её, передвинь или вычеркни, {ты}, но не делай вид, что её нет.`
       : `Под цель «${title}» у тебя ни одного дела. Скажи, какое поставить, или признай, что пиздел.`),
-    lead: {
-      morning: ['Первый ход.', 'Начинаем с этого.', 'Утренний ход, {ты}.'],
-      noon: ['Поел? Тогда ход.', 'Середина дня, {бля}. Вот твой ход.', 'Хватит листать. Ход.'],
-      dusk: ['Вечер. Ход простой.', 'Солнце село, а ты ещё нет. Ход.', 'Вставай из-за компа, {ты}.'],
-      night: ['Последний ход на сегодня.', 'Один ход, и вали спать.', 'Закрой день, {бля}.'],
-    },
+    lead: ['Первый ход.', 'Начинаем с этого.', 'Утренний ход, {ты}.'],
     toSelf: 'И наговори мне сейчас голосовое себе самому: на хуя тебе всё это. Пропадёшь на два дня, включу.',
     pastSelf: 'Это ты в воскресенье. Слушай сам себя, {ты}, раз меня не слушаешь.',
     did: 'Сделал', put: 'Выложил', sat: 'Отсидел', nah: 'Не сейчас', more: 'Ещё ход',
@@ -472,13 +501,13 @@ export const LILITH = {
     where: ({ kind, facts: f }: Deed, today: string): string => {
       const T = LILITH.tell;
       if (kind === 'task' && f.late) return `было на ${f.time}, напомню прямо сейчас`;
-      if (kind === 'task') return `${f.days ? T.days(f.days) : T.day(f.day ?? today, today)}${f.time ? ` в ${f.time}, напомню` : ''}${f.toward ? `, к цели «${f.toward}»` : ''}`;
+      if (kind === 'task') return `${f.days ? T.days(f.days) : T.day(f.day ?? today, today)}${f.time ? ` в ${f.time}, напомню` : ''}${f.part ? ` ${LILITH.move.part[f.part]}` : ''}${f.min ? `, ${f.min} мин` : ''}${f.toward ? `, к цели «${f.toward}»` : ''}`;
       if (kind === 'goal') return f.amount ? `цель по деньгам: ${T.sum(f.amount, f.currency ?? 'TJS')}${f.day ? ` к ${sayDay(f.day)}` : ''}` : `в цели${f.day ? ` к ${sayDay(f.day)}` : ', без срока'}`;
       if (kind === 'drop') return f.goal ? 'вычеркнута из целей' : 'вычеркнуто из дел';
       if (kind === 'change' && f.goal) return f.set?.day ? `теперь к ${sayDay(f.set.day)}` : 'теперь зовётся так';
       if (kind === 'change') {
-        const on = f.set?.days ? T.days(f.set.days) : f.set?.day ? T.day(f.set.day, today) : '', at = f.set?.time ? `в ${f.set.time}` : f.set?.time === null ? 'без напоминания' : '';
-        return on || at ? `теперь ${[on, at].filter(Boolean).join(' ')}` : 'теперь зовётся так';
+        const on = f.set?.days ? T.days(f.set.days) : f.set?.day ? T.day(f.set.day, today) : '', at = f.set?.time ? `в ${f.set.time}` : f.set?.time === null ? 'без напоминания' : '', where = f.set?.part ? LILITH.move.part[f.set.part] : '', long = f.set?.min ? `${f.set.min} мин` : '';
+        return on || at || where || long ? `теперь ${[on, at, where, long].filter(Boolean).join(' ')}` : 'теперь зовётся так';
       }
       if (kind === 'plan') return `${f.n} в неделю, было ${f.was}`;
       if (kind === 'done' && f.goal) return 'цель взята';

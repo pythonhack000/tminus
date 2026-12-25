@@ -4,7 +4,9 @@ import { motion } from 'motion/react';
 import { useNow } from '../life/useNow';
 import { dayKey, hoursLeft, num, plural } from './data.js';
 import { prayersOf } from './day.js';
-import { dayPlan, dayScore, nextMove, season } from '../../supabase/functions/_shared/moves';
+import { dayPlan, dayScore, isFree, nextMove, season, waitingAt } from '../../supabase/functions/_shared/moves';
+import { placeAt, rhythmOf } from '../../supabase/functions/_shared/rhythm';
+import { isPrayer, setMark } from '../../supabase/functions/_shared/sets';
 import { LINES } from '../life/voice';
 import { opener, rot } from './lines.js';
 import { nowOf } from './now.js';
@@ -27,6 +29,8 @@ const LIES_MS = 1800;
 const people = n => `${num(n)} ${plural(n, 'участник', 'участника', 'участников')}`;
 const MOVED = ['Записала. Следующий ход выше.', 'Сделал и не сдох, {ты}. Дальше.', 'Вот так бы каждый день, {бля}.'];
 const WAVED = ['Ладно, вот другой.', 'Отмазался. Держи следующий, {ты}.'];
+const PART = ['Эта часть дня закрыта, {ты}. Свободен до следующей.', 'Тут чисто, {бля}. Иди подыши, дальше я сама позову.', 'Всё отсюда вычеркнула. Даже скучно с тобой, {ты}.'];
+const MOVED_SET = ['Подход засчитан. Мясо растёт.', 'Есть. Завтра здесь будет другой.'];
 const CLOSED = ['День закрыт, {бля}. Даже придраться не к чему.', 'Всё вычеркнула. Кто ты такой и куда дел моего лентяя?'];
 const IDLE = ['Ну? Я жду, {ты}.', 'Сидишь и пялишься, {бля}. Жми давай.', 'За уши тебя тянуть или сам встанешь?'];
 const KEPT = ['Не вычеркну. Твоё видео лежит в боте, я его видела, {ты}.', 'Там доказательство, {бля}. Удали видео в боте, тогда поговорим.'];
@@ -136,7 +140,8 @@ export function Now({ st, set, act }) {
   const move = useMemo(() => nextMove(st.board, now), [st.board, now]);
   const run = useMemo(() => season(st.board, now), [st.board, now]);
   const tasks = useMemo(() => dayPlan(st.board, now).map(t => ({ ...t, id: rowId(t) })), [st.board, now]);
-  const score = dayScore(tasks, today.prayers.filter(p => p.done).length);
+  const score = dayScore(tasks, today.read.length);
+  const rhythm = rhythmOf(today.day), start = rhythm[placeAt(now, rhythm)] ?? 0;
   const [first] = hot;
   const burns = hot.filter(h => h.id !== move?.opp && !tasks.some(t => t.opp === h.id));
   const shot = st.shots.find(o => !st.decided.includes(o.id));
@@ -151,10 +156,12 @@ export function Now({ st, set, act }) {
   const [adding, setAdding] = useState(null);
   const mark = (what, on) => {
     haptic(on ? 'success' : 'light');
-    set.marks(ms => (on ? [...ms, what] : ms.filter(m => m !== what)));
-    set.board(b => ({ ...b, prayed: b.prayed + (on ? 1 : -1) }));
-    if (on && last) { tease('closed'); say(rot('day.closed', CLOSED), 2); }
-    act.mark(today.day, what, on);
+    const gone = on ? [] : [what, setMark(what)].filter(m => st.marks.includes(m)); // без намаза нет и подхода после него
+    set.marks(ms => (on ? [...ms, what] : ms.filter(m => !gone.includes(m))));
+    if (isPrayer(what)) set.board(b => ({ ...b, prayed: b.prayed + (on ? 1 : -1) }));
+    else say(rot('set.did', MOVED_SET), 2);
+    if (on && last && isPrayer(what)) { tease('closed'); say(rot('day.closed', CLOSED), 2); }
+    if (on) act.mark(today.day, what, true); else gone.forEach(m => act.mark(today.day, m, false));
   };
   const markDay = (day, what, on) => {
     if (day === today.day) { mark(what, on); return; }
@@ -167,8 +174,9 @@ export function Now({ st, set, act }) {
   const crossed = (row, m, id) => strike(row?.querySelector('.struck')).then(() => {
     setTimeout(() => setHeld(ids => ids.filter(x => x !== id)), LIES_MS);
     haptic('success');
-    tease(last ? 'closed' : closedPlay(m));
-    say(last ? rot('day.closed', CLOSED) : rot('move.did', MOVED), 2);
+    const { place } = tasks.find(t => t.id === id) ?? {}, cleared = place && waitingAt(tasks, place).every(t => t.id === id);
+    tease(last ? 'closed' : cleared ? 'right' : closedPlay(m));
+    say(last ? rot('day.closed', CLOSED) : cleared ? rot('part.closed', PART) : rot('move.did', MOVED), 2);
   });
   const did = (heading, button) => {
     if (flying) return;
@@ -206,7 +214,7 @@ export function Now({ st, set, act }) {
   };
   const placeOf = m => (m.kind === 'idea' ? { tab: 'ideas', seg: 'notes' }
     : m.kind === 'pick' && !m.opp ? { tab: 'opps', seg: 'stack', cat: m.cat } : { tab: 'opps', seg: 'pipe', id: m.opp, open: true });
-  const openTask = t => (t.kind === 'own' ? () => setAdding({}) : t.kind === 'pick' || t.opp ? open(placeOf(t)) : undefined);
+  const openTask = t => (t.kind === 'own' ? () => setAdding(st.board.items.find(i => i.id === t.item) ?? {}) : t.kind === 'pick' || t.opp ? open(placeOf(t)) : undefined);
   const deadlineOf = t => hoursLeft(st.tracks.find(x => x.id === t.opp)?.dl, now);
   const saveItem = item => {
     set.board(b => ({ ...b, items: b.items.some(i => i.id === item.id) ? b.items.map(i => (i.id === item.id ? item : i)) : [...b.items, item] }));
@@ -247,10 +255,10 @@ export function Now({ st, set, act }) {
     <div className="scroll now">
       <div className="col">
         {move ? <MoveCard key={move.key} move={move} s={run} came={came} onIdle={() => say(rot('move.idle', IDLE), 1)} onDid={did} onNah={nah} onOpen={open(placeOf(move))} />
-          : <Closed score={score} prayersLeft={today.prayers.filter(p => !p.done).length} />}
+          : <Closed score={score} prayersLeft={today.prayers.length - today.read.length} />}
         <LilitLine />
         <Prayers today={today} now={now} onMark={mark} />
-        <Day tasks={tasks} score={score} move={move} flying={flying} held={held} leftOf={deadlineOf} onTick={tick} onOpen={openTask} onAdd={() => setAdding({})} />
+        <Day tasks={tasks} score={score} start={start} free={isFree(today.day)} move={move} flying={flying} held={held} leftOf={deadlineOf} onTick={tick} onOpen={openTask} onAdd={() => setAdding({})} />
         {burns.length > 0 && <h2 className="part">Сроки</h2>}
         {burns.map(h => {
           const [big, sub] = HOT[h.kind](h);
@@ -261,7 +269,7 @@ export function Now({ st, set, act }) {
         <Goals board={st.board} today={today.day} set={set} act={act} onWay={(goal, item) => setAdding(item ?? { goal: goal.id })}>
           <Goal s={run} onOpen={open({ tab: 'money', seg: 'income' })} />
         </Goals>
-        <Wins board={st.board} today={today.day} marks={st.marks} soon={today.prayers.filter(p => p.state === 'ahead').map(p => p.id)} onMark={markDay} />
+        <Wins board={st.board} today={today.day} marks={today.read} soon={today.prayers.filter(p => p.state === 'ahead').map(p => p.id)} onMark={markDay} />
 
         {shot && <><h2 className="part">Лучший шанс</h2><Shot o={shot} now={now} onTake={() => decide(true)} onSkip={() => decide(false)} /></>}
       </div>
