@@ -252,12 +252,13 @@ export async function settleNote(id: string, inc: Incoming, understood: Said | n
   });
   const deeds = await deps.sort(id, by, said?.deeds ?? []);
   if (deeds === null) return null;
+  const missed = (said?.deeds ?? []).filter((d) => !deeds.some((m) => m.kind === d.kind && m.title === d.title)).map((d) => d.title);
   const born = deeds.some((d) => d.kind === 'idea');
   const filed = free && !born ? await folderOf(id, inc, said, about, ideas, deps) : null;
   if (filed && !(await deps.route(id, {
     project: projectName(filed.title), idea_id: filed.ideaId, routed_by: filed.by, routed_word: filed.word,
   })) && !deeds.length) return null;
-  const answer = said?.answer ?? null;
+  const answer = [said?.answer, missed.length ? LINES.tell.missed(missed) : null].filter(Boolean).join('\n') || null;
   if (free || deeds.length || answer) await deps.reply(replyFor(heard, filed, deeds, answer), undoKeys(deeds));
   return { text: heard, filed, deeds, waiting: false, answer };
 }

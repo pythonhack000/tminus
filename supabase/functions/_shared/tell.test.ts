@@ -5,10 +5,20 @@ import { LINES } from './voice';
 const NOW = Date.parse('2026-12-24T21:00:00+05:00');
 const IDEA = 'aaaaaaaa-0000-4000-8000-000000000001', ITEM = 'bbbbbbbb-0000-4000-8000-000000000001';
 const TRACK = 'cccccccc-0000-4000-8000-000000000001', STEP = 'dddddddd-0000-4000-8000-000000000001', GOAL = 'eeeeeeee-0000-4000-8000-000000000001', WEEKLY = 'ffffffff-0000-4000-8000-000000000001';
+const SENT = 'cccccccd-0000-4000-8000-000000000001', INCOME = '11111111-0000-4000-8000-000000000001', PRIZE = '22222222-0000-4000-8000-000000000001', COIN = '33333333-0000-4000-8000-000000000001';
+const DRAFT = '44444444-0000-4000-8000-000000000001', SCENE = '55555555-0000-4000-8000-000000000001', TICKED = '66666666-0000-4000-8000-000000000001';
 const around: Around = {
   ideas: [{ id: IDEA, title: 'Лилит' }],
   today: [{ key: 'body', title: 'Тренировка' }, { key: `item:${ITEM}`, title: 'Врач' }],
-  tracks: [{ id: TRACK, title: 'RC Trust', steps: [{ id: STEP, title: 'Найти рефери' }] }],
+  tracks: [{ id: TRACK, title: 'RC Trust', steps: [{ id: STEP, title: 'Найти рефери' }] }, { id: SENT, title: 'Codegeist', sent: true, steps: [] }],
+  rows: [
+    { id: INCOME, what: 'income', title: 'Сайт', note: '500 TJS, 2026-12-20', sum: 500, paid: 0, done: true },
+    { id: PRIZE, what: 'income', title: 'Приз', note: '200 USD, ещё не пришли', sum: 200, paid: 50, done: false },
+    { id: COIN, what: 'invest', title: 'Биткоин', counted: true },
+    { id: DRAFT, what: 'post', title: 'Второе место' },
+    { id: SCENE, what: 'scene', title: 'Книга' },
+    { id: TICKED, what: 'step', title: 'Подписать форму', done: true },
+  ],
   goals: [{ id: GOAL, title: 'IELTS 7.5', by: '2027-05-31' }], plan: null,
   items: [
     { id: ITEM, title: 'Врач', days: null, on: '2026-12-24', time: '15:00', when: '2026-12-24 в 15:00' },
@@ -29,9 +39,14 @@ describe('training in his own words', () => {
   it('belongs to yesterday when that prayer has not come yet today', () => {
     expect(drill({ spot: 'isha' }, at('09:00'))).toEqual({ spot: 'isha', done: true, day: '2026-12-23' });
   });
+  it('takes sport without an hour, and leaves the one with an hour among the things to be rung for', () => {
+    expect(told([{ do: 'task', title: 'Футбол', day: '2026-12-25', part: 'eve' }])?.deeds).toEqual([{ kind: 'drill', title: 'Футбол', facts: { spot: 'body', done: false, day: '2026-12-25' } }]);
+    expect(told([{ do: 'task', title: 'Футбол', day: '2026-12-25', time: '18:00' }])?.deeds[0].kind).toBe('task');
+  });
   it('can be meant for a day, or for every day', () => {
     expect(drill({ done: false, day: '2026-12-25', spot: 'all' })).toEqual({ spot: 'all', done: false, day: '2026-12-25' });
-    expect(drill({ done: false })).toEqual({ spot: 'body', done: false, day: null });
+    expect(drill({ done: false })).toEqual({ spot: 'body', done: false, day: '2026-12-24' });
+    expect(drill({ done: false, day: 'всегда', spot: 'asr' })).toEqual({ spot: 'asr', done: false, day: null });
   });
 });
 
@@ -165,6 +180,80 @@ describe('parseTold', () => {
   it('says null to what is no answer', () => {
     expect(parseTold(null, around, NOW)).toBeNull();
     expect(parseTold({ text: ' ', deeds: [] }, around, NOW)).toBeNull();
+  });
+});
+
+describe('any word changes anything', () => {
+  const deed = (d: object, said = NOW) => parseTold({ text: 'слова', deeds: [d] }, around, NOW, said)?.deeds[0];
+  const cols = (d: object) => deed({ do: 'change', title: null, day: null, time: null, days: null, ...d })?.facts.cols;
+
+  it('shows the model what is written down and what waits for an answer', () => {
+    const prompt = tellPrompt('voice', new Date(NOW), around);
+    for (const line of ['r:11111111 [доход] Сайт, 500 TJS, 2026-12-20', 'r:44444444 [пост] Второе место', 't:cccccccd Codegeist (отправлено, ждёт ответа)']) expect(prompt).toContain(line);
+  });
+
+  it('corrects a row in the columns of its own table', () => {
+    expect(deed({ do: 'change', ref: 'r:11111111', amount: '700', day: '2026-12-21' })).toEqual({ kind: 'change', title: 'Сайт', facts: { row: INCOME, what: 'income', cols: { amount: 700, received_on: '2026-12-21' } } });
+    expect(cols({ ref: 'r:22222222', amount: 40 })).toEqual({ amount: 40, paid: 40 });
+    expect(cols({ ref: 'r:33333333', price: 90000, currency: 'RUB' })).toEqual({ price: 90000 });
+    expect(cols({ ref: 'r:44444444', text: 'Первое место' })).toEqual({ body: 'Первое место' });
+    expect(cols({ ref: 's:dddddddd', title: 'Найти двух рефери', day: '2026-12-28' })).toEqual({ ru: { t: 'Найти двух рефери' }, due_at: '2026-12-28T23:59:00+05:00' });
+    expect(cols({ ref: 'p:aaaaaaaa', text: 'Секретарь' })).toEqual({ pitch: 'Секретарь' });
+    expect(deed({ do: 'change', ref: 'r:11111111', qty: 3 })).toBeUndefined();
+  });
+
+  it('puts aside what is not thrown away, and drops the rest', () => {
+    expect(deed({ do: 'drop', ref: 'r:55555555' })).toEqual({ kind: 'drop', title: 'Книга', facts: { row: SCENE, what: 'scene' } });
+    expect(deed({ do: 'drop', ref: 'r:66666666' })?.facts.cols).toEqual({ done_at: null });
+    expect(deed({ do: 'drop', ref: 's:dddddddd' })).toMatchObject({ kind: 'drop', facts: { row: STEP, what: 'step' } });
+    expect(deed({ do: 'drop', ref: 'p:aaaaaaaa' })?.facts.cols).toEqual({ status: 'shelved' });
+    expect(deed({ do: 'drop', ref: 't:cccccccc' })).toEqual({ kind: 'stage', title: 'RC Trust', facts: { track: TRACK, to: 'skip' } });
+  });
+
+  it('closes promised money and a published post', () => {
+    expect(deed({ do: 'done', ref: 'r:22222222' })?.facts.cols).toEqual({ arrived: true, paid: 200, received_on: '2026-12-24' });
+    expect(deed({ do: 'done', ref: 'r:44444444' })?.facts.cols).toEqual({ status: 'posted' });
+    expect(deed({ do: 'done', ref: 'r:11111111' })).toBeUndefined();
+  });
+
+  it('moves an application and a project by his word', () => {
+    expect(deed({ do: 'stage', ref: 't:cccccccd', to: 'won', usd: 200 })).toMatchObject({ kind: 'stage', title: 'Codegeist', facts: { to: 'won', usd: 200 } });
+    expect(deed({ do: 'stage', ref: 't:cccccccc', to: 'lost', usd: 200 })?.facts).toEqual({ track: TRACK, to: 'lost' });
+    expect(deed({ do: 'stage', ref: 'p:aaaaaaaa', to: 'launched' })?.facts).toEqual({ row: IDEA, what: 'idea', cols: { status: 'launched' } });
+    expect(deed({ do: 'stage', ref: 't:cccccccc', to: 'launched' })).toBeUndefined();
+  });
+
+  it('does not count the prize of a win twice', () => {
+    expect(told([{ do: 'stage', ref: 't:cccccccd', to: 'won', usd: 200 }, { do: 'income', title: 'Codegeist', amount: 200, currency: 'USD', from: 'prize' }, { do: 'income', title: 'Сайт', amount: 200, currency: 'TJS', from: 'swarm' }])?.deeds.map((d) => d.title)).toEqual(['Codegeist', 'Сайт']);
+  });
+
+  it('marks the prayers that have come, and takes the rest for yesterday', () => {
+    const at = (clock: string) => Date.parse(`2026-12-24T${clock}:00+05:00`);
+    const pray = (which: string[], said: number, over = {}) => deed({ do: 'pray', which, on: true, day: null, ...over }, said);
+    expect(pray(['fajr', 'dhuhr', 'asr'], at('14:00'))).toEqual({ kind: 'pray', title: 'Бомдод, Пешин', facts: { which: ['fajr', 'dhuhr'], on: true, day: '2026-12-24' } });
+    expect(pray(['isha'], at('02:00'))?.facts).toEqual({ which: ['isha'], on: true, day: '2026-12-23' });
+    expect(pray(['asr+'], at('17:00'), { on: false })).toEqual({ kind: 'pray', title: 'Аср, подход', facts: { which: ['asr+'], on: false, day: '2026-12-24' } });
+    expect(pray(['juma'], at('14:00'))).toBeUndefined();
+  });
+
+  it('turns a setting only to what it can be', () => {
+    expect(deed({ do: 'set', what: 'theme', to: 'dark' })).toEqual({ kind: 'set', title: 'Тема', facts: { what: 'theme', to: 'dark' } });
+    expect(deed({ do: 'set', what: 'usd_rate', to: '10.9' })?.facts.to).toBe(10.9);
+    expect(deed({ do: 'set', what: 'theme', to: 'pink' })).toBeUndefined();
+    expect(deed({ do: 'set', what: 'usd_rate', to: 0 })).toBeUndefined();
+  });
+
+  it('says what became of it', () => {
+    const where = (d: object) => { const made = deed(d); return made && LINES.tell.where(made, '2026-12-24'); };
+    expect(where({ do: 'change', ref: 'r:11111111', amount: 700, currency: 'USD' })).toBe('теперь 700 USD');
+    expect(where({ do: 'done', ref: 'r:22222222' })).toBe('пришли, записала');
+    expect(where({ do: 'drop', ref: 'r:55555555' })).toBe('сняла галочку');
+    expect(where({ do: 'stage', ref: 'p:aaaaaaaa', to: 'shelved' })).toBe('на полке');
+    expect(where({ do: 'stage', ref: 't:cccccccd', to: 'won', usd: 200 })).toBe('победа, записала, жду 200 $');
+    expect(where({ do: 'set', what: 'usd_rate', to: 10.9 })).toBe('теперь 10,9 сомони');
+    expect(where({ do: 'set', what: 'theme', to: 'dark' })).toBe('теперь тёмная');
+    expect(where({ do: 'pray', which: ['asr'], on: true })).toBe('отметила');
+    expect(where({ do: 'change', ref: 's:dddddddd', day: '2026-12-28' })).toBe('теперь 28 декабря');
   });
 });
 

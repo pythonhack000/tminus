@@ -4,7 +4,8 @@
 import type { Pile } from './today.ts';
 import { minutesLeft, type Episode, type Move, type SceneKind, type Season, type Send, type Sphere, type Task } from './moves.ts';
 import type { Part, Place } from './rhythm.ts';
-import type { Deed, Made } from './tell.ts';
+import type { Cols, RowKind } from './reach.ts';
+import type { Deed, Made, Stage } from './tell.ts';
 
 const ru = new Intl.PluralRules('ru');
 /** Russian plural: one, few, many (1 заметка, 2 заметки, 5 заметок). */
@@ -14,7 +15,7 @@ export function plural(n: number, one: string, few: string, many: string): strin
 }
 
 /** Deeds that touch what he already had. */
-const CHANGES = ['change', 'drop', 'plan'];
+const CHANGES = ['change', 'drop', 'plan', 'pray', 'stage', 'set'];
 
 /** Same line all day, a different one tomorrow: picked by the day. Swear words inside it still change every time. */
 export function pickBy(seed: string, variants: readonly string[]): string {
@@ -505,6 +506,11 @@ export const LILITH = {
       if (kind === 'task' && f.late) return `было на ${f.time}, напомню прямо сейчас`;
       if (kind === 'task') return `${f.days ? T.days(f.days) : T.day(f.day ?? today, today)}${f.time ? ` в ${f.time}, напомню` : ''}${f.part ? ` ${LILITH.move.part[f.part]}` : ''}${f.min ? `, ${f.min} мин` : ''}${f.toward ? `, к цели «${f.toward}»` : ''}`;
       if (kind === 'goal') return f.amount ? `цель по деньгам: ${T.sum(f.amount, f.currency ?? 'TJS')}${f.day ? ` к ${sayDay(f.day)}` : ''}` : `в цели${f.day ? ` к ${sayDay(f.day)}` : ', без срока'}`;
+      if (kind === 'pray') return `${f.on ? 'отметила' : 'сняла отметку'}${f.day && f.day !== today ? `, ${sayDay(f.day)}` : ''}`;
+      if (kind === 'stage') return `${T.stage[f.to as Stage]}${f.usd ? `, жду ${T.sum(f.usd, 'USD')}` : ''}`;
+      if (kind === 'set') return `теперь ${T.setting[String(f.to)] ?? T.sum(Number(f.to), 'TJS')}`;
+      if (f.row && kind === 'drop') return T.cut[f.what as RowKind];
+      if (f.row) return T.fixed(f.cols ?? {});
       if (kind === 'drop') return f.goal ? 'вычеркнута из целей' : 'вычеркнуто из дел';
       if (kind === 'change' && f.goal) return f.set?.day ? `теперь к ${sayDay(f.set.day)}` : 'теперь зовётся так';
       if (kind === 'change') {
@@ -519,6 +525,22 @@ export const LILITH = {
       if (kind === 'invest') return `${T.sum(f.amount ?? 0, f.currency ?? 'USD')} в портфель, ${f.source === 'income' ? 'из доходов' : 'свои'}`;
       return kind === 'idea' ? 'новая идея в атласе' : 'черновик в Контенте';
     },
+    stage: { submitted: 'отправлено, ждём ответа', won: 'победа, записала', lost: 'отказ, записала', skip: 'выкинула', steps: 'снова в работе' } as Record<Stage, string>,
+    setting: { auto: 'как на телефоне', light: 'светлая', dark: 'тёмная', loud: 'громкий', quiet: 'тихий', mute: 'молчит' } as Record<string, string>,
+    cut: { income: 'вычеркнула из денег', invest: 'вычеркнула из вложений', post: 'черновик выкинула', step: 'шаг выкинула', idea: 'на полке', drill: 'вычеркнула из спорта', scene: 'сняла галочку' } as Record<RowKind, string>,
+    /** What one of the other rows became, column by column. */
+    fixed: (c: Cols): string => {
+      const T = LILITH.tell, sum = typeof c.amount === 'number' ? T.sum(c.amount, '').trim() : '';
+      if (c.arrived) return 'пришли, записала';
+      if (c.done_at === null) return 'снова не сделано';
+      if (c.status) return c.status === 'posted' ? 'опубликовано' : LILITH.ideas.status[c.status as keyof typeof LILITH.ideas.status];
+      const became = [
+        [sum, c.currency].filter(Boolean).join(' '), c.qty ? `${c.qty} шт` : '', c.price ? `по ${c.price}` : '',
+        ...[c.received_on, c.on_day, c.due_at].map((d) => (typeof d === 'string' ? sayDay(d.slice(0, 10)) : '')),
+      ].filter(Boolean).join(', ');
+      return became ? `теперь ${became}` : 'поправила';
+    },
+    missed: (titles: string[]): string => `Не вышло: ${titles.join(', ')}. Либо это уже так, либо так нельзя, {ты}.`,
     heads: ['Разложила, {ты}.', 'Всё по местам, {бля}.', 'Разгребла твой словесный понос.', 'Готово, барин хуев.', 'Записала, а ты попробуй теперь сделай, {ты}.'],
     done: (deeds: Made[], idea: string | null, today: string): string => [
       pickBy(deeds[0].id, LILITH.tell.heads), '',
@@ -565,7 +587,7 @@ export const LILITH = {
     open: 'Разгрести',
     look: 'Открыть',
     lilit: 'Открывай. Стопка, идеи и деньги там, разгребай, пока не обросло.',
-    hello: 'Это «Ебатория», тут вся твоя жизнь, а я в ней секретарша. Голосовые, фото и текст кидай прямо сюда: планы, цели, дела, деньги, идеи, хоть всё одной кашей. Скажешь «перенеси» или «убери», тоже сделаю. Остальное внутри, жми, {ты}.',
+    hello: 'Это «Ебатория», тут вся твоя жизнь, а я в ней секретарша. Голосовые, фото и текст кидай прямо сюда: планы, цели, дела, деньги, идеи, хоть всё одной кашей. Скажешь «поправь», «перенеси» или «убери», тоже сделаю. Остальное внутри, жми, {ты}.',
     outdated: 'Этот список я выкинула, {бля}. Всё живое теперь внутри, там оно хоть шевелится.',
     burns: 'Горит, {бля}. Хватит яйца чесать.',
     results: (title: string, at: string) => `${title}: итоги ${at}. Делать там уже нечего, {бля}, просто жди.`,

@@ -15,7 +15,7 @@ const textMsg = { message_id: 43, chat: { id: 1 }, date: 1_766_400_000, text: '�
 const BARBER: IdeaWords = { id: 'i1', title: 'Барберы', words: [] };
 const LILITH: IdeaWords = { id: 'i2', title: 'Лилит', words: [] };
 const SENT = new Date(1_766_400_000_000);
-const AROUND: Around = { ideas: [BARBER, LILITH], today: [{ key: 'body', title: 'Тренировка' }], tracks: [], goals: [], items: [], plan: null, known: [] };
+const AROUND: Around = { ideas: [BARBER, LILITH], today: [{ key: 'body', title: 'Тренировка' }], tracks: [], goals: [], items: [], plan: null, rows: [], known: [] };
 
 const geminiSays = (json: unknown) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(json) }] } }] });
 

@@ -38,7 +38,7 @@ const REFRESH = {
   move: [LIVE.board],
   scene: [LIVE.board, LIVE.history],
   /** A note can touch any of it. */
-  tell: [['life', 'notes'], KEYS.milestones, LIVE.pipe, LIVE.ideas, LIVE.money, LIVE.investments, LIVE.posts, LIVE.events, LIVE.board, LIVE.history],
+  tell: [['life', 'notes'], ['life', 'score'], KEYS.opps, KEYS.milestones, LIVE.marks, LIVE.pipe, LIVE.ideas, LIVE.money, LIVE.investments, LIVE.posts, LIVE.events, LIVE.board, LIVE.history],
 } satisfies Record<string, QueryKey[]>;
 
 export type Writer = {
