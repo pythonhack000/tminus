@@ -8,10 +8,10 @@ import { useSigned } from './files.js';
 import { Player } from './Player.jsx';
 import { useAgain } from './Tell.jsx';
 import { Demand, NEED_YES } from './Demand.jsx';
-import { Claude } from './Claude.jsx';
+import { Forge } from './Forge.jsx';
 import { OwnIdea } from './OwnIdea.jsx';
 import { StudyPick, StudySheet } from './Study.jsx';
-import { namesOf } from './claude.js';
+import { namesOf, offersOf } from './forge.js';
 import { Links } from './Links.jsx';
 import { tracksOf } from './links.js';
 import { trackFacts } from './Track.jsx';
@@ -38,25 +38,6 @@ const TYPE_ICON = { voice: I.mic, photo: I.photo, text: I.text };
 const TYPE_WORDS = [['voice', 'гс', 'гс', 'гс'], ['photo', 'фото', 'фото', 'фото'], ['text', 'текст', 'текста', 'текстов']];
 const kinds = ns => TYPE_WORDS.map(([k, ...w]) => [ns.filter(n => n.type === k).length, w]).filter(([n]) => n).map(([n, w]) => `${n} ${plural(n, ...w)}`).join(' · ');
 
-// Папка идеи как стопка листов: сверху последняя запись, новая падает на неё.
-function Pile({ notes }) {
-  const top = notes.slice(0, 3).reverse();
-  return (
-    <span className="pile" aria-hidden="true">
-      {top.map((n, i) => {
-        const depth = top.length - 1 - i;
-        const Icon = TYPE_ICON[n.type];
-        return (
-          <motion.i key={n.id} className={depth ? '' : 'on'} style={{ '--d': depth }}
-            initial={{ y: -14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={SPRING}>
-            {!depth && <Icon />}
-          </motion.i>
-        );
-      })}
-    </span>
-  );
-}
-
 export function StatusWord({ st, big = false }) {
   const [w, d] = SHAPE[st];
   return (
@@ -70,21 +51,18 @@ const standing = (i, notes) => (isLate(i) ? `${i.next ?? 'Шаг'}, ${dueWord(i.
   : DONE.includes(i.st) ? i.state ?? i.pitch ?? kinds(notes)
     : i.blocker ? `Стоит: ${i.blocker}` : i.next ? `${i.next}${i.due ? `, ${dueWord(i.due)}` : ''}` : i.state ?? (kinds(notes) || i.pitch));
 
+/** Живое лежит строками с тем, на чём стоит. Готовое просто стоит именами на полке. */
 function Shelf({ st, ideas, notesOf, onOpen }) {
+  const done = DONE.includes(st);
   return (
-    <section className="shelf">
+    <section className={`shelf${done ? ' names' : ''}`}>
       <div className="row2"><StatusWord st={st} big /><span>{ideas.length}</span></div>
-      {ideas.map(i => {
-        const notes = notesOf(i.id);
-        return (
-          <motion.button layout="position" key={i.id} data-hold={i.id} className={`idea folder${isLate(i) ? ' late' : ''}`} onClick={() => onOpen(i.id)}
-            initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={SOFT}>
-            {notes.length > 0 && <Pile notes={notes} />}
-            <span className="grow"><h4>{i.t}</h4><span className="when">{standing(i, notes)}</span></span>
-            {i.at && <span className="tago">{whenOf(i.at).split(',')[0]}</span>}
-          </motion.button>
-        );
-      })}
+      {ideas.map(i => (
+        <motion.button layout="position" key={i.id} data-hold={i.id} className={done ? 'spine' : `idea slim${isLate(i) ? ' late' : ''}`} onClick={() => onOpen(i.id)}
+          initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={SOFT}>
+          {done ? i.t : <><h4>{i.t}</h4><span className="when">{standing(i, notesOf(i.id))}</span></>}
+        </motion.button>
+      ))}
     </section>
   );
 }
@@ -158,9 +136,9 @@ function Studied({ idea, st, onStudy, onOpen }) {
   const about = st.studies.flatMap(s => { const said = s.answer?.ideas.find(i => i.id === idea.id); return said ? [{ id: s.id, ...said }] : []; })[0];
   return (
     <>
-      {born && <button className="line row" onClick={() => onOpen(born.id)}><span className="grow">Склеена из: {namesOf(born, st).join(' + ')}</span><I.arrow /></button>}
+      {born && <button className="line row" onClick={() => onOpen(born.id)}><span className="grow">{born.ideas.length ? `Склеена из: ${namesOf(born, st).join(' + ')}` : 'Выкована в кузне'}</span><I.arrow /></button>}
       {about && <button className="line row" onClick={() => onOpen(about.id)}><span className="grow"><b>Где сдохнет</b><span className="sub">{about.bad}</span></span><I.arrow /></button>}
-      <button className="btn" style={{ width: '100%', marginTop: 14 }} data-deed="silent" onClick={() => onStudy(idea.id)}>Отдать Клоду на разбор</button>
+      <button className="btn" style={{ width: '100%', marginTop: 14 }} data-deed="silent" onClick={() => onStudy(idea.id)}>В кузню</button>
     </>
   );
 }
@@ -234,13 +212,13 @@ function FilePick({ note, ideas, onPick }) {
 export function Ideas({ st, set, act, aim }) {
   const say = useSay();
   const fly = useFly();
-  const [seg, setSeg] = useState(aim?.seg ?? (st.ideas.length ? 'atlas' : 'claude')); // пустую вкладку первой не показываем
+  const [seg, setSeg] = useState(aim?.seg ?? 'forge');
   const [q, setQ] = useState('');
   const [ideaId, setIdeaId] = useState(null);
   const opened = st.ideas.find(i => i.id === ideaId);
   const [filing, setFiling] = useState(null);
   const [own, setOwn] = useState(false);
-  const [giving, setGiving] = useState(null); // что уже отмечено, когда он выбирает, что отдать Клоду
+  const [giving, setGiving] = useState(null); // что уже отмечено, когда он выбирает, что пойдёт в кузню
   const [studyId, setStudyId] = useState(null);
   const [gone, setGone] = useState(null);
   const goneTimer = useRef(0);
@@ -250,7 +228,7 @@ export function Ideas({ st, set, act, aim }) {
     if (!aim) return;
     setSeg(aim.seg ?? 'notes');
     setQ('');
-    setIdeaId(aim.open && aim.seg !== 'claude' ? aim.id : null);
+    setIdeaId(aim.open && aim.seg !== 'forge' ? aim.id : null);
   }, [aim]);
 
   const match = s => !q.trim() || s.toLowerCase().includes(q.trim().toLowerCase());
@@ -303,22 +281,23 @@ export function Ideas({ st, set, act, aim }) {
     setSeg('atlas');
     set.ideas(xs => [{ ...idea, st: 'искра', words: [], asked: 0, yes: 0, at: Date.now() }, ...xs]);
     act.addIdea(idea);
-    say(rot('idea.own', ['Записала. Теперь отдай её Клоду, пусть скажет, где ты пиздишь себе.', 'Лежит в Атласе. Мысль твоя, стыд тоже твой, {ты}.', 'О, сам придумал, {бля}. Сходи спроси трёх людей, пока не остыл.']), 2);
+    say(rot('idea.own', ['Записала. Теперь в кузню её, пусть скажут, где ты пиздишь себе.', 'Лежит в Атласе. Мысль твоя, стыд тоже твой, {ты}.', 'О, сам придумал, {бля}. Сходи спроси трёх людей, пока не остыл.']), 2);
   };
   const give = (ideas, wish, el) => {
-    const study = { id: crypto.randomUUID(), ideas, wish, at: Date.now(), lost: false };
-    fly(el, '[data-seg=claude]', '+ разбор');
+    const study = { id: crypto.randomUUID(), ideas, wish, at: Date.now(), taken: false, lost: false };
+    if (ideas.length) fly(el, '[data-seg=forge]', 'в кузню');
     setGiving(null);
     setIdeaId(null);
-    setSeg('claude');
+    setSeg('forge');
     set.studies(xs => [study, ...xs]);
     act.study(study.id, ideas, wish);
-    say(rot('study.give', ['Отнесла. Он прочитает и скажет правду, готовь жопу.', 'Жуёт. Можешь закрыть, я напишу в бота, когда доест, {бля}.', 'Ушло на разбор. Пока он думает, сделай хоть что-то руками, {ты}.']), 2);
+    say(ideas.length ? rot('study.give', ['Отнесла в кузню. Там скажут правду, готовь жопу.', 'Лупят. Можешь закрыть, напишу в бота, когда выйдет, {бля}.', 'Ушло под молот. Пока там стучат, сделай хоть что-то руками, {ты}.'])
+      : rot('study.new', ['Разжигаю. Всё, что придумают двое, выкину нахуй.', 'Пошла ковать. Среднюю хуйню не принесу, {ты}.']), 2);
   };
   const again = s => {
     set.studies(xs => xs.filter(x => x.id !== s.id));
     act.dropStudy(s.id);
-    give(s.ideas, s.wish, document.querySelector('[data-seg=claude]'));
+    give(s.ideas, s.wish, document.querySelector('[data-seg=forge]'));
   };
   const takeMix = (s, el) => {
     const { mix } = s.answer;
@@ -379,7 +358,7 @@ export function Ideas({ st, set, act, aim }) {
           <label className="search"><I.search /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Найти, что ты там нёс" /></label>
           <button className="btn solid sm" data-deed="silent" onClick={() => setOwn(true)}><I.plus /> Своя</button>
         </div>
-        <Segmented id="ideas" value={seg} onChange={setSeg} items={[{ v: 'atlas', l: 'Атлас', n: st.ideas.length }, { v: 'claude', l: 'Клод', n: st.finds.length + st.studies.filter(s => !s.made).length }, { v: 'notes', l: 'Записи', n: st.notes.length }]} />
+        <Segmented id="ideas" value={seg} onChange={setSeg} items={[{ v: 'forge', l: 'Кузня', n: st.studies.filter(s => !s.made).length + offersOf(st).length }, { v: 'atlas', l: 'Атлас', n: st.ideas.length }, { v: 'notes', l: 'Записи', n: st.notes.length }]} />
         {seg === 'notes' && (
           <>
             {fresh.map(row)}
@@ -395,7 +374,7 @@ export function Ideas({ st, set, act, aim }) {
             {!ideas.length && <p className="mute" style={{ padding: '24px 0' }}>Идей ноль. Голова пустая, как моя совесть, блядь.</p>}
           </>
         )}
-        {seg === 'claude' && <Claude st={st} set={set} act={act} match={match} gone={gone && namesOf(gone, st).join(' + ')} onBack={returnStudy} onPick={() => setGiving([])} onOpen={setStudyId} onAgain={again} />}
+        {seg === 'forge' && <Forge st={st} set={set} act={act} match={match} gone={gone && (gone.answer?.mix?.title ?? namesOf(gone, st).join(' + '))} onBack={returnStudy} onNew={() => give([], '')} onGive={give} onPick={() => setGiving([])} onOpen={setStudyId} onAgain={again} />}
       </div>
       <Sheet open={!!opened} onClose={() => setIdeaId(null)} label="Идея">
         <IdeaSheet idea={opened} tracks={opened ? tracksOf(st, opened) : []} notes={st.notes} onPost={post} onPatch={patch} onStatus={status} onCount={count} onBuild={build}
@@ -405,10 +384,10 @@ export function Ideas({ st, set, act, aim }) {
       <Sheet open={own} onClose={() => setOwn(false)} label="Своя идея">
         <OwnIdea onSave={add} />
       </Sheet>
-      <Sheet open={!!giving} onClose={() => setGiving(null)} label="Что отдать Клоду" tall>
+      <Sheet open={!!giving} onClose={() => setGiving(null)} label="Что в кузню" tall>
         {giving && <StudyPick st={st} start={giving} onGive={give} />}
       </Sheet>
-      <Sheet open={!!studyId} onClose={() => setStudyId(null)} label="Разбор Клода" tall>
+      <Sheet open={!!studyId} onClose={() => setStudyId(null)} label="Из кузни" tall>
         <StudySheet study={st.studies.find(s => s.id === studyId)} st={st} onTake={takeMix} onDrop={dropStudy} onOpenIdea={id => { setStudyId(null); setSeg('atlas'); setIdeaId(id); }} />
       </Sheet>
       <Sheet open={!!filing} onClose={() => setFiling(null)} label="В идею">

@@ -46,19 +46,23 @@ const span = (o: MyOpportunity) => {
   return o.starts_at ? [o.starts_at, o.ends_at].filter((d): d is string => Boolean(d)).map(day).join(' – ') : null;
 };
 const themes = (o: MyOpportunity) => (o.themes?.length ? o.themes.slice(0, 3).join(', ') : null);
+/** Who runs it, unless the title already says so. */
+const host = (o: MyOpportunity) => (o.org && !o.title.toLowerCase().includes(o.org.split(/[\s/]/)[0].toLowerCase()) ? o.org : null);
 const needs = (o: MyOpportunity) =>
   Object.keys(o.requirements ?? {}).length ? requirementLines(o.requirements, 'ru').join(', ') : null;
 
 /** The face of a card: one main figure and the few lines that matter for this kind of thing. */
 export function cardFace(o: MyOpportunity, pile: Pile): { headline: string | null; facts: TodayCard['facts'] } {
   const rows: [string, string | null][] =
-    pile === 'hack' ? [[c.format, where(o)], [c.themes, themes(o)], [c.crowd, o.participants ? String(o.participants) : null]]
+    pile === 'hack' ? [[c.format, where(o)], [c.host, host(o)], [c.themes, themes(o)], [c.crowd, o.participants ? String(o.participants) : null]]
     : pile === 'job' ? [[c.company, o.org], [c.stack, themes(o)], [c.needs, needs(o)]]
     : pile === 'intern' ? [[c.where, where(o)], [c.when, span(o)], [c.needs, needs(o)]]
+    : pile === 'credit' ? [[c.themes, themes(o)], [c.needs, needs(o)]]
     : pile === 'school' ? [[c.when, span(o)], [c.where, where(o)], [c.needs, needs(o)]]
     : [[c.who, needs(o)], [c.where, where(o)], [c.when, span(o)]];
   const headline =
     pile === 'hack' ? (o.prize_usd ? usd(o.prize_usd) : c.noPrize)
+    : pile === 'credit' && o.prize_usd ? `${c.upTo} ${usd(o.prize_usd)}`
     : pile === 'job' ? (o.mode === 'online' ? c.remote : where(o))
     : funding(o) ?? (o.prize_usd ? usd(o.prize_usd) : null);
   return { headline, facts: rows.filter((r): r is [string, string] => Boolean(r[1])).map(([label, value]) => ({ label, value })) };

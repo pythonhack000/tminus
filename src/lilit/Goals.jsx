@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { flushSync } from 'react-dom';
 import { motion } from 'motion/react';
 import { LINES } from '../life/voice';
 import { dayKey, fmtDate, plural } from './data.js';
@@ -6,6 +7,8 @@ import { when } from './Day.jsx';
 import { rot } from './lines.js';
 import { Phrase } from './Phrase.jsx';
 import { tease } from './creature.js';
+import { Struck } from './Struck.jsx';
+import { strike, unstrike } from './toss.js';
 import { I, SPRING, Sheet, haptic, useSay } from './ui.jsx';
 
 const DAY_MS = 864e5, TITLE_MAX = 80, FEW = 2;
@@ -29,9 +32,9 @@ function Row({ goal, items, today, onTick, onOpen }) {
   const done = goal.at !== null, left = goal.by ? daysTo(goal.by, today) : null;
   return (
     <motion.li layout="position" transition={SPRING} className={`task${done ? ' done' : ''}`} data-goal={goal.id}>
-      <button className="taskbox" aria-pressed={done} aria-label={`${goal.title}: ${done ? 'вернуть' : 'цель взята'}`} data-deed="silent" onClick={onTick}><i>{done ? <I.tick /> : <I.flag />}</i></button>
+      <button className="taskbox" aria-pressed={done} aria-label={`${goal.title}: ${done ? 'вернуть' : 'цель взята'}`} data-deed="silent" onClick={e => onTick(e.currentTarget.closest('.task'))}><i>{done ? <I.tick /> : <I.flag />}</i></button>
       <button className="taskname" data-deed="silent" onClick={onOpen}>
-        <b><span className="cut">{goal.title}</span></b>
+        <Struck on={done}>{goal.title}</Struck>
         <span className="sub">{done ? 'Взята' : waysOf(goal, items)}</span>
       </button>
       {!done && left !== null && <span className="taskn">{left < 0 ? 'срок вышел' : left === 0 ? 'сегодня' : `${left} ${plural(left, 'день', 'дня', 'дней')}`}</span>}
@@ -71,15 +74,16 @@ export function Goals({ board, today, set, act, onWay, children }) {
   const [opened, setOpened] = useState(null);
   const { goals, items } = board, goal = goals.find(g => g.id === opened) ?? null;
   const close = () => setOpened(null);
-  const tick = g => {
-    const at = g.at === null ? Date.now() : null;
+  const tick = async (g, row) => {
+    const at = g.at === null ? Date.now() : null, words = () => row.querySelector('.struck');
     haptic(at ? 'success' : 'light');
-    set.board(b => ({
+    if (!at) await unstrike(words());
+    flushSync(() => set.board(b => ({
       ...b, goals: b.goals.map(x => (x.id === g.id ? { ...x, at } : x)),
       scenes: at ? [...b.scenes, { kind: 'won', at, title: g.title, cat: null, item: null }] : b.scenes.filter(s => s.kind !== 'won' || s.at !== g.at),
-    }));
+    })));
     act.reached(g.id, at);
-    if (at) { tease('closed'); say(rot('goal.taken', TAKEN), 2); }
+    if (at) { await strike(words()); tease('closed'); say(rot('goal.taken', TAKEN), 2); }
   };
   const save = g => {
     haptic('success');
@@ -95,12 +99,11 @@ export function Goals({ board, today, set, act, onWay, children }) {
   };
   return (
     <section>
-      <div className="parthead"><h2 className="part">Цели</h2></div>
+      <div className="parthead"><h2 className="part">Цели</h2><button className="iconbtn plus" aria-label="Добавить цель" onClick={() => setOpened('new')}><I.plus /></button></div>
       {children}
       <ul className="tasks">
-        {goals.map(g => <Row key={g.id} goal={g} items={items} today={today} onTick={() => tick(g)} onOpen={() => { haptic('select'); setOpened(g.id); }} />)}
+        {goals.map(g => <Row key={g.id} goal={g} items={items} today={today} onTick={row => tick(g, row)} onOpen={() => { haptic('select'); setOpened(g.id); }} />)}
       </ul>
-      <button className="taskadd" onClick={() => setOpened('new')}><I.plus />Добавить цель</button>
       <GoalSheet open={opened !== null} goal={goal} items={items} today={today} onSave={save} onDrop={drop} onWay={(g, i) => { close(); onWay(g, i); }} onClose={close} />
     </section>
   );

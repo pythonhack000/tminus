@@ -3,8 +3,8 @@ import { tierOf, type Tier } from './tier.ts';
 
 const ID = /^[0-9a-zA-Z-]{1,40}$/;
 const COMMANDS = ['start', 'help', 'lilit', 'week', 'stats', 'funnel'] as const;
-// tick: a step is done; resp: what came back on an application, by its index.
-const OPS = ['tick', 'resp'] as const;
+// tick: a step is done; resp: what came back on an application, by its index; port: a change from the Sunday portrait, by its index.
+const OPS = ['tick', 'resp', 'port'] as const;
 /** Buttons of the lists that lived in the chat before the app; the messages are still there. */
 const OLD_OPS = ['pg', 'op', 'in', 'skip', 'steps', 'pick', 'unpick'];
 const INDEX = /^\d{1,3}$/;
@@ -12,11 +12,11 @@ const MOVE = /^mv:(did|nah|more):([a-z]{1,8}(?::[0-9a-z-]{1,40})?)?$/;
 /** un: takes back a thing she made of a note; hr: rings again in an hour. */
 const DEED = /^(un|hr):([0-9a-f-]{36})$/;
 export type MoveOp = 'did' | 'nah' | 'more';
-export const CATEGORIES = ['all', 'hack', 'job', 'intern', 'school', 'grant'] as const;
+export const CATEGORIES = ['all', 'hack', 'job', 'intern', 'school', 'grant', 'credit'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-/** Order of the non-hackathon kinds everywhere they are listed: jobs, internships, schools, then grants. */
-export const APPLY_ORDER = ['job', 'intern', 'school', 'grant'] as const;
+/** Order of the non-hackathon kinds everywhere they are listed. */
+export const APPLY_ORDER = ['job', 'intern', 'school', 'grant', 'credit'] as const;
 
 /** Which pile a kind of opportunity belongs to. */
 export function categoryOf(kind: string): Exclude<Category, 'all'> {
@@ -24,6 +24,7 @@ export function categoryOf(kind: string): Exclude<Category, 'all'> {
   if (kind === 'job') return 'job';
   if (kind === 'internship') return 'intern';
   if (kind === 'summer_school' || kind === 'course') return 'school';
+  if (kind === 'credits') return 'credit';
   return 'grant';
 }
 
@@ -35,7 +36,7 @@ export const appButton = (text: string, url: string): Keyboard => [[{ text, web_
 
 export type Action =
   | { kind: 'command'; name: (typeof COMMANDS)[number] }
-  | { kind: 'callback'; op: (typeof OPS)[number]; id: string; index: number; callbackId: string }
+  | { kind: 'callback'; op: (typeof OPS)[number]; id: string; index: number; callbackId: string; messageId: number }
   | { kind: 'outdated'; callbackId: string; messageId: number }
   | { kind: 'note'; incoming: Incoming }
   | { kind: 'reaction'; messageId: number }
@@ -80,7 +81,7 @@ export function parseUpdate(update: Update, ownerChatId: number): Action {
     const [op, id = '', index = '0'] = (cb.data ?? '').split(':');
     if (OLD_OPS.includes(op)) return { kind: 'outdated', callbackId: cb.id, messageId: cb.message.message_id };
     if ((OPS as readonly string[]).includes(op) && ID.test(id) && INDEX.test(index)) {
-      return { kind: 'callback', op: op as (typeof OPS)[number], id, index: Number(index), callbackId: cb.id };
+      return { kind: 'callback', op: op as (typeof OPS)[number], id, index: Number(index), callbackId: cb.id, messageId: cb.message.message_id };
     }
   }
   return { kind: 'ignore' };

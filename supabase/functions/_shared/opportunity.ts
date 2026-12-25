@@ -47,7 +47,7 @@ const withoutNullRequirements = (value: unknown) => {
 
 export const opportunityInput = z.preprocess(withoutNullRequirements, z
   .object({
-    kind: z.enum(['hackathon', 'job', 'internship', 'summer_school', 'fellowship', 'conference', 'course', 'other']),
+    kind: z.enum(['hackathon', 'job', 'internship', 'summer_school', 'fellowship', 'conference', 'course', 'credits', 'other']),
     title: z.string().trim().min(1).max(300),
     org: z.string().max(200).nullish(),
     url: z.url(),

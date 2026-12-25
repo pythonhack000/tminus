@@ -1,13 +1,13 @@
 import { categoryOf } from './bot.ts';
-import { reasonLabel, tierOf, type TierInput } from './tier.ts';
+import { isGrand, reasonLabel, scaleOf, tierOf, type TierInput } from './tier.ts';
 
-export const PILES = ['hack', 'job', 'intern', 'school', 'grant'] as const;
+export const PILES = ['hack', 'job', 'intern', 'school', 'grant', 'credit'] as const;
 export type Pile = (typeof PILES)[number];
 
 /** The whole ranking in one place. Change these and nothing else. */
 export const RANK = {
   perPile: 3,
-  weights: { deadline: 2, value: 1, likeness: 1 },
+  weights: { deadline: 2, value: 1, likeness: 1, scale: 4 },
   // Below this tier score an item is filler, and a pile stays short rather than padded with it.
   minValue: 2,
   likenessCap: 2,
@@ -70,18 +70,18 @@ export function pickToday(items: Candidate[], now: Date, taken: Map<string, numb
       // Worth without the time penalty: urgency is the deadline term's job, not a reason to drop a card.
       const tier = tierOf({ ...o, apply_deadline: null }, now);
       const like = likeness(o, taken);
-      const { weights } = RANK;
-      const score = weights.deadline * deadlineScore(o.apply_deadline, now) + weights.value * tier.score + weights.likeness * like;
+      const { weights } = RANK, pile = categoryOf(o.kind) as Pile, scale = pile === 'hack' ? scaleOf(o) : Number(isGrand(o));
+      const score = weights.scale * scale + weights.deadline * deadlineScore(o.apply_deadline, now) + weights.value * tier.score + weights.likeness * like;
       const why = tier.reasons.filter((r) => r.code !== 'crowded').map((r) => reasonLabel(r, 'ru'));
-      return { o, pile: categoryOf(o.kind) as Pile, score, value: tier.score, why: like ? [...why, 'похоже на то, что ты брал'] : why };
+      return { o, pile, score, value: tier.score, small: pile === 'hack' && scale === 0, why: like ? [...why, 'похоже на то, что ты брал'] : why };
     })
-    .filter((s) => s.value >= RANK.minValue);
+    .filter((s) => s.value >= RANK.minValue && !s.small);
 
   const byDeadline = (d: string | null) => (d ? Date.parse(d) : Number.POSITIVE_INFINITY);
   return PILES.flatMap((pile) =>
     scored
       .filter((s) => s.pile === pile)
-      .sort((a, b) => b.score - a.score || byDeadline(a.o.apply_deadline) - byDeadline(b.o.apply_deadline) || a.o.id.localeCompare(b.o.id))
+      .sort((a, b) => b.score - a.score || (b.o.prize_usd ?? 0) - (a.o.prize_usd ?? 0) || byDeadline(a.o.apply_deadline) - byDeadline(b.o.apply_deadline) || a.o.id.localeCompare(b.o.id))
       .slice(0, RANK.perPile)
       .map((s, i) => ({ opportunity_id: s.o.id, pile, rank: i + 1, score: s.score, why: s.why })),
   );

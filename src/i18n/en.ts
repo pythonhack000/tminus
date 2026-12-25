@@ -166,6 +166,7 @@ export const en = {
   chipIntern: 'Internships',
   chipSchool: 'Schools',
   chipGrant: 'Grants',
+  chipCredit: 'Credits',
   skip: 'Skip',
   openSource: 'Open source',
   iWantThis: 'I want this',

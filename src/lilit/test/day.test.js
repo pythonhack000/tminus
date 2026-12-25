@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { prayersOf } from '../day.js';
+import { prayersOf, shortDay } from '../day.js';
 import { fmtTime } from '../data.js';
 
 const NOON = Date.parse('2026-12-24T14:00:00+05:00');
@@ -35,4 +35,10 @@ test('late in the evening the next one is tomorrow morning', () => {
   assert.equal(current.id, 'isha');
   assert.equal(next.id, 'fajr');
   assert.ok(next.at > at('23:59'));
+});
+
+test('a folded day keeps the three nearest things and those being crossed out', () => {
+  const t = (id, at = null, skipped = false) => ({ id, at, skipped });
+  const tasks = [t('old', 100), t('a'), t('waved', null, true), t('b'), t('held', 900), t('c'), t('d')];
+  assert.deepEqual(shortDay(tasks, ['held']).map(x => x.id), ['a', 'b', 'held', 'c']);
 });

@@ -42,7 +42,7 @@ describe('parseUpdate', () => {
   });
 
   it('reads button presses', () => {
-    expect(parseUpdate(cb('tick:m1'), OWNER)).toEqual({ kind: 'callback', op: 'tick', id: 'm1', index: 0, callbackId: 'cb1' });
+    expect(parseUpdate(cb('tick:m1'), OWNER)).toEqual({ kind: 'callback', op: 'tick', id: 'm1', index: 0, callbackId: 'cb1', messageId: 7 });
     expect(parseUpdate(cb('resp:10000000-0000-0000-0000-000000000001:3'), OWNER)).toMatchObject({ op: 'resp', id: '10000000-0000-0000-0000-000000000001', index: 3 });
   });
 

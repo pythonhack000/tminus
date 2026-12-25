@@ -72,6 +72,13 @@ describe('dayPlan', () => {
     expect(dayScore(dayPlan(b, MON + H), 2)).toEqual({ done: 3, of: 6 });
     expect(nextMove(b, MON + H)).toBeNull();
   });
+  it('leaves the money for his own hand: a sum that came in closes nothing, and a clip in the chat cannot be unticked', () => {
+    const SUN = MON + 6 * D, came = scene('money', SUN, 'Приз за воду', 'income'), b = board({ plan: { ...every, body: 0, film: 0, biz: 0 }, scenes: [came] });
+    expect(dayPlan(b, SUN + H)).toMatchObject([{ kind: 'money', at: null, week: { done: 0, of: 1 } }]);
+    expect(dayPlan(board({ ...b, scenes: [came, scene('money', SUN + H)] }), SUN + 2 * H)).toMatchObject([{ at: SUN + H, kept: false }]);
+    expect(tally([came], b.plan, '2026-12-28', '2027-01-04').find((t) => t.id === 'money')).toEqual({ id: 'money', done: 0, of: 1 });
+    expect(dayPlan(board({ plan: every, scenes: [scene('body', MON, null, 'file')] }), MON + H)[0]).toMatchObject({ kind: 'body', kept: true });
+  });
   it('has one project a day, two when both are due within a week, and every one that burns', () => {
     const far = [track('a', 'hackathon', 12 * D), track('b', 'hackathon', 14 * D)], near = [track('a', 'hackathon', 5 * D), track('b', 'hackathon', 6 * D), track('c', 'hackathon', 20 * D)];
     const desk = (tracks: Board['tracks']) => kinds(board({ tracks }), THU).filter((k) => k === 'step').length;

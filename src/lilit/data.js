@@ -14,9 +14,10 @@ export const plural = (n, one, few, many) => {
 
 const fmt = opts => new Intl.DateTimeFormat('ru-RU', { timeZone: TZ, ...opts });
 export const fmtDl = iso => fmt({ day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)).replace('.', '');
+const HALF_YEAR_MS = 183 * 864e5;
 const yearOf = at => fmt({ year: 'numeric' }).format(new Date(at));
 export const fmtDate = iso => {
-  const other = yearOf(iso) !== yearOf(Date.now());
+  const other = yearOf(iso) !== yearOf(Date.now()) && Math.abs(new Date(iso) - Date.now()) > HALF_YEAR_MS; // «5 янв» под Новый год и так ясно
   return fmt({ day: 'numeric', month: 'short', ...(other && { year: 'numeric' }) }).format(new Date(iso)).replace('.', '').replace(' г.', '');
 };
 export const dayKey = ms => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(ms));
@@ -70,20 +71,7 @@ export const CATS = [
   { id: 'job', name: 'Работа' },
   { id: 'intern', name: 'Стажировки' },
   { id: 'grant', name: 'Гранты' },
-];
-
-const opp = (o) => ({ ...o, lead: o.usd ? '$' + num(o.usd) : o.lead, sub: o.usd ? '≈ ' + num(o.usd * RATE) + ' сомони' : o.sub });
-
-export const OPPS = [
-  opp({ id: 'codegeist', cat: 'hack', kind: 'Хакатон', t: 'Codegeist 2026', o: 'Atlassian', usd: 15000, f: ['Онлайн', 'AI, Enterprise'], dl: '2026-12-22T20:00:00Z', u: 'https://codegeist2026.devpost.com', s: 'Пятнадцать штук баксов, а ты всё пишешь «мейби». Горит же, блядь.' }),
-  opp({ id: 'cern', cat: 'intern', kind: 'Стажировка', t: 'CERN Summer Student Programme 2027', o: 'CERN, для стран не из ЦЕРН', lead: 'Всё оплачено', sub: 'Женева, лето 2027', f: ['На месте', 'Физика, код'], dl: '2027-01-21T22:59:00Z', u: 'https://careers.cern/summer', s: 'Таджикистан не член ЦЕРН, это ровно твоя программа. Коллайдер, сука, ждёт.' }),
-  opp({ id: 'ugrad', cat: 'grant', kind: 'Обмен', t: 'Global UGRAD 2027–2028', o: 'Посольство США в Душанбе', lead: 'Всё оплачено', sub: 'Семестр в США', f: ['Студентам из Таджикистана'], dl: '2027-01-11T18:59:00Z', u: 'https://tj.usembassy.gov/global-undergraduate-exchange-program-2027-2028', s: 'Семестр в Штатах для таджикских студентов. Это про тебя, дурень, не тупи.' }),
-  opp({ id: 'forgehacks', cat: 'hack', kind: 'Хакатон', t: 'ForgeHacks December 2026', o: 'ForgeHacks', usd: 11808, f: ['Онлайн', 'Тема любая'], dl: '2026-12-27T05:00:00Z', u: 'https://forgehacks-december-2026.devpost.com', s: 'Одиннадцать восемьсот восемь. Кто-то считал до доллара, уважаю этих задротов.' }),
-  opp({ id: 'rctrust', cat: 'intern', kind: 'Стажировка', t: 'RC Trust Summer Internship 2027', o: 'Research Center Trustworthy Data Science and Security', lead: 'Всё оплачено', sub: 'Германия, лето 2027', f: ['На месте', 'Безопасность, данные'], dl: '2026-12-31T22:59:00Z', u: 'https://rc-trust.ai/career/internship-program', s: 'Закрывается в новогоднюю ночь. Подай до салюта, бухой первого числа ты нихуя не подашь.' }),
-  opp({ id: 'mlh', cat: 'grant', kind: 'Фелловшип', t: 'MLH Fellowship, весна 2027', o: 'Major League Hacking', lead: 'Со стипендией', sub: 'Удалённо', f: ['Опенсорс', 'Инженерия'], dl: '2027-01-04T23:59:00Z', u: 'https://fellowship.mlh.io', s: 'Удалёнка и опенсорс. Штаны можно не надевать, идеально для тебя.' }),
-  opp({ id: 'kaggle', cat: 'hack', kind: 'Соревнование', t: 'Agent Harness on Physical-Engineering’s Last Exam', o: 'Kaggle и Google', usd: 400000, f: ['Онлайн', 'AI-агенты'], dl: '2027-01-05T23:59:59Z', u: 'https://kaggle.com/competitions/physical-engineerings-last-exam', s: 'Четыреста тысяч. Там Google, а у тебя восемь проёбов подряд. Но вдруг, блядь.' }),
-  opp({ id: 'tbank', cat: 'intern', kind: 'Стажировка', t: 'Стажировки Т-Банка, весна 2027', o: 'Т-Банк', lead: 'Гибрид', sub: 'Россия', f: ['Бэкенд', 'Финтех'], dl: '2027-01-31T20:59:00Z', u: 'https://education.tbank.ru', s: 'Бэкенд в банке. Хоть посмотришь, как выглядят деньги, раз своих нет.' }),
-  opp({ id: 'hungaricum', cat: 'grant', kind: 'Стипендия', t: 'Stipendium Hungaricum 2027/28', o: 'Tempus Public Foundation', lead: 'Всё оплачено', sub: 'Учёба в Венгрии', f: ['Полная стипендия'], dl: '2027-01-15T13:00:00Z', u: 'https://stipendiumhungaricum.hu', s: 'Венгрия платит за весь диплом. Паприка, Дунай и ни сомони из кармана.' }),
+  { id: 'credit', name: 'Кредиты' },
 ];
 
 export const STEPS = {
@@ -91,6 +79,7 @@ export const STEPS = {
   intern: ['Резюме на английском', 'Мотивационное письмо', 'Рекомендация', 'Сканы документов', 'Отправить'],
   grant: ['Проверить требования', 'Эссе', 'Рекомендации', 'Документы и перевод', 'Отправить'],
   job: ['Резюме под вакансию', 'Сопроводительное', 'Отправить'],
+  credit: ['Проверить, подходишь ли', 'Проект и на что пойдёт', 'Отправить'],
 };
 
 // Прикидка Лилит на каждый шаг из STEPS: часы его работы и дни ожидания чужих людей (рекомендации).
@@ -99,6 +88,7 @@ export const EST = {
   intern: { h: [3, 4, 1, 1, 0.5], wait: [0, 0, 7, 0, 0] },
   grant: { h: [1, 6, 1, 3, 0.5], wait: [0, 0, 7, 2, 0] },
   job: { h: [2, 1, 0.5], wait: [0, 0, 0] },
+  credit: { h: [0.5, 1.5, 0.5], wait: [0, 0, 0] },
 };
 
 export const STAGES = ['Взял', 'Делаю', 'Черновик', 'Подал', 'Ответ'];

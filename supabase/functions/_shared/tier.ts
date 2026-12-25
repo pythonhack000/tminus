@@ -6,6 +6,7 @@ export type Lang = 'ru' | 'en';
 export type TierInput = {
   kind: string;
   title?: string | null;
+  org?: string | null;
   prize_usd: number | null;
   participants: number | null;
   verdict: string | null;
@@ -14,7 +15,7 @@ export type TierInput = {
   funding: string | null;
 };
 
-type ReasonCode = 'prize' | 'per_head' | 'small_field' | 'crowded' | 'eligible' | 'rush' | 'short' | 'stack' | 'focus' | 'funded' | 'part_funded';
+type ReasonCode = 'prize' | 'per_head' | 'small_field' | 'crowded' | 'grand' | 'eligible' | 'rush' | 'short' | 'stack' | 'focus' | 'funded' | 'part_funded';
 export type Reason = { code: ReasonCode; value?: number | string };
 
 const TIER_AT: [Tier, number][] = [['S', 6], ['A', 4], ['B', 2]];
@@ -22,6 +23,22 @@ const STACK = /machine learning|\bai\b|web|mobile|gaming|games|open ended|produc
 /** What he wants most: security (ethical hacking, CTF) and trading. Matched in the title and the themes. */
 const FOCUS = /secur|cyber|\bctf\b|pentest|penetration|infosec|ethical hack|red team|blue team|\bsoc\b|appsec|trading|trader|\bquant|fintech/i;
 const FOCUS_POINTS = 2;
+/** Names worth a look whatever the prize. */
+const GRAND = /\b(google|deepmind|nasa|esa|cern|openai|anthropic|claude|nvidia|microsoft|imagine cup|aws|amazon|meta|apple|ibm|nfl|sans|ethglobal|solana|colosseum|xprize|hult prize|red bull|cloudflare|github|vercel|elevenlabs|stripe|y combinator|jane street|spacex|netflix|jetbrains|atlassian|hugging face|mistral|xai|eth zurich|epfl|unesco|world bank)\b/i;
+/** A student club that carries the name of a big company is still a student club. */
+const CLUB = /\b(student builder group|gdg|club|chapter|campus group|build ?on)\b/i;
+export const isGrand = ({ title, org }: Pick<TierInput, 'title' | 'org'>): boolean => {
+  const name = `${title ?? ''} ${org ?? ''}`;
+  return GRAND.test(name) && !CLUB.test(name);
+};
+const HUGE = 100_000, BIG = 40_000, FAIR = 10_000, CROWD = 5000;
+/** How big a hackathon is, 0 to 3. Zero is a school club with a hundred dollars. */
+export function scaleOf({ title, org, prize_usd, participants }: Pick<TierInput, 'title' | 'org' | 'prize_usd' | 'participants'>): number {
+  const prize = prize_usd ?? 0;
+  if (prize >= HUGE || isGrand({ title, org })) return 3;
+  return prize >= BIG || (participants ?? 0) >= CROWD ? 2 : prize >= FAIR ? 1 : 0;
+}
+
 const PROGRAMS = new Set(['internship', 'fellowship', 'summer_school', 'conference', 'course']);
 const HOUR = 3600 * 1000;
 const SMALL_FIELD = 300;
@@ -48,6 +65,7 @@ export function tierOf(o: TierInput, now: Date): { tier: Tier; score: number; re
   if (o.participants !== null && o.participants > 0 && o.participants < SMALL_FIELD) add(1, { code: 'small_field', value: o.participants });
   if (o.participants !== null && o.participants >= CROWDED) add(0, { code: 'crowded', value: o.participants });
 
+  if (isGrand(o)) add(2, { code: 'grand' });
   if (o.verdict === 'yes') add(2, { code: 'eligible' });
 
   if (o.apply_deadline) {
@@ -78,6 +96,7 @@ const LABELS: Record<ReasonCode, Record<Lang, (v: Reason['value']) => string>> =
   per_head: { ru: (v) => `$${v} на участника`, en: (v) => `$${v} per entrant` },
   small_field: { ru: (v) => `всего ${v} участников`, en: (v) => `only ${v} entrants` },
   crowded: { ru: (v) => `${k(Number(v))} участников, тесно`, en: (v) => `${k(Number(v))} entrants, crowded` },
+  grand: { ru: () => 'громкое имя', en: () => 'a big name' },
   eligible: { ru: () => 'допуск подтверждён', en: () => 'eligibility confirmed' },
   rush: { ru: (v) => `всего ${v}ч, не успеть нормально`, en: (v) => `${v}h left, a rush` },
   short: { ru: (v) => `${v} дн., впритык`, en: (v) => `${v} days, tight` },

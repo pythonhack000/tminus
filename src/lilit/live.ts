@@ -1,7 +1,6 @@
 import { WEEK_PLAN, weekPlan, type WeekPlan } from '../../supabase/functions/_shared/moves';
-import { portrait, type Portrait as Seen } from '../../supabase/functions/_shared/portrait';
 import { studied, type Answer, type Solver } from '../../supabase/functions/_shared/study';
-import { sayStep } from '../../supabase/functions/_shared/voice';
+import { LINES, sayStep } from '../../supabase/functions/_shared/voice';
 import { z } from 'zod';
 import { categoryOf } from '../lib/category';
 import { safeHref } from '../lib/ideaModel';
@@ -22,15 +21,15 @@ export const dayOf = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone
 export const msOfDay = (day: string) => Date.parse(`${day}T00:00:00+05:00`);
 
 /** Keys the screens can open without: they start empty and fill when the server answers. */
-export const LATE_KEYS: readonly ServerKey[] = ['studies', 'portraits'];
+export const LATE_KEYS: readonly ServerKey[] = ['studies'];
 /** The store keys that come from the server; greeted and history stay on the phone. */
 export const SERVER_KEYS = [
-  'opps', 'decided', 'later', 'tracks', 'stats', 'notes', 'ideas', 'finds', 'incomes', 'play', 'holdings', 'drafts', 'week', 'settings', 'marks', 'board', 'shots', 'studies', 'portraits',
+  'opps', 'decided', 'later', 'tracks', 'stats', 'notes', 'ideas', 'finds', 'incomes', 'play', 'holdings', 'drafts', 'week', 'settings', 'marks', 'board', 'shots', 'studies',
 ] as const;
 export type ServerKey = (typeof SERVER_KEYS)[number];
 
-export type Cat = 'hack' | 'job' | 'intern' | 'grant';
-const CAT_OF_PILE: Record<TodayCard['pile'], Cat> = { hack: 'hack', job: 'job', intern: 'intern', school: 'grant', grant: 'grant' };
+export type Cat = 'hack' | 'job' | 'intern' | 'grant' | 'credit';
+const CAT_OF_PILE: Record<TodayCard['pile'], Cat> = { hack: 'hack', job: 'job', intern: 'intern', school: 'grant', grant: 'grant', credit: 'credit' };
 const KIND: Record<OppKind, string> = {
   hackathon: 'Хакатон', job: 'Работа', internship: 'Стажировка', summer_school: 'Школа', fellowship: 'Фелловшип',
   conference: 'Конференция', course: 'Курс', other: 'Возможность', product: 'Продукт',
@@ -38,24 +37,27 @@ const KIND: Record<OppKind, string> = {
 
 export type Opp = {
   id: string; trackId: string | null; cat: Cat; kind: string; t: string; o: string; usd: number | null;
-  lead: string; sub: string; f: string[]; dl: string | null; u: string; s: string; odds: [value: string, of: string][]; cover: string | null;
+  lead: string; sub: string; facts: TodayCard['facts']; dl: string | null; u: string; s: string; odds: [value: string, of: string][]; cover: string | null;
 };
 
 const PRIZE = /^приз /;
+const SHARE = 'на участника';
 const ODDS = /^(?:всего )?(\$?[\d.,]+k?) (на участника|участник\S*)/;
 /** The chances in numbers, out of her reasons: the share of the prize and how many are in. */
-export const oddsOf = (why: string[]): Opp['odds'] => why.flatMap((w): Opp['odds'] => { const m = w.match(ODDS); return m ? [[m[1], m[2]]] : []; });
+export const oddsOf = (why: string[]): Opp['odds'] => why.flatMap((w): Opp['odds'] => { const m = w.match(ODDS); return m ? [[m[1], m[2] === SHARE ? 'на брата' : m[2]]] : []; });
 
 /** A card of the stack: the prize in dollars leads on hackathons, the main fact of the kind leads elsewhere. */
 export function toOpp(card: TodayCard, o: MyOpportunity, rate: number): Opp {
   const usd = card.pile === 'hack' && o.prize_usd ? o.prize_usd : null;
-  const facts = card.facts.map((f) => f.value).filter((v) => v !== o.org);
+  // The crowd is already among the odds, and the format stands beside the prize.
+  const format = usd ? card.facts.find((f) => f.label === LINES.card.format)?.value : undefined;
+  const facts = card.facts.filter((f) => f.label !== LINES.card.crowd && f.value !== format && (usd !== null || f.value !== o.org));
   const words = card.why.filter((w) => !ODDS.test(w) && !PRIZE.test(w));
   return {
     id: card.id, trackId: o.track_id, cat: CAT_OF_PILE[card.pile], kind: KIND[card.kind], t: card.title, o: card.org ?? '',
     usd, lead: usd ? `$${num(usd)}` : card.headline ?? KIND[card.kind],
-    sub: usd ? `≈ ${num(usd * rate)} сомони` : facts[0] ?? '',
-    f: (usd ? facts : facts.slice(1)).slice(0, 2),
+    sub: usd ? [`≈ ${num(usd * rate)} сомони`, format].filter(Boolean).join(', ') : card.org ?? '',
+    facts,
     dl: card.deadline, u: card.url ?? '', s: words.length ? `${upper1(words.join(', '))}.` : '',
     odds: oddsOf(card.why), cover: o.cover ?? null,
   };
@@ -325,13 +327,16 @@ const PLAN_LINES = 5;
 const PAY_LINE = 3;
 const PAY = /\d[\d\s]*(?:[–-]\s?\d[\d\s]*)?\s?сомони(?: в месяц)?/;
 
+/** The money out of a sentence about who pays: «200–400 сомони в месяц». */
+export const payOf = (text: string): string | undefined => text.match(PAY)?.[0];
+
 const inRussian = (t: string) => /[а-яё]/i.test(t);
 
 /** The scout writes its plan as five numbered lines: what, for whom, the pain, who pays, the first version.
     Some finds were never translated: such a find goes by the first line of its plan. */
 export function toFind(i: IdeaRow): Find {
   const plan = (i.ru?.adaptation ?? i.adaptation ?? '').split('\n').map((l) => l.replace(/^\d+[.)]\s*/, '').trim()).filter(Boolean);
-  const pay = plan.length === PLAN_LINES ? plan[PAY_LINE].match(PAY)?.[0] : undefined;
+  const pay = plan.length === PLAN_LINES ? payOf(plan[PAY_LINE]) : undefined;
   const u = safeHref(i.source_url);
   const title = i.ru?.title ?? i.title, pitch = i.ru?.pitch ?? i.pitch;
   return { id: i.id, t: inRussian(title) || !plan.length ? title : plan[0].replace(/\.$/, ''), pitch: inRussian(pitch) || !plan.length ? pitch : '', fit: i.ru?.fit ?? i.fit ?? '', plan, ...(pay ? { pay } : {}), ...(u ? { u } : {}) };
@@ -339,26 +344,15 @@ export function toFind(i: IdeaRow): Find {
 
 export const studyRow = z.object({
   id: z.string(), idea_ids: z.array(z.string()), wish: z.string(), tries: z.number(), created_at: z.string(),
-  answer: studied.nullable().catch(null), solver: z.enum(['claude', 'gemini']).nullable(), done_at: z.string().nullable(), idea_id: z.string().nullable(),
+  answer: studied.nullable().catch(null), solver: z.enum(['claude', 'gemini']).nullable(), done_at: z.string().nullable(), idea_id: z.string().nullable(), taken_at: z.string().nullable(),
 });
-/** Ideas he gave to Claude. lost: nobody could answer, and nobody tries any more. made: the idea he took out of it. */
-export type Study = { id: string; ideas: string[]; wish: string; at: number; lost: boolean; doneAt?: number; by?: Solver; answer?: Answer; made?: string };
+/** What he gave to the forge, no ideas for a new one. taken: the Mac is on it. lost: nobody could answer, and nobody tries any more. made: the idea he took out of it. */
+export type Study = { id: string; ideas: string[]; wish: string; at: number; taken: boolean; lost: boolean; doneAt?: number; by?: Solver; answer?: Answer; made?: string };
 const ASK_TRIES = 6;
 export const toStudy = (s: z.infer<typeof studyRow>): Study => ({
-  id: s.id, ideas: s.idea_ids, wish: s.wish, at: Date.parse(s.created_at), lost: !s.done_at && s.tries >= ASK_TRIES,
+  id: s.id, ideas: s.idea_ids, wish: s.wish, at: Date.parse(s.created_at), taken: s.taken_at !== null, lost: !s.done_at && s.tries >= ASK_TRIES,
   ...(s.answer && s.done_at ? { answer: s.answer, doneAt: Date.parse(s.done_at), by: s.solver ?? 'claude' } : {}),
   ...(s.idea_id ? { made: s.idea_id } : {}),
-});
-
-export const portraitRow = z.object({
-  id: z.string(), tries: z.number(), created_at: z.string(), used: z.array(z.number()),
-  answer: portrait.nullable().catch(null), solver: z.enum(['claude', 'gemini']).nullable(), done_at: z.string().nullable(),
-});
-/** What was made of how he lives. used: the places in answer.set he has taken. */
-export type Portrait = { id: string; at: number; lost: boolean; used: number[]; doneAt?: number; by?: Solver; answer?: Seen };
-export const toPortrait = (p: z.infer<typeof portraitRow>): Portrait => ({
-  id: p.id, at: Date.parse(p.created_at), lost: !p.done_at && p.tries >= ASK_TRIES, used: p.used,
-  ...(p.answer && p.done_at ? { answer: p.answer, doneAt: Date.parse(p.done_at), by: p.solver ?? 'claude' } : {}),
 });
 
 export const STREAM = { swarm: 'Swarm', prize: 'Призы', job: 'Работа', investment: 'Вложения', other: 'Прочее' } as const;

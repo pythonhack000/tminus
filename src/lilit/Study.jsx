@@ -3,8 +3,10 @@ import { AnimatePresence, motion } from 'motion/react';
 import { plural, whenOf } from './data.js';
 import { rot } from './lines.js';
 import { I, SOFT, SPRING, haptic, useSay } from './ui.jsx';
-import { namesOf } from './claude.js';
+import { namesOf, tallyOf } from './forge.js';
+import { payOf } from './live';
 import { tease } from './creature.js';
+import { Struck } from './Struck.jsx';
 import { eat } from './toss.js';
 import { useMinds } from './minds.ts';
 
@@ -13,83 +15,102 @@ const WISH_MAX = 300;
 const NOTHING = 'Ни одну не делай';
 export const WHO = { claude: 'Клод', gemini: 'Gemini' };
 const NEWS = [
-  s => `${WHO[s.by]} прожевал твои идеи. Иди читай, {ты}, там без сахара.`,
-  s => `Разбор готов. ${s.answer.mix ? 'Он сказал, что из этого делать, глянь.' : 'Советует не делать ничего из этого, {бля}. Почитай.'}`,
-];
-const PORTRAIT_NEWS = [
-  s => `${WHO[s.by]} разобрал тебя по костям. Иди читай, {ты}, под победами.`,
-  s => `Я теперь знаю о тебе всё, {бля}. ${s.answer.set.length ? 'И что поменять, тоже.' : 'Менять, как ни странно, нечего.'}`,
+  s => (s.answer.mix ? `Выковала: «${s.answer.mix.title}». Иди смотри, {ты}.` : 'Кузня остыла. Из этого не выжило нихуя, глянь почему.'),
+  s => (s.answer.dead.length ? `Кузня закончила. ${s.answer.dead.length} ${plural(s.answer.dead.length, 'мысль сдохла', 'мысли сдохли', 'мыслей сдохло')}, {бля}. Иди глянь, что осталось.` : 'Кузня закончила. Там без сахара, {ты}, читай.'),
 ];
 
-/** Скажет, когда ответ готов, на какой бы вкладке он ни сидел. */
-function useNews(rows, name, lines) {
+/** Скажет, когда из кузни вышло готовое, на какой бы вкладке он ни сидел. */
+export function ForgeNews({ studies }) {
   const say = useSay();
   const known = useRef(null);
   useEffect(() => {
-    const done = rows.filter(s => s.answer), before = known.current;
-    known.current = new Set(rows.filter(s => !s.answer).map(s => s.id));
+    const done = studies.filter(s => s.answer), before = known.current;
+    known.current = new Set(studies.filter(s => !s.answer).map(s => s.id));
     const fresh = before && done.find(s => before.has(s.id));
     if (!fresh) return;
     haptic('success');
     tease('idea');
-    say(rot(name, lines, fresh), 2);
-  }, [rows, name, lines, say]);
-}
-export function AnswerNews({ studies, portraits }) {
-  useNews(studies, 'study.done', NEWS);
-  useNews(portraits, 'portrait.done', PORTRAIT_NEWS);
+    say(rot('study.done', NEWS, fresh), 2);
+  }, [studies, say]);
   return null;
+}
+
+// Оценка читается весом слова: чем твёрже, тем жирнее. Ноль едва виден.
+const MARKS = { who: 'клиент', pain: 'боль', now: 'момент', can: 'по силам', sticks: 'помнят' };
+const HEFT = [[220, 44], [400, 62], [680, 82], [960, 108]];
+function Marks({ marks }) {
+  return (
+    <span className="marks">
+      {Object.entries(MARKS).map(([id, name]) => {
+        const n = marks[id], [wght, wdth] = HEFT[n];
+        return <span key={id} className={`m${n}`} aria-label={`${name}: ${n} из 3`} style={{ fontVariationSettings: `'wght' ${wght}, 'wdth' ${wdth}` }}>{name}</span>;
+      })}
+    </span>
+  );
 }
 
 function Mixed({ names }) {
   return <span className="mixed">{names.map((n, i) => <span key={n + i}>{i > 0 && <i>+</i>}{n}</span>)}</span>;
 }
 
-/** Разбор строкой: ждёт, готов или сдох. */
+const waits = (study, mac) => (study.taken ? 'Клод, Codex и DeepSeek лупят по ней' : mac ? 'Мак разжигает горн' : study.ideas.length ? 'Мак спит, поэтому думает Gemini' : 'Начну, как проснётся Мак');
+
+/** Заготовка строкой: ждёт, готова или сдохла. */
 export function StudyRow({ study, st, onOpen, onAgain }) {
   const mac = useMinds();
   const names = namesOf(study, st), { answer } = study;
   if (!answer) {
     return (
       <motion.div layout className={`study${study.lost ? '' : ' wait'}`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={SOFT}>
-        <Mixed names={names} />
+        {names.length ? <Mixed names={names} /> : <span className="mixed">Новая идея</span>}
         {study.lost
           ? <div className="row2"><span className="mute">Никто не осилил.</span><button className="btn sm" data-deed="chew" onClick={() => onAgain(study)}>Ещё раз</button></div>
-          : <span className="mute">{mac ? 'Клод читает и роется в сети' : 'Мак спит, поэтому думает Gemini'}</span>}
+          : <span className="mute">{waits(study, mac)}</span>}
       </motion.div>
     );
   }
+  const { mix } = answer, pay = mix && payOf(mix.pays), tally = tallyOf(answer);
   return (
     <motion.button layout className="study" data-hold={study.id} onClick={() => onOpen(study.id)} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -60 }} transition={SOFT}>
-      <Mixed names={names} />
-      <b className="studyt">{answer.mix?.title ?? NOTHING}</b>
-      <span className="mute">{study.made ? 'Уже в Атласе' : answer.say}</span>
+      <b className="studyt">{mix?.title ?? NOTHING}</b>
+      {(pay || tally) && <span className="studyrow">{pay && <span className="findpay">{pay}</span>}{tally && <span className="mute">{tally}</span>}</span>}
+      {mix?.marks ? <Marks marks={mix.marks} /> : <span className="mute">{answer.say}</span>}
     </motion.button>
   );
 }
 
+const FATE = { go: 'делай', fix: 'чини', dead: 'брось' };
+const DIED = { average: 'придумают все', taken: 'уже есть', weak: 'слабая' };
+const VOICE = { claude: 'Клод', codex: 'Codex', deepseek: 'DeepSeek', grok: 'Grok' };
+const Facts = ({ rows }) => <dl className="facts wide">{rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
+
 export function StudySheet({ study, st, onTake, onDrop, onOpenIdea }) {
   const take = useRef(null);
   if (!study?.answer) return null;
-  const { say, ideas, mix, seen } = study.answer, names = new Map(study.ideas.map((id, i) => [id, namesOf(study, st)[i]]));
+  const { say, ideas, mix, voices, dead, seen } = study.answer, names = new Map(study.ideas.map((id, i) => [id, namesOf(study, st)[i]]));
   return (
     <>
-      <Mixed names={[...names.values()]} />
-      <h2>{mix?.title ?? NOTHING}</h2>
+      {names.size > 0 && <Mixed names={[...names.values()]} />}
+      <h2 className="bladet">{mix?.title ?? NOTHING}</h2>
       {mix && <p>{mix.pitch}</p>}
       <div className="lilit verdictline"><div className="slab l2"><b>{WHO[study.by][0]}</b><span>{say}</span></div></div>
-      {mix && [['Кому', mix.who], ['Кто платит', mix.pays], ['Первый шаг', mix.first]].map(([l, t]) => <div key={l}><div className="sec">{l}</div><p>{t}</p></div>)}
-      {ideas.length > 0 && <h3 className="part">По одной</h3>}
-      {ideas.map(i => (
+      {mix?.marks && <Marks marks={mix.marks} />}
+      {mix && <Facts rows={[['Кому', mix.who], ['Платит', mix.pays], ['Чем бьёт', mix.edge], ['Сдохнет', mix.risk?.why], ['Спасёт', mix.risk?.fix], ['Начни', mix.first]]} />}
+      {voices.length > 0 && <h3 className="part">Кто что сказал</h3>}
+      {voices.map(v => <div key={v.by} className={`voice${v.yes ? '' : ' no'}`}><b>{v.yes ? 'за' : 'против'}</b><p>{v.said}<span>{VOICE[v.by]}</span></p></div>)}
+      {ideas.length > 1 && <h3 className="part">По одной</h3>}
+      {ideas.length > 1 && ideas.map(i => (
         <div key={i.id} className="weighed">
-          <h4>{names.get(i.id)}</h4>
+          <div className="row2"><h4>{names.get(i.id)}</h4><b>{FATE[i.fate]}</b></div>
           <p><I.plus />{i.good}</p>
           <p className="mute"><I.minus />{i.bad}</p>
         </div>
       ))}
-      {seen.length > 0 && <h3 className="part">Что уже есть в мире</h3>}
+      {dead.length > 0 && <h3 className="part">Умерло в кузне</h3>}
+      {dead.length > 0 && <ul className="slain">{dead.map(d => <li key={d.what}><Struck on>{d.what}</Struck>{d.url ? <a href={d.url} target="_blank" rel="noopener noreferrer">{DIED[d.why]}</a> : <em>{DIED[d.why]}</em>}</li>)}</ul>}
+      {seen.length > 0 && <h3 className="part">Похожее в мире</h3>}
       {seen.map(s => <a key={s.url} className="line row" href={s.url} target="_blank" rel="noopener noreferrer"><span className="grow">{s.name}</span><I.link /></a>)}
-      <p className="sethint">{WHO[study.by]}, {whenOf(study.doneAt)}.{study.wish && ` Ты просил: ${study.wish}`}{study.by === 'gemini' && ' В сеть он не лазил, так что проверь сам.'}</p>
+      <p className="sethint">{WHO[study.by]}, {whenOf(study.doneAt)}.{study.wish && ` Ты просил: ${study.wish}`}{study.by === 'gemini' && ' Мак спал, в сеть никто не лазил. Проснётся, перекуёт.'}</p>
       <div className="btnrow">
         <button className="btn" data-deed="drop" onClick={() => onDrop(study)}>Выкинуть</button>
         {study.made
@@ -116,7 +137,7 @@ function Pick({ idea, on, full, onTap }) {
   );
 }
 
-/** Он выбирает, что отдать: свои идеи и то, что ему нашли. */
+/** Он выбирает, что пойдёт в кузню: свои идеи и то, что ему нашли. */
 export function StudyPick({ st, start, onGive }) {
   const [picked, setPicked] = useState(start), [wish, setWish] = useState('');
   const give = useRef(null);
@@ -126,7 +147,7 @@ export function StudyPick({ st, start, onGive }) {
   const own = [...st.ideas].sort((a, b) => start.includes(b.id) - start.includes(a.id) || (b.at ?? 0) - (a.at ?? 0));
   return (
     <>
-      <h2>Что отдать Клоду</h2>
+      <h2>Что в кузню</h2>
       <p className="mute">До пяти.</p>
       {own.map(row)}
       {st.finds.length > 0 && <div className="sec">Найденные</div>}

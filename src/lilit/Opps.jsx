@@ -13,7 +13,9 @@ import { daysPlan } from './days.js';
 import { backAt, fit, verdict } from './fit.js';
 import { Links } from './Links.jsx';
 import { looseWorks } from './links.js';
+import { linesOf, oddsOf } from './cardfacts.js';
 
+const FACTS = 3; // строк на самой карте, в подробностях все
 const DIR = { yes: 'right', no: 'left', later: 'later' };
 
 export function useNow(ms = 30000) {
@@ -40,27 +42,25 @@ function TimeLeft({ item, now, legend }) {
   );
 }
 
-/** Во что ввязывается: сколько приза на каждого, сколько народу и сколько часов работы. */
-function Odds({ item }) {
-  const hours = EST[item.cat].h.reduce((a, b) => a + b, 0);
-  return <dl className="odds">{[...(item.odds ?? []), [`${Math.round(hours)} ч`, 'работы']].map(([v, of]) => <div key={of}><dd>{v}</dd><dt>{of}</dt></div>)}</dl>;
-}
+const Odds = ({ item, now }) => <dl className="odds">{oddsOf(item, now).map(([v, of]) => <div key={of}><dd>{v}</dd><dt>{of}</dt></div>)}</dl>;
+const Lines = ({ lines }) => <dl className="facts">{lines.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 
 // Приз врезан в плакат своим куском карты: тянешь её, цифра толстеет, и вырез едет за ней.
-function CardFace({ item, now, leadStyle, x }) {
+function CardFace({ item, now, tracks, leadStyle, x }) {
   const [lost, setLost] = useState(false), art = Boolean(item.cover) && !lost;
   return (
     <div className="face">
       <Poster item={item} now={now} x={x} art={art} onLost={() => setLost(true)} />
       <div className="cut"><motion.div className={`lead${item.usd ? '' : ' w'}`} style={leadStyle}>{item.lead}</motion.div></div>
       {art && <h3>{item.t}</h3>}
-      <div className="sub">{[item.sub, ...item.f].filter(Boolean).join(' · ')}</div>
-      <Odds item={item} />
+      <div className="sub">{item.sub}</div>
+      <Odds item={item} now={now} />
+      <Lines lines={linesOf(item, tracks, now, FACTS)} />
     </div>
   );
 }
 
-function TopCard({ item, now, x, cmd, onDecide, onOpen, reveal }) {
+function TopCard({ item, now, tracks, x, cmd, onDecide, onOpen, reveal }) {
   const [scope, animateEl] = useAnimate();
   const fly = useFly();
   const y = useMotionValue(0);
@@ -139,7 +139,7 @@ function TopCard({ item, now, x, cmd, onDecide, onOpen, reveal }) {
       }}
       onClick={() => { if (!moved.current && !busy.current) onOpen(item, scope.current); }}
       aria-label={`${item.t}, ${item.lead}`}>
-      <CardFace item={item} now={now} leadStyle={{ fontVariationSettings: leadFvs }} x={x} />
+      <CardFace item={item} now={now} tracks={tracks} leadStyle={{ fontVariationSettings: leadFvs }} x={x} />
       <div className="stamps" aria-hidden="true">
         <motion.span className="stamp" style={{ opacity: yes, scale: yesScale }}>БЕРУ</motion.span>
         <motion.span className="stamp" style={{ opacity: no, scale: noScale }}>НАХУЙ</motion.span>
@@ -150,7 +150,7 @@ function TopCard({ item, now, x, cmd, onDecide, onOpen, reveal }) {
 }
 
 // Стопка берёт всё место, что осталось между чипами и приговором: заговорила Лилит, и карта стала ниже.
-function Deck({ items, now, x, cmd, onDecide, onOpen, emptyText, onReset }) {
+function Deck({ items, now, tracks, x, cmd, onDecide, onOpen, emptyText, onReset }) {
   const [top, ...rest] = items;
   const reveal = useMotionValue(0);
   return (
@@ -169,16 +169,16 @@ function Deck({ items, now, x, cmd, onDecide, onOpen, emptyText, onReset }) {
           <motion.article key={it.id} className="card" aria-hidden="true"
             animate={{ scale: 1 - depth * 0.05, y: depth * 14 }} transition={SOFT}
             style={{ zIndex: 5 - depth }}>
-            <motion.div className="face" style={{ opacity: depth === 1 ? reveal : 0 }}><CardFace item={it} now={now} leadStyle={{ fontVariationSettings: "'wght' 820, 'wdth' 66" }} /></motion.div>
+            <motion.div className="face" style={{ opacity: depth === 1 ? reveal : 0 }}><CardFace item={it} now={now} tracks={tracks} leadStyle={{ fontVariationSettings: "'wght' 820, 'wdth' 66" }} /></motion.div>
           </motion.article>
         );
       })}
-      {top && <TopCard key={top.id} item={top} now={now} x={x} cmd={cmd} onDecide={onDecide} onOpen={onOpen} reveal={reveal} />}
+      {top && <TopCard key={top.id} item={top} now={now} tracks={tracks} x={x} cmd={cmd} onDecide={onDecide} onOpen={onOpen} reveal={reveal} />}
     </div>
   );
 }
 
-function Detail({ open, now, onClose, onDecide }) {
+function Detail({ open, now, tracks, onClose, onDecide }) {
   const { item, card } = open;
   const [lost, setLost] = useState(false), art = Boolean(item.cover) && !lost;
   const still = useMotionValue(0), x = useMotionValue(0), y = useMotionValue(0);
@@ -193,11 +193,10 @@ function Detail({ open, now, onClose, onDecide }) {
           {!art && <span>{item.kind}</span>}
         </div>
         <div className={art ? 'cut' : ''}><div className={`lead${item.usd ? '' : ' w'}`}>{item.lead}</div></div>
-        <div className="mute" style={{ marginTop: 8 }}>{[item.sub, ...item.f].filter(Boolean).join(' · ')}</div>
+        <div className="mute" style={{ marginTop: 8 }}>{item.sub}</div>
         <h2>{item.t}</h2>
-        <div className="mute">{item.o}</div>
-        <Odds item={item} />
-        {item.s && <div className="lilit" style={{ marginTop: 18 }}><div className="slab l2"><b>Л</b><span>{item.s}</span></div></div>}
+        <Odds item={item} now={now} />
+        <Lines lines={linesOf(item, tracks, now)} />
         <div className="sec">Успею?</div>
         <div className="box2"><TimeLeft item={item} now={now} legend /></div>
         <div className="sec">Что сделать</div>
@@ -207,7 +206,7 @@ function Detail({ open, now, onClose, onDecide }) {
         <a className="btn" style={{ width: '100%', margin: '18px 0 22px', textDecoration: 'none' }} href={item.u} target="_blank" rel="noopener noreferrer"><I.link /> Открыть страницу</a>
         <Verdict id="detail" item={item} now={now} dragX={still} onPick={v => onDecide(item, DIR[v])} />
       </div>
-      <div ref={ghost} className="detailface" aria-hidden="true"><div className="card"><CardFace item={item} now={now} leadStyle={{ fontVariationSettings: "'wght' 820, 'wdth' 66" }} /></div></div>
+      <div ref={ghost} className="detailface" aria-hidden="true"><div className="card"><CardFace item={item} now={now} tracks={tracks} leadStyle={{ fontVariationSettings: "'wght' 820, 'wdth' 66" }} /></div></div>
     </motion.div>
   );
 }
@@ -349,7 +348,7 @@ export function Opps({ st, set, act, aim }) {
               {CATS.map(c => chip(c.id, c.name, count(c.id)))}
               {chip('later', 'Потом', laterPool.length)}
             </div>
-            <Deck items={items} now={now} x={dragX} cmd={cmd} onDecide={decide} onOpen={openDetail} emptyText={emptyText} onReset={null} />
+            <Deck items={items} now={now} tracks={st.tracks} x={dragX} cmd={cmd} onDecide={decide} onOpen={openDetail} emptyText={emptyText} onReset={null} />
             <Verdict id="deck" item={items[0]} now={now} dragX={dragX} onPick={v => setCmd({ dir: DIR[v], n: Date.now() })}
               undo={lastH ? { fn: undo, label: undoName } : null} taken={taken} />
           </>
@@ -359,7 +358,7 @@ export function Opps({ st, set, act, aim }) {
       </div>
       <Overlay>
         <AnimatePresence>
-          {open && <Detail key={open.item.id} open={open} now={now} onClose={() => setOpen(null)} onDecide={fromDetail} />}
+          {open && <Detail key={open.item.id} open={open} now={now} tracks={st.tracks} onClose={() => setOpen(null)} onDecide={fromDetail} />}
         </AnimatePresence>
       </Overlay>
       <Sheet open={!!track} onClose={() => setTrackId(null)} label="Подача" tall>

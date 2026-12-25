@@ -99,9 +99,12 @@ const weekday = (day: string) => (new Date(utc(day)).getUTCDay() + 6) % 7;
 export const mondayOf = (day: string) => new Date(utc(day) - weekday(day) * DAY).toISOString().slice(0, 10);
 export const episodeOf = (day: string) => Math.round((utc(mondayOf(day)) - utc(STARTED)) / (7 * DAY)) + 1;
 
+/** A sum that came in is not him counting his money: that one he ticks himself. */
+export const closes = (s: Pick<Scene, 'kind' | 'cat'>, id: Habit): boolean => s.kind === id && s.cat !== 'income';
+
 const sendOf = (kind: string | null): Send => {
   const pile = categoryOf(kind ?? '');
-  return pile === 'school' ? 'grant' : pile;
+  return pile === 'school' || pile === 'credit' ? 'grant' : pile;
 };
 
 /** Notes come in bunches and one entry can sit in the catalogue twice; a scene is one per day for notes and one per title for what was sent. */
@@ -123,7 +126,7 @@ export function episode(board: Board, now: number): Episode {
   const today = dayAt(now), monday = mondayOf(today), all = distinct(board.scenes);
   const mine = all.map((s, i) => ({ ...s, day: weekday(dayAt(s.at)), back: i > 0 && s.at - all[i - 1].at > BREAK })).filter((s) => dayAt(s.at) >= monday);
   const plan = board.plan ?? WEEK_PLAN;
-  const done = (id: keyof WeekPlan) => mine.filter((s) => ((HABITS as readonly string[]).includes(id) ? s.kind === id : s.kind === 'sent' && sendOf(s.cat) === id)).length;
+  const done = (id: keyof WeekPlan) => mine.filter((s) => (HABITS.some((h) => h === id) ? closes(s, id as Habit) : s.kind === 'sent' && sendOf(s.cat) === id)).length;
   return {
     n: episodeOf(today), monday, scenes: mine, before: all.length - mine.length,
     left: ([...SENDS, ...HABITS] as const).map((id) => ({ id, n: Math.max(plan[id] - done(id), 0) })).filter((x) => x.n > 0),
@@ -252,6 +255,8 @@ export type Task = {
   week: { done: number; of: number } | null;
   /** When he did it. */
   at: number | null;
+  /** A clip of it lies in the chat, so it cannot be unticked. */
+  kept: boolean;
   skipped: boolean;
 };
 
@@ -262,7 +267,7 @@ const dueBy = (perWeek: number, id: Habit | 'send', day: number) => Math.floor((
 /** Everything today asks of him, in the order of a day: desk, people, his own things, body and camera. Prayers are not here: they are his alone. */
 export function dayPlan(board: Board, now: number): Task[] {
   const w = weekOf(board, now), skipped = new Set(board.skips);
-  const blank = { of: null, what: null, opp: null, cat: null, item: null, time: null, week: null, at: null, skipped: false };
+  const blank = { of: null, what: null, opp: null, cat: null, item: null, time: null, week: null, at: null, kept: false, skipped: false };
   const open = (m: Move, more: Partial<Task> = {}): Task => ({ ...blank, key: m.key, kind: m.kind, of: m.of, what: m.what, say: m.say, opp: m.opp, cat: m.cat, skipped: skipped.has(m.key), ...more });
 
   const worked = w.done.filter(isWork).map((s): Task => {
@@ -282,8 +287,8 @@ export function dayPlan(board: Board, now: number): Task[] {
   const people = sent.length + took.length ? [...sent, ...took] : wanted ? [open(wanted)] : [];
 
   const habit = (id: Habit): Task[] => {
-    const behind = w.ep.scenes.filter((s) => s.kind === id).length, was = w.done.find((s) => s.kind === id), week = { done: behind, of: w.plan[id] };
-    if (was) return [{ ...blank, key: id, kind: id, week, at: was.at }];
+    const behind = w.ep.scenes.filter((s) => closes(s, id)).length, was = w.done.find((s) => closes(s, id)), week = { done: behind, of: w.plan[id] };
+    if (was) return [{ ...blank, key: id, kind: id, week, at: was.at, kept: was.cat === 'file' }];
     const due = need(w, id) > 0 && (behind < dueBy(w.plan[id], id, w.day) || owesPromise(board, id));
     return due ? [{ ...blank, key: id, kind: id, week, skipped: skipped.has(id) }] : [];
   };
@@ -313,7 +318,7 @@ function allMoves(board: Board, now: number): Move[] {
   const w = weekOf(board, now), hour = Number(hourFmt.format(now)), skipped = new Set(board.skips);
   const story = [...w.ep.scenes].reverse().find((s) => s.title && s.kind !== 'film' && s.kind !== 'idea')?.title ?? null;
   const press = (id: Habit) => lag(w, id) + (id === 'biz' ? PAYS : 0) + (owesPromise(board, id) ? PROMISE : 0);
-  const habits = HABITS.filter((id) => need(w, id) && !w.done.some((s) => s.kind === id)).map((id): Scored => {
+  const habits = HABITS.filter((id) => need(w, id) && !w.done.some((s) => closes(s, id))).map((id): Scored => {
     const promise = owesPromise(board, id);
     return {
       score: press(id),
@@ -378,7 +383,7 @@ export function tally(scenes: Scene[], plan: WeekPlan | null, from: string, unti
   return [
     { id: 'pray' as const, done: prayed, of: Math.round(weeks * 7) * PRAYERS_A_DAY },
     row('work', ['step', 'work'], STEPS), row('send', ['sent'], SENDS.reduce((n, cat) => n + p[cat], 0)),
-    row('biz', ['biz'], p.biz), row('body', ['body'], p.body), row('film', ['film'], p.film), row('money', ['money'], p.money), row('own', ['own'], 0),
+    row('biz', ['biz'], p.biz), row('body', ['body'], p.body), row('film', ['film'], p.film), { ...row('money', [], p.money), done: own.filter((s) => closes(s, 'money')).length }, row('own', ['own'], 0),
   ].filter((t) => t.done || t.of);
 }
 
@@ -414,5 +419,5 @@ const CLIP_ANSWERS = 6 * HOUR;
 export function answers(calls: { key: string; at: number }[], board: Board, now: number): Habit | null {
   const call = calls.filter((c) => now - c.at < CLIP_ANSWERS).sort((a, b) => b.at - a.at)[0];
   const habit = HABITS.find((h) => h === call?.key);
-  return habit && !board.scenes.some((s) => s.kind === habit && s.at > call.at) ? habit : null;
+  return habit && !board.scenes.some((s) => closes(s, habit) && s.at > call.at) ? habit : null;
 }

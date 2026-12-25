@@ -367,6 +367,7 @@ export const I = {
   text: svg(<path {...P} d="M5 7h14M5 12h14M5 17h9" />, 18),
   lock: svg(<><rect {...P} x="5.5" y="10.5" width="13" height="9.5" rx="2.5" /><path {...P} d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></>, 16),
   swap: svg(<path {...P} d="M7 7h11l-3-3M17 17H6l3 3" />, 16),
+  hammer: svg(<path {...P} d="M12.4 10.4 4.7 18a1.6 1.6 0 0 0 2.3 2.3l7.6-7.7M9 7.2l4.2-3.9 7.5 7.5-3.9 4.2zM9 7.2l2.6 2.6" />, 24),
   arrow: svg(<path {...P} d="M5 12h14M13 6l6 6-6 6" />, 22),
 };
 

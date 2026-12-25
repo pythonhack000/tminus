@@ -18,7 +18,6 @@ export const LIVE = {
   investments: ['life', 'investments'] as const,
   posts: ['life', 'posts'] as const,
   studies: ['life', 'studies'] as const,
-  portraits: ['life', 'portraits'] as const,
   events: ['life', 'week'] as const,
   marks: ['life', 'marks'] as const,
   board: ['life', 'board'] as const,
@@ -31,7 +30,6 @@ const REFRESH = {
   note: [['life', 'notes'], LIVE.ideas, LIVE.board],
   idea: [LIVE.ideas, LIVE.events],
   study: [LIVE.studies],
-  portrait: [LIVE.portraits],
   money: [LIVE.money, LIVE.events, LIVE.investments, LIVE.board],
   post: [LIVE.posts],
   settings: [LIVE.money, LIVE.board],
@@ -274,15 +272,9 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
     /** Claude on the Mac studies them. If the Mac sleeps, Gemini does, and the answer is waited for outside of the queue of writes. */
     study: (id: string, ideas: string[], wish: string) => w.run(['studies'], REFRESH.study, async () => {
       await unwrap(supabase.from('idea_studies').insert({ id, idea_ids: ideas, wish }));
-      wake(id, REFRESH.study);
+      // A new idea is forged only where the web and the other minds are: on the Mac, now or when it wakes.
+      if (ideas.length || onMac() || reaches('mac')) wake(id, REFRESH.study);
     }),
-    /** The same way round, about himself. */
-    portrait: (id: string) => w.run(['portraits'], REFRESH.portrait, async () => {
-      await unwrap(supabase.from('portraits').insert({ id }));
-      wake(id, REFRESH.portrait);
-    }),
-    /** Which of the offered changes he has taken. */
-    usePortrait: (id: string, used: number[]) => w.run(['portraits'], REFRESH.portrait, () => unwrap(supabase.from('portraits').update({ used }).eq('id', id))),
     /** Gone for good only once the undo is gone. */
     dropStudy: (id: string) => w.soon(`drop-study:${id}`, ['studies'], REFRESH.study, () => unwrap(supabase.from('idea_studies').delete().eq('id', id)), w.undoMs),
     keepStudy: (id: string) => w.cancel(`drop-study:${id}`),

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import { z } from 'zod';
 import { PRAYERS_A_DAY, distinct, dayAt, sceneRow, share, spanOf, tally, STARTED, WEEK_PLAN } from '../../supabase/functions/_shared/moves';
@@ -12,6 +12,7 @@ import { FRAME, things } from './Day.jsx';
 import { Lived, Month, WEEKDAYS, Year } from './Months.jsx';
 import { bestDay, weights } from './months.js';
 import { stir } from './creature.js';
+import { Suns } from './Suns.jsx';
 import { GLIDE, I, SOFT, SPRING, Segmented, haptic } from './ui.jsx';
 
 const SPANS = [{ v: 'week', l: 'Неделя' }, { v: 'month', l: 'Месяц' }, { v: 'year', l: 'Год' }];
@@ -47,14 +48,17 @@ export function useScenes(board, today) {
   return { scenes, error };
 }
 
-/** Сколько намазов в какой день. Сегодняшние берёт с доски: там отметка стоит сразу. */
-function usePrayed(board, today) {
-  const from = `${Number(today.slice(0, 4)) - 1}-01-01`;
-  const { data = [] } = useQuery({
-    queryKey: [...LIVE.history, 'prayed', from],
-    queryFn: () => unwrap(supabase.from('day_marks').select('day').gte('day', from).lt('day', today)),
+const PRAYED = z.array(z.object({ day: z.string(), whats: z.array(z.string()) }));
+/** Какие намазы в какой день. Сегодняшние отметки приходят с экрана: там они стоят сразу. put: отметка за прошлый день, тоже сразу. */
+function usePrayed(marks, today) {
+  const client = useQueryClient(), from = `${Number(today.slice(0, 4)) - 1}-01-01`, queryKey = [...LIVE.history, 'prayed', from];
+  const { data = [] } = useQuery({ queryKey, queryFn: async () => PRAYED.parse(await unwrap(supabase.rpc('prayed_days', { p_from: from }))) });
+  const prayed = useMemo(() => new Map([...data.map(d => [d.day, d.whats]), [today, marks]]), [data, marks, today]);
+  const put = (day, what, on) => client.setQueryData(queryKey, (rows = []) => {
+    const own = rows.find(r => r.day === day)?.whats.filter(w => w !== what) ?? [];
+    return [...rows.filter(r => r.day !== day), { day, whats: on ? [...own, what] : own }];
   });
-  return useMemo(() => data.reduce((m, { day }) => m.set(day, (m.get(day) ?? 0) + 1), new Map([[today, board.prayed]])), [data, board.prayed, today]);
+  return { prayed, put };
 }
 
 function Week({ days, by, today, day, onDay }) {
@@ -104,21 +108,21 @@ const ACTS = { work: 'step', send: 'step', won: 'money', biz: 'strike', body: 'w
 const middleOf = el => { const r = el.getBoundingClientRect(), box = el.parentElement.getBoundingClientRect(); return (r.left + r.width / 2 - box.left) / box.width; };
 
 /** Победы за неделю, месяц и год: одни и те же сделанные дела, только шаг назад крупнее. */
-export function Wins({ board, today }) {
+export function Wins({ board, today, marks, soon, onMark }) {
   const [span, setSpan] = useState('week');
   const [anchor, setAnchor] = useState(today);
   const [picked, setPicked] = useState(null);
   const [only, setOnly] = useState(null);
   const [zoom, setZoom] = useState({ step: 0, x: 0.5 });
   const { scenes: lived, error } = useScenes(board, today);
-  const prayed = usePrayed(board, today);
+  const { prayed, put } = usePrayed(marks, today);
   // День, где все пять, получает свой кадр.
-  const scenes = useMemo(() => [...lived, ...[...prayed].filter(([, n]) => n >= PRAYERS_A_DAY).map(([day]) => ({ kind: 'pray', at: utc(day).getTime(), title: null, cat: null, item: null, day }))], [lived, prayed]);
+  const scenes = useMemo(() => [...lived, ...[...prayed].filter(([, whats]) => whats.length >= PRAYERS_A_DAY).map(([day]) => ({ kind: 'pray', at: utc(day).getTime(), title: null, cat: null, item: null, day }))], [lived, prayed]);
   const { from, until } = spanOf(span, anchor);
   // План появился в декабре: что было раньше, считается без него.
   const plan = board.plan ?? WEEK_PLAN, planned = from >= STARTED;
   const by = useMemo(() => Map.groupBy ? Map.groupBy(scenes, s => s.day) : scenes.reduce((m, s) => m.set(s.day, [...(m.get(s.day) ?? []), s]), new Map()), [scenes]);
-  const prayedIn = useCallback((a, b) => [...prayed].reduce((n, [d, k]) => (d >= a && d < b ? n + k : n), 0), [prayed]);
+  const prayedIn = useCallback((a, b) => [...prayed].reduce((n, [d, whats]) => (d >= a && d < b ? n + whats.length : n), 0), [prayed]);
   const rows = useMemo(() => tally(scenes, planned ? plan : null, from, until, prayedIn(from, until)), [scenes, planned, plan, from, until, prayedIn]);
   const { done, of } = share(rows);
 
@@ -142,6 +146,7 @@ export function Wins({ board, today }) {
   const into = (day, el) => { haptic('select'); look('month', day, middleOf(el)); };
   const choose = id => { haptic('select'); setOnly(id); if (id) stir(ACTS[id]); };
   const pick = d => { haptic('select'); setPicked(d); };
+  const pray = (d, what, on) => { if (d !== today) put(d, what, on); onMark(d, what, on); };
 
   return (
     <section className="wins">
@@ -155,14 +160,14 @@ export function Wins({ board, today }) {
       <div className="spanbox">
         <AnimatePresence mode="popLayout" initial={false} custom={zoom}>
           <motion.div key={span + from} custom={zoom} variants={ZOOM} initial="enter" animate="here" exit="leave" transition={{ ...ZOOMS, opacity: { duration: 0.26, ease: GLIDE } }}>
-            {span === 'week' && <Week days={days} by={by} today={today} day={day} onDay={pick} />}
-            {span === 'month' && <Month days={days} by={by} today={today} day={day} only={only} onDay={pick} />}
-            {span === 'year' && <Year year={from.slice(0, 4)} today={today} scenes={inside} only={only} onMonth={into} />}
+            {span === 'week' && <><Week days={days} by={by} today={today} day={day} onDay={pick} /><Suns days={days} prayed={prayed} today={today} soon={soon} onMark={pray} /></>}
+            {span === 'month' && <Month days={days} by={by} prayed={prayed} today={today} day={day} only={only} onDay={pick} />}
+            {span === 'year' && <Year year={from.slice(0, 4)} today={today} scenes={inside} prayedIn={prayedIn} only={only} onMonth={into} />}
           </motion.div>
         </AnimatePresence>
       </div>
       {day && <ul className="takes">{own.length ? own.map(s => <li key={s.kind + s.at}><b>{LINES.move.scene[s.kind]}</b>{s.title && ` ${s.title}`}</li>) : <li>{day === today ? 'Сегодня пока пусто.' : `${cap(dayMonth(day))}: пусто.`}</li>}</ul>}
-      {span === 'week' ? <ul className="tallies">{rows.map(t => <Tally key={t.id} t={t} />)}</ul>
+      {span === 'week' ? <ul className="tallies">{rows.filter(t => t.id !== 'pray').map(t => <Tally key={t.id} t={t} />)}</ul>
         : <Lived groups={weights(inside, prayedIn(from, until))} only={only} onOnly={choose} />}
       {trophies.length > 0 && <ul className="takes trophies">{trophies.map(s => <li key={s.kind + s.at}><I.cup /><b>{s.title}</b><time>{dayMonth(s.day)}</time></li>)}</ul>}
       {best && <button className="line row best" data-deed="silent" onClick={() => { haptic('select'); if (span === 'year') look('month', best.day); setPicked(best.day); }}><span className="grow">Лучший день: {dayMonth(best.day)}</span><b>{things(best.n)}</b></button>}

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { motion } from 'motion/react';
 import { useNow } from '../life/useNow';
-import { ago, dayKey, hoursLeft, num, plural } from './data.js';
+import { dayKey, hoursLeft, num, plural } from './data.js';
 import { prayersOf } from './day.js';
 import { dayPlan, dayScore, nextMove, season } from '../../supabase/functions/_shared/moves';
 import { LINES } from '../life/voice';
@@ -15,20 +15,21 @@ import { mkTrack } from './Track.jsx';
 import { Prayers } from './Prayers.jsx';
 import { rememberTitle } from './Splash.jsx';
 import { useFit } from './fitText.js';
-import { arrive, eat, squeeze, strike, toss, yank } from './toss.js';
+import { arrive, eat, squeeze, strike, toss, unstrike, yank } from './toss.js';
 import { Day, ItemSheet } from './Day.jsx';
 import { Goals } from './Goals.jsx';
 import { Goal, Wins } from './Wins.jsx';
-import { Known } from './Known.jsx';
 import { tease } from './creature.js';
 import { closedPlay } from './told';
 
 const HOT_H = 48;
+const LIES_MS = 1800;
 const people = n => `${num(n)} ${plural(n, 'участник', 'участника', 'участников')}`;
 const MOVED = ['Записала. Следующий ход выше.', 'Сделал и не сдох, {ты}. Дальше.', 'Вот так бы каждый день, {бля}.'];
 const WAVED = ['Ладно, вот другой.', 'Отмазался. Держи следующий, {ты}.'];
 const CLOSED = ['День закрыт, {бля}. Даже придраться не к чему.', 'Всё вычеркнула. Кто ты такой и куда дел моего лентяя?'];
 const IDLE = ['Ну? Я жду, {ты}.', 'Сидишь и пялишься, {бля}. Жми давай.', 'За уши тебя тянуть или сам встанешь?'];
+const KEPT = ['Не вычеркну. Твоё видео лежит в боте, я его видела, {ты}.', 'Там доказательство, {бля}. Удали видео в боте, тогда поговорим.'];
 const TAKEN = ['Взял. Теперь делай, а не любуйся, {ты}.', 'Взял, {бля}. Первый шаг сегодня, не завтра.'];
 const PASSED = ['Мимо так мимо. Следующий давай.', 'Не твоё, поняла. Убрала нахуй.'];
 
@@ -145,6 +146,7 @@ export function Now({ st, set, act }) {
   const last = score.done + 1 === score.of;
   const came = useRef(null);
   const [flying, setFlying] = useState(null);
+  const [held, setHeld] = useState([]); // вычеркнутое лежит на глазах, пока она с ним не закончит
   // С чем открыта форма своего дела: пустая, дело из списка или новое под цель. null: закрыта.
   const [adding, setAdding] = useState(null);
   const mark = (what, on) => {
@@ -154,9 +156,16 @@ export function Now({ st, set, act }) {
     if (on && last) { tease('closed'); say(rot('day.closed', CLOSED), 2); }
     act.mark(today.day, what, on);
   };
+  const markDay = (day, what, on) => {
+    if (day === today.day) { mark(what, on); return; }
+    haptic(on ? 'success' : 'light');
+    act.mark(day, what, on);
+  };
   const close = m => rowId(closeMove(set, act, m));
   const rowOf = id => document.querySelector(`[data-task="${CSS.escape(id)}"]`);
-  const crossed = (row, m) => strike(row?.querySelector('.cut')).then(() => {
+  const hold = m => { const id = close(m); setHeld(ids => [...ids, id]); return id; };
+  const crossed = (row, m, id) => strike(row?.querySelector('.struck')).then(() => {
+    setTimeout(() => setHeld(ids => ids.filter(x => x !== id)), LIES_MS);
     haptic('success');
     tease(last ? 'closed' : closedPlay(m));
     say(last ? rot('day.closed', CLOSED) : rot('move.did', MOVED), 2);
@@ -167,23 +176,26 @@ export function Now({ st, set, act }) {
     came.current = {};
     const from = squeeze(heading, button);
     let id;
-    flushSync(() => { id = close(move); setFlying(id); });
+    flushSync(() => { id = hold(move); setFlying(id); });
     const row = rowOf(id);
     row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    toss(from, row?.querySelector('[data-slot]')).then(() => { setFlying(null); return crossed(row, move); });
+    toss(from, row?.querySelector('[data-slot]')).then(() => { setFlying(null); return crossed(row, move, id); });
   };
-  const tick = (t, row) => {
+  const tick = async (t, row) => {
     if (flying) return;
+    if (t.kept) { haptic('error'); say(rot('move.kept', KEPT), 2); return; }
     if (t.at !== null) {
       haptic('light');
+      await unstrike(row.querySelector('.struck'));
       set.board(b => ({ ...b, scenes: b.scenes.filter(s => s.at !== t.at) }));
       act.undid(t.key, today.day);
       return;
     }
     haptic('light');
     if (move?.key === t.key) came.current = {};
-    flushSync(() => { close(t); });
-    crossed(row, t);
+    let id;
+    flushSync(() => { id = hold(t); });
+    crossed(row, t, id);
   };
   const nah = heading => {
     haptic('light');
@@ -238,7 +250,7 @@ export function Now({ st, set, act }) {
           : <Closed score={score} prayersLeft={today.prayers.filter(p => !p.done).length} />}
         <LilitLine />
         <Prayers today={today} now={now} onMark={mark} />
-        <Day tasks={tasks} score={score} move={move} flying={flying} leftOf={deadlineOf} onTick={tick} onOpen={openTask} onAdd={() => setAdding({})} />
+        <Day tasks={tasks} score={score} move={move} flying={flying} held={held} leftOf={deadlineOf} onTick={tick} onOpen={openTask} onAdd={() => setAdding({})} />
         {burns.length > 0 && <h2 className="part">Сроки</h2>}
         {burns.map(h => {
           const [big, sub] = HOT[h.kind](h);
@@ -249,18 +261,9 @@ export function Now({ st, set, act }) {
         <Goals board={st.board} today={today.day} set={set} act={act} onWay={(goal, item) => setAdding(item ?? { goal: goal.id })}>
           <Goal s={run} onOpen={open({ tab: 'money', seg: 'income' })} />
         </Goals>
-        <Wins board={st.board} today={today.day} />
-        <Known st={st} set={set} act={act} today={today.day} now={now} onOpen={to => open(to)()} />
+        <Wins board={st.board} today={today.day} marks={st.marks} soon={today.prayers.filter(p => p.state === 'ahead').map(p => p.id)} onMark={markDay} />
 
         {shot && <><h2 className="part">Лучший шанс</h2><Shot o={shot} now={now} onTake={() => decide(true)} onSkip={() => decide(false)} /></>}
-
-        {doing.length > 0 && <h2 className="part">Что сделал Клод</h2>}
-        {doing.map(d => (
-          <Row key={d.id} data-hold={d.id} onClick={open({ tab: 'opps', seg: 'pipe', id: d.id, open: true })}>
-            <span className="grow"><b>{d.t}</b><span className="sub said">{d.now}</span></span>
-            <span className={`tago${d.live ? ' live' : ''}`}>{d.live ? 'сейчас' : ago(d.at, now)}</span>
-          </Row>
-        ))}
       </div>
       <ItemSheet open={adding !== null} seed={adding} items={st.board.items} goals={st.board.goals.filter(g => g.at === null)} today={today.day} onSave={saveItem} onDrop={dropItem} onClose={() => setAdding(null)} />
     </div>

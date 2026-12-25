@@ -30,11 +30,17 @@ describe('canEnter', () => {
 
 describe('pickToday', () => {
   it('gives each pile at most three, best first', () => {
-    const prizes = [0, 2000, 10000, 50000];
+    const prizes = [0, 12000, 20000, 50000];
     const items = ['h1', 'h2', 'h3', 'h4'].map((id, i) => opp({ id, prize_usd: prizes[i] }));
     const picks = pickToday(items, now);
     expect(picks.map((p) => p.opportunity_id)).toEqual(['h4', 'h3', 'h2']);
     expect(picks.map((p) => p.rank)).toEqual([1, 2, 3]);
+  });
+
+  it('puts the huge ones first and leaves school clubs out, unless the name is big', () => {
+    const items = [opp({ id: 'fair', prize_usd: 15000 }), opp({ id: 'club', prize_usd: 1000, participants: 14 }), opp({ id: 'huge', prize_usd: 400000, apply_deadline: inDays(80) }), opp({ id: 'named', prize_usd: null, org: 'SANS' })];
+    expect(pickToday(items, now).map((p) => p.opportunity_id).sort()).toEqual(['fair', 'huge', 'named']);
+    expect(pickToday(items, now).at(-1)?.opportunity_id).toBe('fair');
   });
 
   it('keeps a job that closes in two days', () => {

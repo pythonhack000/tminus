@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { plural } from './data.js';
 import { Phrase } from './Phrase.jsx';
 import { LINES } from '../life/voice';
 import { dayPlay } from './told';
-import { I, Num, SPRING, Sheet, haptic } from './ui.jsx';
+import { Struck } from './Struck.jsx';
+import { shortDay } from './day.js';
+import { I, Num, SOFT, Sheet, haptic } from './ui.jsx';
 
 export const FRAME = { step: I.code, work: I.code, track: I.code, pick: I.arrow, post: I.content, sent: I.arrow, won: I.cup, idea: I.ideas, body: I.body, film: I.play, biz: I.shop, money: I.money, own: I.tick, pray: I.moon };
 const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -25,12 +27,12 @@ function Task({ t, left, now, away, onTick, onOpen }) {
   const Icon = FRAME[t.kind], ticks = t.kind !== 'pick' && t.kind !== 'track' && !(done && t.kind === 'step');
   const press = ticks ? onTick : onOpen;
   return (
-    <motion.li layout="position" transition={SPRING} className={`task${done ? ' done' : ''}${t.skipped ? ' waved' : ''}${now ? ' now' : ''}`} data-task={t.id}>
+    <motion.li layout="position" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={SOFT} className={`task${done ? ' done' : ''}${t.skipped ? ' waved' : ''}${now ? ' now' : ''}`} data-task={t.id}>
       <button className="taskbox" aria-pressed={ticks ? done : undefined} aria-label={ticks ? `${name}: ${done ? 'вернуть' : 'сделал'}` : `${name}: открыть`} data-deed="silent" onClick={press}>
         <i className={away ? 'away' : ''} data-slot={away || undefined}>{done && t.kind !== 'pick' ? <I.tick /> : <Icon />}</i>
       </button>
       <button className="taskname" data-deed="silent" onClick={onOpen ?? press}>
-        <b><span className="cut">{name}</span></b>
+        <Struck on={done}>{name}</Struck>
         {sub && <span className="sub">{sub}</span>}
       </button>
       {t.time && !done ? <span className="taskn">{t.time}</span> : t.week ? <span className="taskn">{t.week.done} из {t.week.of}</span> : !done && left < HOURS && <span className="taskn">{Math.max(Math.floor(left), 1)} ч</span>}
@@ -38,17 +40,22 @@ function Task({ t, left, now, away, onTick, onOpen }) {
   );
 }
 
-export function Day({ tasks, score, move, flying, leftOf, onTick, onOpen, onAdd }) {
+/** День свёрнут до ближайших дел. Нажал, и он весь тут. */
+export function Day({ tasks, score, move, flying, held, leftOf, onTick, onOpen, onAdd }) {
+  const [all, setAll] = useState(false);
+  const short = shortDay(tasks, held), hidden = tasks.length - short.length;
   return (
     <section className="today">
-      <div className="parthead"><h2 className="part">День</h2><span className="dayn"><Num value={score.done} wght={780} wdth={76} /> из {score.of}</span></div>
+      <div className="parthead"><h2 className="part">День</h2><span className="dayn"><Num value={score.done} wght={780} wdth={76} /> из {score.of}</span><button className="iconbtn plus" aria-label="Добавить своё дело" onClick={onAdd}><I.plus /></button></div>
       <div className="dayline" aria-hidden="true">{Array.from({ length: score.of }, (_, i) => <i key={i} className={i < score.done ? 'on' : ''} />)}</div>
       <ul className="tasks">
-        {tasks.map(t => (
-          <Task key={t.id} t={t} left={leftOf(t)} now={move?.key === t.key} away={flying === t.id} onTick={e => onTick(t, e.currentTarget.closest('.task'))} onOpen={onOpen(t)} />
-        ))}
+        <AnimatePresence initial={false}>
+          {(all ? tasks : short).map(t => (
+            <Task key={t.id} t={t} left={leftOf(t)} now={move?.key === t.key} away={flying === t.id} onTick={e => onTick(t, e.currentTarget.closest('.task'))} onOpen={onOpen(t)} />
+          ))}
+        </AnimatePresence>
       </ul>
-      <button className="taskadd" onClick={onAdd}><I.plus />Добавить своё</button>
+      {hidden > 0 && <button className="unfold" data-deed="silent" aria-expanded={all} onClick={() => { haptic('select'); setAll(a => !a); }}>{all ? 'Свернуть' : `Весь день, ещё ${hidden}`}<I.back style={{ rotate: all ? '90deg' : '-90deg' }} /></button>}
     </section>
   );
 }

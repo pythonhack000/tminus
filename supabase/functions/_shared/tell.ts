@@ -55,7 +55,7 @@ const COUNTED = ['crypto', 'gold', 'stock'];
 const GOAL_MONEY = ['TJS', 'USD'];
 /** The money goal is one and lives in the settings: no row, so nothing can be tied to it. */
 const isSum = (d: { amount?: number | null; currency?: string | null }): boolean => Boolean(d.amount) && GOAL_MONEY.includes(d.currency ?? 'TJS');
-const PLAN_NAMES: Record<keyof WeekPlan, string> = {
+export const PLAN_NAMES: Record<keyof WeekPlan, string> = {
   hack: 'Хакатоны', intern: 'Стажировки', job: 'Работа', grant: 'Школы и гранты', body: 'Тренировки', film: 'Съёмки', biz: 'Клиенты', money: 'Подсчёт денег',
 };
 const same = (a: string | null | undefined, b: string) => a?.trim().toLowerCase() === b.trim().toLowerCase();

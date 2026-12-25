@@ -1,10 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'motion/react';
-import { GOAL, TZ, dayKey, num } from './data.js';
+import { GOAL, TZ, num } from './data.js';
 import { haptic } from './ui.jsx';
-import { mondayOf } from '../../supabase/functions/_shared/moves';
 
-const WEEK_MS = 6048e5, WEEK_DAYS = 7;
 const DAY = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: TZ });
 const COLS = 28, PUDDLE = 0.05; // пустой бак всё равно с лужей на дне: видно, что его наливают
 const PULL = 60, DRAG = 2.4, SPREAD = 900; // упругость столбика, вязкость и то, как волна идёт к соседям
@@ -46,14 +44,12 @@ function useLiquid(box, wet, level) {
   return push;
 }
 
-/** Цель по деньгам: сколько осталось, сколько есть и сколько надо за эту неделю. */
-export function Tank({ saved, week }) {
+/** Цель по деньгам: сколько осталось и сколько есть. Под баком то, что ему скажут. */
+export function Tank({ saved, children }) {
   const box = useRef(null), wet = useRef(null);
   const part = Math.min(saved / GOAL.tjs, 1), rest = Math.max(GOAL.tjs - saved, 0);
   const push = useLiquid(box, wet, Math.max(part, PUDDLE));
   const by = DAY.format(new Date(GOAL.by));
-  const weeks = Math.max(1, Math.ceil((new Date(GOAL.by).getTime() - new Date(`${mondayOf(dayKey(Date.now()))}T00:00:00+05:00`).getTime()) / WEEK_MS));
-  const quota = (rest + week) / weeks;
   const words = (
     <>
       <span>{rest ? 'Осталось заработать' : 'Цель взята'}</span>
@@ -73,7 +69,7 @@ export function Tank({ saved, week }) {
         <div className="tankwords">{words}</div>
         <div ref={wet} className="tankwords wet" aria-hidden="true">{words}</div>
       </div>
-      {rest > 0 && <p className="quota"><b>Эта неделя: {num(week)} из {num(quota)}</b><span>{week >= quota ? 'взята' : `${num(quota / WEEK_DAYS)} в день`}</span></p>}
+      {children}
     </section>
   );
 }

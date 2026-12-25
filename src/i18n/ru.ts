@@ -164,6 +164,7 @@ export const ru: Dict = {
   chipIntern: 'Стажировки',
   chipSchool: 'Школы',
   chipGrant: 'Гранты',
+  chipCredit: 'Кредиты',
   skip: 'Пропустить',
   openSource: 'Источник',
   iWantThis: 'Хочу',

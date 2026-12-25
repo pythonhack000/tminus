@@ -5,7 +5,8 @@ const EATEN_MS = 460, SQUEEZED_MS = 360, SPAT_MS = 680, SPAT_AFTER_MS = 520, NEX
 const TABS_H = 104;
 const BUMP_MS = 520; // вкладка вздрагивает, когда в неё прилетело
 const PULL = 22, LEAN = 3.5, GRIP = 10, SLIPS_MS = 760;
-const STROKE_AT = 0.56, ALONE_STROKE_MS = 620, CATCH_UP_MS = 360; // черта идёт чуть ниже середины строки, как по строчным буквам
+const STROKE_AT = 0.56, ALONE_STROKE_MS = 760, CATCH_UP_MS = 360, UNDONE_MS = 520; // черта идёт чуть ниже середины строки, как по строчным буквам
+const JOLT = [{ transform: 'none' }, { transform: 'translate(4px,1px) rotate(-.5deg)', offset: 0.28 }, { transform: 'translate(-1.5px,0)', offset: 0.62 }, { transform: 'none' }], JOLT_MS = 460;
 const WIDE = 58, NARROW = 25;
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const middle = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
@@ -85,15 +86,26 @@ function along(text) {
 /** Она вычёркивает дело: рука ложится на первую букву и тащит черту до последней. Сбудется, когда дотащила. */
 export function strike(text) {
   if (still() || !text) return Promise.resolve();
-  const put = part => text.style.setProperty('--cut', `${part * 100}%`);
+  const put = part => text.style.setProperty('--cut', part);
   put(0);
   return new Promise(landed => {
     // Бросила на полпути, чтоб взяться за следующую: черта доезжает сама, а не прыгает в конец.
-    const lost = setTimeout(() => text.animate([{ '--cut': getComputedStyle(text).getPropertyValue('--cut') }, { '--cut': '100%' }], { duration: CATCH_UP_MS, easing: 'ease-in-out' }).finished.then(landed, landed), LOST_MS);
+    const lost = setTimeout(() => text.animate([{ '--cut': getComputedStyle(text).getPropertyValue('--cut') }, { '--cut': 1 }], { duration: CATCH_UP_MS, easing: 'ease-in-out' }).finished.then(landed, landed), LOST_MS);
     const done = () => { clearTimeout(lost); landed(); };
-    if (cross({ at: along(text), put, landed: done })) return;
-    text.animate([{ '--cut': '0%' }, { '--cut': '100%' }], { duration: ALONE_STROKE_MS, easing: 'cubic-bezier(.4,0,.2,1)' }).finished.then(done, done);
-  }).finally(() => text.style.removeProperty('--cut'));
+    if (cross({ at: along(text.firstChild), put, landed: done })) return;
+    text.animate([{ '--cut': 0 }, { '--cut': 1 }], { duration: ALONE_STROKE_MS, easing: 'cubic-bezier(.4,0,.2,1)' }).finished.then(done, done);
+  }).finally(() => {
+    text.style.removeProperty('--cut');
+    text.animate(JOLT, { duration: JOLT_MS, easing: 'ease-out' });
+  });
+}
+
+/** Передумал: черта сматывается туда, откуда пришла. Сбудется, когда слова снова чистые. */
+export function unstrike(text) {
+  if (still() || !text) return Promise.resolve();
+  const back = text.animate([{ '--cut': 1 }, { '--cut': 0 }], { duration: UNDONE_MS, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+  // Держит слова чистыми, пока экран не перерисуется. Вернётся дело вычеркнутым, и черта будет на месте.
+  return back.finished.then(() => { requestAnimationFrame(() => requestAnimationFrame(() => back.cancel())); }, () => {});
 }
 
 /** Она хватает кадр и швыряет его в сегодняшний день. Сбудется, когда кадр лёг. */

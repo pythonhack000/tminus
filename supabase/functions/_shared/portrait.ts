@@ -47,7 +47,7 @@ export function habits(all: Scene[], skips: string[], plan: WeekPlan | null, now
   // Of equal windows, the one with the busiest hour in its middle.
   const weight = (h: number) => around(h) + hours[(h + 1) % 24] / (mine.length + 1);
   const from = hours.reduce((best, _, h) => (weight(h) > weight(best) ? h : best), 0);
-  const count = (id: string) => mine.filter((s) => s.at >= planned && areaOf(s) === id).length;
+  const count = (id: string) => mine.filter((s) => s.at >= planned && areaOf(s) === id && s.cat !== 'income').length;
   const want = plan ?? WEEK_PLAN;
   const put = new Map<string, number>();
   for (const key of skips) {

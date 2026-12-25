@@ -1,11 +1,13 @@
 import type { Button, Keyboard } from './bot.ts';
 import type { serviceClient } from './http.ts';
-import { answers, boardRow, dayAt, dayPlan, dayScore, episode, firstAfterBreak, HABITS, nextMove, posted, season, type Board, type Habit, type Move, type SceneKind, type Season, type Slot } from './moves.ts';
+import { answers, boardRow, closes, dayAt, dayPlan, dayScore, episode, firstAfterBreak, HABITS, nextMove, posted, season, type Board, type Habit, type Move, type SceneKind, type Season, type Slot } from './moves.ts';
 import { LINES, pickBy } from './voice.ts';
 
 /** What the bot says and does about moves. The rules live in moves.ts; here are the messages and the rows. */
 
 type Db = ReturnType<typeof serviceClient>;
+/** What goes out once a day at an hour of its own. */
+export type Once = 'morning' | 'episode' | 'report';
 export type Msg = { text: string; keyboard: Keyboard };
 
 /** Moves that are finished in the app: the bot cannot know which card he took. */
@@ -37,7 +39,7 @@ export async function readBoard(db: Db, owner: string, now: number): Promise<Boa
 }
 
 /** Books the slot before the message goes out; false when another run already has it. */
-export async function bookSlot(db: Db, owner: string, now: number, slot: Slot | 'morning' | 'episode', key: string): Promise<boolean> {
+export async function bookSlot(db: Db, owner: string, now: number, slot: Slot | Once, key: string): Promise<boolean> {
   const { data, error } = await db.from('move_calls')
     .upsert({ user_id: owner, day: dayAt(now), slot, key }, { onConflict: 'user_id,day,slot', ignoreDuplicates: true }).select('slot');
   if (error) throw error;
@@ -89,7 +91,7 @@ export async function closeMove(db: Db, owner: string, key: string, now: number)
   const habit = kind === 'post' ? kind : HABITS.find((h) => h === kind);
   if (!habit) return { text: LINES.move.stale, keyboard: [] };
   // The same button pressed twice, or pressed after the clip already closed it.
-  if (habit === 'post' ? posted(board, now) : board.scenes.some((s) => s.kind === habit && dayAt(s.at) === dayAt(now))) return { text: LINES.move.stale, keyboard: [] };
+  if (habit === 'post' ? posted(board, now) : board.scenes.some((s) => closes(s, habit) && dayAt(s.at) === dayAt(now))) return { text: LINES.move.stale, keyboard: [] };
   const { error } = await db.from('scenes').insert({ user_id: owner, kind: habit });
   if (error) throw error;
   return sceneSaid(db, owner, now, habit);

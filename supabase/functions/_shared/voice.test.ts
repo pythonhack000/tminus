@@ -13,6 +13,7 @@ const SAMPLE: Record<string, unknown[]> = {
   score: [{ submitted: 3, replied: 1, won: 0 }],
   'move.title': [MOVE], 'move.how': [MOVE, SEASON], 'move.goal': [SEASON], 'move.season': [SEASON], 'move.left': [5], 'move.closed': ['body', { done: 1, of: 2 }], 'move.row': [TASK], 'move.day': [[TASK]], 'move.episode': [EPISODE, SEASON], 'move.shots': [EPISODE, SEASON],
   'tell.day': ['2027-01-09', '2026-12-24'], 'tell.days': [[0, 2]], 'tell.sum': [500, 'TJS'], 'tell.where': [DEED, '2026-12-24'], 'tell.done': [[DEED], 'Лилит', '2026-12-24'],
+  'report.head': ['2026-12-25'], 'report.next': ['Codegeist', '2026-12-28', 3],
   'bot.morning': [[{ pile: 'hack', n: 2 }, { pile: 'job', n: 0 }], 'Codegeist'],
 };
 

@@ -13,7 +13,7 @@ type Props = {
 };
 
 const SWIPE_PX = 80;
-const CHIP = { all: 'chipAll', hack: 'chipHack', job: 'chipJob', intern: 'chipIntern', school: 'chipSchool', grant: 'chipGrant' } as const satisfies Record<Category, string>;
+const CHIP = { all: 'chipAll', hack: 'chipHack', job: 'chipJob', intern: 'chipIntern', school: 'chipSchool', grant: 'chipGrant', credit: 'chipCredit' } as const satisfies Record<Category, string>;
 
 export function Radar({ items, now, onSetStatus }: Props) {
   const [showIneligible, setShowIneligible] = useState(false);

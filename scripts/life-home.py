@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Sorts the notes Gemini could not: words from the voice on this Mac, the sorting by Claude Code without tools.
-Answers what he asked about his ideas and himself, too: about ideas Claude may search the web, and nothing else.
+Answers what he asked about his ideas and himself, too. Ideas go through the forge: Codex, DeepSeek and Grok speak first,
+then Claude judges them with the web at hand, and has no other tool.
 
 usage: life-home.py path/to/ear     (ear: prints the words of a sound file; one at a time, a second run leaves at once)
        life-home.py brief           (what he is at, for a new Claude session)
@@ -17,9 +18,12 @@ from pathlib import Path
 
 POST = Path(__file__).with_name("tminus-post.sh")
 CLAUDE = Path.home() / ".local/bin/claude"
+COUNCIL = Path.home() / ".claude/skills/council/ask-all.sh"
+MEMBERS = "codex,deepseek,grok"
 FFMPEG = "/opt/homebrew/bin/ffmpeg"
 WAIT_S = 180
 STUDY_S = 600
+COUNCIL_S = 540
 LINKS = 200
 
 
@@ -42,10 +46,10 @@ def words(sound, ear):
         return subprocess.run([ear, wav], capture_output=True, text=True, check=True, timeout=WAIT_S).stdout.strip()
 
 
-def ask(prompt, content, tools="", wait=WAIT_S):
+def ask(prompt, content, tools="", wait=WAIT_S, model="sonnet"):
     line = json.dumps({"type": "user", "message": {"role": "user", "content": content}})
     out = subprocess.run(
-        [CLAUDE, "-p", "--model", "sonnet", "--system-prompt", prompt, "--tools", tools, "--allowedTools", tools, "--strict-mcp-config", "--disable-slash-commands",
+        [CLAUDE, "-p", "--model", model, "--system-prompt", prompt, "--tools", tools, "--allowedTools", tools, "--strict-mcp-config", "--disable-slash-commands",
          "--no-session-persistence", "--setting-sources", "", "--settings", '{"disableAllHooks":true}',
          "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"],
         input=line + "\n", capture_output=True, text=True, timeout=wait, check=True, cwd=tempfile.gettempdir()).stdout
@@ -65,10 +69,27 @@ def sort(note, ear):
     return post(action="settle", id=note["id"], answer=ask(note["prompt"], content)[0])
 
 
+def council(brief):
+    """What the other models say, by name. Who has no credits or is late is simply not there."""
+    try:
+        out = subprocess.run([COUNCIL, "--lens", "--no-search", "--models", MEMBERS, brief],
+                             capture_output=True, text=True, timeout=COUNCIL_S, check=True, cwd=tempfile.gettempdir()).stdout
+    except (subprocess.SubprocessError, OSError) as e:
+        print("no council:", type(e).__name__, file=sys.stderr)
+        return {}
+    said = re.findall(r"^===== (\w+) \(round 1\) =====\n(.*?)(?=^===== |\Z)", out, re.M | re.S)
+    return {name: text.strip() for name, text in said if text.strip() and not text.startswith("[no answer]")}
+
+
 def study(asked):
-    answer, searched = ask(asked["prompt"], [{"type": "text", "text": asked["matter"]}], "WebSearch" if asked["search"] else "", STUDY_S)
+    matter, others = asked["matter"], {}
+    if asked.get("brief"):
+        post(action="take", id=asked["id"])
+        others = council(asked["brief"])
+        matter += f"\n<council>{json.dumps(others, ensure_ascii=False).replace('<', chr(92) + 'u003c')}</council>"
+    answer, searched = ask(asked["prompt"], [{"type": "text", "text": matter}], "WebSearch" if asked["search"] else "", STUDY_S, "opus" if others else "sonnet")
     links = dict.fromkeys(re.findall(r'https?://[^\s"\\<>]+', json.dumps(searched, ensure_ascii=False)))
-    return post(action="study", id=asked["id"], answer=answer, links=[u for u in links if len(u) <= 2000][:LINKS])
+    return post(action="study", id=asked["id"], answer=answer, links=[u for u in links if len(u) <= 2000][:LINKS], by=list(others))
 
 
 def main():

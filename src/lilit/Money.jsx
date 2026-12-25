@@ -11,7 +11,7 @@ import { amountOf, spaced } from './phrase.js';
 import { lossLine, opener, rot } from './lines.js';
 import { tease } from './creature.js';
 import { Tank } from './Tank.jsx';
-import { mondayOf } from '../../supabase/functions/_shared/moves';
+import { Weeks } from './Weeks.jsx';
 
 const WEEK_MS = 6048e5;
 const STREAM_PAT = { Swarm: 0, 'Призы': 1, 'Работа': 2, 'Вложения': 3 }, OTHER_PAT = 4;
@@ -85,8 +85,6 @@ export function Money({ st, set, act, aim }) {
   const saved = st.incomes.reduce((a, i) => a + (i.tjs ?? 0), 0);
   const pct = Math.min(100, (saved / GOAL.tjs) * 100);
   const rest = Math.max(0, GOAL.tjs - saved);
-  const monday = mondayOf(dayKey(Date.now()));
-  const week = st.incomes.reduce((a, i) => (dayKey(i.date) >= monday ? a + (i.tjs ?? 0) : a), 0);
   const overdue = st.play.filter(p => p.due && p.due < Date.now());
 
   useOpener('money', st.greeted, set.greeted, () => {
@@ -166,7 +164,7 @@ export function Money({ st, set, act, aim }) {
               </button>
             )}
             <button className="btn solid wide" onClick={() => setSheet({})}><I.plus /> Пришли деньги</button>
-            <Tank saved={saved} week={week} />
+            <Tank saved={saved}><Weeks incomes={st.incomes} saved={saved} /></Tank>
             {st.play.length > 0 && <div className="sec">Тебе должны</div>}
             {st.play.map(p => {
               const late = p.due && p.due < Date.now();

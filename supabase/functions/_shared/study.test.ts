@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseStudy, studyMatter, studyPrompt, type Studied } from './study.ts';
+import { forgeBrief, parseStudy, studyMatter, studyPrompt, type Studied } from './study.ts';
 
 const idea = (id: string, title: string): Studied => ({ id, title, pitch: '', state: null, next_step: null, fit: null });
 const WASH = idea('aaaaaaaa-0000-4000-8000-000000000001', 'Абонементы для мойки'), CAKE = idea('bbbbbbbb-0000-4000-8000-000000000002', 'Заказ тортов');
@@ -38,5 +38,31 @@ describe('parseStudy', () => {
     const read = parseStudy({ ...answer, seen: [{ name: 'x', url: 'javascript:alert(1)' }], mix: { ...mix, title: 'о'.repeat(200) } }, [WASH], FOUND);
     expect(read?.seen).toEqual([]);
     expect(read?.mix?.title).toHaveLength(120);
+  });
+});
+
+describe('the forge', () => {
+  const said = [{ by: 'codex', yes: false, said: 'мойки не платят' }, { by: 'grok', yes: true, said: 'возьмут' }, { by: 'claude', yes: true, said: 'боль есть' }, { by: 'claude', yes: false, said: 'дважды' }];
+  it('hears only the models that answered, each of them once, and calls one voice no vote', () => {
+    expect(parseStudy({ ...answer, voices: said }, [WASH], FOUND, ['codex'])?.voices.map((v) => v.by)).toEqual(['codex', 'claude']);
+    expect(parseStudy({ ...answer, voices: said }, [WASH], FOUND)?.voices).toEqual([]);
+  });
+  it('keeps what died, and only the links the search gave', () => {
+    const dead = [{ what: 'Запись в салон', why: 'average' }, { what: 'Washy', why: 'taken', url: FOUND[0] }, { what: 'Другое', why: 'taken', url: 'https://example.org/made-up' }, { what: 'x', why: 'boring' }];
+    expect(parseStudy({ ...answer, dead }, [WASH], FOUND)?.dead).toEqual([dead[0], dead[1], { what: 'Другое', why: 'taken' }]);
+  });
+  it('forgives a broken mark and reads an answer from before the forge', () => {
+    expect(parseStudy({ ...answer, mix: { ...mix, marks: { who: 9 } } }, [WASH], FOUND)?.mix).toEqual(mix);
+    expect(parseStudy(answer, [WASH], FOUND)).toMatchObject({ voices: [], dead: [], ideas: [{ fate: 'fix' }] });
+  });
+  it('makes a new one when nothing was given, and does not repeat what he has', () => {
+    expect(studyPrompt(0, true)).toContain('Выкуй ему одну новую идею');
+    expect(studyMatter([], '', ['Заказ тортов'])).toContain('<known>["Заказ тортов"]</known>');
+    expect(forgeBrief([], ['Заказ тортов'])).toContain('Заказ тортов');
+  });
+  it('sends other companies the titles and pitches, and none of his plans', () => {
+    const brief = forgeBrief([{ ...WASH, pitch: 'Месяц вперёд', state: 'жду брата', next_step: 'позвонить Алишеру', fit: 'моя мойка' }], []);
+    expect(brief).toContain('Месяц вперёд');
+    expect(brief).not.toMatch(/брата|Алишеру|моя мойка/);
   });
 });

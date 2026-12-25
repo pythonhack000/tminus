@@ -17,7 +17,7 @@ import { GoCtx } from './Links.jsx';
 import { Now } from './Now.jsx';
 import { Splash, poseOf } from './Splash.jsx';
 import { THEME } from '../life/kept';
-import { AnswerNews } from './Study.jsx';
+import { ForgeNews } from './Study.jsx';
 import { keep, recall, rememberedAt } from './remember';
 import { answerMac, onMac, studyMac, tellMac } from './mac';
 import { onPull, pull, pullSchema, string } from '../life/wire';
@@ -198,7 +198,7 @@ function Screens({ st, set, act, sayRef, trouble, onAgain }) {
         <OverlayCtx.Provider value={overlay}>
           <LilitProvider muted={settings.voice === 'mute'} quiet={settings.voice === 'quiet'} scope={tab}>
             <SayInto sayRef={sayRef} />
-            <AnswerNews studies={st.studies} portraits={st.portraits} />
+            <ForgeNews studies={st.studies} />
             <FlyHost rootRef={rootRef}>
               <GoCtx.Provider value={go}>
                 <TellProvider st={st} act={act} tellRef={tellRef}>

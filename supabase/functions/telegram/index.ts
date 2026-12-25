@@ -8,6 +8,7 @@ import { inboxDb } from '../_shared/inboxDb.ts';
 import { clipScene, closeMove, moveMessage, readBoard, skipMove } from '../_shared/moveBot.ts';
 import { nextMove, season } from '../_shared/moves.ts';
 import { noteFile } from '../_shared/noteFiles.ts';
+import { takeChange } from '../_shared/portraitBot.ts';
 import { intoApp } from '../_shared/telegram.ts';
 import { snooze, undoDeed } from '../_shared/tellBot.ts';
 import { LINES } from '../_shared/voice.ts';
@@ -238,7 +239,11 @@ Deno.serve(async (req) => {
     }
 
     let answer: string;
-    if (action.op === 'resp') {
+    if (action.op === 'port') {
+      const said = await takeChange(db, owner, action.id, action.index, now.getTime());
+      if (said) await tg('editMessageText', { ...payload(said), message_id: action.messageId });
+      answer = said ? LINES.portrait.done : LINES.portrait.stale;
+    } else if (action.op === 'resp') {
       const response = RESPONSES[action.index];
       if (response) {
         const { error } = await db.rpc('record_response', { p_track: action.id, p_response: response, p_note: 'from Telegram' });

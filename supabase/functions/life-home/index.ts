@@ -7,6 +7,7 @@ import { incomingOf, noteFile, WAITING, type WaitingRow } from '../_shared/noteF
 import { fail, ok } from '../_shared/opportunity.ts';
 import { jsonIn, parseTold, tellPrompt } from '../_shared/tell.ts';
 import { askForMac, openAsk, openAsks, takeAnswer } from '../_shared/asks.ts';
+import { VOICES } from '../_shared/study.ts';
 import { brief } from '../_shared/tellBot.ts';
 import { sendTelegram } from '../_shared/telegram.ts';
 
@@ -20,7 +21,8 @@ const body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('waiting') }),
   z.object({ action: z.literal('file'), id: z.guid() }),
   z.object({ action: z.literal('settle'), id: z.guid(), answer: z.string().max(ANSWER_MAX) }),
-  z.object({ action: z.literal('study'), id: z.guid(), answer: z.string().max(ANSWER_MAX), links: z.array(z.string().max(LINK_MAX)).max(LINKS_MAX) }),
+  z.object({ action: z.literal('study'), id: z.guid(), answer: z.string().max(ANSWER_MAX), links: z.array(z.string().max(LINK_MAX)).max(LINKS_MAX), by: z.array(z.enum(VOICES)).max(VOICES.length).default([]) }),
+  z.object({ action: z.literal('take'), id: z.guid() }),
   z.object({ action: z.literal('brief') }),
 ]);
 
@@ -29,7 +31,7 @@ Deno.serve(async (req) => {
   const denied = checkKey(req, 'x-home-key', 'HOME_KEY');
   if (denied) return denied;
   const parsed = body.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return json(fail('action: waiting, file, settle, study or brief'), 400);
+  if (!parsed.success) return json(fail('action: waiting, file, settle, take, study or brief'), 400);
 
   const db = serviceClient(), owner = env('OWNER_USER_ID'), now = Date.now(), asked = parsed.data;
   const deps = inboxDb(db, owner, { reply: sendTelegram, fileBytes: noteFile(db), gemini: callGemini });
@@ -52,16 +54,22 @@ Deno.serve(async (req) => {
           const inc = incomingOf(row);
           return { id: row.id, kind: inc.kind, said: inc.text, prompt: tellPrompt(inc.kind, inc.at, around) };
         }) : [],
-        studies: await Promise.all((await openAsks(db, owner, TAKEN_AT_ONCE)).map((a) => askForMac(db, owner, a))),
+        studies: await Promise.all((await openAsks(db, owner, TAKEN_AT_ONCE, 'claude', now)).map((a) => askForMac(db, owner, a))),
       }));
+    }
+
+    if (asked.action === 'take') {
+      const { error } = await db.from('idea_studies').update({ taken_at: new Date(now).toISOString() }).eq('user_id', owner).eq('id', asked.id);
+      if (error) throw error;
+      return json(ok({ taken: true }));
     }
 
     if (asked.action === 'study') {
       const question = await openAsk(db, owner, asked.id);
       if (!question) return json(fail('no such question waiting'), 404);
-      const { read, told } = await takeAnswer(db, owner, question, jsonIn(asked.answer), asked.links);
+      const { read, told } = await takeAnswer(db, owner, question, jsonIn(asked.answer), asked.links, asked.by);
       if (!read) return json(fail('the answer is not the JSON that was asked for'), 422);
-      if (told) await sendTelegram(told);
+      if (told) await sendTelegram(told.text, told.keyboard);
       return json(ok({ settled: told !== null }));
     }
 
