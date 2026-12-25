@@ -14,12 +14,16 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 POST = Path(__file__).with_name("tminus-post.sh")
 CLAUDE = Path.home() / ".local/bin/claude"
 COUNCIL = Path.home() / ".claude/skills/council/ask-all.sh"
-MEMBERS = "codex,deepseek,grok"
+MEMBERS = "deepseek,grok"
+CODEX_LENS = "\n\nLens: reason it through. Start from the hardest constraint and work forward step by step."
+# The brief may carry words found on the web, and nobody watches this run: Codex gets to think and nothing to act with.
+CODEX_HANDS = ("shell_tool", "unified_exec", "apps", "plugins", "browser_use", "browser_use_external", "in_app_browser", "computer_use", "view_image", "hooks", "image_generation")
 FFMPEG = "/opt/homebrew/bin/ffmpeg"
 WAIT_S = 180
 STUDY_S = 600
@@ -69,15 +73,26 @@ def sort(note, ear):
     return post(action="settle", id=note["id"], answer=ask(note["prompt"], content)[0])
 
 
-def council(brief):
-    """What the other models say, by name. Who has no credits or is late is simply not there."""
+# Its own folder is all of his home it can see, even if some tool of its is still on.
+CODEX_WALL = f'(version 1)(allow default)(deny file-read-data (subpath "{Path.home()}"))(allow file-read-data (literal "{Path.home()}") (subpath "{Path.home()}/.codex"))'
+
+
+def quietly(cmd, **more):
+    """What it printed, or nothing: who has no credits or is late is simply not there."""
     try:
-        out = subprocess.run([COUNCIL, "--lens", "--no-search", "--models", MEMBERS, brief],
-                             capture_output=True, text=True, timeout=COUNCIL_S, check=True, cwd=tempfile.gettempdir()).stdout
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=COUNCIL_S, check=True, cwd=tempfile.gettempdir(), **more).stdout
     except (subprocess.SubprocessError, OSError) as e:
         print("no council:", type(e).__name__, file=sys.stderr)
-        return {}
-    said = re.findall(r"^===== (\w+) \(round 1\) =====\n(.*?)(?=^===== |\Z)", out, re.M | re.S)
+        return ""
+
+
+def council(brief):
+    """What the other models say, by name."""
+    off = [flag for hand in CODEX_HANDS for flag in ("--disable", hand)]
+    with ThreadPoolExecutor() as pool:
+        codex = pool.submit(quietly, ["/usr/bin/sandbox-exec", "-p", CODEX_WALL, "codex", "exec", "-c", 'web_search="disabled"', "--ignore-user-config", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only", *off, "-"], input=brief + CODEX_LENS)
+        rest = pool.submit(quietly, [COUNCIL, "--lens", "--no-search", "--models", MEMBERS, brief])
+    said = [("codex", codex.result()), *re.findall(r"^===== (\w+) \(round 1\) =====\n(.*?)(?=^===== |\Z)", rest.result(), re.M | re.S)]
     return {name: text.strip() for name, text in said if text.strip() and not text.startswith("[no answer]")}
 
 
