@@ -22,6 +22,7 @@ async function signIn(): Promise<SessionState> {
   const { data, error: unread } = await supabase.auth.getSession();
   if (data.session) return { status: 'ready' };
   if (isAuthRetryableFetchError(unread)) throw unread;
+  await window.telegramReady;
   const initData = launchData();
   if (!initData) return { status: 'outside' };
 

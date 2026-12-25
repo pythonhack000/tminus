@@ -102,12 +102,6 @@ export const EST = {
 };
 
 export const STAGES = ['Взял', 'Делаю', 'Черновик', 'Подал', 'Ответ'];
-export const NEEDS = {
-  hack: 'идея, рабочее демо, видео и текст заявки',
-  intern: 'резюме, письмо, рекомендация и сканы',
-  grant: 'эссе, рекомендации и документы с переводом',
-  job: 'резюме под вакансию и письмо',
-};
 
 export const SEED_TRACKS = [
   { id: 'safeway', t: 'SafeWay', o: 'МОМ, проектная защита', kind: 'hack', stage: 4, folder: 'safeway', next: '2 место, наушники', result: { won: true, usd: 0, award: '2 место, наушники' }, works: [{ name: 'SafeWay', summary: 'Проверяет объявления о работе за границей', url: 'https://safeway-vert.vercel.app' }], steps: [['Код заморожен', true], ['Презентация на трёх языках', true], ['Выступить на защите', true]] },

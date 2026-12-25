@@ -9,16 +9,16 @@ const DAY_MS = 864e5;
 const YEAR_DAYS = 365;
 // Тип решает, что спрашивать: у крипты, золота и акций штуки и цена за штуку, у депозита ставка и срок.
 export const KINDS = [
-  { k: 'Крипта', icon: 'crypto', cur: 'usd', unit: ['монета', 'монеты', 'монет'], per: 'монету', ask: 'чего', ph: 'BTC, USDT, TON', hints: ['BTC', 'ETH', 'TON', 'USDT'], why: 'монеты, цена скачет каждый день' },
-  { k: 'Золото', icon: 'gold', cur: 'tjs', unit: ['грамм', 'грамма', 'грамм'], per: 'грамм', ask: 'чего', ph: 'слиток, кольцо', hints: ['золота в слитке', 'золота в украшении'], why: 'растёт медленно, не сгорает' },
-  { k: 'Акции', icon: 'stocks', cur: 'usd', unit: ['акция', 'акции', 'акций'], per: 'акцию', ask: 'чьих', ph: 'AAPL, NVDA', why: 'кусочек чужой компании' },
-  { k: 'Депозит', icon: 'vault', cur: 'tjs', ask: 'какой банк', ph: 'Алиф, Эсхата, Душанбе Сити', deposit: true, why: 'лежат в банке, проценты капают' },
-  { k: 'Бизнес', icon: 'shop', cur: 'tjs', ask: 'какое дело', ph: 'кофейня друга', why: 'твоя доля в деле' },
+  { k: 'Крипта', icon: 'crypto', cur: 'usd', unit: ['монета', 'монеты', 'монет'], per: 'монету', ask: 'чего', ph: 'BTC, USDT, TON', hints: ['BTC', 'ETH', 'TON', 'USDT'] },
+  { k: 'Золото', icon: 'gold', cur: 'tjs', unit: ['грамм', 'грамма', 'грамм'], per: 'грамм', ask: 'чего', ph: 'слиток, кольцо', hints: ['золота в слитке', 'золота в украшении'] },
+  { k: 'Акции', icon: 'stocks', cur: 'usd', unit: ['акция', 'акции', 'акций'], per: 'акцию', ask: 'чьих', ph: 'AAPL, NVDA' },
+  { k: 'Депозит', icon: 'vault', cur: 'tjs', ask: 'какой банк', ph: 'Алиф, Эсхата, Душанбе Сити', deposit: true },
+  { k: 'Бизнес', icon: 'shop', cur: 'tjs', ask: 'какое дело', ph: 'кофейня друга' },
   // В базе вид так и зовётся «Зависло»; на экране «Не вывел»: деньги вроде твои, но лежат на Payoneer, карте или у организаторов.
-  { k: 'Зависло', l: 'Не вывел', icon: 'stuck', cur: 'usd', ask: 'где', ph: 'Payoneer, карта, призовые', hints: ['Payoneer', 'карта', 'у организаторов'], stuck: true, why: 'твои, но ещё не у тебя' },
+  { k: 'Зависло', l: 'Не вывел', icon: 'stuck', cur: 'usd', ask: 'где', ph: 'Payoneer, карта, призовые', hints: ['Payoneer', 'карта', 'у организаторов'], stuck: true },
 ];
 const kindOf = k => KINDS.find(x => x.k === k);
-const patOf = k => KINDS.findIndex(x => x.k === k) % 5;
+const patOf = k => (KINDS.findIndex(x => x.k === k) + 1) % 5; // крипте штриховка: она чаще всех одна во всю полосу
 // Узор остаётся легендой полосы долей, а в списках вид узнают по предмету.
 const label = kd => kd.l ?? kd.k;
 function KindIcon({ kind }) {
@@ -117,7 +117,6 @@ export function ValueSheet({ h, onPrice, onRelease, onSource }) {
         <div className="box2" style={{ marginTop: 10 }}>
           <div className="row2"><span>Ставка {String(h.rate).replace('.', ',')}%</span><span>до {fmtDate(h.till)}</span></div>
           <div style={{ marginTop: 8, fontWeight: 600 }}>К концу срока будет {money(h.cur, valueOf(h, h.till))}</div>
-          <div className="mute" style={{ fontSize: 13, marginTop: 4 }}>Без потери процентов снимешь через {Math.max(0, Math.ceil((h.till - Date.now()) / DAY_MS))} дн</div>
         </div>
       )}
       {pricey && (
@@ -140,7 +139,7 @@ function KindGrid({ onAdd }) {
       {KINDS.map((kd, i) => (
         <motion.button key={kd.k} className="kindbtn" onClick={() => { haptic('select'); onAdd(kd.k); }}
           initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SOFT, delay: i * 0.03 }}>
-          <KindIcon kind={kd.k} /><span><b>{label(kd)}</b>{kd.why}</span>
+          <KindIcon kind={kd.k} /><b>{label(kd)}</b>
         </motion.button>
       ))}
     </div>
@@ -177,7 +176,6 @@ export function Invest({ holdings, overdue, onAdd, onOpen, onRemove }) {
     return (
       <>
         <div className="lilit" style={{ marginTop: 4 }}><div className="slab l2"><b>Л</b><span>{SAY.noInvest}</span></div></div>
-        <div className="sec">Что записать</div>
         <KindGrid onAdd={onAdd} />
       </>
     );
@@ -198,7 +196,7 @@ export function Invest({ holdings, overdue, onAdd, onOpen, onRemove }) {
               <span className="mute" style={{ fontSize: 13 }}>{Math.round((p.v / worth) * 100)}%</span><span className="amt">{num(p.v)}</span>
             </div>
           ))}
-          <div className="sec row2"><span>Что лежит</span><span>влево, и нахуй</span></div>
+          <div className="sec">Что лежит</div>
           <AnimatePresence initial={false}>
             {live.map(h => {
               const kd = kindOf(h.kind);

@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { GOAL, RATE, SAY, STREAMS, TZ, dayKey, fmtDate, num } from './data.js';
-import { I, LilitLine, SOFT, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
+import { Glyph, I, LilitLine, Mix, Num, SOFT, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
 import { SwipeRow } from './controls.jsx';
 import { LinkChips } from './Links.jsx';
-import { River, Months } from './River.jsx';
-import { flowOf, monthsOf } from './river.js';
+import { flowOf, monthsOf } from './flow.js';
 import { HoldingSheet, Invest, ValueSheet, isStuck, takenIn, toTjs, valueOf } from './Invest.jsx';
 import { Phrase } from './Phrase.jsx';
 import { amountOf, spaced } from './phrase.js';
@@ -15,6 +14,8 @@ import { Tank } from './Tank.jsx';
 import { mondayOf } from '../../supabase/functions/_shared/moves';
 
 const WEEK_MS = 6048e5;
+// Узор куска в полосе. Swarm платит чаще всех, ему штриховка: сплошной кусок во всю полосу выглядел бы белой плитой.
+const STREAM_PAT = { Swarm: 1, 'Призы': 0, 'Работа': 2, 'Вложения': 4 }, OTHER_PAT = 3;
 const STREAM_ICON = { Swarm: 'code', 'Призы': 'cup', 'Работа': 'briefcase', 'Вложения': 'growth', 'Прочее': 'spark' };
 const ADD_LINES = {
   'Крипта': ['Крипта. Всё, ты инвестор из телеграм-канала, поздравляю, {бля}.', 'Записала монеты. Цену вбивай сам, я на биржу не хожу.'],
@@ -76,7 +77,11 @@ export function Money({ st, set, act, aim }) {
 
   const months = monthsOf(st.incomes, dayKey(Date.now()));
   const flow = flowOf(st.incomes, month, STREAMS, takenIn(st.holdings, month));
-  const shown = cur === 'tjs' ? num(flow.total) : `$${num(flow.total / RATE)}`;
+  const at = months.findIndex(m => m.id === month);
+  const turn = i => { haptic('select'); setMonth(months[i].id); setOnly(null); };
+  const pickSource = id => { haptic('select'); setOnly(o => (o === id ? null : id)); };
+  const sum = flow.sources.find(s => s.id === only)?.v ?? flow.total;
+  const shown = cur === 'tjs' ? num(sum) : `$${num(sum / RATE)}`;
   // The cushion fills from every month, the header counts only this one.
   const saved = st.incomes.reduce((a, i) => a + (i.tjs ?? 0), 0);
   const pct = Math.min(100, (saved / GOAL.tjs) * 100);
@@ -135,11 +140,33 @@ export function Money({ st, set, act, aim }) {
         <Segmented id="money" value={seg} onChange={setSeg} items={[{ v: 'income', l: 'Доходы' }, { v: 'invest', l: 'Вложения', n: st.holdings.length }]} />
         {seg === 'income' && (
           <>
-            <River month={month} flow={flow} name={monthTitle(month)} shown={shown} unit={cur === 'tjs' ? 'сомони' : 'долларов'} icons={STREAM_ICON} only={only} onOnly={setOnly}
-              onUnit={() => { haptic('select'); setCur(c => (c === 'tjs' ? 'usd' : 'tjs')); }} onOutlet={id => (id === 'invest' ? setSeg('invest') : document.querySelector('.goal')?.scrollIntoView({ block: 'center', behavior: 'smooth' }))} />
-            {flow.unrated.length > 0 && <p className="rate">И ещё {flow.unrated.map(i => i.raw).join(', ')}: курса не знаю, поставь в настройках.</p>}
+            <div className="total">
+              <div className="monthrow">
+                {months.length > 1 && <button className="iconbtn" aria-label="Раньше" disabled={!months[at - 1]} onClick={() => turn(at - 1)}><I.back /></button>}
+                <b>{monthTitle(month)}</b>
+                {months.length > 1 && <button className="iconbtn" aria-label="Позже" disabled={!months[at + 1]} onClick={() => turn(at + 1)}><I.back style={{ transform: 'scaleX(-1)' }} /></button>}
+                <button className="cur" data-deed="silent" onClick={() => { haptic('select'); setCur(c => (c === 'tjs' ? 'usd' : 'tjs')); }}>{cur === 'tjs' ? 'сомони' : 'доллары'} <I.swap /></button>
+              </div>
+              <div data-total><Num value={shown} /></div>
+            </div>
+            <Mix key={month} parts={flow.sources.map(s => ({ k: s.id, v: s.v, icon: STREAM_ICON[s.id], pat: STREAM_PAT[s.id] ?? OTHER_PAT, dim: only && only !== s.id, wide: only === s.id }))} onPick={pickSource} />
+            {flow.sources.map(s => (
+              <button key={s.id} className={`line flow${only && only !== s.id ? ' dim' : ''}`} data-deed="silent" aria-pressed={only === s.id} onClick={() => pickSource(s.id)}>
+                <Glyph icon={STREAM_ICON[s.id]} />
+                <span className="grow">{s.id}</span>
+                {flow.sources.length > 1 && <span className="mute">{Math.round((s.v / flow.total) * 100)}%</span>}
+                <span className="amt">{num(s.v)}</span>
+              </button>
+            ))}
+            {flow.unrated.map(i => <div key={i.id} className="line"><Glyph icon={STREAM_ICON[i.stream]} /><span className="grow">{i.stream}<span className="sub">без курса</span></span><span className="amt">{i.raw}</span></div>)}
+            {flow.invested > 0 && (
+              <button className="line flow" onClick={() => { haptic('select'); setSeg('invest'); }}>
+                <Glyph icon="growth" />
+                <span className="grow">Вложил<span className="sub">на руках {num(flow.left)}</span></span>
+                <span className="amt">−{num(flow.invested)}</span>
+              </button>
+            )}
             <button className="btn solid wide" onClick={() => setSheet({})}><I.plus /> Пришли деньги</button>
-            {months.length > 1 && <Months months={months} value={month} onPick={m => { setMonth(m); setOnly(null); }} />}
             <Tank saved={saved} week={week} />
             {st.play.length > 0 && <div className="sec">Тебе должны</div>}
             {st.play.map(p => {
@@ -153,7 +180,7 @@ export function Money({ st, set, act, aim }) {
                 </motion.div>
               );
             })}
-            {(st.incomes.length > 0 || gone) && <div className="sec row2"><span>{only ?? 'Что приходило'}</span><span>влево, чтобы удалить</span></div>}
+            {(st.incomes.length > 0 || gone) && <div className="sec">{only ?? 'Что приходило'}</div>}
             <AnimatePresence initial={false}>
               {gone && (
                 <motion.div key="gone" className="line gone" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={SOFT}>

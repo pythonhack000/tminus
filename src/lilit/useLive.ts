@@ -96,7 +96,7 @@ function useServer(now: Date) {
   });
   const posts = useQuery({
     queryKey: LIVE.posts,
-    queryFn: () => unwrap<PostRow[]>(supabase.from('post_drafts').select('id, body, kind, status, idea_id, track_id')
+    queryFn: () => unwrap<PostRow[]>(supabase.from('post_drafts').select('id, body, kind, status, idea_id, track_id, on_day')
       .order('updated_at', { ascending: false })),
   });
   const monday = weekStart(now.getTime());

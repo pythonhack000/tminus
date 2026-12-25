@@ -9,13 +9,12 @@ import { LINES } from '../life/voice';
 import { LIVE } from './acts';
 import { num, plural } from './data.js';
 import { FRAME, things } from './Day.jsx';
-import { Lived, Month, Year } from './Heap.jsx';
-import { bestDay, weights } from './heap.js';
+import { Lived, Month, WEEKDAYS, Year } from './Months.jsx';
+import { bestDay, weights } from './months.js';
 import { stir } from './creature.js';
 import { GLIDE, I, SOFT, SPRING, Segmented, haptic } from './ui.jsx';
 
 const SPANS = [{ v: 'week', l: 'Неделя' }, { v: 'month', l: 'Месяц' }, { v: 'year', l: 'Год' }];
-const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 const NAMES = { week: 'Неделя', month: 'Месяц', year: 'Год' };
 const SHOWN = 4; // столько кадров влезает в день, остальные числом
@@ -24,7 +23,6 @@ const DAY_MS = 864e5;
 const utc = day => new Date(`${day}T00:00:00Z`);
 const shift = (day, n) => new Date(utc(day).getTime() + n * DAY_MS).toISOString().slice(0, 10);
 const daysOf = (from, until) => Array.from({ length: Math.round((utc(until) - utc(from)) / DAY_MS) }, (_, i) => shift(from, i));
-const weekday = day => (utc(day).getUTCDay() + 6) % 7;
 const format = opts => { const f = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', ...opts }); return day => f.format(utc(day)); };
 const dayMonth = format({ day: 'numeric', month: 'long' });
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -65,7 +63,7 @@ function Week({ days, by, today, day, onDay }) {
       {days.map((d, i) => {
         const all = by.get(d) ?? [];
         return (
-          <button key={d} className={`${d === day ? 'on' : ''}${d > today ? ' ahead' : ''}`} aria-pressed={d === day} disabled={d > today} aria-label={`${DAYS[i]}: ${things(all.length)}`} onClick={() => onDay(d)}>
+          <button key={d} className={`${d === day ? 'on' : ''}${d > today ? ' ahead' : ''}`} aria-pressed={d === day} disabled={d > today} aria-label={`${WEEKDAYS[i]}: ${things(all.length)}`} onClick={() => onDay(d)}>
             <span className="frames">
               {all.length > SHOWN && <em>+{all.length - SHOWN}</em>}
               {all.slice(-SHOWN).reverse().map(s => {
@@ -73,7 +71,7 @@ function Week({ days, by, today, day, onDay }) {
                 return <motion.i key={s.kind + s.at} layout initial={{ scale: 1.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={SPRING}><Icon /></motion.i>;
               })}
             </span>
-            <span className="reelday">{DAYS[i]}</span>
+            <span className="reelday">{WEEKDAYS[i]}</span>
           </button>
         );
       })}
@@ -123,19 +121,11 @@ export function Wins({ board, today }) {
   const prayedIn = useCallback((a, b) => [...prayed].reduce((n, [d, k]) => (d >= a && d < b ? n + k : n), 0), [prayed]);
   const rows = useMemo(() => tally(scenes, planned ? plan : null, from, until, prayedIn(from, until)), [scenes, planned, plan, from, until, prayedIn]);
   const { done, of } = share(rows);
-  const partOf = useMemo(() => {
-    const known = new Map();
-    return day => {
-      const week = spanOf('week', day);
-      if (!known.has(week.from)) { const s = share(tally(scenes, plan, week.from, week.until, prayedIn(week.from, week.until))); known.set(week.from, s.of ? s.done / s.of : 0); }
-      return known.get(week.from);
-    };
-  }, [scenes, plan, prayedIn]);
 
   const days = daysOf(from, until);
   const inside = useMemo(() => scenes.filter(s => s.day >= from && s.day < until), [scenes, from, until]);
   const best = span === 'week' ? null : bestDay(inside);
-  const day = picked ?? (span === 'week' && from <= today && today < until ? today : null);
+  const day = picked ?? (span !== 'year' && from <= today && today < until ? today : null);
   const own = day ? by.get(day) ?? [] : [];
   const trophies = span === 'week' ? [] : inside.filter(s => s.kind === 'won' || (s.kind === 'money' && s.title)).sort((a, b) => b.at - a.at);
   const first = scenes[0]?.day ?? STARTED;
@@ -149,7 +139,7 @@ export function Wins({ board, today }) {
     setPicked(null);
     setOnly(null);
   };
-  const into = to => (day, el) => { haptic('select'); look(to, day, middleOf(el)); };
+  const into = (day, el) => { haptic('select'); look('month', day, middleOf(el)); };
   const choose = id => { haptic('select'); setOnly(id); if (id) stir(ACTS[id]); };
   const pick = d => { haptic('select'); setPicked(d); };
 
@@ -166,8 +156,8 @@ export function Wins({ board, today }) {
         <AnimatePresence mode="popLayout" initial={false} custom={zoom}>
           <motion.div key={span + from} custom={zoom} variants={ZOOM} initial="enter" animate="here" exit="leave" transition={{ ...ZOOMS, opacity: { duration: 0.26, ease: GLIDE } }}>
             {span === 'week' && <Week days={days} by={by} today={today} day={day} onDay={pick} />}
-            {span === 'month' && <Month from={from} until={until} today={today} scenes={inside} taken={d => partOf(d) >= 1} only={only} onWeek={into('week')} />}
-            {span === 'year' && <Year year={from.slice(0, 4)} today={today} scenes={inside} only={only} onMonth={into('month')} />}
+            {span === 'month' && <Month days={days} by={by} today={today} day={day} only={only} onDay={pick} />}
+            {span === 'year' && <Year year={from.slice(0, 4)} today={today} scenes={inside} only={only} onMonth={into} />}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -175,7 +165,7 @@ export function Wins({ board, today }) {
       {span === 'week' ? <ul className="tallies">{rows.map(t => <Tally key={t.id} t={t} />)}</ul>
         : <Lived groups={weights(inside, prayedIn(from, until))} only={only} onOnly={choose} />}
       {trophies.length > 0 && <ul className="takes trophies">{trophies.map(s => <li key={s.kind + s.at}><I.cup /><b>{s.title}</b><time>{dayMonth(s.day)}</time></li>)}</ul>}
-      {best && <button className="line row best" data-deed="silent" onClick={() => { haptic('select'); look('week', best.day); setPicked(best.day); }}><span className="grow">Лучший день: {dayMonth(best.day)}</span><b>{things(best.n)}</b></button>}
+      {best && <button className="line row best" data-deed="silent" onClick={() => { haptic('select'); if (span === 'year') look('month', best.day); setPicked(best.day); }}><span className="grow">Лучший день: {dayMonth(best.day)}</span><b>{things(best.n)}</b></button>}
       {error && <p className="toend">Старые недели не загрузились, показываю последние две.</p>}
     </section>
   );

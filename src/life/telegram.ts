@@ -28,6 +28,10 @@ type WebApp = {
 declare global {
   interface Window {
     Telegram?: { WebApp?: WebApp };
+    /** life.html: Telegram's script has come, or there is none to wait for. */
+    telegramReady?: Promise<void>;
+    /** life.html: the theme of the chat, read from the address before that script comes. */
+    chatTheme?: Theme;
   }
 }
 
@@ -46,6 +50,7 @@ export const launchData = (): string => webApp()?.initData ?? '';
 export function currentTheme(): Theme {
   const app = webApp();
   if (app) return app.colorScheme;
+  if (window.chatTheme) return window.chatTheme;
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 

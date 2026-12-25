@@ -84,7 +84,7 @@ function MoveCard({ move, s, came, onIdle, onDid, onNah, onOpen }) {
     else if (move.why === 'back') tease('back');
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const id = setTimeout(() => rememberTitle(title.current, title.current?.closest('.app').dataset.theme), RESTS_MS);
+    const id = setTimeout(() => rememberTitle(title.current), RESTS_MS);
     return () => clearTimeout(id);
   }, [text.title]);
   // Один раз за ход. Тронул экран: значит, живой, отсчёт заново.

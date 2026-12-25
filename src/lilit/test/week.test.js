@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildWeek, unwritten } from '../week.js';
+import { buildDays, buildWeek, postOf, postsOn } from '../week.js';
 
 const at = '2026-12-23T10:00:00+05:00', now = Date.parse(at);
 const base = { tracks: [], play: [], ideas: [], drafts: [], week: [{ d: '2026-12-22', e: [] }, { d: '2026-12-23', e: [] }, { d: '2026-12-24', e: [] }] };
@@ -29,10 +29,17 @@ test('the same event from the server and from the phone shows once', () => {
   assert.equal(week[0].e.length, 1);
 });
 
-test('what happened by today and has no post yet is worth writing about, the freshest first', () => {
-  const st = {
-    ...base, tracks: [{ id: 'a', trackId: 'ra', t: 'A', stage: 3 }, { id: 'b', trackId: 'rb', t: 'B', stage: 3 }], drafts: [{ id: 'd', track: 'b' }],
-    week: [{ d: '2026-12-22', e: [['A', 'Подал заявку', 'ra']] }, { d: '2026-12-23', e: [['B', 'Подал заявку', 'rb'], ['C', 'Не прошёл']] }, { d: '2026-12-24', e: [['Z', 'Защита']] }],
-  };
-  assert.deepEqual(unwritten(st, now).map(e => e.who), ['C', 'A']);
+test('what he did that day stands next to what happened to him', () => {
+  const week = [{ d: '2026-12-22', e: [] }, { d: '2026-12-23', e: [['CERN', 'Подал заявку']] }];
+  assert.deepEqual(buildDays(base, week, [{ at: now, title: 'Снял демо', what: 'Шаг' }]).map(d => d.e.map(e => e[0])), [[], ['CERN', 'Снял демо']]);
+});
+
+test('a day already told leads to its post', () => {
+  const st = { ...base, drafts: [{ id: 'd', t: '', track: 'b' }, { id: 'e', t: '', idea: 'i' }, { id: 'f', t: 'Мойка: первый клиент.' }] };
+  assert.deepEqual([postOf(st, 'CERN', { track: 'b' })?.id, postOf(st, 'Торты', { idea: 'i' })?.id, postOf(st, 'Мойка')?.id, postOf(st, 'Мойка', { track: 'a' }), postOf(st, 'Зал')], ['d', 'e', 'f', undefined, undefined]);
+});
+
+test('a post stands on its day, one that was promised and is not out moves to today', () => {
+  const st = { ...base, drafts: [{ id: 'out', st: 'Опубликовано', day: '2026-12-22' }, { id: 'late', st: 'Черновик', day: '2026-12-22' }, { id: 'next', st: 'Готово', day: '2026-12-24' }, { id: 'free', st: 'Идея' }] };
+  assert.deepEqual(['2026-12-22', '2026-12-23', '2026-12-24'].map(d => postsOn(st, d, '2026-12-23').map(p => p.id)), [['out'], ['late'], ['next']]);
 });

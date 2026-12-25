@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { SAY, shortTitle as short } from './data.js';
+import { SAY, TZ, dayKey, shortTitle as short } from './data.js';
 import { I, SOFT, Segmented, haptic, useSay } from './ui.jsx';
 import { digest } from './route.js';
 import { rot } from './lines.js';
 import { Prompter } from './Prompter.jsx';
 
 const STAGES = ['Идея', 'Черновик', 'Готово', 'Опубликовано'];
-const TEXT_MAX = 4096;
+const TEXT_MAX = 4096, DAY_MS = 864e5;
 const CAPTION_MAX = 1024;
 
 function Bubble({ text }) {
@@ -39,7 +39,21 @@ function Stage({ status, onPick }) {
   );
 }
 
-export function DraftSheet({ draft, update, onStage, ideas, notes, links }) {
+const AHEAD = 7;
+const weekday = new Intl.DateTimeFormat('ru-RU', { weekday: 'short', timeZone: TZ });
+/** На какой день: ближайшая неделя, повторный тап снимает. */
+function When({ day, today, onPick }) {
+  const from = Date.parse(`${today}T12:00:00+05:00`);
+  return (
+    <div className="weekdays when" role="group" aria-label="Когда выложить">
+      {Array.from({ length: AHEAD }, (_, i) => dayKey(from + i * DAY_MS)).map(d => (
+        <button key={d} data-deed="silent" className={d === day ? 'on' : ''} aria-pressed={d === day} onClick={() => { haptic('select'); onPick(d === day ? undefined : d); }}><span>{weekday.format(new Date(`${d}T12:00:00+05:00`))}</span><b>{Number(d.slice(8))}</b></button>
+      ))}
+    </div>
+  );
+}
+
+export function DraftSheet({ draft, today, update, onStage, ideas, notes, links }) {
   const say = useSay();
   const [view, setView] = useState('text');
   if (!draft) return null;
@@ -76,6 +90,7 @@ export function DraftSheet({ draft, update, onStage, ideas, notes, links }) {
             )}
           </>
       )}
+      {draft.st !== 'Опубликовано' && <When day={draft.day} today={today} onPick={day => update(draft.id, { day })} />}
       <Stage status={draft.st} onPick={st => onStage(draft, st)} />
       <div className="btnrow"><button className="btn solid" data-deed="copy" onClick={copy}><I.copy /> Скопировать</button></div>
       {links}

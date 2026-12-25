@@ -31,7 +31,7 @@ function FindSheet({ f, onTake, onDrop }) {
         </div>
       ))}
       {f.fit && <><div className="sec">Почему тут</div><p>{f.fit}</p></>}
-      <p className="sethint">Цифры прикинул разведчик, рынок он не видел. Спроси живых.</p>
+      <p className="sethint">Цифры на глаз, спроси живых.</p>
       {f.u && <a className="btn sm" style={{ marginTop: 14, textDecoration: 'none' }} href={f.u} target="_blank" rel="noopener noreferrer"><I.link /> Откуда взяла</a>}
       <div className="btnrow">
         <button className="btn" data-deed="drop" onClick={() => onDrop(f)}>Нахуй</button>

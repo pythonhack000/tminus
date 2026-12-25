@@ -367,10 +367,11 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
     /** A post made on the phone keeps its id on the server, so the open sheet stays on it. */
     addDraft: (d: Draft) => w.run(['drafts'], REFRESH.post, () => unwrap(supabase.from('post_drafts').insert({
       id: d.id, body: d.t.slice(0, POST_MAX), kind: postKindOf(d.kind), status: postStatusOf(d.st),
-      idea_id: isUuid(d.idea) ? d.idea : null, track_id: trackOf(d.track),
+      idea_id: isUuid(d.idea) ? d.idea : null, track_id: trackOf(d.track), on_day: d.day ?? null,
     }))),
-    patchDraft: (id: string, patch: { t?: string; st?: string; idea?: string }) => {
+    patchDraft: (id: string, patch: { t?: string; st?: string; idea?: string; day?: string }) => {
       if (!isUuid(id)) return;
+      if ('day' in patch) void w.run(['drafts'], REFRESH.post, () => unwrap(supabase.from('post_drafts').update({ on_day: patch.day ?? null }).eq('id', id)));
       if (patch.st) void w.run(['drafts'], REFRESH.post, () => unwrap(supabase.from('post_drafts').update({ status: postStatusOf(patch.st!) }).eq('id', id)));
       if (isUuid(patch.idea)) void w.run(['drafts'], REFRESH.post, () => unwrap(supabase.from('post_drafts').update({ idea_id: patch.idea }).eq('id', id)));
       if (patch.t !== undefined) {

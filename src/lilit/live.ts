@@ -38,19 +38,26 @@ const KIND: Record<OppKind, string> = {
 
 export type Opp = {
   id: string; trackId: string | null; cat: Cat; kind: string; t: string; o: string; usd: number | null;
-  lead: string; sub: string; f: string[]; dl: string | null; u: string; s: string;
+  lead: string; sub: string; f: string[]; dl: string | null; u: string; s: string; odds: [value: string, of: string][];
 };
+
+const PRIZE = /^приз /;
+const ODDS = /^(?:всего )?(\$?[\d.,]+k?) (на участника|участник\S*)/;
+/** The chances in numbers, out of her reasons: the share of the prize and how many are in. */
+export const oddsOf = (why: string[]): Opp['odds'] => why.flatMap((w): Opp['odds'] => { const m = w.match(ODDS); return m ? [[m[1], m[2]]] : []; });
 
 /** A card of the stack: the prize in dollars leads on hackathons, the main fact of the kind leads elsewhere. */
 export function toOpp(card: TodayCard, o: MyOpportunity, rate: number): Opp {
   const usd = card.pile === 'hack' && o.prize_usd ? o.prize_usd : null;
   const facts = card.facts.map((f) => f.value).filter((v) => v !== o.org);
+  const words = card.why.filter((w) => !ODDS.test(w) && !PRIZE.test(w));
   return {
     id: card.id, trackId: o.track_id, cat: CAT_OF_PILE[card.pile], kind: KIND[card.kind], t: card.title, o: card.org ?? '',
     usd, lead: usd ? `$${num(usd)}` : card.headline ?? KIND[card.kind],
     sub: usd ? `≈ ${num(usd * rate)} сомони` : facts[0] ?? '',
     f: (usd ? facts : facts.slice(1)).slice(0, 2),
-    dl: card.deadline, u: card.url ?? '', s: card.why.length ? `${upper1(card.why.join(', '))}.` : '',
+    dl: card.deadline, u: card.url ?? '', s: words.length ? `${upper1(words.join(', '))}.` : '',
+    odds: oddsOf(card.why),
   };
 }
 
@@ -429,13 +436,15 @@ const keyOf = <K extends string>(map: Record<K, string>, word: string) => (Objec
 export const postKindOf = (word: string): PostKind => keyOf(POST_KIND, word) ?? 'post';
 export const postStatusOf = (word: string): PostStatus => keyOf(POST_STATUS, word) ?? 'draft';
 
-export type PostRow = { id: string; body: string; kind: PostKind; status: PostStatus; idea_id: string | null; track_id: string | null };
-export type Draft = { id: string; kind: string; st: string; t: string; idea?: string; track?: string };
+export type PostRow = { id: string; body: string; kind: PostKind; status: PostStatus; idea_id: string | null; track_id: string | null; on_day: string | null };
+/** `day` is the day it is meant for, or went out on. */
+export type Draft = { id: string; kind: string; st: string; t: string; idea?: string; track?: string; day?: string };
 
 /** A post; its track is named by the opportunity, the way the screens name tracks. */
 export const toDraft = (p: PostRow, oppOfTrack: ReadonlyMap<string, string>): Draft => ({
   id: p.id, kind: POST_KIND[p.kind], st: POST_STATUS[p.status], t: p.body,
   ...(p.idea_id ? { idea: p.idea_id } : {}),
+  ...(p.on_day ? { day: p.on_day } : {}),
   ...(p.track_id && oppOfTrack.has(p.track_id) ? { track: oppOfTrack.get(p.track_id) } : {}),
 });
 
@@ -465,13 +474,15 @@ export function weekStart(now: number): string {
   return dayOf(msOfDay(day) + 12 * 36e5 - weekday * DAY_MS);
 }
 
-/** The seven days of this week with what really happened on each; plans are added by the content tab. */
-export function toWeek(events: LifeEvent[], now: number): Day[] {
-  const first = msOfDay(weekStart(now)) + 12 * 36e5;
-  return Array.from({ length: 7 }, (_, i) => {
+/** The days from this one on with what really happened on each; plans are added by the content tab. */
+export function toDays(events: LifeEvent[], from: string, count: number): Day[] {
+  const first = msOfDay(from) + 12 * 36e5;
+  return Array.from({ length: count }, (_, i) => {
     const d = dayOf(first + i * DAY_MS);
     const e = events.filter((x) => dayOf(Date.parse(x.at)) === d && EVENT[x.kind])
       .map((x): Day['e'][number] => (x.ref ? [x.title, EVENT[x.kind](x), x.ref] : [x.title, EVENT[x.kind](x)]));
     return { d, e };
   });
 }
+
+export const toWeek = (events: LifeEvent[], now: number): Day[] => toDays(events, weekStart(now), 7);

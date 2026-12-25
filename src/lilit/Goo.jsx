@@ -10,7 +10,7 @@ import { agreeMac, answerMac, feelMac, leftMac, onMac, roomMac, teaseMac } from 
 import { DEEDS, SHARED, deedOf } from './goo/deeds.js';
 import { onPull, onSides, pull, reaches } from '../life/wire';
 
-const WAKE_MS = 900;
+const WAKE_MS = 250; // после заставки: шейдеры собираются рывком, и посреди входа его было видно
 const TAP_MS = 320; // столько ждёт второго тычка, прежде чем слушать
 const HINT = 'ebatoria.hint', HINT_MS = 7000;
 const PRAYER_MS = 10 * 6e4; // про намаз напоминает не чаще
@@ -166,8 +166,8 @@ function Body({ rootRef, muted, st, onAim }) {
   }, [rootRef]);
 
   useEffect(() => {
-    let gone = false;
-    const id = setTimeout(async () => {
+    let gone = false, id = 0;
+    const wake = async () => {
       try {
         const { Pocket } = await import('./goo/engine.js');
         if (gone) return;
@@ -185,7 +185,8 @@ function Body({ rootRef, muted, st, onAim }) {
       } catch (e) {
         console.warn('goo stays home', e instanceof Error ? e.message : e);
       }
-    }, WAKE_MS);
+    };
+    void Promise.resolve(window.ebatoriaSplash?.over).then(() => { if (!gone) id = setTimeout(wake, WAKE_MS); });
     return () => { gone = true; clearTimeout(id); being.current?.leave(); being.current = null; settle(null); setAwake(false); };
   }, [rootRef]);
 

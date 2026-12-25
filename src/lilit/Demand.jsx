@@ -31,7 +31,7 @@ export function Demand({ idea, onCount, onBuild }) {
       <div className="sec">Спрос</div>
       <Counter label="Спросил людей" value={asked} onChange={n => onCount(n, Math.min(yes, n))} />
       <Counter label="Готовы платить" value={yes} max={asked} onChange={n => onCount(asked, n)} />
-      {yes < NEED_YES ? <p className="sethint">Три «заплачу», и пущу в подачу. Без них ты строишь для себя и своей мамы.</p> : (
+      {yes < NEED_YES ? <p className="sethint">Три «заплачу», и пущу в подачу.</p> : (
         <>
           <div className="sec">Запуск через</div>
           <div className="opt" style={{ marginBottom: 14 }}>

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { TZ, SAY, dayKey } from './data.js';
+import { SAY, dayKey } from './data.js';
 import { I, LilitLine, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
 import { opener, rot } from './lines.js';
 import { buildWeek } from './week.js';
-import { NEXT, storiesOf } from './content.js';
+import { NEXT } from './content.js';
 import { Desk } from './Desk.jsx';
+import { Diary, dayLong, dayName } from './Diary.jsx';
 import { DraftSheet } from './DraftSheet.jsx';
 import { Links } from './Links.jsx';
 import { Phrase } from './Phrase.jsx';
@@ -12,12 +13,10 @@ import { Reel } from './Reel.jsx';
 import { tease } from './creature.js';
 import { useNow } from '../life/useNow';
 
-const dayName = iso => new Intl.DateTimeFormat('ru-RU', { weekday: 'long', timeZone: TZ }).format(new Date(`${iso}T12:00:00+05:00`));
 const lower1 = s => s.charAt(0).toLowerCase() + s.slice(1);
 const upper1 = s => s.charAt(0).toUpperCase() + s.slice(1);
 const sentence = s => { const t = s.trim(); return t && upper1(/[.!?…]$/.test(t) ? t : `${t}.`); };
 const UNPOSTED = ['Черновик', 'Готово'];
-const SHOWN = 5;
 const KINDS = [['Пост', 'пост'], ['Видео', 'видео'], ['Разбор', 'разбор'], ['Анонс', 'анонс']];
 
 const BLANK = [
@@ -30,21 +29,6 @@ const storyOf = ev => [
   '. Запомнилось: ', { id: 'quote', kind: 'word', empty: 'одна фраза оттуда', ph: 'а почему именно SMS?', optional: true }, '.',
 ];
 const compose = (ev, { result, quote }) => [`${ev.who}: ${lower1(ev.what)}.`, result && sentence(result), quote?.trim() && `Запомнилось: «${quote.trim()}».`].filter(Boolean).join('\n');
-
-function Stories({ list, go, onPick }) {
-  const [all, setAll] = useState(false);
-  return (
-    <>
-      {(all ? list : list.slice(0, SHOWN)).map(ev => (
-        <div key={ev.d + ev.who + ev.what} className="line">
-          <span className="grow"><b>{ev.who}</b><span className="sub">{ev.what}, {dayName(ev.d)}</span></span>
-          <button className="btn sm" data-deed="save" onClick={() => onPick(ev)}>{go}</button>
-        </div>
-      ))}
-      {!all && list.length > SHOWN && <button className="btn quiet" style={{ width: '100%' }} onClick={() => { haptic('select'); setAll(true); }}>Ещё {list.length - SHOWN}</button>}
-    </>
-  );
-}
 
 export function Content({ st, set, act, aim }) {
   const say = useSay();
@@ -60,9 +44,9 @@ export function Content({ st, set, act, aim }) {
   });
   const [draftId, setDraftId] = useState(null);
   const [capture, setCapture] = useState(null);
-  const [blank, setBlank] = useState(false);
+  const [blank, setBlank] = useState(null); // день нового поста, пустая строка: без дня
   useEffect(() => { if (aim?.open) setDraftId(aim.id); }, [aim]);
-  const { past, ahead } = storiesOf(st, now);
+  const soon = st.week.at(-1)?.d;
 
   const update = (id, patch) => {
     set.drafts(ds => ds.map(d => (d.id === id ? { ...d, ...patch } : d)));
@@ -70,8 +54,12 @@ export function Content({ st, set, act, aim }) {
   };
   const stage = (draft, to) => {
     haptic(to === 'Опубликовано' ? 'heavy' : 'select');
-    update(draft.id, { st: to });
+    update(draft.id, to === 'Опубликовано' ? { st: to, day: today } : { st: to });
     if (to === 'Опубликовано') say(SAY.posted, 2);
+  };
+  const next = (draft, el) => {
+    if (NEXT[draft.st] === 'Опубликовано') fly(el, '[data-tab=content]', 'вышел');
+    stage(draft, NEXT[draft.st]);
   };
   const addDraft = (kind, t, from, st = 'Черновик') => {
     const draft = { id: crypto.randomUUID(), kind, st, t, ...from };
@@ -81,15 +69,15 @@ export function Content({ st, set, act, aim }) {
     return draft.id;
   };
   const start = ({ kind, about, hook }) => {
-    setBlank(false);
-    const id = addDraft(kind, `${sentence(hook?.trim() ? hook : about)}\n\n`, null, 'Идея');
+    const id = addDraft(kind, `${sentence(hook?.trim() ? hook : about)}\n\n`, blank ? { day: blank } : null, 'Идея');
+    setBlank(null);
     setTimeout(() => setDraftId(id), 420); // пусть первая шторка сперва сложится
     say(rot('blank', ['Начало есть. Дальше пиши, как другу рассказываешь, а не как в деканат.', 'Крючок записала. Теперь мясо, {бля}, и без «всем привет».']), 1);
   };
   const tell = values => {
     const ev = capture;
     setCapture(null);
-    const id = addDraft('Пост', compose(ev, values), ev.from);
+    const id = addDraft('Пост', compose(ev, values), { ...ev.from, day: today });
     setTimeout(() => setDraftId(id), 420);
   };
   const scene = (kind, done) => {
@@ -99,30 +87,26 @@ export function Content({ st, set, act, aim }) {
   };
   const shot = () => scene('film', () => { haptic('success'); say(rot('film.shot', ['Кадр есть. Рожа твоя, искусство тоже, {бля}.', 'Снял. Ещё чуть-чуть, и это будет похоже на блог, {ты}.', 'Есть кадр. Смотреть страшно, но честно.']), 1); });
   const post = () => scene('post', () => { haptic('success'); tease('idea'); say(SAY.posted, 2); });
-  const announce = ev => setDraftId(addDraft('Анонс', `${upper1(dayName(ev.d))}: ${ev.who}, ${lower1(ev.what)}.`, ev.from));
+  const announce = ev => setDraftId(addDraft('Анонс', `${ev.d <= soon ? upper1(dayName(ev.d)) : dayLong(ev.d)}: ${ev.who}, ${lower1(ev.what)}.`, { ...ev.from, day: today }));
 
   return (
     <>
       <div className="scroll">
         <LilitLine />
+        <Diary st={st} now={now} onTell={ev => (ev.d > today ? announce(ev) : setCapture(ev))} onOpen={setDraftId} onNext={next} onNew={setBlank} />
         <Reel board={st.board} now={now} onShot={shot} onPost={post} />
-        <h2 className="part">Есть о чём рассказать</h2>
-        <Stories list={past} go="В пост" onPick={setCapture} />
-        {!past.length && <p className="mute">Всё, что было на неделе, уже в постах. Или на неделе нихуя не было.</p>}
-        {ahead.length > 0 && <div className="sec">Впереди</div>}
-        <Stories list={ahead} go="Анонс" onPick={announce} />
-        <div className="parthead"><h2 className="part">На столе</h2><button className="btn sm" data-deed="silent" onClick={() => setBlank(true)}><I.plus /> Новый</button></div>
-        <Desk drafts={st.drafts} onOpen={setDraftId} onNext={(d, el) => { if (NEXT[d.st] === 'Опубликовано') fly(el, '[data-tab=content]', 'вышел'); stage(d, NEXT[d.st]); }} />
+        <div className="parthead"><h2 className="part">Посты</h2><button className="btn sm" data-deed="silent" onClick={() => setBlank('')}><I.plus /> Новый</button></div>
+        <Desk drafts={st.drafts} onOpen={setDraftId} onNext={next} />
         {!st.drafts.length && <p className="mute">Пусто, как твой канал по выходным.</p>}
       </div>
       <Sheet open={!!capture} onClose={() => setCapture(null)} label="Что было">
         {capture && <><h2>Как это было</h2><Phrase key={capture.who + capture.what} parts={storyOf(capture)} save="Собрать черновик" deed="save" onSave={tell} /></>}
       </Sheet>
-      <Sheet open={blank} onClose={() => setBlank(false)} label="Новый пост">
-        <h2>Новый</h2><Phrase parts={BLANK} start={{ kind: 'Пост' }} save="Начать" deed="spark" onSave={start} />
+      <Sheet open={blank !== null} onClose={() => setBlank(null)} label="Новый пост">
+        <h2>{blank ? `На ${dayLong(blank)}` : 'Новый'}</h2><Phrase parts={BLANK} start={{ kind: 'Пост' }} save="Начать" deed="spark" onSave={start} />
       </Sheet>
       <Sheet open={!!draftId} onClose={() => setDraftId(null)} label="Черновик" tall>
-        <DraftSheet draft={st.drafts.find(d => d.id === draftId)} update={update} onStage={stage} ideas={st.ideas} notes={st.notes} links={draftId && <Links st={st} kind="draft" id={draftId} />} />
+        <DraftSheet draft={st.drafts.find(d => d.id === draftId)} today={today} update={update} onStage={stage} ideas={st.ideas} notes={st.notes} links={draftId && <Links st={st} kind="draft" id={draftId} />} />
       </Sheet>
     </>
   );

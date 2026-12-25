@@ -89,11 +89,11 @@ a{color:inherit}
 .card .sub{color:var(--mute);margin-top:8px;font-size:14px}
 .card h3{font-family:'Roboto Flex',Onest,sans-serif;font-size:clamp(20px,7cqw,27px);line-height:1.06;margin-top:22px;letter-spacing:-.01em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;flex:none}
 .card .org{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.card .meta{display:flex;gap:6px;margin-top:12px;overflow:hidden}
-.card .meta .tag{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card .needs{margin-top:auto;padding-top:12px;font-size:14px;line-height:1.35;color:var(--mute)}
-.card .needs p+p{margin-top:6px}
-.card .needs b{color:var(--text);font-weight:600}
+.odds{display:flex;gap:22px;margin-top:auto;padding-top:14px}
+.odds div{min-width:0}
+.odds dd{margin:0;font-family:'Roboto Flex',Onest,sans-serif;font-size:27px;line-height:1;letter-spacing:-.015em;font-variation-settings:'wght' 800,'wdth' 68;font-variant-numeric:tabular-nums}
+.odds dt{margin-top:4px;font-size:13px;color:var(--mute)}
+.detailbody .odds{margin-top:20px}
 .tag{font-size:12px;padding:5px 10px;border-radius:999px;background:var(--surface2)}
 .card .quip{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;line-height:1.35}
 .dl{display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:baseline;font-size:13px;color:var(--mute)}
@@ -109,12 +109,11 @@ a{color:inherit}
 .card .face{display:flex;flex-direction:column;flex:1;min-height:0}
 .empty{position:absolute;inset:0;border-radius:var(--r-card);border:1.5px dashed var(--faint);display:grid;place-items:center;text-align:center;padding:28px;color:var(--mute)}
 .empty p{font-family:'Roboto Flex',Onest,sans-serif;font-size:22px;line-height:1.15;color:var(--text);font-variation-settings:'wght' 650,'wdth' 84}
-/* карта ниже, чем хотелось бы: сначала уходят метки, потом перевод суммы, название всегда целое */
-@container deck (max-height:430px){.card .needs p:first-child:not(:only-child){display:none}}
-@container deck (max-height:340px){.card .needs{display:none}.card h3{margin-top:auto}}
-@container deck (max-height:300px){.card .meta{display:none}}
-@container deck (max-height:250px){.card{padding:16px 18px}.card .lead{margin-top:10px;font-size:46px}.card .lead.w{font-size:34px}.card h3{-webkit-line-clamp:2}}
-@container deck (max-height:215px){.card .sub{display:none}}
+/* карта ниже, чем хотелось бы: сначала уходят шансы, потом перевод суммы, название всегда целое */
+@container deck (max-height:400px){.card h3{-webkit-line-clamp:2;margin-top:16px}.card .lead{margin-top:12px}}
+@container deck (max-height:350px){.card .odds{display:none}.card h3{margin-top:auto}}
+@container deck (max-height:270px){.card{padding:16px 18px}.card .lead{margin-top:10px;font-size:46px}.card .lead.w{font-size:34px}.card .mix{height:26px}.card .mixicon{height:20px;min-width:20px;font-size:12px}}
+@container deck (max-height:230px){.card .sub{display:none}}
 
 .verdict{display:flex;flex-direction:column;gap:6px}
 .vwords{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:56px}
@@ -176,16 +175,12 @@ a{color:inherit}
 .detail h2{font-family:'Roboto Flex',Onest,sans-serif;font-size:30px;line-height:1.02;font-variation-settings:'wght' 760,'wdth' 80;margin-top:20px}
 .sec{font-size:13px;color:var(--mute);margin:26px 0 10px}
 .days{display:grid;gap:10px}
-.dayrow{display:flex;align-items:center;gap:3px;height:16px}
-.days i{border-radius:3px;background:var(--surface2)}
-.dayrow i{flex:1;height:100%;min-width:3px;animation:cell .4s cubic-bezier(.2,.8,.2,1) both}
-.days .work{background:var(--inv-bg)}
-.days .wait{background:repeating-linear-gradient(135deg,var(--faint) 0 2px,transparent 2px 5px),var(--surface2)}
-.days .due{background:none;box-shadow:inset 0 0 0 1.5px var(--text)}
-.dayrow em{flex:none;margin-left:5px;font-style:normal;font-size:12px;color:var(--mute)}
+.span{position:relative}
+.span .mix{height:40px;margin:0}
+.span em{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--text);box-shadow:0 0 0 2px var(--surface)}
 .days p{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute)}
 .days p span{display:inline-flex;align-items:center;gap:7px}
-.days p i{width:11px;height:11px}
+.days p i{width:16px;height:16px;border-radius:5px}
 .days p b{color:var(--text)}
 @keyframes cell{from{opacity:0;transform:scaleY(.2)}}
 .nowstep{margin:20px 0 6px;padding:18px;border-radius:22px;background:var(--bg);overflow:hidden}
@@ -265,27 +260,12 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .box2{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:16px}
 .box2 .num{font-size:52px;line-height:.9;letter-spacing:-.03em}
 
-.river{margin-top:6px}
-.arms{display:block;width:100%;height:auto;fill:var(--inv-bg)}
-.arms path{transition:fill-opacity .3s}
-.ends{display:grid;grid-template-columns:repeat(var(--n),1fr)}
-.ends button{display:grid;justify-items:center;gap:3px;min-width:0;padding:4px 2px 8px;font-size:13px;color:var(--mute);transition:opacity .3s}
-.ends b{font-family:'Roboto Flex',Onest,sans-serif;font-variation-settings:'wght' 760,'wdth' 74;font-size:21px;font-variant-numeric:tabular-nums;color:var(--text)}
-.ends .dim{opacity:.35}
-.arms+.ends button{padding:8px 2px 4px}
-.bed{display:grid;justify-items:center;gap:4px;width:calc(100% * 280 / 340);margin:-1px auto;padding:18px 10px 16px;background:var(--inv-bg);color:var(--inv-fg)}
-.bed .num{font-size:clamp(50px,17cqw,76px);line-height:.9;letter-spacing:-.03em}
-.bed>span:last-child{display:flex;align-items:center;gap:6px;font-size:13px}
-.bed svg{width:15px;height:15px}
-.dry .bed{width:100%;border-radius:22px;background:none;color:var(--text);border:1.5px dashed var(--faint)}
-.dry .bed>span:last-child{color:var(--mute)}
-.rate{margin-top:10px;font-size:13px;line-height:1.4;color:var(--mute)}
-.months{display:flex;gap:6px;height:96px;margin-top:22px}
-.months button{flex:1;display:grid;grid-template-rows:1fr auto;gap:6px;font-size:12px;color:var(--mute)}
-.months i{display:flex;align-items:flex-end;border-radius:6px;background:var(--surface);overflow:hidden}
-.months b{width:100%;height:100%;background:var(--faint);transform-origin:50% 100%;transition:background-color .3s}
-.months .on{color:var(--text);font-weight:600}
-.months .on b{background:var(--inv-bg)}
+.total{margin-top:6px}
+.monthrow{display:flex;align-items:center;gap:8px;min-height:44px;margin-bottom:12px}
+.monthrow b{font-size:17px;font-weight:600}
+.monthrow .cur{margin-left:auto}
+.monthrow .iconbtn:first-child{margin-left:-6px}
+.monthrow .iconbtn:disabled{opacity:.25}
 .line.own{flex-wrap:wrap;width:100%;text-align:left}
 .worth{position:relative;flex-basis:100%;height:6px;border-radius:3px;background:var(--surface2)}
 .worth i{position:absolute;inset:0;border-radius:3px;background:var(--mute);transform-origin:0 50%}
@@ -303,10 +283,16 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .purses .none .num{color:var(--faint)}
 .flow{width:100%;text-align:left}
 .flow .sub{display:block}
-.quota{margin-top:14px;color:var(--mute)}
-.quota b{display:block;font-weight:600;font-size:17px;color:var(--text)}
+.flow .mute{font-variant-numeric:tabular-nums}
+.flow.dim{opacity:.35}
+.quota{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:14px;font-size:14px;color:var(--mute)}
+.quota b{font-weight:600;font-size:17px;color:var(--text)}
 
-.mix{display:flex;height:42px;border-radius:14px;overflow:hidden;gap:3px;margin:14px 0}
+.mix{display:flex;height:46px;border-radius:14px;overflow:hidden;gap:3px;margin:16px 0 6px;background:var(--surface2)}
+.mix i{background-color:var(--bg);transition:opacity .3s}
+.mix .pat0{background-color:var(--text)}
+.mix .patfree,.days .patfree{background:var(--surface2)}
+.mix .dim{opacity:.3}
 .mix i{display:block;height:100%;border-radius:4px;min-width:6px}
 .pat0{background:var(--text)}
 .pat1{background:repeating-linear-gradient(-45deg,var(--text) 0 2px,transparent 2px 7px);box-shadow:inset 0 0 0 1.5px var(--text)}
@@ -386,9 +372,8 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .pile i svg{width:18px;height:18px}
 .suggest{display:block;width:100%;text-align:left;margin-top:8px;padding:12px 14px;border-radius:14px;border:1.5px dashed var(--faint);font-size:14px;line-height:1.3}
 .kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.kindbtn{display:flex;align-items:center;gap:12px;min-height:76px;padding:10px 14px 10px 11px;border-radius:18px;background:var(--surface);border:1px solid var(--line);text-align:left;font-size:12px;line-height:1.25;color:var(--mute)}
-.kindbtn b{display:block;margin-bottom:3px;font-family:'Roboto Flex',Onest,sans-serif;font-size:19px;line-height:1;font-variation-settings:'wght' 700,'wdth' 80;color:var(--text)}
-.kindbtn:active b{color:inherit}
+.kindbtn{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 14px 10px 11px;border-radius:18px;background:var(--surface);border:1px solid var(--line);text-align:left}
+.kindbtn b{font-family:'Roboto Flex',Onest,sans-serif;font-size:21px;line-height:1;font-variation-settings:'wght' 700,'wdth' 80}
 .kindbtn:active{background:var(--inv-bg);color:var(--inv-fg)}
 .setrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .setrow.three{grid-template-columns:repeat(3,1fr)}
@@ -400,8 +385,9 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 /* Крайние куски скруглены как сама полоса: иначе её угол срезал рамку у пустого узора. */
 .mix i:first-child{border-top-left-radius:14px;border-bottom-left-radius:14px}
 .mix i:last-child{border-top-right-radius:14px;border-bottom-right-radius:14px}
-.mixicon{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--bg);color:var(--text)}
+.mixicon{min-width:28px;height:28px;padding:0 5px;border-radius:14px;font:normal 14px/1 'Roboto Flex',Onest,sans-serif;font-variation-settings:'wght' 760,'wdth' 80;font-variant-numeric:tabular-nums;display:grid;place-items:center;background:var(--bg);color:var(--text)}
 .mixicon svg{width:17px;height:17px}
+.patfree .mixicon{background:none;color:var(--mute)}
 .kicon{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:var(--surface2);flex:none}
 .kicon svg{width:22px;height:22px}
 .kicon.stuck{background:none;border:1.5px dashed var(--faint)}
@@ -523,33 +509,30 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .row .tago{font-size:13px;color:var(--mute);align-self:flex-start;margin-top:1px}
 .part{font-family:'Roboto Flex',Onest,sans-serif;font-size:24px;line-height:1;font-variation-settings:'wght' 780,'wdth' 76;letter-spacing:-.01em;margin:34px 0 12px}
 
-/* Намаз: сверху тот, чьё время идёт. Пока не отмечен, имя дышит. */
-.pray{position:relative;margin:12px 0 0;padding:16px 8px 8px;border-radius:30px;background:var(--surface);border:1px solid var(--line);overflow:hidden}
-.pray.due{background:var(--inv-bg);color:var(--inv-fg);border-color:transparent;--mute:color-mix(in srgb,var(--inv-fg) 62%,var(--inv-bg));--faint:color-mix(in srgb,var(--inv-fg) 34%,var(--inv-bg));--line:color-mix(in srgb,var(--inv-fg) 16%,var(--inv-bg))}
-.praynow{display:flex;align-items:center;gap:12px;padding:0 4px 0 12px;min-height:52px}
+/* Намаз: пять стаканов, у текущего уровень падает со временем. Все пять прочитаны, и стаканы сливаются в одну полосу. */
+.pray{margin:12px 0 0;padding:18px 14px 12px;border-radius:30px;background:var(--surface);border:1px solid var(--line)}
+.praynow{display:flex;align-items:center;gap:12px;padding:0 6px;min-height:58px}
 .praynow .grow{flex:1;min-width:0}
-.praynow span{display:block;margin-top:3px;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
-.prayname{display:block;font-family:'Roboto Flex',Onest,sans-serif;font-size:34px;line-height:1;letter-spacing:-.02em;font-variation-settings:'wght' 820,'wdth' 72}
-.pray.due .btn{height:50px;padding:0 22px;background:var(--inv-fg);color:var(--inv-bg)}
-.prayleft{height:3px;margin:14px 12px 0;border-radius:2px;background:var(--line);overflow:hidden}
-.prayleft i{display:block;height:100%;border-radius:2px;background:currentColor;transform-origin:0 50%}
-.prayers{display:grid;grid-template-columns:repeat(5,1fr);margin-top:10px}
-.prayers button{display:grid;justify-items:center;gap:5px;padding:9px 0;border-radius:20px;font-size:12px;color:var(--mute);transition:background-color .3s}
-.prayers b{font-family:'Roboto Flex',Onest,sans-serif;font-size:17px;font-variation-settings:'wght' 640,'wdth' 74;font-variant-numeric:tabular-nums}
-.prayers i{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--faint);transition:background-color .3s,border-color .3s}
-.prayers .now{background:var(--line);color:inherit}
-.prayers .now i,.prayers .next i{border-color:currentColor}
-.prayers .next,.prayers .done{color:var(--text)}
-.pray.due .next,.pray.due .done{color:inherit}
-.prayers .done i{background:currentColor;border-color:currentColor}
-.prayers .done svg{color:var(--surface)}
-.pray.due .done svg{color:var(--inv-bg)}
-.prayers .missed i{border-style:dashed}
+.praynow span{display:block;margin-top:5px;font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums}
+.prayname{display:block;font-family:'Roboto Flex',Onest,sans-serif;font-size:44px;line-height:.92;letter-spacing:-.025em;font-variation-settings:'wght' 840,'wdth' 66}
+.pray .btn{height:52px;padding:0 24px}
+.prayers{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:16px;transition:gap .6s cubic-bezier(.3,0,.1,1)}
+.prayers button{display:grid;gap:7px;min-width:0;font-size:12px;text-align:center;color:var(--mute)}
+.prayers .glass{height:84px;font-size:14px;font-style:normal;transition:border-radius .6s cubic-bezier(.3,0,.1,1),scale .3s}
+.prayers button:active .glass{scale:.95}
+.prayers .glass svg{width:16px;height:16px}
+.prayers .level{border-radius:0}
+.prayers .missed .glass{background:none;border:1.5px dashed var(--faint);color:var(--mute)}
+.prayers .now,.prayers .next,.prayers .done{color:var(--text)}
+.prayers .now b,.prayers .next b{font-weight:700}
+.prayers.all{gap:0}
+.prayers.all .glass{border-radius:0}
+.prayers.all button:first-child .glass{border-radius:16px 0 0 16px}
+.prayers.all button:last-child .glass{border-radius:0 16px 16px 0}
 @media (prefers-reduced-motion:no-preference){
   .pray.due .prayname{transform-origin:0 60%;animation:breathes 2.6s ease-in-out infinite alternate}
-  @keyframes breathes{to{font-variation-settings:'wght' 960,'wdth' 86}}
+  @keyframes breathes{to{font-variation-settings:'wght' 960,'wdth' 78}}
 }
-
 
 .shot{background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:20px}
 .shotsum{display:block;font-family:'Roboto Flex',Onest,sans-serif;font-size:54px;line-height:.9;letter-spacing:-.03em;font-variation-settings:'wght' 880,'wdth' 62}
@@ -675,25 +658,25 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .spanrow{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;margin-bottom:6px}
 .spanrow .iconbtn:disabled{opacity:.25}
 .spanbox{overflow:clip;overflow-clip-margin:12px}
-/* Кадры те же, что в неделе. Куча растёт снизу, поэтому сетка перевёрнута, а кадры в ней перевёрнуты обратно. */
-.heap,.city{display:grid;height:216px;gap:5px}
-.heap{grid-auto-flow:column;grid-auto-columns:1fr}
-.city{grid-template-columns:repeat(12,1fr);gap:3px}
-:is(.heap,.city) button{display:grid;grid-template-rows:1fr auto;gap:8px;min-width:0;font-size:12px;color:var(--mute);border-radius:10px}
-.city button{font-size:10px}
-:is(.heap,.city) button:disabled{opacity:.4;cursor:default}
-:is(.heap,.city) .now{color:var(--text);font-weight:600}
-.bricks{display:grid;align-content:start;grid-auto-flow:dense;scale:1 -1;overflow:hidden;padding-top:3px;box-shadow:inset 0 1.5px var(--faint)}
-.heap .bricks{grid-template-columns:repeat(3,1fr);gap:2px}
-.city .bricks{grid-template-columns:repeat(4,1fr);gap:1px}
-.bricks i{aspect-ratio:1;display:grid;place-items:center;border-radius:4px;background:var(--inv-bg);color:var(--inv-fg);animation:drop .46s cubic-bezier(.2,.8,.2,1) both;transition:opacity .3s}
-.city .bricks i{border-radius:1.5px}
-.bricks svg{width:62%;height:62%;scale:1 -1}
-.heap .cup{grid-column:span 2;grid-row:span 2}
-.city .cup{grid-column:1/-1;border-radius:4px}
-.taken .bricks{box-shadow:inset 0 3px var(--text)}
-.bricks .dim{opacity:.16}
-@keyframes drop{from{opacity:0;transform:translateY(90px)}}
+/* День это стакан: штриховка поднимается снизу. */
+.month{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:4px}
+.monthday{font-size:12px;color:var(--mute);text-align:center}
+.month button{position:relative;display:grid;place-items:center;height:48px;border-radius:13px;background:var(--surface2);overflow:hidden;font-size:14px;font-variant-numeric:tabular-nums}
+.month button b,.glass b{position:relative;display:grid;place-items:center;min-width:27px;height:27px;padding:0 5px;border-radius:14px;font-weight:500}
+.level~b{background:var(--bg)}
+.month b svg{width:16px;height:16px}
+.month button:disabled{background:none;color:var(--faint)}
+.month .now b{font-weight:800}
+.month .on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--text)}
+.level{position:absolute;inset:0;border-radius:inherit}
+.level:not(.pat3){inset:auto 0 0;height:calc(var(--part)*100%);border-radius:0;transform-origin:50% 100%;animation:pour .7s var(--late) cubic-bezier(.2,.8,.2,1) both;transition:height .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes pour{from{transform:scaleY(0)}}
+.year{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 6px;margin-top:4px}
+.year button{display:grid;gap:5px;font-size:13px;color:var(--mute);text-align:center}
+.year button:disabled{opacity:.4;cursor:default}
+.year .now{color:var(--text);font-weight:600}
+.glass{position:relative;display:grid;place-items:center;height:78px;border-radius:16px;background:var(--surface2);overflow:hidden;color:var(--text);font-size:17px}
+.glass>svg{position:absolute;top:8px;right:8px;width:22px;height:22px;padding:4px;border-radius:50%;background:var(--bg)}
 .lived{list-style:none;margin-top:20px}
 .lived button{display:flex;align-items:baseline;justify-content:space-between;gap:16px;width:100%;padding:3px 0;text-align:left;font-family:'Roboto Flex',Onest,sans-serif;line-height:1.06;letter-spacing:-.02em;font-variation-settings:'wght' 820,'wdth' 66;transition:opacity .3s}
 .lived em{font-style:normal;font-variant-numeric:tabular-nums}
@@ -751,23 +734,49 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
   .now .moveh{font-size:14px;-webkit-line-clamp:3}
   .now .move .btnrow{margin-top:12px}
   .now .move .btn{height:50px}
-  .pray{margin-top:10px;padding:12px 6px 6px}
-  .prayname{font-size:30px}
-  .prayers{margin-top:6px}
-  .prayers button{padding:7px 0;gap:4px}
+  .pray{margin-top:10px;padding:14px 12px 10px}
+  .praynow{min-height:46px}
+  .prayname{font-size:34px}
+  .prayers{margin-top:12px}
+  .prayers .glass{height:60px}
 }
 
-/* Контент: серия кадрами, посты бумагами */
-.frames{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-top:6px}
-.scroll>section:first-of-type>.parthead .part{margin-top:6px}
-.frame{aspect-ratio:9/16;display:flex;flex-direction:column;justify-content:space-between;text-align:left;padding:12px 11px 13px;border-radius:14px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);color:var(--mute);min-width:0;transition:background-color .35s,color .35s}
-.frame b{height:38px;font:normal 40px/.95 'Roboto Flex',Onest,sans-serif;font-variation-settings:'wght' 880,'wdth' 58}
-.frame b svg{width:26px;height:26px}
-.frame span{font-family:'Roboto Flex',Onest,sans-serif;font-size:15px;line-height:1.1;font-variation-settings:'wght' 620,'wdth' 66;overflow-wrap:break-word}
-.frame.done{background:repeating-linear-gradient(135deg,var(--surface2) 0 3px,var(--surface) 3px 7px)}
-.frame.on{background:var(--inv-bg);color:var(--inv-fg);box-shadow:none}
-.tips{list-style:none;margin:14px 0 16px;padding:0;display:grid;gap:6px;font-size:16px;line-height:1.35}
-.tips li+li{color:var(--mute)}
+/* Контент: дни листками, серия списком, посты бумагами */
+.diary .seg{margin-bottom:10px}
+.leaf{border-radius:22px;background:var(--surface);border:1px solid var(--line);margin-bottom:6px;overflow:hidden;transition:background-color .4s,color .4s,border-color .4s}
+.leaf.open{background:var(--inv-bg);color:var(--inv-fg);border-color:transparent}
+.leafhead{display:grid;grid-template:'date dots name' auto/auto auto 1fr;align-items:center;gap:0 10px;width:100%;min-height:46px;padding:0 16px;text-align:left;transition:padding .45s cubic-bezier(.3,0,.1,1)}
+.leafhead>span:first-child{grid-area:name;justify-self:end;font-size:14px;opacity:.62}
+.leafhead b{grid-area:date;font-family:'Roboto Flex',Onest,sans-serif;font-size:17px;line-height:1;font-variation-settings:'wght' 640,'wdth' 84;transition:font-size .45s cubic-bezier(.3,0,.1,1),font-variation-settings .45s,letter-spacing .45s}
+.dots{grid-area:dots;display:flex;gap:4px}
+.dots i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.leaf.open .leafhead{padding:18px 18px 12px;grid-template:'name name' auto 'date dots' auto/1fr auto;gap:4px 10px;align-items:end}
+.leaf.open .leafhead>span:first-child{justify-self:start}
+.leaf.open .leafhead b{font-size:46px;line-height:.9;letter-spacing:-.03em;font-variation-settings:'wght' 860,'wdth' 66}
+.leaf.open .dots{padding-bottom:6px}
+.event{display:flex;align-items:center;gap:12px;margin:0 18px;padding:12px 0;border-top:1px solid color-mix(in srgb,currentColor 16%,transparent);font-size:14px;line-height:1.35}
+.event .grow{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere}
+.event b{display:block;font-family:'Roboto Flex',Onest,sans-serif;font-size:18px;line-height:1.15;font-variation-settings:'wght' 720,'wdth' 84;margin-bottom:3px}
+.event .go{display:flex;align-items:center;gap:6px;min-height:42px;padding:0 15px;border-radius:999px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,currentColor 34%,transparent);font-size:14px;font-weight:600;white-space:nowrap;transition:scale .3s}
+.event .go:active{scale:.94}
+.event svg{width:16px;height:16px;flex:none}
+.event.post b{font-size:22px;line-height:1.06;font-variation-settings:'wght' 820,'wdth' 76}
+.event.post .go{background:var(--inv-fg);color:var(--inv-bg);box-shadow:none}
+.event.out b{font-variation-settings:'wght' 520,'wdth' 76}
+.event.new{width:calc(100% - 36px);min-height:54px;font-weight:600;font-size:15px}
+.dots .post{width:16px;border-radius:3px}
+.month b.post,.level~b.post{background:var(--text);color:var(--bg);font-weight:700}
+.weekdays.when{margin:16px 0 0}
+.when button{display:grid;gap:1px;align-content:center;height:52px;font-size:12px}
+.when b{font-size:16px;font-weight:600}
+.month+.leaf{margin-top:14px}
+.cuts{list-style:none;margin:0 0 16px}
+.cuts li{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:center;min-height:64px;padding:10px 0;border-top:1px solid var(--line);line-height:1.35;overflow-wrap:anywhere}
+.cuts li:last-child{border-bottom:1px solid var(--line)}
+.cuts i{display:grid;place-items:center;height:44px;border-radius:12px;background:var(--surface2);font:normal 22px/1 'Roboto Flex',Onest,sans-serif;font-variation-settings:'wght' 800,'wdth' 70}
+.cuts i svg{width:18px;height:18px}
+.cuts .done i{background:var(--inv-bg);color:var(--inv-fg)}
+.cuts .done span{color:var(--mute)}
 .paper{display:flex;align-items:flex-end;gap:12px;padding:16px;margin-bottom:8px;border-radius:6px 22px 22px 22px;background:var(--surface);border:1px solid var(--line)}
 .paper.ready{border-color:var(--text)}
 .paperopen{flex:1;min-width:0;text-align:left;display:grid;gap:5px}
@@ -823,10 +832,10 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .clock b{width:100%;height:100%;border-radius:3px 3px 0 0;background:var(--faint);transform-origin:50% 100%}
 .clock .on b{background:var(--text)}
 .clock span{position:absolute;bottom:0;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
-.verdict{display:grid;gap:12px;width:100%;text-align:left;padding:18px;border-radius:6px 22px 22px 22px;background:var(--inv-bg);color:var(--inv-fg)}
-.verdict b{font-family:'Roboto Flex',Onest,sans-serif;font-size:21px;line-height:1.14;font-variation-settings:'wght' 720,'wdth' 82}
-.verdict span{display:flex;justify-content:space-between;align-items:center;font-size:14px;opacity:.72}
-.verdict svg{width:18px;height:18px}
+.impression{display:grid;gap:12px;width:100%;text-align:left;padding:18px;border-radius:6px 22px 22px 22px;background:var(--inv-bg);color:var(--inv-fg)}
+.impression b{font-family:'Roboto Flex',Onest,sans-serif;font-size:21px;line-height:1.14;font-variation-settings:'wght' 720,'wdth' 82}
+.impression span{display:flex;justify-content:space-between;align-items:center;font-size:14px;opacity:.72}
+.impression svg{width:18px;height:18px}
 .knownask,.knownagain{width:100%}
 .knownagain{margin-top:14px}
 .knownsay{line-height:1.08}

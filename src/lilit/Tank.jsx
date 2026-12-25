@@ -73,7 +73,7 @@ export function Tank({ saved, week }) {
         <div className="tankwords">{words}</div>
         <div ref={wet} className="tankwords wet" aria-hidden="true">{words}</div>
       </div>
-      {rest > 0 && <p className="quota"><b>За эту неделю {num(week)} из {num(quota)}</b> {week >= quota ? 'Норма взята, дальше в запас.' : `Держи так каждую неделю и к ${by} соберёшь. Это ${num(quota / WEEK_DAYS)} в день.`}</p>}
+      {rest > 0 && <p className="quota"><b>Эта неделя: {num(week)} из {num(quota)}</b><span>{week >= quota ? 'взята' : `${num(quota / WEEK_DAYS)} в день`}</span></p>}
     </section>
   );
 }

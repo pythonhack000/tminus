@@ -98,7 +98,6 @@ export function Settings({ settings, onChange }) {
 
       <div className="sec">Лилит</div>
       <Pick id="voice" items={VOICES} value={voice[0]} onPick={pickVoice} big />
-      <p className="sethint">{voice[3]}</p>
 
       <div className="sec">Тема</div>
       <Pick id="theme" deed="paint" items={THEMES} value={settings.theme} onPick={(v, e) => onChange({ theme: v }, e)} />
@@ -125,7 +124,6 @@ export function Settings({ settings, onChange }) {
           <NumField key={k} label={label} value={settings.rates?.[k]} max={RATE_MAX} onCommit={n => onChange({ rates: { [k]: n } })} />
         ))}
       </div>
-      <p className="sethint">Курс сама не тяну, банки врут по-разному. Вбей, по какому реально меняешь.</p>
     </>
   );
 }

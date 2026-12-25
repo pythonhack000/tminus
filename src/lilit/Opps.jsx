@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useAnimate, useMotionTemplate, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
-import { CATS, EST, NEEDS, SAY, STEPS, bigLeft, fmtDl, hoursLeft, num } from './data.js';
+import { CATS, EST, SAY, STEPS, bigLeft, fmtDl, hoursLeft, num } from './data.js';
 import { GLIDE, I, LilitLine, Overlay, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useFold, useOpener, useSay } from './ui.jsx';
 import { tease } from './creature.js';
 import { opener, rot, swear } from './lines.js';
@@ -39,16 +39,21 @@ function TimeLeft({ item, now, legend }) {
   );
 }
 
-// Сверху вниз ответы на его вопросы: что дадут, что это, почему ему, что сделать и сколько на это дней.
+/** Во что ввязывается: сколько приза на каждого, сколько народу и сколько часов работы. */
+function Odds({ item }) {
+  const hours = EST[item.cat].h.reduce((a, b) => a + b, 0);
+  return <dl className="odds">{[...(item.odds ?? []), [`${Math.round(hours)} ч`, 'работы']].map(([v, of]) => <div key={of}><dd>{v}</dd><dt>{of}</dt></div>)}</dl>;
+}
+
+// Сверху вниз ответы на его вопросы: что дадут, что это, какие шансы и сколько на это дней.
 function CardFace({ item, now, leadStyle, kindStyle }) {
   return (
     <div className="face">
       <motion.div className="kind" style={kindStyle}><span>{item.kind}</span><span className="org">{item.o}</span></motion.div>
       <motion.div className={`lead${item.usd ? '' : ' w'}`} style={leadStyle}>{item.lead}</motion.div>
-      <div className="sub">{item.sub}</div>
+      <div className="sub">{[item.sub, ...item.f].filter(Boolean).join(' · ')}</div>
       <h3>{item.t}</h3>
-      <div className="meta">{item.f.map(f => <span key={f} className="tag">{f}</span>)}</div>
-      <div className="needs">{item.s && <p>{item.s}</p>}<p><b>Нужно:</b> {NEEDS[item.cat]}</p></div>
+      <Odds item={item} />
       <TimeLeft item={item} now={now} />
     </div>
   );
@@ -186,11 +191,11 @@ function Detail({ open, now, onClose, onDecide }) {
           <span>{item.kind}</span>
         </div>
         <div className={`lead${item.usd ? '' : ' w'}`}>{item.lead}</div>
-        <div className="mute" style={{ marginTop: 8 }}>{item.sub}</div>
+        <div className="mute" style={{ marginTop: 8 }}>{[item.sub, ...item.f].filter(Boolean).join(' · ')}</div>
         <h2>{item.t}</h2>
         <div className="mute">{item.o}</div>
-        <div className="meta" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 12 }}>{item.f.map(f => <span key={f} className="tag">{f}</span>)}</div>
-        <div className="lilit" style={{ marginTop: 18 }}><div className="slab l2"><b>Л</b><span>{item.s}</span></div></div>
+        <Odds item={item} />
+        {item.s && <div className="lilit" style={{ marginTop: 18 }}><div className="slab l2"><b>Л</b><span>{item.s}</span></div></div>}
         <div className="sec">Успею?</div>
         <div className="box2"><TimeLeft item={item} now={now} legend /></div>
         <div className="sec">Что сделать</div>

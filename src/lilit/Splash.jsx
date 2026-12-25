@@ -20,9 +20,8 @@ export function Splash({ loaded = 0, children }) {
   );
 }
 
-/** Запоминает заголовок так, как он лёг на экран: в следующий раз загрузка начнётся с него. */
-export function rememberTitle(el, theme) {
-  if (!el || el.closest('.scroll')?.scrollTop > 0) return;
+/** Как заголовок лёг на экран: строки, место и начертание. Так его и рисует заставка. */
+export function poseOf(el) {
   const text = el.firstChild, range = document.createRange(), lines = [];
   let top = null;
   for (const word of text.data.matchAll(/\S+/g)) {
@@ -33,8 +32,14 @@ export function rememberTitle(el, theme) {
   }
   const { left, top: y } = el.getBoundingClientRect(), css = getComputedStyle(el);
   const axis = name => Number(css.fontVariationSettings.match(new RegExp(`"${name}" ([\\d.]+)`))?.[1]);
-  localStorage.setItem(LAST, JSON.stringify({
-    wide: innerWidth, theme, lines, wdth: axis('wdth') || 58, wght: axis('wght') || 900,
+  return {
+    lines, wdth: axis('wdth') || 58, wght: axis('wght') || 900,
     style: { left: `${left}px`, top: `${y}px`, fontSize: css.fontSize, lineHeight: css.lineHeight, letterSpacing: css.letterSpacing },
-  }));
+  };
+}
+
+/** В следующий раз загрузка начнётся с этого заголовка. */
+export function rememberTitle(el) {
+  if (!el || el.closest('.scroll')?.scrollTop > 0) return;
+  localStorage.setItem(LAST, JSON.stringify({ wide: innerWidth, ...poseOf(el) }));
 }

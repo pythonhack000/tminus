@@ -276,8 +276,8 @@ describe('notes, ideas and posts', () => {
   });
 
   it('names a post track by its opportunity', () => {
-    expect(toDraft({ id: 'p1', body: '', kind: 'review', status: 'idea', idea_id: null, track_id: 't1' }, new Map([['t1', 'o1']])))
-      .toEqual({ id: 'p1', kind: 'Разбор', st: 'Идея', t: '', track: 'o1' });
+    expect(toDraft({ id: 'p1', body: '', kind: 'review', status: 'idea', idea_id: null, track_id: 't1', on_day: '2026-12-27' }, new Map([['t1', 'o1']])))
+      .toEqual({ id: 'p1', kind: 'Разбор', st: 'Идея', t: '', track: 'o1', day: '2026-12-27' });
   });
 });
 

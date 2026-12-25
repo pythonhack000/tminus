@@ -1,20 +1,4 @@
-// Месяц и год складываются из тех же кадров, что и день: куча по неделям и башня по месяцам.
-const DAY_MS = 864e5;
-const at = day => Date.parse(`${day}T00:00:00Z`);
-const next = (day, n = 1) => new Date(at(day) + n * DAY_MS).toISOString().slice(0, 10);
-const weekday = day => (new Date(at(day)).getUTCDay() + 6) % 7;
-
-/** Недели месяца, обрезанные по его краям. */
-export function weeksIn(from, until, scenes) {
-  const weeks = [];
-  for (let day = from; day < until;) {
-    const end = next(day, 7 - weekday(day)), last = end < until ? end : until;
-    weeks.push({ from: day, until: last, scenes: scenes.filter(s => s.day >= day && s.day < last) });
-    day = last;
-  }
-  return weeks;
-}
-
+// Месяц и год складываются из тех же дел, что и день.
 export const monthsIn = (year, scenes) => Array.from({ length: 12 }, (_, i) => {
   const id = `${year}-${String(i + 1).padStart(2, '0')}`;
   return { id, from: `${id}-01`, scenes: scenes.filter(s => s.day.startsWith(id)) };

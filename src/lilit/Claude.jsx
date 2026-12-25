@@ -16,7 +16,7 @@ export function Claude({ st, set, act, match, gone, onBack, onPick, onOpen, onAg
   return (
     <>
       <button className="give" data-deed="silent" onClick={onPick}>
-        <span className="grow"><b>Отдай ему свои идеи</b><span>Изучит, разнесёт и склеит из них одну</span></span><I.plus />
+        <span className="grow"><b>Отдай ему свои идеи</b></span><I.plus />
       </button>
       <AnimatePresence initial={false}>{gone && <Gone key="gone" name={gone} onBack={onBack} />}</AnimatePresence>
       <AnimatePresence initial={false}>

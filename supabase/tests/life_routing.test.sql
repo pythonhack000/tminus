@@ -1,5 +1,5 @@
 begin;
-select plan(45);
+select plan(46);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000e1', 'e1@test.local'),
@@ -124,6 +124,8 @@ select lives_ok($$insert into post_drafts (body, kind, idea_id, track_id) values
   'a post from an idea and a lost track');
 select results_eq($$insert into post_drafts (status) values ('idea') returning body, kind, status$$,
   $$values (''::text, 'post'::text, 'idea'::text)$$, 'a blank post idea');
+select results_eq($$update post_drafts set on_day = '2027-01-06' where status = 'idea' returning on_day$$,
+  $$values ('2027-01-06'::date)$$, 'a post is moved to another day');
 
 -- The week: deadlines of taken work, promised payouts with what is still owed, idea steps.
 reset role;

@@ -63,7 +63,7 @@ function PortraitSheet({ seen, old, onTake, onAgain }) {
       <ul className="seen">{see.map(s => <li key={s}>{s}</li>)}</ul>
       {set.length > 0 && <h3 className="part">Что поменять</h3>}
       <ul className="changes">{set.map((c, i) => <Change key={i} c={c} taken={seen.used.includes(i)} onTake={() => onTake(c, i)} />)}</ul>
-      <p className="sethint">{WHO[seen.by]}, {whenOf(seen.doneAt)}. Смотрел последние четыре недели: дела, план, записи и деньги к цели.</p>
+      <p className="sethint">{WHO[seen.by]}, {whenOf(seen.doneAt)}.</p>
       {old && <button className="btn knownagain" data-deed="chew" onClick={onAgain}>Разобрать заново</button>}
     </>
   );
@@ -128,7 +128,7 @@ export function Known({ st, set, act, today, now, onOpen }) {
       <AnimatePresence mode="popLayout" initial={false}>
         {waits
           ? <motion.div key="waits" className="study wait" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={SOFT}><span className="mixed">Разбирает тебя</span><span className="mute">{mac ? 'Клод читает твой месяц' : 'Мак спит, поэтому думает Gemini'}</span></motion.div>
-          : seen && <motion.button key={seen.id} className="verdict" onClick={() => { haptic('select'); setOpen(true); }} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={SOFT}><b>{seen.answer.say}</b><span>{left ? `${left} ${plural(left, 'правка ждёт', 'правки ждут', 'правок ждут')}` : 'Читать целиком'}<I.arrow /></span></motion.button>}
+          : seen && <motion.button key={seen.id} className="impression" onClick={() => { haptic('select'); setOpen(true); }} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={SOFT}><b>{seen.answer.say}</b><span>{left ? `${left} ${plural(left, 'правка ждёт', 'правки ждут', 'правок ждут')}` : 'Читать целиком'}<I.arrow /></span></motion.button>}
       </AnimatePresence>
       {!waits && !seen && <button className="btn knownask" data-deed="chew" onClick={ask}>{last?.lost ? 'Никто не осилил. Ещё раз' : 'Разбери меня'}</button>}
       <Sheet open={open} onClose={() => setOpen(false)} label="Разбор тебя">

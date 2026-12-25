@@ -15,7 +15,8 @@ import { useLive } from './useLive';
 import { LIVE } from './acts';
 import { GoCtx } from './Links.jsx';
 import { Now } from './Now.jsx';
-import { Splash } from './Splash.jsx';
+import { Splash, poseOf } from './Splash.jsx';
+import { THEME } from '../life/kept';
 import { AnswerNews } from './Study.jsx';
 import { keep, recall, rememberedAt } from './remember';
 import { answerMac, onMac, studyMac, tellMac } from './mac';
@@ -110,8 +111,12 @@ function Screens({ st, set, act, sayRef, trouble, onAgain }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { settings } = st;
   const theme = settings.theme === 'auto' ? currentTheme() : settings.theme;
-  useEffect(() => paintFrame(FRAME[theme]), [theme]);
-  useEffect(() => { window.ebatoriaSplash?.open(); }, []);
+  useEffect(() => {
+    document.documentElement.dataset.skin = theme;
+    void window.telegramReady.then(() => paintFrame(FRAME[theme]));
+  }, [theme]);
+  useEffect(() => localStorage.setItem(THEME, settings.theme), [settings.theme]);
+  useEffect(() => { window.ebatoriaSplash?.open(() => poseOf(document.querySelector('.movet'))); }, []);
   const now = useNow().getTime();
   useEffect(() => { tellMac(st.board, now); }, [st.board, now]);
   useEffect(() => string(onMac() ? 'mac' : 'phone'), []);
@@ -131,12 +136,12 @@ function Screens({ st, set, act, sayRef, trouble, onAgain }) {
   const closeSettings = () => { document.activeElement?.blur(); setSettingsOpen(false); };
   const [, repaint] = useState(0);
   useEffect(() => {
-    const tg = window.Telegram?.WebApp;
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const onTheme = () => repaint(n => n + 1);
-    tg?.onEvent?.('themeChanged', onTheme);
+    let tg, left = false;
+    void window.telegramReady.then(() => { if (left) return; tg = window.Telegram?.WebApp; tg?.onEvent?.('themeChanged', onTheme); });
     media.addEventListener('change', onTheme);
-    return () => { tg?.offEvent?.('themeChanged', onTheme); media.removeEventListener('change', onTheme); };
+    return () => { left = true; tg?.offEvent?.('themeChanged', onTheme); media.removeEventListener('change', onTheme); };
   }, []);
   const change = (patch, e) => {
     const apply = () => flushSync(() => set.settings(patch));
@@ -248,7 +253,7 @@ const BACK_MS = 6e4, IDLE_MS = 5 * 6e4;
 let leftAt = Date.now(), touchedAt = Date.now();
 const freshen = () => {
   const busy = document.querySelector('.sheet,.detail') || document.activeElement?.matches('input,textarea');
-  if (!busy) void window.lifeFresh();
+  if (!busy) void window.lifeFresh(true);
 };
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) leftAt = Date.now();
@@ -264,12 +269,15 @@ onPull(felt => { if (felt.kind === 'study') studyMac(); });
 // На другом экране что-то сделано: когда оно доедет до базы, показываем и тут.
 onPull(felt => { if (felt.kind === 'deed') setTimeout(() => queries.invalidateQueries(), LANDED_MS); });
 if (onMac()) document.documentElement.dataset.mac = '';
-await window.telegramReady;
-const tg = window.Telegram?.WebApp;
-tg?.ready();
-tg?.expand();
-// Карту тянут вниз, чтобы отложить: без этого Telegram примет жест за закрытие приложения.
-if (tg?.isVersionAtLeast?.('7.7')) tg.disableVerticalSwipes();
+const met = window.telegramReady.then(() => {
+  const tg = window.Telegram?.WebApp;
+  tg?.ready();
+  tg?.expand();
+  // Карту тянут вниз, чтобы отложить: без этого Telegram примет жест за закрытие приложения.
+  if (tg?.isVersionAtLeast?.('7.7')) tg.disableVerticalSwipes();
+});
+// Прошлый экран встаёт сразу: telegram.org отвечает секундами, а нужен он только новому входу.
+if (!RECALLED) await met;
 createRoot(document.getElementById('root')).render(
   <StrictMode><QueryClientProvider client={queries}><App /></QueryClientProvider></StrictMode>,
 );

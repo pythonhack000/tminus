@@ -11,6 +11,17 @@
     <link rel="apple-touch-icon" href="/ebatoria-icon.png" />
     <link rel="preload" as="image" type="image/webp" href="/hand.webp" fetchpriority="high" />
     <link rel="preload" as="font" type="font/woff2" href="/fonts/flex-cyrillic.woff2" crossorigin />
+    <script>
+      /* Telegram hands its colours over in the address, long before its script comes. */
+      (() => {
+        const own = localStorage.getItem('ebatoria.theme');
+        const said = new URLSearchParams(location.hash.slice(1)).get('tgWebAppThemeParams') ?? JSON.parse(sessionStorage.getItem('__telegram__initParams'))?.tgWebAppThemeParams;
+        const rgb = said && JSON.parse(said).bg_color?.match(/[\da-f]{2}/gi)?.map(h => parseInt(h, 16));
+        // The same measure Telegram takes to call a background dark.
+        if (rgb) window.chatTheme = Math.sqrt(.299 * rgb[0] ** 2 + .587 * rgb[1] ** 2 + .114 * rgb[2] ** 2) < 120 ? 'dark' : 'light';
+        document.documentElement.dataset.skin = own && own !== 'auto' ? own : window.chatTheme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      })();
+    </script>
     <style>
       /* Our own copies: from here Google can take six seconds to answer, and the screen would jump when it does. */
       @font-face{font-family:'Roboto Flex';src:url('/fonts/flex-cyrillic.woff2') format('woff2');font-weight:400 1000;font-stretch:25% 100%;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
@@ -19,56 +30,91 @@
       @font-face{font-family:Onest;src:url('/fonts/onest-latin.woff2') format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2192,U+2212}
       html,body,#root{height:100%;margin:0}
       body{background:#F3F3F0;color:#0D0D0C}
+      [data-skin=dark] body{background:#0A0A0A;color:#F1F1EE}
       #splash{position:fixed;inset:0;z-index:90;overflow:hidden;background-color:#F3F3F0;color:#0D0D0C;pointer-events:none}
       /* The fingertip is at 63% of the sheet's cell: that is what stands under the word. */
-      #splash canvas{--h:min(54vh,480px);position:absolute;bottom:calc(var(--h)*-.06);left:64%;height:var(--h);width:calc(var(--h)*.6765);margin-left:calc(var(--h)*-.426)}
+      #splash canvas{--h:0px;position:absolute;bottom:calc(var(--h)*-.06);left:64%;height:var(--h);width:calc(var(--h)*.6765);margin-left:calc(var(--h)*-.426)}
       #splash b{position:absolute;left:18px;top:106px;transform-origin:0 50%;font:900 64px/.9 'Roboto Flex',system-ui,sans-serif;font-variation-settings:'wght' 900,'wdth' 25;letter-spacing:-.03em;visibility:hidden}
       #splash b span{display:block;width:max-content;white-space:pre}
+      #splash.lettered b{visibility:visible}
+      #splash.quiet b{display:none}
       /* Her bare nails are nearly the colour of the light page: there they get a line of ink. */
-      #splash:not(.dark) canvas{filter:drop-shadow(0 0 .6px #14061f) drop-shadow(0 0 .6px #14061f)}
-      #splash.dark{background-color:#0A0A0A;color:#F1F1EE}
-      #splash.open{background-color:transparent;transition:background-color .5s ease-in-out}
+      html:not([data-skin=dark]) #splash canvas{filter:drop-shadow(0 0 .6px #14061f) drop-shadow(0 0 .6px #14061f)}
+      [data-skin=dark] #splash{background-color:#0A0A0A;color:#F1F1EE}
+      #splash#splash.open{background-color:transparent;transition:background-color .5s ease-in-out}
       @media (min-width:760px){#splash b{left:130px;top:124px}}
-      @media (min-width:1040px){#splash b{left:278px;font-size:108px;letter-spacing:-.012em}#splash canvas{--h:min(66vh,680px);left:72%}}
-      @media (prefers-color-scheme:dark){body{background:#0A0A0A;color:#F1F1EE}}
+      @media (min-width:1040px){#splash b{left:278px;font-size:108px;letter-spacing:-.012em}#splash canvas{left:72%}}
     </style>
   </head>
   <body>
     <script>
+      /* Telegram keeps its cover over the page until the page says it is ready, and opens it at half the height. Its own script says so only once telegram.org has answered, and the cover would go away in the middle of the entrance. */
+      requestAnimationFrame(() => requestAnimationFrame(() => { for (const what of ['web_app_ready', 'web_app_expand']) window.TelegramWebviewProxy?.postEvent(what, '{}'); }));
+
       /* Telegram opens the copy it has kept and fetches a new one only for the next time. So the page asks by itself whether it is the last one, and if it is not, goes for that.
-         Right after a release the network can still hand out the old page under the new address: it moves only once the new one is really there, and has one more address for a copy that got stuck. */
-      window.lifeFresh = async () => {
-        const own = '__BUILD__';
+         Right after a release the network can still hand out the old page under the new address: it moves only once the new one is really there, and has one more address for a copy that got stuck.
+         The entrance waits for the answer. If it has begun already, the new page takes over after it and comes in without one. */
+      let touched = false;
+      addEventListener('pointerdown', () => { touched = true; }, { once: true, capture: true });
+      window.lifeFresh = async asked => {
+        const own = '__BUILD__', PAGE_MS = 5000;
         if (location.hostname === '127.0.0.1') return;
         const last = await fetch(`life-build.txt?${Date.now()}`, { cache: 'no-store' }).then(r => (r.ok ? r.text() : own), () => own);
         const at = new URL(location.href), tried = at.searchParams.get('b');
         if (last === own || tried === `${last}-2`) return;
+        const held = ebatoriaSplash.hold();
         at.searchParams.set('b', tried === last ? `${last}-2` : last);
-        const page = await fetch(at, { cache: 'reload' }).then(r => r.text(), () => '');
-        if (page.includes(`'${last}'`)) location.replace(at);
+        const page = await fetch(at, { cache: 'reload', signal: AbortSignal.timeout(PAGE_MS) }).then(r => r.text()).catch(() => '');
+        if (!page.includes(`'${last}'`)) { ebatoriaSplash.start(); return; }
+        if (!held) {
+          await ebatoriaSplash.over;
+          if (touched && !asked) return;
+          at.searchParams.set('quiet', '');
+        }
+        location.replace(at);
       };
-      lifeFresh();
+      window.lifeKnown = lifeFresh();
     </script>
     <div id="root"></div>
-    <div id="splash" role="status" aria-label="Загружаю"><b aria-hidden="true"></b><canvas></canvas></div>
+    <div id="splash" role="status" aria-label="Загружаю"><canvas></canvas></div>
     <script>
       /* The wait. His last move lies there squeezed and grows as wide as there is data, while her hand folds into the finger.
-         When all of it is in, the hand drops and the word stays: it is the headline of the first screen. */
+         As soon as the first screen stands under it, the word becomes its headline. When all of it is in, the hand drops and the word stays. */
       (() => {
-        const box = document.getElementById('splash'), word = box.querySelector('b');
-        const NARROW = 25, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const root = document.documentElement, box = document.getElementById('splash');
+        const still = matchMedia('(prefers-reduced-motion: reduce)').matches, NARROW = 25;
+        const here = new URL(location.href), quiet = here.searchParams.has('quiet');
+        if (quiet) { here.searchParams.delete('quiet'); history.replaceState(null, '', here); box.classList.add('quiet'); }
+        const flat = text => text.replace(/\s+/g, ' ').trim();
+
         let last = null;
         try { last = JSON.parse(localStorage.getItem('ebatoria.last')); } catch { /* the first time ever */ }
-        if (last?.wide !== innerWidth) last = { theme: last?.theme };
-        const { lines = ['Ебатория'], wdth = 58, style = {} } = last;
-        box.classList.toggle('dark', (last.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark');
-        Object.assign(word.style, style);
-        word.append(...lines.map(text => Object.assign(document.createElement('span'), { textContent: text })));
-        const rows = [...word.children];
-        const wide = w => { word.style.fontVariationSettings = `'wght' ${last.wght ?? 900},'wdth' ${w}`; };
+        if (last?.wide !== innerWidth) last = { lines: ['Ебатория'], wdth: 58, wght: 900, style: {} };
+        let word = null, pose = null, wornAt = 0;
+        const w = { x: 0, v: 0 }, WEAR_MS = 340;
+        const wide = () => { word.style.fontVariationSettings = `'wght' ${pose.wght},'wdth' ${NARROW + (pose.wdth - NARROW) * w.x}`; };
+        /** Puts the word on the way it lies in the pose. Another word comes up in the place of the old one. */
+        const wear = next => {
+          const old = word, same = pose?.lines.join('\n') === next.lines.join('\n');
+          pose = next;
+          if (!same) {
+            word = document.createElement('b');
+            word.setAttribute('aria-hidden', 'true');
+            word.append(...pose.lines.map(text => Object.assign(document.createElement('span'), { textContent: text })));
+            box.prepend(word);
+          }
+          Object.assign(word.style, pose.style);
+          wide();
+          if (same || !old) return;
+          wornAt = performance.now();
+          old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-14px)' }], { duration: 220, easing: 'ease-in', fill: 'forwards' }).finished.then(() => old.remove());
+          word.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: WEAR_MS - 80, delay: 80, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+        };
+        wear(last);
         // In a fallback font the word would jump, so it waits for its own, but not for long.
         const FONT_MS = 900;
-        Promise.race([document.fonts.load('900 64px "Roboto Flex"', 'Е'), new Promise(f => setTimeout(f, FONT_MS))]).finally(() => { word.style.visibility = 'visible'; });
+        let lettered = false;
+        Promise.race([document.fonts.load('900 64px "Roboto Flex"', 'Е'), new Promise(f => setTimeout(f, FONT_MS))]).finally(() => { lettered = true; box.classList.add('lettered'); });
 
         // The hand folds as the data comes: an open palm at nothing, the finger at all of it. One sheet, five frames in a row.
         const FRAMES = 20, ROW = 5, CELL = [460, 680];
@@ -78,70 +124,88 @@
         const fold = part => {
           const k = Math.min(Math.max(Math.round(part * (FRAMES - 1)), 0), FRAMES - 1);
           if (k === shown || !sheet.naturalWidth) return;
-          if (shown < 0) hand.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: still ? 0 : 620, easing: 'cubic-bezier(.2,.7,.2,1)' });
+          if (shown < 0) {
+            // Measured once: a phone's Telegram is still stretching the window to nearly the whole screen, and the hand must not grow along with it.
+            const tall = window.TelegramWebviewProxy && matchMedia('(pointer: coarse)').matches ? Math.max(innerHeight, screen.height * .88) : innerHeight;
+            hand.style.setProperty('--h', `${innerWidth < 1040 ? Math.min(tall * .54, 480) : Math.min(tall * .66, 680)}px`);
+            hand.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 680, easing: 'cubic-bezier(.2,.7,.2,1)' });
+          }
           shown = k;
           pen.clearRect(0, 0, ...CELL);
           pen.drawImage(sheet, (k % ROW) * CELL[0], Math.floor(k / ROW) * CELL[1], ...CELL, 0, 0, ...CELL);
         };
-        sheet.onload = () => { if (still) fold(1); };
         sheet.src = document.querySelector('link[as=image]').href;
 
         const ALONE = 0.5, ALONE_S = 2.4; // with no news at all it still folds this far, slower and slower: only the data brings the finger up
         const FOLD_S = 0.85, HOLD_MS = 280; // the quickest she folds from palm to finger, and how long the finger stands there to be seen
-        const DROP_MS = 780, WORD_MS = 520, AWAY_MS = 300;
-        const w = { x: 0, v: 0 }, began = performance.now();
-        let much = 0.08, open = 0, loose = 0, was = began, over = false, title = null, same = false, folded = 0, up = 0;
+        const DROP_MS = 780, WORD_MS = 520, ASK_MS = 900, LOST_MS = 2500; // how long the entrance waits to hear whether this is the last build, and the finger for a headline
+        const SETTLE_MS = 500, STEADY_MS = 160; // the headline is measured once the window has stopped growing
+        let sized = 0;
+        addEventListener('resize', () => { sized = performance.now(); });
+        let much = 0.08, poseNow = null, loose = 0, was = 0, began = 0, gone = false, held = false, posed = false, folded = 0, up = 0, tell;
+        const over = new Promise(f => { tell = f; });
+        const title = () => document.querySelector('.movet');
 
         const finish = () => {
-          over = true;
-          document.documentElement.removeAttribute('data-splash');
+          if (gone) return;
+          gone = true;
+          delete root.dataset.splash;
           box.remove();
+          tell();
         };
         const letGo = now => {
           loose = now;
           box.classList.add('open');
-          document.documentElement.dataset.splash = 'open';
-          title = document.querySelector('.movet');
-          same = !!title && title.textContent.replace(/\s+/g, ' ') === lines.join(' ');
+          root.dataset.splash = 'open';
           hand.animate([{ transform: 'none' }, { transform: 'translateY(104%)' }], { duration: DROP_MS, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'forwards' });
-          if (!same) {
-            word.animate([{ transform: 'none' }, { transform: 'scaleX(0)' }], { duration: AWAY_MS, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
-            document.documentElement.dataset.splash = 'swap';
-            // By scale and not by the width axis: a wider letter would break the lines anew and push the screen about.
-            if (title) title.style.transformOrigin = '0 50%';
-            title?.animate([{ transform: 'scaleX(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 620, delay: AWAY_MS, fill: 'backwards', easing: 'ease-out' });
-          }
         };
         const frame = now => {
-          if (over) return;
+          if (gone) return;
           requestAnimationFrame(frame);
           const dt = Math.min((now - was) / 1000, 1 / 30), alone = ALONE * (1 - Math.exp((began - now) / 1000 / ALONE_S));
           was = now;
-          const goal = Math.max(much, alone);
-          w.v += ((goal - w.x) * (loose ? 150 : 70) - w.v * (loose ? 25 : 17)) * dt;
+          w.v += ((Math.max(much, alone) - w.x) * (loose ? 150 : 70) - w.v * (loose ? 25 : 17)) * dt;
           w.x += w.v * dt;
-          wide(NARROW + (wdth - NARROW) * w.x);
-          folded = Math.min(folded + dt / FOLD_S, Math.max(w.x, open ? 1 : 0));
+          wide();
+          folded = Math.min(folded + dt / FOLD_S, Math.max(w.x, poseNow ? 1 : 0));
           fold(folded);
           if (folded === 1) up ||= now;
-          if (loose && same) {
-            const [a, b] = [title, word].map(el => el.getBoundingClientRect()), p = Math.min((now - loose) / WORD_MS, 1), f = p * p * (3 - 2 * p), at = word.style.translate.split(' ').map(parseFloat);
+          const el = poseNow && lettered && (loose || (now - began > SETTLE_MS && now - sized > STEADY_MS)) && title();
+          if (el && (!posed || flat(el.textContent) !== flat(pose.lines.join(' ')) || (!loose && getComputedStyle(el).fontSize !== pose.style.fontSize))) { posed = true; wear(poseNow()); }
+          if (loose && el) {
+            const [a, b] = [el, word].map(it => it.getBoundingClientRect()), p = Math.min((now - loose) / WORD_MS, 1), f = p * p * (3 - 2 * p), at = word.style.translate.split(' ').map(parseFloat);
             word.style.translate = `${(at[0] || 0) + (a.left - b.left) * f}px ${(at[1] || 0) + (a.top - b.top) * f}px`;
           }
-          if (open && !loose && up && now - up > HOLD_MS) letGo(now);
-          if (loose && now - loose > DROP_MS) finish();
+          const worn = now - wornAt > WEAR_MS;
+          if (posed && !loose && up && now - up > HOLD_MS && worn) { wear(poseNow()); letGo(now); }
+          if (loose ? now - loose > DROP_MS && worn : up && !posed && now - up > LOST_MS) finish();
         };
+        const start = () => {
+          if (began || quiet || still) return;
+          held = false;
+          was = began = performance.now();
+          requestAnimationFrame(frame);
+        };
+        Promise.race([lifeKnown, new Promise(f => setTimeout(f, ASK_MS))]).then(() => { if (!held) start(); });
+        if (still) { w.x = 1; wide(); }
 
         window.ebatoriaSplash = {
-          /** how much is here, 0 to 1; the theme of the chat, once it is known */
-          load: (n, theme) => { if (theme && !last.theme) box.classList.toggle('dark', theme === 'dark'); much = Math.max(much, n); if (still) wide(NARROW + (wdth - NARROW) * much); },
-          /** The first screen stands under it. In a window that is still shut there are no frames and nobody to show her hand to. */
-          open: () => { if (open || over) return; much = 1; open = performance.now(); if (still || document.hidden) finish(); },
+          over, start,
+          /** Stops the entrance that has not begun yet. False: too late. */
+          hold: () => { held = !began && !gone; return held; },
+          /** how much is here, 0 to 1 */
+          load: n => { much = Math.max(much, n); },
+          /** The first screen stands under it; `pose` measures how its headline lies. In a window that is still shut there are no frames and nobody to show her hand to. */
+          open: pose => {
+            if (poseNow || gone) return;
+            much = 1;
+            poseNow = pose;
+            if (still || document.hidden) finish();
+            else if (quiet) box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-in-out' }).finished.then(finish);
+          },
           /** there is something to say in its place */
-          leave: () => { if (!over) finish(); },
+          leave: finish,
         };
-        if (still) wide(NARROW);
-        else requestAnimationFrame(frame);
       })();
     </script>
     <script>
@@ -152,7 +216,7 @@
         return new Promise(done => {
           const script = Object.assign(document.createElement('script'), { src: 'https://telegram.org/js/telegram-web-app.js', onload: done, onerror: done });
           document.head.append(script);
-        }).then(() => ebatoriaSplash.load(0.2, window.Telegram?.WebApp?.initData && Telegram.WebApp.colorScheme));
+        }).then(() => ebatoriaSplash.load(0.2));
       })();
     </script>
     <script type="module" src="/src/lilit/main.jsx"></script>

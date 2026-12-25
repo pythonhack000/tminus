@@ -127,7 +127,7 @@ export function StudyPick({ st, start, onGive }) {
   return (
     <>
       <h2>Что отдать Клоду</h2>
-      <p className="mute">Бери до пяти. Он скажет, что в них сильное, где они сдохнут и что из них можно слепить.</p>
+      <p className="mute">До пяти.</p>
       {own.map(row)}
       {st.finds.length > 0 && <div className="sec">Найденные</div>}
       {st.finds.map(row)}
