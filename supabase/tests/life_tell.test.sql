@@ -1,5 +1,5 @@
 begin;
-select plan(37);
+select plan(38);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'a1@test.local'),
@@ -13,6 +13,7 @@ insert into inbox_notes (id, user_id, kind, body) values
   ('00000000-0000-0000-0000-00000000a501', '00000000-0000-0000-0000-0000000000a1', 'text', 'всё сразу'),
   ('00000000-0000-0000-0000-00000000a502', '00000000-0000-0000-0000-0000000000a1', 'text', 'просто мысль'),
   ('00000000-0000-0000-0000-00000000a503', '00000000-0000-0000-0000-0000000000a1', 'text', 'идея');
+insert into inbox_notes (user_id, kind, body, answer) values ('00000000-0000-0000-0000-0000000000a1', 'text', 'что у меня завтра?', 'Завтра препод.');
 
 -- The next moment to ring at. 2026-12-24 is a Thursday, 3 when Monday is 0.
 select is(next_ring(null, '2026-12-25', '18:00', '2026-12-24 12:00+05'), '2026-12-25 18:00+05'::timestamptz, 'one day, one ring');
@@ -51,6 +52,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select is((select s ->> 'time' from jsonb_array_elements(move_board((now() at time zone 'Asia/Dushanbe')::date) -> 'items') s where s ->> 'title' = 'Тренировка'), '18:00', 'the board knows the hour');
 select is((select count(*)::int from life_scenes(now() - interval '1 day') where kind = 'idea'), 2, 'only thoughts count as thoughts');
+select is((select count(*)::int from life_scenes(now() - interval '1 day') where title = 'что у меня завтра?'), 0, 'a question she answered is not a win');
 select throws_ok($$select tell_note('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a502', 'claude', '[]')$$, '42501', null, 'the app cannot sort');
 select lives_ok($$update day_items set at_time = '19:30' where title = 'Тренировка'$$, 'he can move the hour');
 
