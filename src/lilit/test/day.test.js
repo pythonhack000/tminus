@@ -38,7 +38,7 @@ test('late in the evening the next one is tomorrow morning', () => {
 });
 
 test('after a prayer the set of that prayer waits, until it is done or the next one is due', () => {
-  const set = (marks, clock) => prayersOf(marks, at(clock)).set?.after ?? null;
+  const set = (marks, clock) => prayersOf(marks, at(clock)).set;
   assert.equal(set([], '16:00'), null);
   assert.equal(set(['fajr', 'asr'], '16:00'), 'asr');
   assert.equal(set(['fajr', 'asr', 'asr+'], '16:00'), null);

@@ -4,9 +4,9 @@ import { motion } from 'motion/react';
 import { useNow } from '../life/useNow';
 import { dayKey, hoursLeft, num, plural } from './data.js';
 import { prayersOf } from './day.js';
-import { dayPlan, dayScore, isFree, nextMove, season, waitingAt } from '../../supabase/functions/_shared/moves';
+import { dayPlan, dayScore, habitOf, isFree, nextMove, season, waitingAt } from '../../supabase/functions/_shared/moves';
 import { placeAt, rhythmOf } from '../../supabase/functions/_shared/rhythm';
-import { isPrayer, setMark } from '../../supabase/functions/_shared/sets';
+import { isPrayer, meantAt, setMark } from '../../supabase/functions/_shared/sets';
 import { LINES } from '../life/voice';
 import { opener, rot } from './lines.js';
 import { nowOf } from './now.js';
@@ -19,6 +19,7 @@ import { rememberTitle } from './Splash.jsx';
 import { useFit } from './fitText.js';
 import { arrive, eat, squeeze, strike, toss, unstrike, yank } from './toss.js';
 import { Day, ItemSheet } from './Day.jsx';
+import { Trained } from './Trained.jsx';
 import { Goals } from './Goals.jsx';
 import { Goal, Wins } from './Wins.jsx';
 import { tease } from './creature.js';
@@ -30,7 +31,8 @@ const people = n => `${num(n)} ${plural(n, 'участник', 'участник
 const MOVED = ['Записала. Следующий ход выше.', 'Сделал и не сдох, {ты}. Дальше.', 'Вот так бы каждый день, {бля}.'];
 const WAVED = ['Ладно, вот другой.', 'Отмазался. Держи следующий, {ты}.'];
 const PART = ['Эта часть дня закрыта, {ты}. Свободен до следующей.', 'Тут чисто, {бля}. Иди подыши, дальше я сама позову.', 'Всё отсюда вычеркнула. Даже скучно с тобой, {ты}.'];
-const MOVED_SET = ['Подход засчитан. Мясо растёт.', 'Есть. Завтра здесь будет другой.'];
+const TRAINED = ['Записала. Мясо растёт.', 'Есть, вписала в спорт.'];
+const WHAT = ['Засчитала. А что делал? Скажи голосом, впишу.', 'Есть. Наговори мне, что именно, и оно ляжет в спорт.'];
 const CLOSED = ['День закрыт, {бля}. Даже придраться не к чему.', 'Всё вычеркнула. Кто ты такой и куда дел моего лентяя?'];
 const IDLE = ['Ну? Я жду, {ты}.', 'Сидишь и пялишься, {бля}. Жми давай.', 'За уши тебя тянуть или сам встанешь?'];
 const KEPT = ['Не вычеркну. Твоё видео лежит в боте, я его видела, {ты}.', 'Там доказательство, {бля}. Удали видео в боте, тогда поговорим.'];
@@ -159,9 +161,24 @@ export function Now({ st, set, act }) {
     const gone = on ? [] : [what, setMark(what)].filter(m => st.marks.includes(m)); // без намаза нет и подхода после него
     set.marks(ms => (on ? [...ms, what] : ms.filter(m => !gone.includes(m))));
     if (isPrayer(what)) set.board(b => ({ ...b, prayed: b.prayed + (on ? 1 : -1) }));
-    else say(rot('set.did', MOVED_SET), 2);
+    else if (on) trained(what.slice(0, -1));
     if (on && last && isPrayer(what)) { tease('closed'); say(rot('day.closed', CLOSED), 2); }
     if (on) act.mark(today.day, what, true); else gone.forEach(m => act.mark(today.day, m, false));
+  };
+  // Сделал то, что сам наметил: слова уже есть. Иначе она спросит, что это было.
+  const trained = spot => {
+    const words = meantAt(st.board.drills, spot, today.day);
+    if (words) {
+      const row = { id: crypto.randomUUID(), spot, words, done: true, on: today.day };
+      set.board(b => ({ ...b, drills: [...b.drills, row] }));
+      act.trained(row);
+    }
+    say(words ? rot('sport.did', TRAINED) : rot('sport.what', WHAT), 2);
+  };
+  const untrained = id => {
+    haptic('light');
+    set.board(b => ({ ...b, drills: b.drills.filter(d => d.id !== id) }));
+    act.untrained(id);
   };
   const markDay = (day, what, on) => {
     if (day === today.day) { mark(what, on); return; }
@@ -176,7 +193,8 @@ export function Now({ st, set, act }) {
     haptic('success');
     const { place } = tasks.find(t => t.id === id) ?? {}, cleared = place && waitingAt(tasks, place).every(t => t.id === id);
     tease(last ? 'closed' : cleared ? 'right' : closedPlay(m));
-    say(last ? rot('day.closed', CLOSED) : cleared ? rot('part.closed', PART) : rot('move.did', MOVED), 2);
+    if (habitOf({ kind: m.kind, of: m.of ?? m.what }) === 'body' && !last) trained('body');
+    else say(last ? rot('day.closed', CLOSED) : cleared ? rot('part.closed', PART) : rot('move.did', MOVED), 2);
   });
   const did = (heading, button) => {
     if (flying) return;
@@ -257,7 +275,8 @@ export function Now({ st, set, act }) {
         {move ? <MoveCard key={move.key} move={move} s={run} came={came} onIdle={() => say(rot('move.idle', IDLE), 1)} onDid={did} onNah={nah} onOpen={open(placeOf(move))} />
           : <Closed score={score} prayersLeft={today.prayers.length - today.read.length} />}
         <LilitLine />
-        <Prayers today={today} now={now} onMark={mark} />
+        <Prayers today={today} now={now} meant={today.set && meantAt(st.board.drills, today.set, today.day)} onMark={mark} />
+        <Trained drills={st.board.drills} today={today.day} onDrop={untrained} />
         <Day tasks={tasks} score={score} start={start} free={isFree(today.day)} move={move} flying={flying} held={held} leftOf={deadlineOf} onTick={tick} onOpen={openTask} onAdd={() => setAdding({})} />
         {burns.length > 0 && <h2 className="part">Сроки</h2>}
         {burns.map(h => {

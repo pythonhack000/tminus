@@ -1,6 +1,6 @@
 import { dayAt } from '../../supabase/functions/_shared/moves.ts';
 import { prayerTimes } from '../../supabase/functions/_shared/prayer.ts';
-import { setMark, setOf } from '../../supabase/functions/_shared/sets.ts';
+import { setMark } from '../../supabase/functions/_shared/sets.ts';
 
 export const PRAYERS = [['fajr', 'Бомдод'], ['dhuhr', 'Пешин'], ['asr', 'Аср'], ['maghrib', 'Шом'], ['isha', 'Хуфтан']];
 // До чего длится каждый. Хуфтан держится до конца суток: отметки живут по дням.
@@ -10,7 +10,7 @@ const DAY_MS = 864e5;
 /**
  * Намаз на сегодня по времени Душанбе. Все пять входят в счёт дня.
  * current: чьё время идёт сейчас, прочитан он или нет; next: какой следующий, хоть и завтрашний.
- * set: подход после последнего прочитанного, пока он не сделан и пока не пришло время читать дальше.
+ * set: после какого намаза ждёт подход: после последнего прочитанного, пока он не сделан и пока не пришло время читать дальше.
  */
 export function prayersOf(marks, now = Date.now()) {
   const day = dayAt(now), times = prayerTimes(day), marked = new Set(marks);
@@ -23,7 +23,7 @@ export function prayersOf(marks, now = Date.now()) {
   const current = prayers.find(p => p.at <= now && now < p.till) ?? null;
   return {
     day, prayers, current, read: read.map(p => p.id),
-    set: last && !last.moved && (!current || current.done) ? { after: last.id, ...setOf(last.id, day) } : null,
+    set: last && !last.moved && (!current || current.done) ? last.id : null,
     next: prayers.find(p => p.at > now) ?? { id: first[0], name: first[1], at: prayerTimes(dayAt(now + DAY_MS))[first[0]].getTime() },
   };
 }

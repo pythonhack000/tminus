@@ -2,7 +2,7 @@ import { weekPlan, WEEK_PLAN, type WeekPlan } from './plan.ts';
 import { z } from 'zod';
 import { categoryOf } from './bot.ts';
 import { isFree, PARTS, PLACES, placeAt, placeOf, rhythmOf, type Part, type Place } from './rhythm.ts';
-import { owedAt } from './sets.ts';
+import { meantAt, owedAt, SPOTS } from './sets.ts';
 import { dayAt, DUSHANBE_TZ } from './time.ts';
 
 export { dayAt, isFree };
@@ -72,6 +72,8 @@ export const boardRow = z.object({
   prayed: z.number().int().default(0),
   /** The marks of the day as they are: 'asr' is read, 'asr+' is the set after it. */
   marks: z.array(z.string()).default([]),
+  /** His training in his own words: this week's, and what he means to do. */
+  drills: z.array(z.object({ id: z.string(), spot: z.enum(SPOTS), words: z.string(), done: z.boolean(), on: z.string().nullable() })).default([]),
   filmed: z.boolean(),
   cash: z.array(z.object({ sum: z.coerce.number(), currency: z.string(), day: z.string() })),
   goal: z.object({
@@ -307,18 +309,19 @@ export function dayPlan(board: Board, now: number): Task[] {
   const refused = picks.find((m) => skipped.has(m.key)), wanted = out < dueBy(sends, 'send', w.day) ? refused ?? picks[0] : undefined;
   const people = sent.length + took.length ? [...sent, ...took] : wanted ? [open(wanted)] : [];
 
+  const workout = meantAt(board.drills, 'body', w.today);
   const habit = (id: Habit): Bare[] => {
     const behind = w.ep.scenes.filter((s) => closes(s, id)).length, was = w.done.find((s) => closes(s, id)), week = { done: behind, of: w.plan[id] };
     if (was) return [{ ...blank, key: id, kind: id, week, at: was.at, kept: was.cat === 'file' }];
     const due = need(w, id) > 0 && (behind < dueBy(w.plan[id], id, w.day) || owesPromise(board, id));
-    return due ? [{ ...blank, key: id, kind: id, week, skipped: skipped.has(id) }] : [];
+    return due ? [{ ...blank, key: id, kind: id, week, say: id === 'body' ? workout : null, skipped: skipped.has(id) }] : [];
   };
   const mine = board.items.filter((i) => (i.days ? i.days.includes(w.day) : i.on !== null && i.on <= w.today))
     .sort((a, b) => (a.time ?? NO_HOUR).localeCompare(b.time ?? NO_HOUR));
   const own = mine.map((i): Bare => {
     // A clip or a photo in the chat closes his own workout too, though it knows nothing of the list.
     const key = `own:${i.id}`, id = habitIn(i.title), was = w.done.find((s) => s.item === i.id) ?? (id && w.done.find((s) => closes(s, id) && s.item === null));
-    return { ...blank, key, kind: 'own', of: i.title, what: board.goals.find((g) => g.id === i.goal)?.title ?? null, item: i.id, time: i.time, at: was?.at ?? null, kept: was?.cat === 'file', skipped: !was && skipped.has(key) };
+    return { ...blank, key, kind: 'own', of: i.title, what: board.goals.find((g) => g.id === i.goal)?.title ?? null, say: id === 'body' ? workout : null, item: i.id, time: i.time, at: was?.at ?? null, kept: was?.cat === 'file', skipped: !was && skipped.has(key) };
   });
   const out7 = w.done.find((s) => s.kind === 'post');
   const post: Bare[] = out7 ? [{ ...blank, key: 'post', kind: 'post', at: out7.at }]

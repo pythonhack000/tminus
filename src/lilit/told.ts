@@ -6,9 +6,9 @@ export type Place = { tab: string; seg?: string; id?: string; open?: boolean };
 /** One line of what she made of it. Without `deed` there is nothing to take back. */
 export type Row = { key: string; icon: string; name: string; where: string; to: Place; deed?: string; kind?: Made['kind']; undone: boolean; plays?: string; about?: string };
 
-const ICON: Record<Made['kind'], string> = { task: 'now', done: 'check', step: 'deck', goal: 'flag', plan: 'now', change: 'swap', drop: 'x', income: 'money', invest: 'growth', idea: 'ideas', post: 'content' };
+const ICON: Record<Made['kind'], string> = { task: 'now', done: 'check', step: 'deck', goal: 'flag', plan: 'now', change: 'swap', drop: 'x', income: 'money', invest: 'growth', idea: 'ideas', post: 'content', drill: 'body' };
 
-const PLAYS: Record<Made['kind'], string> = { task: 'strike', done: 'strike', step: 'step', goal: 'step', plan: 'save', change: 'save', drop: 'drop', income: 'income', invest: 'invest', idea: 'spark', post: 'draft' };
+const PLAYS: Record<Made['kind'], string> = { task: 'strike', done: 'strike', step: 'step', goal: 'step', plan: 'save', change: 'save', drop: 'drop', income: 'income', invest: 'invest', idea: 'spark', post: 'draft', drill: 'workout' };
 const SPORT = /тренир|качал|(^|\s)зал|пробеж|бег(ать|ом)?($|\s)|отжим|заряд|турник|футбол|спорт/i;
 /** What she does about a thing for the day, by the names in goo/deeds.js; null when it is nothing special. */
 export const dayPlay = (title: string, time?: string | null): string | null => (SPORT.test(title) ? 'workout' : time ? 'remind' : null);

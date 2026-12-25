@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { Incoming } from './inbox.ts';
 import { dayAt, type Item } from './moves.ts';
 import { WEEK_PLAN, weekPlan, type WeekPlan } from './plan.ts';
-import { PARTS, type Part } from './rhythm.ts';
+import { PARTS, rhythmOf, type Part } from './rhythm.ts';
+import { isPrayer, PRAYERS, SPOTS, type Spot } from './sets.ts';
 
 /**
  * One note can hold a workout, a payment and an idea at once. Here is what a model is asked to make of it, and what
@@ -22,7 +23,7 @@ export type Around = {
   /** What the app knows about him, a line each: she answers his questions from it. */
   known: string[];
 };
-export const DEED_KINDS = ['task', 'done', 'step', 'goal', 'plan', 'change', 'drop', 'income', 'invest', 'idea', 'post'] as const;
+export const DEED_KINDS = ['task', 'done', 'step', 'goal', 'plan', 'change', 'drop', 'income', 'invest', 'idea', 'post', 'drill'] as const;
 export type DeedKind = (typeof DEED_KINDS)[number];
 export type Facts = {
   day?: string | null; time?: string | null; days?: number[] | null; part?: Part; min?: number;
@@ -31,6 +32,8 @@ export type Facts = {
   step?: string; item?: string; habit?: string; track?: string; of?: string;
   amount?: number; currency?: string; from?: string; what?: string; qty?: number; source?: 'income' | 'own';
   pitch?: string; text?: string;
+  /** After which prayer he trained, or at the workout. */
+  spot?: Spot; done?: boolean;
   /** The goal a thing leads to: its id when he had it before, its name in any case. */
   goal?: string; toward?: string;
   area?: keyof WeekPlan; n?: number; was?: unknown; base?: WeekPlan;
@@ -48,6 +51,7 @@ const TITLE_MAX = 80;
 const PITCH_MAX = 300;
 const POST_MAX = 4000;
 const ANSWER_MAX = 600; // as the column has it
+const WORDS_MAX = 160; // as the column has it
 const SUM_MAX = 1e11;
 const DAY_MS = 864e5;
 const YEARS_AHEAD = 2;
@@ -93,6 +97,7 @@ export function tellPrompt(kind: Incoming['kind'], at: Date, a: Around): string 
 {"do":"invest","title":"Биткоин","what":"crypto","amount":100,"currency":"USD","qty":0.001,"source":"own"} уже вложил. what: crypto, gold, stock, deposit, business. qty: сколько монет, граммов или акций, иначе null. currency: TJS или USD. source: income, если взял из доходов или заработанного, own, если из своих, отложенных или не сказал.
 {"do":"idea","title":"Касса для пекарни","pitch":"Что это и для кого, одной фразой"} новая идея, которой нет в списке «Проекты».
 {"do":"post","title":"Второе место","text":"..."} он просит пост или диктует его. text его словами, только причёсанный.
+{"do":"drill","spot":"asr","words":"Отжимания 20, пресс 30","done":true,"day":null} что он тренировал или собирается: words его словами и с его числами, от себя ничего. done: true, если уже сделал, false, если собирается. spot: после какого намаза (fajr, dhuhr, asr, maghrib, isha), all после каждого, body сама тренировка (футбол, MMA, зал, дома), null, если не сказал. day: день, про который речь («сегодня», «завтра», «вчера»), null, если собирается так делать всегда. Условие вроде «я не дома» пиши в words. Про упражнения это всегда drill, а не task и не done; тренировку «в шесть» с напоминанием ставь как task.
 
 Правила:
 - Каждое дело отдельно, в том порядке, в каком он говорил. Ничего не придумывай и не дополняй: нет в словах, нет и в deeds.
@@ -154,6 +159,7 @@ const answered = z.discriminatedUnion('do', [
   }),
   z.object({ do: z.literal('idea'), title, pitch: z.string().nullish() }),
   z.object({ do: z.literal('post'), title, text: z.string().trim().min(1) }),
+  z.object({ do: z.literal('drill'), spot: z.enum(SPOTS).nullish().catch(null), words: z.string().trim().min(1).transform((w) => w.slice(0, WORDS_MAX).trim()), done: z.boolean().nullish().catch(null), day }),
 ]);
 type Answered = z.infer<typeof answered>;
 const whole = z.object({ text: z.string().nullish().catch(null), project: z.string().nullish().catch(null), deeds: z.array(z.unknown()).nullish().catch(null), answer: z.string().nullish().catch(null) });
@@ -175,6 +181,15 @@ const missed = (asked: string | null | undefined, at: string, now: number, saidA
 };
 
 const stand = (d: { part?: Part | null; min?: number | null }) => ({ ...(d.part ? { part: d.part } : {}), ...(d.min ? { min: d.min } : {}) });
+
+/** Where in his day the training goes. What he did after a prayer that has not come yet today was yesterday's. */
+function drillFacts(d: Extract<Answered, { do: 'drill' }>, saidAt: number): Facts {
+  const today = dayAt(saidAt);
+  if (!d.done) return { spot: d.spot ?? 'body', done: false, day: d.day && d.day >= today ? d.day : null };
+  const rhythm = rhythmOf(today), begun = PRAYERS.filter((p) => rhythm[p] <= saidAt), spot = d.spot && d.spot !== 'all' ? d.spot : begun.at(-1) ?? 'isha';
+  const day = d.day && d.day < today ? d.day : isPrayer(spot) && !begun.includes(spot) ? later(today, -1) : today;
+  return { spot, done: true, day };
+}
 
 /** What moves in a thing of his. A day alone says nothing about one that comes back every week. */
 function itemChange(item: Around['items'][number], d: Extract<Answered, { do: 'change' }>, now: number): NonNullable<Facts['set']> {
@@ -237,6 +252,7 @@ function deedOf(d: Answered, a: Around, named: string[], now: number, saidAt: nu
         ? { kind: 'task', title: `Вписать в портфель: ${d.title}, ${d.amount} ${d.currency}`.slice(0, TITLE_MAX), facts: { day: dayAt(now) } }
         : { kind: 'invest', title: d.title, facts: { what: d.what, amount: d.amount, currency: d.currency, source: d.source, ...(COUNTED.includes(d.what) && d.qty ? { qty: d.qty } : {}) } };
     case 'idea': return { kind: 'idea', title: d.title, facts: { pitch: (d.pitch ?? '').trim().slice(0, PITCH_MAX) } };
+    case 'drill': return { kind: 'drill', title: d.words, facts: drillFacts(d, saidAt) };
     case 'post': return { kind: 'post', title: d.title, facts: { text: d.text.slice(0, POST_MAX) } };
   }
 }

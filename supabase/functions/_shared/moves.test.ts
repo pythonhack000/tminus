@@ -8,7 +8,7 @@ const THU = at('2026-12-24');
 const scene = (kind: Board['scenes'][number]['kind'], when: number, title: string | null = null, cat: string | null = null) => ({ kind, at: when, title, cat, item: null });
 const track = (id: string, kind: string, left: number | null, step: string | null = 'Demo video') =>
   ({ id, opp: `o-${id}`, kind, title: `T ${id}`, prize: false, took: null as number | null, deadline: left === null ? null : THU + left, step: step ? { id: `s-${id}`, title: step } : null });
-const board = (over: Partial<Board> = {}): Board => ({ tracks: [], scenes: [scene('idea', THU - 5 * H)], skips: [], prayed: 0, marks: [], items: [], goals: [], plan: null, voice: 'loud', filmed: true, cash: [], goal: null, ...over });
+const board = (over: Partial<Board> = {}): Board => ({ tracks: [], scenes: [scene('idea', THU - 5 * H)], skips: [], prayed: 0, marks: [], drills: [], items: [], goals: [], plan: null, voice: 'loud', filmed: true, cash: [], goal: null, ...over });
 
 describe('nextMove', () => {
   it('puts a deadline inside two days above everything', () => {

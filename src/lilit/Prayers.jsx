@@ -41,25 +41,25 @@ function Sun({ sky, now, toPx }) {
   );
 }
 
-/** Намаз по солнцу: пять отметок на его пути, нажал на колонку, и прочитан. Прочитал, и на том же месте встаёт подход. */
-export function Prayers({ today, now, onMark }) {
+/** Намаз по солнцу: пять отметок на его пути, нажал на колонку, и прочитан. Прочитал, и на том же месте встаёт подход. meant: что он сам на него наметил. */
+export function Prayers({ today, now, meant, onMark }) {
   const { prayers, current, next, day, set } = today;
   const due = current && !current.done ? current : null, all = prayers.every(p => p.done);
   const [big, small] = due ? [due.name, due.id === LAST ? 'до полуночи' : `ещё ${span(due.till - now)}`]
-    : set ? [set.name, set.how]
+    : set ? ['Подход', meant ?? `${next.name} через ${span(next.at - now)}`]
       : all ? ['Все пять', `${next.name} в ${fmtTime(next.at)}`] : [next.name, `через ${span(next.at - now)}`];
   const sky = useMemo(() => skyOf(prayers), [day]); // eslint-disable-line react-hooks/exhaustive-deps
   const toPx = y => TOP + ((1 - y) / (1 - sky.low)) * (TALL - TOP - BOTTOM);
   return (
     <section className={`pray${due ? ' due' : ''}`} aria-label="Намаз">
       <AnimatePresence mode="popLayout" initial={false}>
-        <motion.div key={due?.id ?? (set ? setMark(set.after) : 'rest')} className="praynow" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -14 }} transition={SOFT}>
+        <motion.div key={due?.id ?? (set ? setMark(set) : 'rest')} className="praynow" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -14 }} transition={SOFT}>
           <div className="grow">
-            <b className={`prayname${!due && set ? ' set' : ''}`}>{big}</b>
+            <b className="prayname">{big}</b>
             <span>{small}</span>
           </div>
           {due && <button className="btn solid" data-deed="tick" onClick={() => { haptic('success'); onMark(due.id, true); }}>Прочитал</button>}
-          {!due && set && <button className="btn solid" data-deed="workout" onClick={() => { haptic('success'); onMark(setMark(set.after), true); }}>Сделал</button>}
+          {!due && set && <button className="btn solid" data-deed="workout" onClick={() => { haptic('success'); onMark(setMark(set), true); }}>Сделал</button>}
         </motion.div>
       </AnimatePresence>
       <div className="sky">

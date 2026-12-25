@@ -2,6 +2,7 @@ import type { QueryKey } from '@tanstack/react-query';
 import { KEYS, unwrap } from '../lib/queries';
 import { supabase } from '../lib/supabase';
 import type { Goal, Item } from '../../supabase/functions/_shared/moves';
+import type { Drill } from '../../supabase/functions/_shared/sets';
 import type { Told } from '../../supabase/functions/_shared/inbox';
 import { pull, reaches } from '../life/wire';
 import { onMac, studyMac } from './mac';
@@ -219,6 +220,9 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
     /** His own thing on the list. It has its id from the phone, so it can be ticked before the server answers. */
     item: ({ id, title, days, on, time, goal, part, min }: Item) => w.run(['board'], REFRESH.move, () =>
       unwrap(supabase.from('day_items').upsert({ id, title, days, on_day: on, at_time: time, goal_id: goal ?? null, part: part ?? null, minutes: min ?? null }, { onConflict: 'id' }))),
+    trained: ({ id, spot, words, on }: Drill) => w.run(['board'], REFRESH.move, () =>
+      unwrap(supabase.from('drills').insert({ id, spot, words, done: true, on_day: on }))),
+    untrained: (id: string) => w.run(['board'], REFRESH.move, () => unwrap(supabase.from('drills').delete().eq('id', id))),
     dropItem: (id: string) => w.run(['board'], REFRESH.move, () => unwrap(supabase.from('day_items').delete().eq('id', id))),
     goal: ({ id, title, by }: Pick<Goal, 'id' | 'title' | 'by'>) => w.run(['board'], REFRESH.move, () =>
       unwrap(supabase.from('goals').upsert({ id, title, by_day: by }, { onConflict: 'id' }))),

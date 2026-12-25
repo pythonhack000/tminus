@@ -19,6 +19,22 @@ const around: Around = {
 const told = (deeds: unknown[], project: string | null = null) => parseTold({ text: 'слова', project, deeds }, around, NOW);
 const facts = (deed: unknown) => told([deed])?.deeds[0]?.facts;
 
+describe('training in his own words', () => {
+  const drill = (over: object, said = NOW) => parseTold({ text: 'слова', deeds: [{ do: 'drill', spot: null, words: 'Отжимания 20', done: true, day: null, ...over }] }, around, said)?.deeds[0]?.facts;
+  const at = (clock: string) => Date.parse(`2026-12-24T${clock}:00+05:00`);
+  it('goes to the last prayer when he names none', () => {
+    expect(drill({}, at('16:00'))).toEqual({ spot: 'asr', done: true, day: '2026-12-24' });
+    expect(drill({}, at('02:00'))).toEqual({ spot: 'isha', done: true, day: '2026-12-23' });
+  });
+  it('belongs to yesterday when that prayer has not come yet today', () => {
+    expect(drill({ spot: 'isha' }, at('09:00'))).toEqual({ spot: 'isha', done: true, day: '2026-12-23' });
+  });
+  it('can be meant for a day, or for every day', () => {
+    expect(drill({ done: false, day: '2026-12-25', spot: 'all' })).toEqual({ spot: 'all', done: false, day: '2026-12-25' });
+    expect(drill({ done: false })).toEqual({ spot: 'body', done: false, day: null });
+  });
+});
+
 describe('tellPrompt', () => {
   it('gives the model the moment he spoke and short names for what he has', () => {
     const prompt = tellPrompt('voice', new Date(NOW), around);

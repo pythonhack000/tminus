@@ -2,7 +2,9 @@ import { z } from 'zod';
 import {
   HABITS, SENDS, STARTED, WEEK_PLAN, dayAt, distinct, season, weekPlan, type Board, type Scene, type WeekPlan,
 } from './moves.ts';
+import { isPrayer } from './sets.ts';
 import { DUSHANBE_TZ } from './time.ts';
+import { LINES } from './voice.ts';
 
 /** How he lives, counted from what the app has written down. The screen shows the counts, a model reads them and says what to change. */
 
@@ -75,11 +77,13 @@ export function knownLines(board: Board, all: Scene[], now: number): string[] {
   const s = season(board, now), mine = distinct(all).filter((x) => x.at >= now - LOOK_MS && x.at <= now);
   const of = mine.length ? Math.floor((now - mine[0].at) / DAY) + 1 : 0;
   const named = (kind: Scene['kind']) => mine.filter((x) => x.kind === kind && x.title).slice(-TOLD).reverse().map((x) => `${x.title} (${dayAt(x.at)})`).join('; ');
+  const trained = board.drills.filter((d) => d.done).map((d) => `${d.on}${isPrayer(d.spot) ? ` ${LINES.move.part[d.spot]}` : ''}: ${d.words}`).join('; ');
   const lines = [
     `Цель ${s.tjs} сомони к ${s.by}: есть ${s.got}, осталось ${s.rest}, за эту неделю пришло ${s.week}.`,
     ...board.goals.map((g) => `Цель «${g.title}»${g.by ? ` к ${g.by}` : ' без срока'}: ${g.at ? 'взята' : `сделано для неё ${g.done}`}.`),
     of && `За последние дни (${of}): ${Object.entries(COUNTED).map(([id, name]) => `${name} ${mine.filter((x) => areaOf(x) === id).length}`).join(', ')}.`,
     `Намазов отмечено сегодня: ${board.prayed} из 5.`,
+    trained && `Спорт за неделю: ${trained}.`,
     named('sent') && `Последние заявки: ${named('sent')}.`,
     named('won') && `Победы: ${named('won')}.`,
     ...board.tracks.filter((t) => t.deadline).sort((a, b) => a.deadline! - b.deadline!).map((t) => `Срок «${t.title}»: ${dayAt(t.deadline!)}.`),

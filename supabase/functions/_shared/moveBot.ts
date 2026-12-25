@@ -3,7 +3,7 @@ import type { serviceClient } from './http.ts';
 import { answers, boardRow, closes, dayAt, dayPlan, dayScore, episode, firstAfterBreak, habitOf, HABITS, isFree, nextMove, posted, season, waitingAt, type Board, type Habit, type Move, type SceneKind, type Season, type Slot, type Task } from './moves.ts';
 import { prayerTimes } from './prayer.ts';
 import { clockOf, rhythmOf, type Place } from './rhythm.ts';
-import { isPrayer, owedAt, setMark, setOf, type Prayer } from './sets.ts';
+import { isPrayer, meantAt, owedAt, setMark, type Prayer } from './sets.ts';
 import { LINES, pickBy } from './voice.ts';
 
 /** What the bot says and does about moves. The rules live in moves.ts; here are the messages and the rows. */
@@ -42,20 +42,21 @@ const ticks = (tasks: Task[]): Keyboard => {
   return buttons.flatMap((_, i) => (i % 2 ? [] : [buttons.slice(i, i + 2)]));
 };
 
-/** The set after the prayer of this part, while it is not done. */
-const setAt = (board: Board, place: Place, now: number) => {
-  const owed = owedAt(place, board.marks);
-  return owed && !owed.moved ? setOf(owed.prayer, dayAt(now)) : null;
-};
 /** What he can press about a part of the day: the prayer, the set after it, his things. */
-function pressable(board: Board, place: Place, now: number, tasks: Task[]): Keyboard {
-  const owed = owedAt(place, board.marks), set = setAt(board, place, now);
+function pressable(board: Board, place: Place, tasks: Task[]): Keyboard {
+  const owed = owedAt(place, board.marks);
   const row: Button[] = [
     ...(owed && !owed.read ? [{ text: LINES.move.prayed, callback_data: `mv:did:pray:${owed.prayer}` }] : []),
-    ...(owed && set ? [{ text: set.name, callback_data: `mv:did:set:${owed.prayer}` }] : []),
+    ...(owed && !owed.moved ? [{ text: LINES.move.set, callback_data: `mv:did:set:${owed.prayer}` }] : []),
   ];
   return [...(row.length ? [row] : []), ...ticks(tasks)];
 }
+
+/** What he said he would do after the prayer of this part, while the set is open. */
+const setAt = (board: Board, place: Place, day: string): string | null => {
+  const owed = owedAt(place, board.marks);
+  return owed && !owed.moved ? meantAt(board.drills, owed.prayer, day) : null;
+};
 
 const DAY_MS = 864e5;
 /** A part of the day has begun, or an hour of it is gone with nothing done. `key` is what a clip sent in answer would close. */
@@ -63,11 +64,11 @@ export function slotMessage(board: Board, slot: Slot, now: number, appUrl: strin
   const place = slot.replace('+', '') as Place, day = dayAt(now), all = dayPlan(board, now), tasks = waitingAt(all, place);
   const late = all.filter((t) => t.from < rhythmOf(day)[place] && t.at === null && !t.skipped);
   const text = slot === place
-    ? LINES.move.begins(place, tasks, isFree(day), clockOf(prayerTimes(day).sunrise.getTime()), clockOf(prayerTimes(dayAt(now + DAY_MS)).fajr.getTime()), setAt(board, place, now))
+    ? LINES.move.begins(place, tasks, isFree(day), clockOf(prayerTimes(day).sunrise.getTime()), clockOf(prayerTimes(dayAt(now + DAY_MS)).fajr.getTime()), setAt(board, place, day))
     : LINES.move.poke(tasks);
   return {
     text: [text, late.length ? LINES.move.late(late) : ''].filter(Boolean).join('\n\n'),
-    keyboard: [...pressable(board, place, now, [...tasks, ...late]), [{ text: LINES.bot.look, web_app: { url: appUrl } }]],
+    keyboard: [...pressable(board, place, [...tasks, ...late]), [{ text: LINES.bot.look, web_app: { url: appUrl } }]],
     key: (['film', 'body'] as const).find((h) => tasks.some((t) => habitOf(t) === h)) ?? tasks[0]?.key ?? `pray:${place}`,
   };
 }
@@ -101,13 +102,13 @@ async function sceneSaid(db: Db, owner: string, now: number, kind: SceneKind): P
   if (!last) return { text: LINES.move.stale, keyboard: [] };
   const tasks = dayPlan(board, now), done = tasks.find((t) => t.at === last.at);
   const said = [LINES.move.closed(last.kind, dayScore(tasks, board.prayed)), last.back ? LINES.move.back : ''].filter(Boolean).join(' ');
-  return stillHere(board, tasks, done?.place ?? null, said, now);
+  return stillHere(board, tasks, done?.place ?? null, said);
 }
 
 /** The answer to a press, with what is left of the same part of the day under it. */
-function stillHere(board: Board, tasks: Task[], place: Place | null, said: string, now: number): Msg {
-  const rest = place ? waitingAt(tasks, place) : [], keyboard = place ? pressable(board, place, now, rest) : [], set = place && setAt(board, place, now);
-  return keyboard.length ? { text: [said, LINES.move.rest(rest, set)].filter(Boolean).join('\n\n'), keyboard }
+function stillHere(board: Board, tasks: Task[], place: Place | null, said: string): Msg {
+  const rest = place ? waitingAt(tasks, place) : [], keyboard = place ? pressable(board, place, rest) : [];
+  return keyboard.length ? { text: [said, rest.length ? LINES.move.rest(rest) : ''].filter(Boolean).join('\n\n'), keyboard }
     : { text: said, keyboard: [[{ text: LINES.move.more, callback_data: 'mv:more:' }]] };
 }
 
@@ -115,10 +116,15 @@ function stillHere(board: Board, tasks: Task[], place: Place | null, said: strin
 async function markPrayer(db: Db, owner: string, prayer: Prayer, what: string, now: number): Promise<Msg> {
   const day = dayAt(now);
   if (now < rhythmOf(day)[prayer]) return { text: LINES.move.stale, keyboard: [] };
+  const before = await readBoard(db, owner, now), words = what === prayer || before.marks.includes(what) ? null : meantAt(before.drills, prayer, day);
   const { error } = await db.from('day_marks').upsert({ user_id: owner, day, what }, { onConflict: 'user_id,day,what', ignoreDuplicates: true });
   if (error) throw error;
+  if (words) {
+    const kept = await db.from('drills').insert({ user_id: owner, spot: prayer, words, done: true, on_day: day });
+    if (kept.error) throw kept.error;
+  }
   const board = await readBoard(db, owner, now);
-  return stillHere(board, dayPlan(board, now), prayer, LINES.move.marked, now);
+  return stillHere(board, dayPlan(board, now), prayer, what === prayer || words ? LINES.move.marked : LINES.move.moved);
 }
 
 /** «Сделал»: a step is ticked where it lives, a habit becomes a scene. */
