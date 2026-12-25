@@ -1,12 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { SOFT } from './ui.jsx';
+import { POUR, SOFT } from './ui.jsx';
 import { DESK, STEP, hookOf } from './content.js';
 import { dayLong } from './Diary.jsx';
 
 function Paper({ draft, go, onOpen, onNext }) {
   const { hook, body } = hookOf(draft.t);
   return (
-    <motion.article layout className={`paper${draft.st === 'Готово' ? ' ready' : ''}`} data-hold={draft.id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -40, transition: { duration: 0.3 } }} transition={SOFT}>
+    <motion.article layout className={`paper${draft.st === 'Готово' ? ' ready' : ''}`} data-hold={draft.id} {...POUR} exit={{ opacity: 0, y: -40, transition: { duration: 0.3 } }} transition={SOFT}>
       <button className="paperopen" onClick={() => onOpen(draft.id)}>
         <span className="mute">{draft.kind}{draft.day && `, ${dayLong(draft.day)}`}</span>
         <h3>{hook || 'Первой фразы ещё нет'}</h3>

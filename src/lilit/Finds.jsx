@@ -111,7 +111,7 @@ export function Finds({ st, set, act, own, onGive, onOpen }) {
     <>
       <Deck items={items} face={(f, look) => <FindFace f={f} kin={kinOf(f, own)} {...look} />} ways={WAYS} x={dragX} cmd={cmd} onDecide={decide} onOpen={f => setOpenId(f.id)}
         emptyText="Всё разобрал. В кузне выкую ещё, блядь." />
-      <Choice id="finds" words={WORDS} item={top} why={top?.fit} dragX={dragX} onPick={order} undo={last && { fn: undo, label: last.f.t }} taken={taken} />
+      <Choice words={WORDS} item={top} why={top?.fit} dragX={dragX} onPick={order} undo={last && { fn: undo, label: last.f.t }} taken={taken} />
       <Sheet open={!!openId} onClose={() => setOpenId(null)} label="Находка" tall>
         <FindSheet f={st.finds.find(f => f.id === openId)} onPick={fromSheet} />
       </Sheet>

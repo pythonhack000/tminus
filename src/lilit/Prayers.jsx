@@ -3,7 +3,7 @@ import { AnimatePresence, animate, motion, useMotionTemplate, useMotionValue, us
 import { setMark } from '../../supabase/functions/_shared/sets.ts';
 import { fmtTime } from './data.js';
 import { skyOf } from './sky.js';
-import { GLIDE, I, SOFT, haptic } from './ui.jsx';
+import { GLIDE, I, POUR, SOFT, haptic } from './ui.jsx';
 
 const MIN = 6e4, HOUR_MIN = 60;
 const span = ms => {
@@ -53,7 +53,7 @@ export function Prayers({ today, now, meant, onMark }) {
   return (
     <section className={`pray${due ? ' due' : ''}`} aria-label="Намаз">
       <AnimatePresence mode="popLayout" initial={false}>
-        <motion.div key={due?.id ?? (set ? setMark(set) : 'rest')} className="praynow" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -14 }} transition={SOFT}>
+        <motion.div key={due?.id ?? (set ? setMark(set) : 'rest')} className="praynow" {...POUR} transition={SOFT}>
           <div className="grow">
             <b className="prayname">{big}</b>
             <span>{small}</span>
@@ -67,7 +67,7 @@ export function Prayers({ today, now, meant, onMark }) {
         <div className="prayers" role="group" aria-label="Пять намазов">
           {prayers.map(p => (
             <button key={p.id} className={`${p.state}${p.moved ? ' moved' : ''}`} style={{ paddingTop: TALL }} aria-pressed={p.done} aria-label={`${p.name}, ${fmtTime(p.at)}: ${SAID[p.state]}${p.moved ? ', подход сделан' : ''}`} onClick={() => onMark(p.id, !p.done)}>
-              <i style={{ top: toPx(sky.at(p.at).y) }}><AnimatePresence initial={false}>{p.done && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={SOFT}><I.tick /></motion.span>}</AnimatePresence></i>
+              <i style={{ top: toPx(sky.at(p.at).y) }}><AnimatePresence initial={false}>{p.done && <motion.span initial={false} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={SOFT}><I.tick /></motion.span>}</AnimatePresence></i>
               <b>{p.name}</b>{fmtTime(p.at)}
             </button>
           ))}

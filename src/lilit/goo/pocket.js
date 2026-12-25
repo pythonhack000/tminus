@@ -290,7 +290,7 @@ export class Pocket {
 
   shelves() {
     const over = this.root.querySelector('.overlay .sheet, .overlay .detail');
-    return SHELVES[+!!over].flatMap(layer => [...(over?.parentElement ?? this.root).querySelectorAll(layer)]);
+    return SHELVES[+!!over].flatMap(layer => [...(over?.parentElement ?? this.root).querySelectorAll(layer)]).filter(el => !el.closest('.leaving'));
   }
   id(el) {
     if (!this.ids.has(el)) this.ids.set(el, (this.count += 1));

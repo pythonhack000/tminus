@@ -88,7 +88,7 @@ function Detail({ open, now, tracks, onClose, onDecide }) {
           <div key={s} className="check"><span className="box" style={{ fontSize: 12, fontWeight: 600 }}>{i + 1}</span><span className="lbl">{s}</span><span className="hrs">{hoursWord(EST[item.cat].h[i])}</span></div>
         ))}
         <a className="btn" style={{ width: '100%', margin: '18px 0 22px', textDecoration: 'none' }} href={item.u} target="_blank" rel="noopener noreferrer"><I.link /> Открыть страницу</a>
-        <Verdict id="detail" item={item} now={now} dragX={still} onPick={dir => onDecide(item, dir)} />
+        <Verdict item={item} now={now} dragX={still} onPick={dir => onDecide(item, dir)} />
       </div>
       <div ref={ghost} className="detailface" aria-hidden="true"><div className="card"><CardFace item={item} now={now} tracks={tracks} leadStyle={{ fontVariationSettings: "'wght' 820, 'wdth' 66" }} /></div></div>
     </motion.div>
@@ -202,7 +202,7 @@ export function Opps({ st, set, act, aim }) {
     <>
       <div className={`scroll${seg === 'stack' ? ' fits' : ''}`}>
         <LilitLine />
-        <Segmented id="opps" value={seg} onChange={setSeg}
+        <Segmented turns value={seg} onChange={setSeg}
           items={[{ v: 'stack', l: 'Стопка', n: pool.length }, { v: 'pipe', l: 'Подача', n: st.tracks.length }, { v: 'stats', l: 'Итоги' }]} />
         {seg === 'stack' && (
           <>
@@ -212,7 +212,7 @@ export function Opps({ st, set, act, aim }) {
               {chip('later', 'Потом', laterPool.length)}
             </div>
             <Deck items={items} face={face} ways={WAYS} x={dragX} cmd={cmd} onDecide={decide} onOpen={openDetail} emptyText={emptyText} />
-            <Verdict id="deck" item={items[0]} now={now} dragX={dragX} onPick={order}
+            <Verdict item={items[0]} now={now} dragX={dragX} onPick={order}
               undo={lastH ? { fn: undo, label: undoName } : null} taken={taken} />
           </>
         )}

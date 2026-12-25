@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { GOAL, RATE, SAY, STREAMS, TZ, dayKey, fmtDate, num } from './data.js';
-import { Glyph, I, LilitLine, Mix, Num, SOFT, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
+import { Glyph, I, LilitLine, Mix, Num, POUR, SOFT, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
 import { SwipeRow } from './controls.jsx';
 import { LinkChips } from './Links.jsx';
 import { flowOf, monthsOf } from './flow.js';
@@ -134,7 +134,7 @@ export function Money({ st, set, act, aim }) {
     <>
       <div className="scroll">
         <LilitLine />
-        <Segmented id="money" value={seg} onChange={setSeg} items={[{ v: 'income', l: 'Доходы' }, { v: 'invest', l: 'Вложения', n: st.holdings.length }]} />
+        <Segmented turns value={seg} onChange={setSeg} items={[{ v: 'income', l: 'Доходы' }, { v: 'invest', l: 'Вложения', n: st.holdings.length }]} />
         {seg === 'income' && (
           <>
             <div className="total">
@@ -180,7 +180,7 @@ export function Money({ st, set, act, aim }) {
             {(st.incomes.length > 0 || gone) && <div className="sec">{only ?? 'Что приходило'}</div>}
             <AnimatePresence initial={false}>
               {gone && (
-                <motion.div key="gone" className="line gone" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={SOFT}>
+                <motion.div key="gone" className="line gone" {...POUR} transition={SOFT}>
                   <span className="grow">Удалила: {gone.stream} {plus(gone)}</span>
                   <button className="btn sm" data-deed="undo" onClick={restore}>Вернуть</button>
                 </motion.div>

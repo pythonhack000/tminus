@@ -22,7 +22,7 @@ function Pick({ idea, on, full, onTap }) {
   return (
     <button className={`idea pickrow${on ? ' on' : ''}${!on && full ? ' full' : ''}`} data-hold={idea.id} data-deed="silent" aria-pressed={on} onClick={tap}>
       <span className="grow"><h4 ref={title}>{idea.t}</h4>{idea.pitch && <span className="when">{idea.pitch}</span>}</span>
-      <span className="tickbox" aria-hidden="true"><AnimatePresence>{on && <motion.i initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={SPRING}><I.tick /></motion.i>}</AnimatePresence></span>
+      <span className="tickbox" aria-hidden="true"><AnimatePresence>{on && <motion.i initial={false} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={SPRING}><I.tick /></motion.i>}</AnimatePresence></span>
     </button>
   );
 }

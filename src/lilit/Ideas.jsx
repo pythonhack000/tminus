@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion } from 'motion/react';
 import { GAME_IDEA, SAY, dayKey, dueWord, fmtDate, plural, shortTitle as short, whenOf } from './data.js';
-import { I, LilitLine, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
+import { Drop, I, LilitLine, SOFT, SPRING, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
 import { digest, phrase, postFrom } from './route.js';
 import { opener, rot } from './lines.js';
 import { useSigned } from './files.js';
@@ -164,9 +164,9 @@ function IdeaSheet({ idea, tracks, notes, links, studied, onPatch, onPost, onSta
       {studied}
       <div className="sec">Статус</div>
       <div className="stpick">
+        <Drop at={idea.st} className="stslab" />
         {STATUSES.map(s => (
           <button key={s} className={idea.st === s ? 'on' : ''} onClick={() => onStatus(idea, s)}>
-            {idea.st === s && <motion.span layoutId="stslab" className="stslab" transition={SPRING} />}
             <StatusWord st={s} big />
           </button>
         ))}
@@ -360,7 +360,7 @@ export function Ideas({ st, set, act, aim }) {
     <>
       <div className={`scroll${seg === 'stack' ? ' fits' : ''}`}>
         <LilitLine />
-        <Segmented id="ideas" value={seg} onChange={setSeg} items={[{ v: 'stack', l: 'Стопка', n: offersOf(st).length }, { v: 'forge', l: 'Кузня', n: st.studies.filter(s => !s.made).length }, { v: 'atlas', l: 'Атлас', n: st.ideas.length }, { v: 'notes', l: 'Записи', n: st.notes.length }]} />
+        <Segmented turns value={seg} onChange={setSeg} items={[{ v: 'stack', l: 'Стопка', n: offersOf(st).length }, { v: 'forge', l: 'Кузня', n: st.studies.filter(s => !s.made).length }, { v: 'atlas', l: 'Атлас', n: st.ideas.length }, { v: 'notes', l: 'Записи', n: st.notes.length }]} />
         {(seg === 'atlas' || seg === 'notes') && (
           <div className="searchrow">
             <label className="search"><I.search /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Найти, что ты там нёс" /></label>

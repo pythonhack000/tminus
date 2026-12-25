@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { fmtTime, plural } from './data.js';
 import { Phrase } from './Phrase.jsx';
 import { LINES } from '../life/voice';
 import { dayPlay } from './told';
 import { Struck } from './Struck.jsx';
+import { wipe } from './turn.js';
 import { byParts, shortDay } from './day.js';
 import { minutesLeft } from '../../supabase/functions/_shared/moves';
 import { PARTS } from '../../supabase/functions/_shared/rhythm';
@@ -23,6 +25,8 @@ export const when = days => {
   return days.join() === WORKDAYS.join() ? 'по будням' : days.map(d => DAYS[d].toLowerCase()).join(', ');
 };
 
+const LAID = { initial: { opacity: 0, height: 0 }, animate: { opacity: 1, height: 'auto' }, exit: { opacity: 0, height: 0 } };
+
 /** Одно дело дня. Кадр слева закрывает его, слова ведут туда, где его делают. */
 function Task({ t, left, now, away, onTick, onOpen }) {
   const { name, sub } = LINES.move.row(t), done = t.at !== null;
@@ -31,7 +35,7 @@ function Task({ t, left, now, away, onTick, onOpen }) {
   const side = done ? t.week && `${t.week.done} из ${t.week.of}`
     : t.time ?? (left < HOURS ? `до сдачи ${Math.max(Math.floor(left), 1)} ч` : t.min ? LINES.move.took(t.min) : t.week && `${t.week.done} из ${t.week.of}`);
   return (
-    <motion.li layout="position" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={SOFT} className={`task${done ? ' done' : ''}${t.skipped ? ' waved' : ''}${now ? ' now' : ''}`} data-task={t.id}>
+    <motion.li layout="position" {...LAID} transition={SOFT} className={`task${done ? ' done' : ''}${t.skipped ? ' waved' : ''}${now ? ' now' : ''}`} data-task={t.id}>
       <button className="taskbox" aria-pressed={ticks ? done : undefined} aria-label={ticks ? `${name}: ${done ? 'вернуть' : 'сделал'}` : `${name}: открыть`} data-deed="silent" onClick={press}>
         <i className={away ? 'away' : ''} data-slot={away || undefined}>{done && t.kind !== 'pick' ? <I.tick /> : <Icon />}</i>
       </button>
@@ -47,7 +51,7 @@ function Task({ t, left, now, away, onTick, onOpen }) {
 /** Имя части дня и когда она начинается. Та, что идёт сейчас, светлее. */
 function Part({ id, name, at, now }) {
   return (
-    <motion.li layout="position" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={SOFT} className={`daypart${now ? ' now' : ''}`} data-part={id}>
+    <motion.li layout="position" {...LAID} transition={SOFT} className={`daypart${now ? ' now' : ''}`} data-part={id}>
       <b>{name}</b><span>{fmtTime(at)}</span>
     </motion.li>
   );
@@ -55,21 +59,27 @@ function Part({ id, name, at, now }) {
 
 /** День свёрнут до ближайших дел. Нажал, и он весь тут, по частям. start: когда началась та, что идёт сейчас. */
 export function Day({ tasks, score, start, free, move, flying, held, leftOf, onTick, onOpen, onAdd }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(false), box = useRef(null);
+  const turn = () => {
+    haptic('select');
+    const wiped = wipe(box.current);
+    flushSync(() => setAll(a => !a));
+    wiped();
+  };
   const short = shortDay(tasks, held, start), hidden = tasks.length - short.length, left = LINES.move.took(minutesLeft(tasks));
   return (
     <section className="today">
       <div className="parthead"><h2 className="part">День</h2><span className="dayn"><Num value={score.done} wght={780} wdth={76} /> из {score.of}</span><button className="iconbtn plus" aria-label="Добавить своё дело" onClick={onAdd}><I.plus /></button></div>
       <div className="dayline" aria-hidden="true">{Array.from({ length: score.of }, (_, i) => <i key={i} className={i < score.done ? 'on' : ''} />)}</div>
-      <ul className="tasks">
-        <AnimatePresence initial={false}>
+      <div ref={box} className="daybox"><ul className="tasks">
+        <AnimatePresence key={all ? 'all' : 'short'} initial={false}>
           {byParts(all ? tasks : short).map(t => (t.head
             ? <Part key={t.id} id={t.head} name={LINES.move.place(t.head, free)} at={t.from} now={t.from === start} />
             : <Task key={t.id} t={t} left={leftOf(t)} now={move?.key === t.key} away={flying === t.id} onTick={e => onTick(t, e.currentTarget.closest('.task'))} onOpen={onOpen(t)} />
           ))}
         </AnimatePresence>
-      </ul>
-      {hidden > 0 && <button className="unfold" data-deed="silent" aria-expanded={all} onClick={() => { haptic('select'); setAll(a => !a); }}>{all ? 'Свернуть' : `Весь день, ещё ${hidden}${left ? `, на ${left}` : ''}`}<I.back style={{ rotate: all ? '90deg' : '-90deg' }} /></button>}
+      </ul></div>
+      {hidden > 0 && <button className="unfold" data-deed="silent" aria-expanded={all} onClick={turn}>{all ? 'Свернуть' : `Весь день, ещё ${hidden}${left ? `, на ${left}` : ''}`}<I.back style={{ rotate: all ? '90deg' : '-90deg' }} /></button>}
     </section>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useMotionTemplate, useTransform } from 'motion/react';
 import { verdict } from './fit.js';
-import { I, SOFT, SPRING } from './ui.jsx';
+import { Drop, I, POUR, SOFT } from './ui.jsx';
 
 export const ARM = 110;
 const LEAN = { right: [260, 1000, 50, 112], left: [1000, 260, 112, 50], down: [300, 300, 60, 60] };
@@ -9,7 +9,7 @@ const WORDS = [['left', 'нахуй'], ['down', 'потом'], ['right', 'бер
 export const DIR = { yes: 'right', no: 'left', later: 'down' };
 
 // Слово тяжелеет и расширяется, пока карту тянут в его сторону; противоположное худеет.
-function Word({ id, dir, label, on, dragX, disabled, onPick }) {
+function Word({ dir, label, on, dragX, disabled, onPick }) {
   const [wl, wr, dl, dr] = LEAN[dir];
   const w0 = on ? 880 : 470;
   const d0 = on ? 68 : 92;
@@ -19,7 +19,6 @@ function Word({ id, dir, label, on, dragX, disabled, onPick }) {
   return (
     <button className={`vword ${dir}${on ? ' on' : ''}`} disabled={disabled} onClick={() => onPick(dir)}
       aria-label={on ? `${label}, так советует Лилит` : label}>
-      {on && <motion.span layoutId={`vslab-${id}`} className="vslab" transition={SPRING} />}
       <motion.span className="vl" style={{ fontVariationSettings: fvs }}>{label}</motion.span>
     </button>
   );
@@ -41,20 +40,21 @@ export function useTaken() {
  * Три слова под стопкой: они же стороны, куда карту бросают. Ниже одна строка: почему так, или куда делась взятая.
  * pick: слово, которое советует Лилит. taken: { id, said, step, open }.
  */
-export function Choice({ id, words = WORDS, item, pick, why, dragX, onPick, undo, taken }) {
+export function Choice({ words = WORDS, item, pick, why, dragX, onPick, undo, taken }) {
   return (
     <div className="verdict">
       <div className="vwords" role="group" aria-label="Решение по карточке">
-        {words.map(([dir, l]) => <Word key={dir} id={id} dir={dir} label={l} on={pick === dir} dragX={dragX} disabled={!item} onPick={onPick} />)}
+        <Drop at={pick} className="vslab" />
+        {words.map(([dir, l]) => <Word key={dir} dir={dir} label={l} on={pick === dir} dragX={dragX} disabled={!item} onPick={onPick} />)}
       </div>
       <div className="vwhy">
         <AnimatePresence mode="popLayout" initial={false}>
           {taken ? (
-            <motion.button key={`took${taken.id}`} className="took" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={SOFT} onClick={taken.open}>
+            <motion.button key={`took${taken.id}`} className="took" {...POUR} transition={SOFT} onClick={taken.open}>
               <span><b>{taken.said}</b> {taken.step}</span><I.arrow />
             </motion.button>
           ) : item && why && (
-            <motion.span key={item.id} className="vtext" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={SOFT}>
+            <motion.span key={item.id} className="vtext" {...POUR} transition={SOFT}>
               <b>Л</b>{why}
             </motion.span>
           )}

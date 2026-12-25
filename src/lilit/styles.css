@@ -31,7 +31,7 @@ a{color:inherit}
 .head .date{font-size:13px;color:var(--mute);margin-bottom:2px;opacity:calc(1 - var(--s) * 1.6)}
 /* Стопке нужна высота: над ней дата прячется. */
 .head .date:not(.trouble){height:18px;transition:height .4s cubic-bezier(.3,.7,.2,1),margin .4s cubic-bezier(.3,.7,.2,1),opacity .3s}
-.app:has(.scroll.fits) .head .date:not(.trouble){height:0;margin:0;opacity:0}
+.app:has(.view:not(.leaving)>.scroll.fits) .head .date:not(.trouble){height:0;margin:0;opacity:0}
 .head .trouble{display:flex;gap:10px;pointer-events:auto;text-align:left;color:var(--text)}
 .head .trouble u{color:var(--mute);text-underline-offset:3px;white-space:nowrap}
 .head h1{position:relative;isolation:isolate;margin-right:auto;font-family:'Roboto Flex',Onest,sans-serif;font-weight:800;font-variation-settings:'wdth' 72,'opsz' 72;font-size:40px;line-height:.95;letter-spacing:-.02em;transform-origin:0 50%;scale:calc(1 - var(--s) * .48);translate:calc(var(--s) * 10px) calc(var(--s) * -2px)}
@@ -151,7 +151,7 @@ a{color:inherit}
 @container deck (max-height:250px){.card .sub{display:none}}
 
 .verdict{display:flex;flex-direction:column;gap:6px}
-.vwords{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:56px}
+.vwords{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:56px}
 .vword{position:relative;height:50px;padding:0 16px;border-radius:16px;font-family:'Roboto Flex',Onest,sans-serif;font-size:27px;line-height:1;letter-spacing:-.01em;color:var(--text)}
 .vword.left{justify-self:start}
 .vword.right{justify-self:end}
@@ -393,7 +393,7 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .stw{font-family:'Roboto Flex',Onest,sans-serif;font-size:17px;line-height:1;white-space:nowrap;position:relative;z-index:1}
 .stw.big{font-size:22px}
 .stw.off{text-decoration:line-through;text-decoration-thickness:1.5px;color:var(--mute)}
-.stpick{display:flex;flex-wrap:wrap;gap:4px 2px}
+.stpick{position:relative;display:flex;flex-wrap:wrap;gap:4px 2px}
 .stpick button{position:relative;height:46px;padding:0 14px;border-radius:14px}
 .stpick button.on{color:var(--inv-fg)}
 .stpick button.on .stw.off{color:inherit}
@@ -536,9 +536,22 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .sample{font-size:12px;color:var(--mute);margin-top:8px}
 
 /* Под пальцем всё подаётся внутрь и мягко возвращается. */
-:is(.btn,.iconbtn,.chip,.cur,.opt button,.kindbtn,.key,.pbtn,.recgo,.recstop,.vundo,.tabs button,.seg button,.prayers button,.weekdays button,.month button,.draftcard,.track,.toldgo,.taskname,.line.row,.flow){transition:scale .34s cubic-bezier(.2,.8,.2,1),background-color .3s,color .3s,border-color .3s,opacity .3s}
+:is(.btn,.iconbtn,.chip,.cur,.opt button,.kindbtn,.key,.pbtn,.recgo,.recstop,.vundo,.vword,.stpick button,.unfold,.tabs button,.seg button,.prayers button,.weekdays button,.month button,.draftcard,.track,.toldgo,.taskname,.line.row,.flow){transition:scale .34s cubic-bezier(.2,.8,.2,1),background-color .3s,color .3s,border-color .3s,opacity .3s}
 :is(.btn,.iconbtn,.chip,.cur,.opt button,.kindbtn,.pbtn,.recgo,.recstop,.vundo,.tabs button,.seg button,.prayers button,.weekdays button,.month button):active{scale:.93;transition-duration:.1s}
 :is(.draftcard,.track,.toldgo,.taskname,.line.row,.flow):active{scale:.98;transition-duration:.1s}
+/* Широкое сплющивается под пальцем сильнее в высоту и, отпущенное, дрожит, как она сама. */
+:is(.btn,.chip,.vword,.stpick button,.seg button,.unfold):active{scale:.97 .88}
+@supports (transition-timing-function:linear(0,1)){
+  :is(.btn,.iconbtn,.chip,.opt button,.kindbtn,.pbtn,.recgo,.recstop,.vundo,.vword,.stpick button,.tabs button,.seg button,.prayers button,.weekdays button,.month button,.unfold):not(:active){transition-duration:.72s,.3s,.3s,.3s,.3s;transition-timing-function:linear(0,.34 7%,.82 16%,1.09 26%,1.13 33%,1.06 45%,.97 58%,.985 70%,1.006 84%,1),ease}
+}
+/* Значок рисуется пером: галочка, когда дело закрыто, и знак вкладки, когда на неё пришли. */
+@media (prefers-reduced-motion:no-preference){
+  .drawn>*,.tabs .on svg>*{stroke-dasharray:1.02;animation:draw .62s .1s cubic-bezier(.4,0,.2,1) backwards}
+  @keyframes draw{from{stroke-dashoffset:1.02}}
+}
+:is(.tabs,.seg,.stpick,.vwords) .on{transition-delay:0s,0s,.2s,0s,0s}
+.leaving{pointer-events:none}
+.leaving *,.leaving{animation:none!important;transition:none!important}
 @media (prefers-reduced-motion:reduce){*{transition-duration:0s!important}.lilit .slab i,.toldwait,.player.coming .pbtn,.study.wait .mixed{animation:none}}
 
 /* Лилит без тела ползает поверх всего, даже поверх шторок. Жать на неё можно только там, где под ней нет кнопки. */
@@ -719,9 +732,10 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .struck .h1{stroke-width:1.9}
 .struck .h2{stroke-width:1.2}
 .done .struck>span{color:transparent;background:linear-gradient(90deg,var(--mute) calc(var(--cut)*112% - 12%),var(--text) calc(var(--cut)*112%));-webkit-background-clip:text;background-clip:text}
+.daybox{position:relative}
 .dayline{display:flex;gap:4px;margin-bottom:6px}
-.dayline i{flex:1;height:5px;border-radius:3px;background:var(--surface2);transition:background-color .5s}
-.dayline .on{background:var(--text)}
+.dayline i{flex:1;height:5px;border-radius:3px;background:linear-gradient(var(--text),var(--text)) 0/0 100% no-repeat var(--surface2);transition:background-size .8s cubic-bezier(.3,.7,.2,1)}
+.dayline .on{background-size:100% 100%}
 .dayn .num{font-size:24px;color:var(--text)}
 .tasks{list-style:none}
 .trained b{padding:16px 12px 16px 0;font-weight:600;font-size:16px;line-height:1.3;overflow-wrap:anywhere}
@@ -814,8 +828,6 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 /* Пока слово загрузки летит на место заголовка, настоящего не видно, а остальное встаёт вокруг него. */
 [data-splash=open] .movet{visibility:hidden}
 @media (prefers-reduced-motion:no-preference){
-  .view.next{animation:settle .46s cubic-bezier(.2,.7,.2,1) both}
-  @keyframes settle{from{opacity:0;translate:0 12px}}
   [data-splash] .head{animation:fromtop .64s cubic-bezier(.2,.7,.2,1) both}
   [data-splash] :is(.moveh,.move .btnrow,.move::before,.move~*,.col+.col,.tabs){animation:frombelow .7s cubic-bezier(.2,.7,.2,1) both}
   @keyframes fromtop{from{opacity:0;translate:0 -26px}}

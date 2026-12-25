@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { useNow } from '../life/useNow';
 import { HEARD_MS, ask, askedOf, isHeard, isThinking, useMinds, useTalk } from './minds';
 import { fmtDl } from './data.js';
-import { SOFT, haptic } from './ui.jsx';
+import { POUR, SOFT, haptic } from './ui.jsx';
 
 const NAMES = { lilit: 'Лилит', gemini: 'Gemini', deepseek: 'DeepSeek', grok: 'Grok' };
 
@@ -21,7 +21,7 @@ function Answers({ talk, thinking }) {
         return (
           <motion.div layout="position" key={who} className={`mind${who === 'lilit' ? ' hers' : ''}`} transition={SOFT}>
             <b>{NAMES[who]}</b>
-            <motion.p key={text ? 'said' : 'wait'} className={text ? '' : 'mute'} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={SOFT}>
+            <motion.p key={text ? 'said' : 'wait'} className={text ? '' : 'mute'} {...POUR} transition={SOFT}>
               {text || silence(who, talk, thinking)}
             </motion.p>
           </motion.div>

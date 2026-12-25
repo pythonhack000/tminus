@@ -163,7 +163,7 @@ export function Wins({ board, today, marks, soon, onMark }) {
   return (
     <section className="wins">
       <div className="parthead"><h2 className="part">Победы</h2><span>{!of ? things(rows.reduce((a, t) => a + t.done, 0)) : done >= of ? `${NAMES[span]} ${span === 'week' ? 'взята' : 'взят'}` : `${Math.round((done / of) * 100)}% плана`}</span></div>
-      <Segmented id="wins" items={SPANS} value={span} onChange={v => look(v, anchor)} />
+      <Segmented items={SPANS} value={span} onChange={v => look(v, anchor)} />
       <div className="spanrow">
         <button className="iconbtn" aria-label="Раньше" disabled={from <= first} onClick={() => move(shift(from, -1))}><I.back /></button>
         <b>{nameOf[span]({ from, until })}</b>

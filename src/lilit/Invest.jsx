@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { RATE, dayKey, fmtDate, num, plural } from './data.js';
-import { Glyph, Mix, Num, SOFT, haptic } from './ui.jsx';
+import { Glyph, Mix, Num, POUR, SOFT, haptic } from './ui.jsx';
 import { SwipeRow } from './controls.jsx';
 import { Phrase } from './Phrase.jsx';
 import { amountOf, spaced } from './phrase.js';
@@ -138,7 +138,7 @@ function KindGrid({ onAdd }) {
     <div className="kinds">
       {KINDS.map((kd, i) => (
         <motion.button key={kd.k} className="kindbtn" onClick={() => { haptic('select'); onAdd(kd.k); }}
-          initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SOFT, delay: i * 0.03 }}>
+          {...POUR} transition={{ ...SOFT, delay: i * 0.03 }}>
           <KindIcon kind={kd.k} /><b>{label(kd)}</b>
         </motion.button>
       ))}

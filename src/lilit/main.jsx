@@ -1,14 +1,15 @@
-import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
+import { StrictMode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
+import { MotionConfig, animate, useReducedMotion } from 'motion/react';
 import { GOAL, RATE, STEPS, TZ, ago, configure } from './data.js';
 import { Settings } from './Settings.jsx';
-import { FlyHost, I, LilitProvider, OverlayCtx, SPRING, Sheet, haptic, useSay, answerTouch } from './ui.jsx';
+import { Drop, FlyHost, GLIDE, I, LilitProvider, Num, OverlayCtx, Sheet, haptic, useSay, answerTouch } from './ui.jsx';
 import { rot } from './lines.js';
 import { Goo } from './Goo.jsx';
 import { tease } from './creature.js';
+import { enter, leave } from './turn.js';
 import { isSignedIn, useLifeSession } from '../life/session';
 import { currentTheme, paintFrame } from '../life/telegram';
 import { useLive } from './useLive';
@@ -51,7 +52,7 @@ const REVEAL_MS = 800;
 const LANDED_MS = 1500;
 
 const DATE = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
-const SHRINKS = 64, PULLED = -0.4; // за столько прокрутки шапка собирается в таблетку, а если тянуть вниз, слово растёт
+const SHRINKS = 64, PULLED = -0.4, OPENS_S = 0.5; // за столько прокрутки шапка собирается в таблетку, а если тянуть вниз, слово растёт
 
 // Ошибки записи приходят снаружи провайдера Лилит, поэтому её голос пробрасывается сюда.
 function SayInto({ sayRef }) {
@@ -104,8 +105,14 @@ function Screens({ st, set, act, sayRef, trouble, onAgain }) {
   const tellRef = useRef(null);
   const [overlay, setOverlay] = useState(null);
   const [tab, setTab] = useState('now');
-  const [turned, setTurned] = useState(false); // первый экран проявляет заставка, остальные проявляются сами
-  const turn = to => { if (to !== tab) setTurned(true); setTab(to); };
+  const viewRef = useRef(null), side = useRef(0); // куда листаем; 0: первый экран, его проявляет заставка
+  const turn = to => {
+    if (to === tab) return;
+    side.current = Math.sign(TABS.findIndex(t => t.v === to) - TABS.findIndex(t => t.v === tab));
+    leave(viewRef.current, side.current);
+    setTab(to);
+  };
+  useLayoutEffect(() => { if (side.current) enter(viewRef.current, side.current); }, [tab]);
   const [aim, setAim] = useState(null); // куда его привели: раздел, вкладка внутри него и вещь
   const [trail, setTrail] = useState([]); // откуда он ушёл по связям
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -177,10 +184,10 @@ function Screens({ st, set, act, sayRef, trouble, onAgain }) {
   const head = useRef(null);
   useEffect(() => {
     const root = rootRef.current, shrink = top => head.current?.style.setProperty('--s', Math.max(PULLED, Math.min(top / SHRINKS, 1)));
-    const roll = e => { if (e.target.matches?.('.scroll')) shrink(e.target.scrollTop); };
-    shrink(0);
+    const roll = e => { if (e.target.matches?.('.view:not(.leaving)>.scroll')) { opens.stop(); shrink(e.target.scrollTop); } };
+    const opens = animate(Number(head.current.style.getPropertyValue('--s')) || 0, 0, { duration: OPENS_S, ease: GLIDE, onUpdate: s => head.current?.style.setProperty('--s', s) });
     root.addEventListener('scroll', roll, { capture: true, passive: true });
-    return () => root.removeEventListener('scroll', roll, { capture: true });
+    return () => { opens.stop(); root.removeEventListener('scroll', roll, { capture: true }); };
   }, [tab, rootRef]);
 
   const idx = TABS.findIndex(t => t.v === tab);
@@ -207,25 +214,21 @@ function Screens({ st, set, act, sayRef, trouble, onAgain }) {
                       ? <button className="date trouble" onClick={onAgain}>{trouble.lost ? `Не загрузилось: ${trouble.lost.join(', ')}` : `Сети нет, обновлялось ${ago(trouble.since, now)}`}<u>ещё раз</u></button>
                       : <div className="date">{DATE.format(now)}</div>}
                     <div className="row">
-                      <AnimatePresence mode="popLayout" initial={false}>
-                        <motion.h1 key={tab} data-t={TABS[idx].l} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={SPRING}>
-                          {TABS[idx].l}
-                        </motion.h1>
-                      </AnimatePresence>
+                      <h1><Num value={TABS[idx].l} wght={800} wdth={72} /></h1>
                       <WriteButton />
                       <button className="iconbtn" onClick={() => setSettingsOpen(true)} aria-label="Настройки"><I.gear /></button>
                     </div>
                   </header>
-                  <main className={`view${turned ? ' next' : ''}`} key={tab}>{view}</main>
+                  <main ref={viewRef} className="view" key={tab}>{view}</main>
                 </TellProvider>
               </GoCtx.Provider>
               <nav className="tabs" aria-label="Разделы">
+                <Drop at={tab} className="tpill" />
                 {TABS.map(({ v, l, Icon }) => {
                   const on = tab === v;
                   return (
                     <button key={v} data-tab={v} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}
                       onClick={() => { if (!on) { haptic('select'); tease('tab'); setAim(null); setTrail([]); turn(v); } }}>
-                      {on && <motion.span layoutId="tab-pill" className="tpill" transition={SPRING} />}
                       <Icon />
                       <span>{l}</span>
                     </button>

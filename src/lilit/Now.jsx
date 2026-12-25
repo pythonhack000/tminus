@@ -11,7 +11,7 @@ import { LINES } from '../life/voice';
 import { opener, rot } from './lines.js';
 import { nowOf } from './now.js';
 import { closeMove } from './close';
-import { LilitLine, SOFT, SPRING, haptic, useOpener, useSay } from './ui.jsx';
+import { LilitLine, POUR, SOFT, SPRING, haptic, useOpener, useSay } from './ui.jsx';
 import { useGo } from './Links.jsx';
 import { mkTrack } from './Track.jsx';
 import { Prayers } from './Prayers.jsx';
@@ -53,8 +53,8 @@ const BUTTON = { pick: 'Открыть стопку', track: 'Открыть', i
 const TITLE_LINES = 3;
 
 const DESK = ['step', 'work', 'track'];
-/** Имя строки дня. Не меняется, когда дело сделано: иначе она бы пересобралась и черта началась бы заново. */
-const rowId = t => `${DESK.includes(t.kind) ? 'desk' : t.kind}:${t.item ?? t.of ?? t.cat ?? ''}`;
+/** Имя строки дня. Не меняется, когда дело сделано: иначе она бы пересобралась и черта началась бы заново. У одной заявки за день бывает два шага. */
+const rowId = t => (DESK.includes(t.kind) ? `desk:${t.of}:${t.say ?? t.what ?? ''}` : `${t.kind}:${t.item ?? t.of ?? t.cat ?? ''}`);
 
 /** Ходов больше нет: либо день закрыт, либо он от всего отмахнулся. */
 function Closed({ score, prayersLeft }) {
@@ -124,7 +124,7 @@ function MoveCard({ move, s, came, onIdle, onDid, onNah, onOpen }) {
 function Shot({ o, now, onTake, onSkip }) {
   const days = Math.floor(hoursLeft(o.dl, now) / 24);
   return (
-    <motion.div key={o.id} className="shot" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={SPRING}>
+    <motion.div key={o.id} className="shot" {...POUR} transition={SPRING}>
       <span className="shotsum">{o.lead}</span>
       <h3>{o.t}</h3>
       <p>{o.people ? `${people(o.people)}, ` : ''}{days} {plural(days, 'день', 'дня', 'дней')} до сдачи. <a href={o.u} target="_blank" rel="noreferrer">Правила</a></p>

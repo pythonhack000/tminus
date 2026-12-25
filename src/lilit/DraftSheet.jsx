@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { SAY, TZ, dayKey, shortTitle as short } from './data.js';
-import { I, SOFT, Segmented, haptic, useSay } from './ui.jsx';
+import { I, POUR, SOFT, Segmented, haptic, useSay } from './ui.jsx';
 import { digest } from './route.js';
 import { rot } from './lines.js';
 import { Prompter } from './Prompter.jsx';
@@ -12,7 +12,7 @@ const CAPTION_MAX = 1024;
 
 function Bubble({ text }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={SOFT}>
+    <motion.div {...POUR} transition={SOFT}>
       <div className="chan">
         <div className="bubble"><p>{text || 'Пусто. Канал такое не простит.'}</p><span className="time">сейчас</span></div>
       </div>
@@ -76,7 +76,7 @@ export function DraftSheet({ draft, today, update, onStage, ideas, notes, links 
   return (
     <>
       <h2>{draft.kind}</h2>
-      <div style={{ marginTop: 12 }}><Segmented id="draftview" value={view} onChange={setView} items={[{ v: 'text', l: 'Текст' }, { v: 'chan', l: 'В канале' }, { v: 'read', l: 'Суфлёр' }]} /></div>
+      <div style={{ marginTop: 12 }}><Segmented value={view} onChange={setView} items={[{ v: 'text', l: 'Текст' }, { v: 'chan', l: 'В канале' }, { v: 'read', l: 'Суфлёр' }]} /></div>
       {view === 'read' && <Prompter text={draft.t} />}
       {view === 'chan' && <Bubble text={draft.t} />}
       {view === 'text' && (

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { RATE, SAY, STAGES, ago, bigLeft, dayKey, dueWord, fmtDate, fmtDl, hoursLeft, num, whenOf } from './data.js';
 import { rot } from './lines.js';
-import { I, SOFT, SPRING, haptic, useFly, useSay } from './ui.jsx';
+import { I, POUR, SOFT, SPRING, haptic, useFly, useSay } from './ui.jsx';
 import { SlideConfirm } from './controls.jsx';
 import { tease } from './creature.js';
 import { Ask } from './Ask.jsx';
@@ -120,7 +120,7 @@ function Step({ s, i, hours, isNow, now, onToggle }) {
   return (
     <motion.button className={`check${done ? ' done' : ''}${isNow ? ' isnow' : ''}`} aria-pressed={done} onClick={() => onToggle(i)} animate={{ x: done ? -4 : 0 }} transition={SPRING}>
       <span className="box">
-        <AnimatePresence>{done && <motion.span initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }} transition={SPRING}><I.tick /></motion.span>}</AnimatePresence>
+        <AnimatePresence>{done && <motion.span initial={false} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={SPRING}><I.tick /></motion.span>}</AnimatePresence>
       </span>
       <span className="lbl">{text}{!done && !isNow && mark?.note && <small>{mark.note}</small>}</span>
       {hours != null ? <span className="hrs">{hoursWord(hours)}</span>
@@ -192,7 +192,7 @@ export function TrackSheet({ track: t, tracks, own, works, links, onClose, updat
           <ol className="tlog">
             <AnimatePresence initial={false}>
               {log.map((e, i) => (
-                <motion.li key={`${e.at}${e.t}`} layout className={i === 0 && live ? 'live' : ''} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={SOFT}>
+                <motion.li key={`${e.at}${e.t}`} layout className={i === 0 && live ? 'live' : ''} {...POUR} transition={SOFT}>
                   <time>{ago(e.at)}</time><span>{e.t}</span>
                 </motion.li>
               ))}

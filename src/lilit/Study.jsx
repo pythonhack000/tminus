@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { plural, whenOf } from './data.js';
 import { rot } from './lines.js';
-import { I, SOFT, haptic, useSay } from './ui.jsx';
+import { I, POUR, SOFT, haptic, useSay } from './ui.jsx';
 import { namesOf, tallyOf } from './forge.js';
 import { payOf } from './live';
 import { tease } from './creature.js';
@@ -58,7 +58,7 @@ export function StudyRow({ study, st, onOpen, onAgain }) {
   const names = namesOf(study, st), { answer } = study;
   if (!answer) {
     return (
-      <motion.div layout className={`study${study.lost ? '' : ' wait'}`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={SOFT}>
+      <motion.div layout className={`study${study.lost ? '' : ' wait'}`} {...POUR} transition={SOFT}>
         {names.length ? <Mixed names={names} /> : <span className="mixed">Новая идея</span>}
         {study.lost
           ? <div className="row2"><span className="mute">Никто не осилил.</span><button className="btn sm" data-deed="chew" onClick={() => onAgain(study)}>Ещё раз</button></div>
@@ -68,7 +68,7 @@ export function StudyRow({ study, st, onOpen, onAgain }) {
   }
   const { mix } = answer, pay = mix && payOf(mix.pays), tally = tallyOf(answer);
   return (
-    <motion.button layout className="study" data-hold={study.id} onClick={() => onOpen(study.id)} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -60 }} transition={SOFT}>
+    <motion.button layout className="study" data-hold={study.id} onClick={() => onOpen(study.id)} {...POUR} exit={{ opacity: 0, x: -60 }} transition={SOFT}>
       <b className="studyt">{mix?.title ?? NOTHING}</b>
       {(pay || tally) && <span className="studyrow">{pay && <span className="findpay">{pay}</span>}{tally && <span className="mute">{tally}</span>}</span>}
       {mix?.marks ? <Marks marks={mix.marks} /> : <span className="mute">{answer.say}</span>}

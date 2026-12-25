@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import { motion } from 'motion/react';
 import { linksOf, placeOf } from './links.js';
-import { Glyph, I, SPRING, haptic } from './ui.jsx';
+import { Glyph, I, POUR, SPRING, haptic } from './ui.jsx';
 
 // Переход к вещи из другого раздела. Вторым идёт место, куда вернёт «Назад» Телеграма.
 export const GoCtx = createContext(() => {});
@@ -21,7 +21,7 @@ export function Links({ st, kind, id }) {
       <div className="chain">
         {links.map((l, i) => (
           <motion.button key={l.to.tab + l.to.id} className="link" onClick={l.open}
-            initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SPRING, delay: 0.08 + i * 0.05 }}>
+            {...POUR} transition={{ ...SPRING, delay: 0.08 + i * 0.05 }}>
             <Glyph icon={l.icon} />
             <span className="grow"><b>{l.t}</b><span className="sub">{l.sub}</span></span>
             <I.arrow />

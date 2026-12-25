@@ -1,9 +1,10 @@
 import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { AnimatePresence, animate, motion, useDragControls, useMotionTemplate, useMotionValue, usePresence, useReducedMotion, useTransform } from 'motion/react';
 import { swear } from './lines.js';
 import { mouth, nudge, swallow, where } from './creature.js';
 import { WHOLE, foldOf, homeRect, justPressed, wholeOf } from './fold.js';
+import { enter, leave } from './turn.js';
 import './goo/tongue.js';
 
 // Всё едет мягко и без отскока: затухание не ниже 2√жёсткости.
@@ -12,6 +13,12 @@ export const SOFT = { type: 'spring', stiffness: 110, damping: 21 };
 export const SHEET = { type: 'spring', stiffness: 150, damping: 25 };
 export const GLIDE = [0.4, 0, 0.2, 1];
 const SINK_S = 0.62;
+/** Новое на экране наливается сверху вниз, ушедшее стекает. Буквы при этом целые: двигается только край. */
+export const POUR = {
+  initial: { clipPath: 'inset(0% -6% 100% -6%)', y: -12 },
+  animate: { clipPath: 'inset(-20% -6% -20% -6%)', y: 0 },
+  exit: { clipPath: 'inset(100% -6% -20% -6%)', y: 12 },
+};
 // Окно выходит из неё же: из той точки, где она сидит.
 export const BORN = { initial: { scale: 0.24, opacity: 0 }, animate: { scale: 1, opacity: 1 } };
 export function useBorn(box) {
@@ -137,15 +144,58 @@ export function Overlay({ children }) {
   return el ? createPortal(children, el) : null;
 }
 
-export function Segmented({ id, items, value, onChange }) {
+const FRONT = { type: 'spring', stiffness: 210, damping: 29 }, TAIL = { type: 'spring', stiffness: 92, damping: 19.5 };
+const THINS = 0.055, THIN_MAX = 0.17; // насколько капля худеет, пока тянется
+/** Капля под выбранным (.on среди соседей). Передний край бежит первым, задний догоняет, и на ходу она тоньше. */
+export function Drop({ at, className }) {
+  const box = useRef(null), was = useRef(null), reduced = useReducedMotion();
+  const l = useMotionValue(0), r = useMotionValue(0), t = useMotionValue(0), b = useMotionValue(0);
+  const clipPath = useTransform([l, r, t, b], ([left, right, top, bottom]) => {
+    const { width = 0, height = 0, w = 0, h = 0, round = 0 } = was.current ?? {};
+    const thin = v => Math.min(Math.max(v, 0) * THINS, Math.min(w, h) * THIN_MAX), x = thin(bottom - top - h), y = thin(right - left - w);
+    return `inset(${top + y}px ${width - right + x}px ${height - bottom + y}px ${left + x}px round ${round}px)`;
+  });
+  useLayoutEffect(() => {
+    const host = box.current.parentElement;
+    const lie = flow => {
+      const on = host.querySelector(':scope>.on'), first = !was.current;
+      box.current.style.visibility = on ? '' : 'hidden';
+      if (!on) return;
+      const to = [on.offsetLeft, on.offsetLeft + on.offsetWidth, on.offsetTop, on.offsetTop + on.offsetHeight];
+      was.current = { width: host.clientWidth, height: host.clientHeight, w: on.offsetWidth, h: on.offsetHeight, round: parseFloat(getComputedStyle(on).borderRadius) || 0 };
+      const go = (edge, value, ahead) => { if (flow && !first && !reduced) animate(edge, value, ahead ? FRONT : TAIL); else edge.jump(value); };
+      go(l, to[0], to[0] < l.get());
+      go(r, to[1], to[1] > r.get());
+      go(t, to[2], to[2] < t.get());
+      go(b, to[3], to[3] > b.get());
+    };
+    lie(true);
+    let seen = false;
+    const eye = new ResizeObserver(() => { if (seen) lie(false); seen = true; });
+    eye.observe(host);
+    return () => eye.disconnect();
+  }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <motion.i ref={box} aria-hidden="true" className={className} style={{ clipPath }} />;
+}
+
+/** turns: сменой листается весь экран под ней, той же волной, что и вкладки. */
+export function Segmented({ items, value, onChange, turns = false }) {
+  const pick = (v, seg) => {
+    haptic('select');
+    if (!turns) { onChange(v); return; }
+    const place = x => items.findIndex(it => it.v === x), dir = Math.sign(place(v) - place(value)), view = seg.closest('.view'), below = seg.getBoundingClientRect().bottom;
+    leave(view, dir, below);
+    flushSync(() => onChange(v));
+    enter(view, dir, below);
+  };
   return (
     <div className="seg" role="tablist">
+      <Drop at={value} className="segpill" />
       {items.map(it => {
         const on = value === it.v;
         return (
           <button key={it.v} type="button" role="tab" aria-selected={on} className={on ? 'on' : ''} data-seg={it.v}
-            onClick={() => { if (!on) { haptic('select'); onChange(it.v); } }}>
-            {on && <motion.span layoutId={`seg-${id}`} className="segpill" transition={SPRING} />}
+            onClick={e => { if (!on) pick(it.v, e.currentTarget.parentElement); }}>
             <span className="segl">{it.l}{it.n != null && <em>{it.n}</em>}</span>
           </button>
         );
@@ -322,9 +372,9 @@ export function FlyHost({ rootRef, children }) {
   );
 }
 
-const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' };
-const svg = (d, size = 22) => function Icon(props) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...props}>{d}</svg>;
+const P = { fill: 'none', stroke: 'currentColor', pathLength: 1, strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' };
+const svg = (d, size = 22, className) => function Icon(props) {
+  return <svg className={className} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...props}>{d}</svg>;
 };
 
 export const I = {
@@ -336,7 +386,7 @@ export const I = {
   x: svg(<path {...P} d="M6.5 6.5l11 11M17.5 6.5l-11 11" />, 24),
   check: svg(<path {...P} d="M5 12.5l4.5 4.5L19 7.5" />, 24),
   flag: svg(<path {...P} d="M6 20.5v-16h12l-2.8 4 2.8 4H6" />),
-  tick: svg(<path {...P} strokeWidth="2.4" d="M5.5 12.5l4 4L18.5 8" />, 16),
+  tick: svg(<path {...P} strokeWidth="2.4" d="M5.5 12.5l4 4L18.5 8" />, 16, 'drawn'),
   undo: svg(<path {...P} d="M9 7.5L5 11.5l4 4M5.5 11.5H14a5 5 0 0 1 0 10h-2" />, 20),
   plus: svg(<path {...P} d="M12 5v14M5 12h14" />, 20),
   minus: svg(<path {...P} d="M5 12h14" />, 20),

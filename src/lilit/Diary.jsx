@@ -98,7 +98,7 @@ export function Diary({ st, now, ...on }) {
   const inCell = d => { const n = days.find(x => x.d === d).e.length; return d > today ? n > 0 && <i className="level pat3" /> : <Level part={Math.min(n / FULL_DAY, 1)} />; };
   return (
     <section className="diary">
-      <Segmented id="diary" items={SPANS} value={span} onChange={v => { setSpan(v); setAnchor(today); setOpen(today); }} />
+      <Segmented items={SPANS} value={span} onChange={v => { setSpan(v); setAnchor(today); setOpen(today); }} />
       {span === 'week'
         ? days.map(d => leaf(d, { open: open === d.d, onToggle: () => { haptic('select'); setOpen(o => (o === d.d ? null : d.d)); } }))
         : (

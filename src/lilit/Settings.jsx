@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { motion } from 'motion/react';
-import { I, SPRING, haptic, useSay } from './ui.jsx';
+import { Drop, I, haptic, useSay } from './ui.jsx';
 import { rot } from './lines.js';
 import { num } from './data.js';
 
@@ -29,12 +28,12 @@ const VOICE_LINES = {
 const parse = v => Number(String(v).replace(/\s/g, '').replace(',', '.'));
 const shown = n => (!Number.isFinite(n) || n <= 0 ? '' : Number.isInteger(n) && n >= 1000 ? num(n) : String(n).replace('.', ','));
 
-function Pick({ id, items, value, onPick, big, deed }) {
+function Pick({ items, value, onPick, big, deed }) {
   return (
     <div className="stpick">
+      <Drop at={value} className="stslab" />
       {items.map(([v, label, shape]) => (
         <button key={v} className={value === v ? 'on' : ''} data-deed={deed} onClick={e => onPick(v, e)}>
-          {value === v && <motion.span layoutId={`set-${id}`} className="stslab" transition={SPRING} />}
           <span className="stw" style={big && shape ? { fontVariationSettings: `'wght' ${shape[0]}, 'wdth' ${shape[1]}` } : undefined}>{label}</span>
         </button>
       ))}
@@ -97,10 +96,10 @@ export function Settings({ settings, onChange }) {
       ))}
 
       <div className="sec">Лилит</div>
-      <Pick id="voice" items={VOICES} value={voice[0]} onPick={pickVoice} big />
+      <Pick items={VOICES} value={voice[0]} onPick={pickVoice} big />
 
       <div className="sec">Тема</div>
-      <Pick id="theme" deed="paint" items={THEMES} value={settings.theme} onPick={(v, e) => onChange({ theme: v }, e)} />
+      <Pick deed="paint" items={THEMES} value={settings.theme} onPick={(v, e) => onChange({ theme: v }, e)} />
       <div className="opt" style={{ marginTop: 10 }}>
         {ACCENTS.map(([v, label, c]) => (
           <button key={v} className={settings.accent === v ? 'on' : ''} data-deed="paint" onClick={() => { haptic('select'); onChange({ accent: v }); }}>
