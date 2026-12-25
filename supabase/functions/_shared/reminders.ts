@@ -1,4 +1,5 @@
 import type { Keyboard } from './bot.ts';
+import { isClaudes, sendOf } from './moves.ts';
 import { sayDushanbe } from './time.ts';
 import { LINES, plural } from './voice.ts';
 
@@ -16,16 +17,21 @@ export type RemindItem = { key: string; title: string; dueAt: string | null; ste
 export type Reminder = { key: string; threshold: number; text: string; step?: Step; calm?: boolean };
 
 const RESULTS = 'Results announced', OPTIONAL = /^optional\b/i;
-type Open = { id: string; title: string; due_at: string | null };
+type Open = { id: string; title: string; due_at: string | null; minutes: number | null; ru: { t?: string } | null };
 
-/** The steps of a track that are worth a reminder. Once it is sent in, what is left is optional or a matter of waiting. */
-export function stepItems(track: string, submitted: boolean, open: Open[]): RemindItem[] {
+/**
+ * The steps of a track that are worth a reminder. Once it is sent in, what is left is optional or a matter of waiting.
+ * A step with minutes already stands in his day, and Claude's steps are not his to hear about.
+ */
+export function stepItems(track: string, kind: string, submitted: boolean, open: Open[]): RemindItem[] {
   return open.flatMap((m): RemindItem[] => {
     // The due date is in the key, so moving a step's deadline starts its reminders over.
     const key = `milestone:${m.id}:${m.due_at}`;
     if (m.title === RESULTS) return [{ key, title: track, dueAt: m.due_at, calm: true }];
     if (submitted && OPTIONAL.test(m.title)) return [];
-    return [{ key, title: `${track}: ${m.title}`, dueAt: m.due_at, step: { id: m.id, title: m.title } }];
+    if (m.minutes !== null || isClaudes({ kind: 'step', cat: sendOf(kind), what: m.title, say: m.ru?.t ?? null })) return [];
+    const title = m.ru?.t ?? m.title;
+    return [{ key, title: `${track}: ${title}`, dueAt: m.due_at, step: { id: m.id, title } }];
   });
 }
 

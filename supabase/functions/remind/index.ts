@@ -10,8 +10,8 @@ const ACTIVE = ['want', 'drafting', 'ready', 'submitted', 'in_progress'];
 type TrackRow = {
   id: string;
   status: string;
-  opportunity: { id: string; title: string; apply_deadline: string | null };
-  milestones: { id: string; title: string; due_at: string | null; done_at: string | null }[];
+  opportunity: { id: string; kind: string; title: string; apply_deadline: string | null };
+  milestones: { id: string; title: string; due_at: string | null; done_at: string | null; minutes: number | null; ru: { t?: string } | null }[];
 };
 
 /** Tells the owner when the scout routine sent no summary by its deadline; once a day, and never blocks reminders. */
@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
 
   const [tracks, overrides, sentRows] = await Promise.all([
     db.from('tracks')
-      .select('id, status, opportunity:opportunities(id, title, apply_deadline), milestones(id, title, due_at, done_at)')
+      .select('id, status, opportunity:opportunities(id, kind, title, apply_deadline), milestones(id, title, due_at, done_at, minutes, ru)')
       .eq('user_id', owner)
       .in('status', ACTIVE),
     db.from('opportunity_overrides').select('opportunity_id, fields').eq('user_id', owner),
@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
     const title = fields.title ?? t.opportunity.title;
     // Submitted applications only remind about their open milestones, not the closed application deadline.
     const deadline = t.status === 'submitted' ? [] : [{ key: `track:${t.id}`, title, dueAt: effectiveDeadline(fields, t.opportunity.apply_deadline) }];
-    return [...deadline, ...stepItems(title, t.status === 'submitted', t.milestones.filter((m) => !m.done_at))];
+    return [...deadline, ...stepItems(title, t.opportunity.kind, t.status === 'submitted', t.milestones.filter((m) => !m.done_at))];
   });
 
   const now = new Date();

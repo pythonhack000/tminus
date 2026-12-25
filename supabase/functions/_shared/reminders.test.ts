@@ -80,23 +80,30 @@ describe('digestKeyboard', () => {
 });
 
 describe('stepItems', () => {
+  const step = (id: string, title: string, due_at: string, more = {}) => ({ id, title, due_at, minutes: null, ru: null, ...more });
   const open = [
-    { id: 'a', title: 'Results announced', due_at: '2026-12-30T20:00:00Z' },
-    { id: 'b', title: 'Optional: edit submission before deadline', due_at: '2026-12-27T07:45:00Z' },
-    { id: 'c', title: 'Send the receipt', due_at: '2026-12-27T07:45:00Z' },
+    step('a', 'Results announced', '2026-12-30T20:00:00Z'),
+    step('b', 'Optional: edit submission before deadline', '2026-12-27T07:45:00Z'),
+    step('c', 'Send the receipt', '2026-12-27T07:45:00Z'),
   ];
 
   it('drops optional steps once it is sent in', () => {
-    expect(stepItems('FinTech', true, open).map((i) => i.title)).toEqual(['FinTech', 'FinTech: Send the receipt']);
-    expect(stepItems('FinTech', false, open)).toHaveLength(3);
+    expect(stepItems('FinTech', 'fellowship', true, open).map((i) => i.title)).toEqual(['FinTech', 'FinTech: Send the receipt']);
+    expect(stepItems('FinTech', 'fellowship', false, open)).toHaveLength(3);
   });
 
   it('tells of results once, the day before, with no alarm and no button', () => {
-    const items = stepItems('FinTech', true, open.slice(0, 1));
+    const items = stepItems('FinTech', 'fellowship', true, open.slice(0, 1));
     expect(dueReminders(items, new Date('2026-12-28T00:00:00Z'), new Set())).toEqual([]);
     const due = dueReminders(items, new Date('2026-12-30T00:00:00Z'), new Set());
     expect(digest(due)).not.toMatch(heardAs(LILITH.bot.burns));
     expect(digest(due)).toContain('FinTech');
     expect(digestKeyboard(due)).toEqual([]);
+  });
+
+  it('is quiet about a step that stands in his day and about what Claude does', () => {
+    expect(stepItems('Lab', 'internship', false, [step('a', 'Cover letter', '2026-12-27T18:59:00Z', { minutes: 10 })])).toEqual([]);
+    const hack = [step('a', 'Working MVP', '2026-12-27T18:59:00Z'), step('b', 'Submitted', '2026-12-27T18:59:00Z', { ru: { t: 'Отправь работу' } })];
+    expect(stepItems('Santa', 'hackathon', false, hack).map((i) => i.title)).toEqual(['Santa: Отправь работу']);
   });
 });

@@ -123,7 +123,7 @@ export const episodeOf = (day: string) => Math.round((utc(mondayOf(day)) - utc(S
 /** A sum that came in is not him counting his money: that one he ticks himself. */
 export const closes = (s: Pick<Scene, 'kind' | 'cat'>, id: Habit): boolean => s.kind === id && s.cat !== 'income';
 
-const sendOf = (kind: string | null): Send => {
+export const sendOf = (kind: string | null): Send => {
   const pile = categoryOf(kind ?? '');
   return pile === 'school' || pile === 'credit' ? 'grant' : pile;
 };
