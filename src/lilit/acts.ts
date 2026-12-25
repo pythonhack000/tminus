@@ -126,6 +126,14 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
     });
   };
 
+  const sorted = async (body: Record<string, unknown>): Promise<Told> => {
+    const { data, error } = await supabase.functions.invoke<{ success: boolean; error: string | null; data: { told: Told | null } }>('life-note', { body });
+    if (error) throw error;
+    if (!data?.success) throw new Error(data?.error ?? 'note not saved');
+    w.refresh(REFRESH.tell);
+    return data.data.told ?? { text: null, filed: null, deeds: [], waiting: true, answer: null };
+  };
+
   return {
     /** Swiped right: the track with the app's steps for its kind and the draft template, unless it had its own. */
     take: (item: Opp, plan: Plan) => decide(item, 'want', async (trackId, owner) => {
@@ -241,14 +249,10 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
         // Sent before the network went: the file is there already.
         if (error && !/exists/i.test(error.message)) throw error;
       }
-      const { data, error } = await supabase.functions.invoke<{ success: boolean; error: string | null; data: { told: Told | null } }>('life-note', {
-        body: { id, at, ...(text && { text }), ...(voice && { voice: { path, duration: voice.duration, mime: voice.mime } }), ...(photo && { photo: { path } }) },
-      });
-      if (error) throw error;
-      if (!data?.success) throw new Error(data?.error ?? 'note not saved');
-      w.refresh(REFRESH.tell);
-      return data.data.told ?? { text: null, filed: null, deeds: [], waiting: true, answer: null };
+      return sorted({ id, at, ...(text && { text }), ...(voice && { voice: { path, duration: voice.duration, mime: voice.mime } }), ...(photo && { photo: { path } }) });
     },
+    /** She listens once more to a voice note she heard no words in. */
+    again: (noteId: string): Promise<Told> => sorted({ again: noteId }),
     /** Takes back one thing she made of a note; false when it can no longer be taken back. */
     untell: async (deed: string): Promise<boolean> => {
       const gone = await unwrap<boolean>(supabase.rpc('untell', { p_deed: deed }));

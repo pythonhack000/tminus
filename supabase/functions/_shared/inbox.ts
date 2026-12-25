@@ -101,7 +101,7 @@ export type InboxDeps = {
   fileByMessage(messageId: number, idea: IdeaWords): Promise<boolean>;
   reply(text: string, keyboard?: Keyboard): Promise<void>;
   fileBytes(fileId: string): Promise<{ bytes: Uint8Array; size: number }>;
-  gemini(body: unknown): Promise<unknown>;
+  gemini(body: unknown, other?: boolean): Promise<unknown>;
 };
 
 /** What a message carries, or null when it is a command or empty. */
@@ -196,10 +196,14 @@ async function settledPrior(noteId: string, deps: InboxDeps): Promise<Prior | nu
 export async function hear(inc: Incoming, around: Around, deps: InboxDeps): Promise<Said | null | 'down'> {
   try {
     const media = inc.fileId ? (await deps.fileBytes(inc.fileId)).bytes : null;
-    const answer = answerJson(await deps.gemini(tellRequest(inc, around, media)));
-    // A blocked or broken answer says nothing about the note: taken for silence, it would lose what he asked for.
-    if (answer === null) throw new Error('gemini answered with no JSON');
-    return parseTold(answer, around, Date.now(), inc.at.getTime());
+    const listen = async (other: boolean) => {
+      const answer = answerJson(await deps.gemini(tellRequest(inc, around, media), other));
+      // A blocked or broken answer says nothing about the note: taken for silence, it would lose what he asked for.
+      if (answer === null) throw new Error('gemini answered with no JSON');
+      return parseTold(answer, around, Date.now(), inc.at.getTime());
+    };
+    // A quiet voice is not an empty one until both models hear nothing in it.
+    return await listen(false) ?? (inc.kind === 'voice' ? await listen(true) : null);
   } catch (e) {
     console.error('inbox: understanding failed', redactToken(e instanceof Error ? e.message : String(e)));
     return 'down';
@@ -240,7 +244,7 @@ export async function settleNote(id: string, inc: Incoming, understood: Said | n
   const about = inc.kind === 'photo' ? inc.text : `${inc.kind === 'voice' ? inc.text : ''} ${heard ?? ''}`;
   // He moved it while Gemini listened: his folder stands.
   const free = await deps.update(id, {
-    ...(heard === null ? {} : { body: heard.slice(0, MAX_BODY), transcribed: true }), words: stems(about).map((s) => s.stem),
+    ...(heard !== null ? { body: heard.slice(0, MAX_BODY), transcribed: true } : inc.kind === 'voice' ? { body: LINES.ideas.voiceEmpty(inc.duration ?? 0) } : {}), words: stems(about).map((s) => s.stem),
     ...(said?.answer ? { answer: said.answer } : {}),
   });
   const deeds = await deps.sort(id, by, said?.deeds ?? []);

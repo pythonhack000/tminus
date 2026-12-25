@@ -20,9 +20,9 @@ async function ask(model: string, body: unknown): Promise<unknown> {
   return res.json();
 }
 
-/** One generateContent call with the project key; the caller parses and validates the answer. */
-export async function callGemini(body: unknown): Promise<unknown> {
-  const [first, second] = MODELS;
+/** One generateContent call with the project key; the caller parses and validates the answer. other: the second model is asked first. */
+export async function callGemini(body: unknown, other = false): Promise<unknown> {
+  const [first, second] = other ? [...MODELS].reverse() : MODELS;
   try {
     return await ask(first, body);
   } catch (e) {

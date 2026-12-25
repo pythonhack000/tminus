@@ -235,6 +235,13 @@ describe('notes, ideas and posts', () => {
     })).toMatchObject({ type: 'voice', dur: 12, pending: true, t: 'Расшифрую…' });
   });
 
+  it('does not promise words for a voice note that was closed without them', () => {
+    expect(toNote({
+      id: 'n1', kind: 'voice', body: 'Голосовое 4 с, ещё не расшифровано', project: '', transcribed: false, duration_s: 4, idea_id: null, routed_by: null, routed_word: null,
+      created_at: '2026-12-24T19:36:38Z', photo_path: null, sorted_at: '2026-12-24T19:36:43Z', note_deeds: [],
+    })).toMatchObject({ pending: true, deaf: true, t: 'Слов не разобрала.' });
+  });
+
   it('carries why a note landed in its idea', () => {
     expect(toNote({
       id: 'n1', kind: 'text', body: 'барберы', project: 'Барберы', transcribed: true, duration_s: null, idea_id: 'i1', routed_by: 'word',

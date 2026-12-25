@@ -15,8 +15,9 @@ import { LINES } from '../life/voice';
 /*
  * Сказал, написал или сфоткал, а разложила она. Запись сначала ложится в телефон и только потом уходит на сервер.
  */
-const TellCtx = createContext(() => {}), WriteCtx = createContext(() => {});
+const TellCtx = createContext(() => {}), WriteCtx = createContext(() => {}), AgainCtx = createContext(() => {});
 export const useTell = () => useContext(TellCtx);
+export const useAgain = () => useContext(AgainCtx);
 
 const CANCEL_AT = -90;
 const LONGEST_S = 600;
@@ -152,6 +153,17 @@ export function TellProvider({ st, act, tellRef, children }) {
     await flush();
   }, [act, flush, land, say]);
   tellRef.current = tell;
+  const again = useCallback(async id => {
+    latest.current = id;
+    setCard({ id, state: 'sorting' });
+    try {
+      land(id, await inTime(act.again(id)));
+    } catch (e) {
+      console.error('note not heard again', e instanceof Error ? e.message : e);
+      setCard(null);
+      say(LINES.bot.failed, 3);
+    }
+  }, [act, land, say]);
 
   // Пока сервер думает, она жуёт.
   const busy = BUSY.includes(card?.state);
@@ -213,7 +225,7 @@ export function TellProvider({ st, act, tellRef, children }) {
   const write = useCallback(() => setWriting(true), []);
   return (
     <TellCtx.Provider value={tell}>
-      <WriteCtx.Provider value={write}>{children}</WriteCtx.Provider>
+      <WriteCtx.Provider value={write}><AgainCtx.Provider value={again}>{children}</AgainCtx.Provider></WriteCtx.Provider>
       <TellBar />
       <Sheet open={writing} onClose={() => setWriting(false)} label="Новая запись">
         {writing && <Write onDone={what => { setWriting(false); void tell(what); }} onTalk={() => { setWriting(false); listen('free'); }} />}

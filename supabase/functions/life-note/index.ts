@@ -23,6 +23,7 @@ const named = { id: z.guid().default(() => crypto.randomUUID()), at: z.iso.datet
 const text = z.string().trim().min(1).max(MAX_TEXT);
 const body = z.union([
   z.object({ hear: z.guid() }),
+  z.object({ again: z.guid() }),
   z.object({ study: z.guid() }),
   z.object({ ask: z.string().trim().min(1).max(MAX_ASKED) }),
   z.object({ ...named, voice: z.object({ path: z.string().regex(VOICE_PATH), duration: z.number().int().min(1).max(MAX_VOICE_S), mime: z.string().max(60) }) }),
@@ -82,6 +83,24 @@ Deno.serve(async (req) => {
       return withCors(json(fail('no answer'), 502));
     }
   }
+  const deps = inboxDb(db, owner, { reply: async () => {}, fileBytes: noteFile(db), gemini: callGemini });
+  const understand = async (id: string, note: Incoming) => {
+    // The note is stored; understanding it carries on even if the app closes before the answer comes.
+    const telling = understandNote(id, note, deps).catch((e) => {
+      console.error('life-note: not understood', redactToken(e instanceof Error ? e.message : JSON.stringify(e)));
+      return null;
+    });
+    EdgeRuntime.waitUntil(telling);
+    return withCors(json(ok({ id, told: await telling })));
+  };
+  // He knows there were words in it. Only a voice note closed without any is opened again.
+  if ('again' in parsed.data) {
+    const { data: opened, error } = await db.from('inbox_notes').update({ sorted_at: null, tries: 0 }).eq('user_id', owner).eq('id', parsed.data.again)
+      .eq('kind', 'voice').eq('transcribed', false).not('sorted_at', 'is', null).select(WAITING).maybeSingle();
+    if (error) console.error('life-note: not opened again', redactToken(error.message));
+    if (error || !opened) return withCors(json(fail('no such note without words'), error ? 502 : 404));
+    return understand(parsed.data.again, incomingOf(opened as WaitingRow));
+  }
   const { id } = parsed.data;
   const blank = { messageId: null, fileId: null, mime: null, text: '', duration: null, size: null, at: saidAt(parsed.data.at, Date.now()), replyTo: null, forwarded: false };
   let note: Incoming;
@@ -98,16 +117,9 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const deps = inboxDb(db, owner, { reply: async () => {}, fileBytes: noteFile(db), gemini: callGemini });
     const saved = await fileNote(note, deps, id);
     if (!saved) return withCors(json(ok({ id, told: await toldOf(db, owner, id) })));
-    // The note is stored; understanding it carries on even if the app closes before the answer comes.
-    const telling = understandNote(id, note, deps).catch((e) => {
-      console.error('life-note: not understood', redactToken(e instanceof Error ? e.message : JSON.stringify(e)));
-      return null;
-    });
-    EdgeRuntime.waitUntil(telling);
-    return withCors(json(ok({ id, told: await telling })));
+    return await understand(id, note);
   } catch (e) {
     console.error('life-note failed', redactToken(e instanceof Error ? e.message : JSON.stringify(e)));
     return withCors(json(fail('note not saved'), 502));

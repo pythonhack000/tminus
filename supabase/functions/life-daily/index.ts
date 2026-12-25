@@ -100,7 +100,7 @@ async function sortWaiting(db: Db, owner: string, now: Date) {
   let why = '';
   const deps = inboxDb(db, owner, {
     reply: sendTelegram, fileBytes: noteFile(db),
-    gemini: (body) => callGemini(body).catch((e) => { why = String(e); throw e; }),
+    gemini: (body, other) => callGemini(body, other).catch((e) => { why = String(e); throw e; }),
   });
   const { data, error } = await db.rpc('notes_to_sort').eq('user_id', owner).order('tries').order('created_at').limit(SORT_AT_ONCE).select(WAITING);
   if (error) throw error;

@@ -401,6 +401,7 @@ export const LILITH = {
     found: (n: number) => `Разведчик нарыл ${n} ${plural(n, 'идею', 'идеи', 'идей')}. Глянь, пока не протухли.`,
     status: { new: 'новое', spark: 'искра', research: 'проверка', building: 'строю', launched: 'запущено', shelved: 'на полке' },
     voicePending: (sec: number) => `Голосовое ${sec} с, ещё не расшифровано`,
+    voiceEmpty: (sec: number) => `Голосовое ${sec} с, слов не разобрала`,
     photoPending: 'Фото без подписи, ещё не разобрано',
     assembled: (t: string, n: number) =>
       `Идея «${t}» собрана из ${n} ${plural(n, 'заметки', 'заметок', 'заметок')}. Ты бубнил про это ${n} ${plural(n, 'раз', 'раза', 'раз')}, значит, не отпускает.`,

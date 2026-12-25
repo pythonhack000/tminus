@@ -6,6 +6,7 @@ import { digest, phrase, postFrom } from './route.js';
 import { opener, rot } from './lines.js';
 import { useSigned } from './files.js';
 import { Player } from './Player.jsx';
+import { useAgain } from './Tell.jsx';
 import { Demand, NEED_YES } from './Demand.jsx';
 import { Claude } from './Claude.jsx';
 import { OwnIdea } from './OwnIdea.jsx';
@@ -94,6 +95,7 @@ function Photo({ path }) {
 }
 
 function NoteRow({ n, ideaName, onFile }) {
+  const again = useAgain();
   const Icon = TYPE_ICON[n.type];
   const why = n.by === 'word' ? ` · по слову «${n.word}»` : n.by === 'thread' ? ' · следом за прошлой' : '';
   return (
@@ -103,6 +105,7 @@ function NoteRow({ n, ideaName, onFile }) {
         <div className="when">{whenOf(n.at)}{why}</div>
         <div className={n.pending ? 'mute' : ''}>{n.t}</div>
         {n.type === 'voice' && <Player id={n.id} dur={n.dur} />}
+        {n.deaf && <button className="tofile" data-deed="chew" onClick={() => again(n.id)}>Послушай ещё раз</button>}
         {n.photo && <Photo path={n.photo} />}
         {n.answer && <p className="noteanswer">{n.answer}</p>}
         {n.made && <div className="made"><I.tick /> {n.made.join(', ')}</div>}

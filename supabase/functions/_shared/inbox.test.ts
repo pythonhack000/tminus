@@ -241,9 +241,18 @@ describe('understandNote', () => {
   it('keeps the sound of a voice note with no words in it', async () => {
     const { deps, calls } = fakeDeps({ gemini: async () => geminiSays({ text: '', deeds: [] }) });
     await understandNote('n1', incomingFrom(voiceMsg) as Incoming, deps);
-    expect(calls.updated[0]).not.toHaveProperty('body');
+    expect(calls.updated[0]).toMatchObject({ body: LINES.ideas.voiceEmpty(42) });
+    expect(calls.updated[0]).not.toHaveProperty('transcribed');
     expect(calls.sorted).toHaveLength(1);
     expect(calls.replies).toHaveLength(1);
+  });
+
+  it('lets the other model listen when the first hears no words', async () => {
+    const asked: boolean[] = [];
+    const { deps, calls } = fakeDeps({ gemini: async (_, other = false) => { asked.push(other); return geminiSays({ text: other ? 'купить хлеба' : '', deeds: [] }); } });
+    await understandNote('n1', incomingFrom(voiceMsg) as Incoming, deps);
+    expect(asked).toEqual([false, true]);
+    expect(calls.updated[0]).toMatchObject({ body: 'купить хлеба', transcribed: true });
   });
 
   it('leaves a note about nothing he has without a folder and tells him how to move it', async () => {

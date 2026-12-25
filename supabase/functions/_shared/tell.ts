@@ -53,6 +53,8 @@ const YEARS_AHEAD = 2;
 const REF = 8;
 const COUNTED = ['crypto', 'gold', 'stock'];
 const GOAL_MONEY = ['TJS', 'USD'];
+/** The money goal is one and lives in the settings: no row, so nothing can be tied to it. */
+const isSum = (d: { amount?: number | null; currency?: string | null }): boolean => Boolean(d.amount) && GOAL_MONEY.includes(d.currency ?? 'TJS');
 const PLAN_NAMES: Record<keyof WeekPlan, string> = {
   hack: 'Хакатоны', intern: 'Стажировки', job: 'Работа', grant: 'Школы и гранты', body: 'Тренировки', film: 'Съёмки', biz: 'Клиенты', money: 'Подсчёт денег',
 };
@@ -191,8 +193,7 @@ function deedOf(d: Answered, a: Around, named: string[], now: number, saidAt: nu
     }
     case 'goal': {
       const day = d.day && d.day > dayAt(now) ? d.day : null, currency = d.currency ?? 'TJS';
-      // The money goal is one, and the season counts it in somoni or dollars.
-      if (d.amount && GOAL_MONEY.includes(currency)) return { kind: 'goal', title: d.title, facts: { day, amount: d.amount, currency } };
+      if (d.amount && isSum(d)) return { kind: 'goal', title: d.title, facts: { day, amount: d.amount, currency } };
       return a.goals.some((g) => same(d.title, g.title)) ? null : { kind: 'goal', title: d.title, facts: { day } };
     }
     case 'change': {
@@ -241,7 +242,7 @@ export function parseTold(raw: unknown, a: Around, now: number, saidAt = now): S
   if (!outer.success) return null;
   const { text, project, deeds } = outer.data;
   const read = (deeds ?? []).slice(0, DEEDS_MAX).map((d) => answered.safeParse(d));
-  const named = read.flatMap((one) => (one.success && one.data.do === 'goal' ? [one.data.title] : []));
+  const named = read.flatMap((one) => (one.success && one.data.do === 'goal' && !isSum(one.data) ? [one.data.title] : []));
   const made = read.flatMap((one) => {
     const deed = one.success ? deedOf(one.data, a, named, now, saidAt) : null;
     if (!deed) console.warn('tell: dropped', one.success ? one.data.do : one.error.issues.map((i) => `${i.path.join('.')} ${i.code}`).join(', '));

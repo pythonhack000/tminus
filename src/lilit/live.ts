@@ -257,15 +257,17 @@ export const mergeSettings = (s: Settings, p: SettingsPatch): Settings => ({
   weekPlan: p.weekPlan ?? s.weekPlan,
 });
 
-export type Note = { id: string; type: NoteRow['kind']; dur: number; at: number; t: string; idea?: string; by?: string; word?: string; pending: boolean; photo?: string; made?: string[] };
+export type Note = { id: string; type: NoteRow['kind']; dur: number; at: number; t: string; idea?: string; by?: string; word?: string; pending: boolean; photo?: string; made?: string[]; deaf?: boolean };
 
-const HEARING = 'Расшифрую…';
+const HEARING = 'Расшифрую…', DEAF = 'Слов не разобрала.';
 
 export function toNote(n: NoteRow): Note {
-  const pending = n.kind === 'voice' && !n.transcribed;
+  // Without words either way; the second one nobody is working on.
+  const pending = n.kind === 'voice' && !n.transcribed, deaf = pending && n.sorted_at !== null;
   const made = n.note_deeds.filter((d) => !d.undone_at).map((d) => d.title);
   return {
-    id: n.id, type: n.kind, dur: n.duration_s ?? 0, at: Date.parse(n.created_at), t: pending ? HEARING : n.body, pending,
+    id: n.id, type: n.kind, dur: n.duration_s ?? 0, at: Date.parse(n.created_at), t: deaf ? DEAF : pending ? HEARING : n.body, pending,
+    ...(deaf ? { deaf } : {}),
     ...(n.idea_id ? { idea: n.idea_id } : {}),
     ...(n.routed_by ? { by: n.routed_by } : {}),
     ...(n.routed_word ? { word: n.routed_word } : {}),
