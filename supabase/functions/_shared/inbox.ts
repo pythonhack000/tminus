@@ -136,6 +136,9 @@ function placeholder(inc: Incoming): string {
   return inc.text || LINES.ideas.photoPending;
 }
 
+/** A note made outside Telegram, before it has words, a voice or a photo. */
+export const ownNote = (at: Date): Omit<Incoming, 'kind'> => ({ messageId: null, fileId: null, mime: null, text: '', duration: null, size: null, at, replyTo: null, forwarded: false });
+
 /** Step one, before the webhook answers: the note is stored as it came, so nothing is lost if the rest fails. */
 export function fileNote(inc: Incoming, deps: InboxDeps, id?: string): Promise<{ id: string } | null> {
   return deps.save({

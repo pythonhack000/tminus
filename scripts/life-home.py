@@ -5,6 +5,7 @@ then Claude judges them with the web at hand, and has no other tool.
 
 usage: life-home.py path/to/ear     (ear: prints the words of a sound file; one at a time, a second run leaves at once)
        life-home.py brief           (what he is at, for a new Claude session)
+       life-home.py say < words     (what he told Claude in a terminal goes to his day, the answer is printed)
 """
 import base64
 import fcntl
@@ -120,6 +121,9 @@ def hunt(asked):
 def main():
     if sys.argv[1] == "brief":
         print(post(action="brief")["text"])
+        return
+    if sys.argv[1] == "say":
+        print(post(action="say", text=sys.stdin.read())["text"])
         return
     turn = open(Path(tempfile.gettempdir(), "life-home.lock"), "w")
     try:

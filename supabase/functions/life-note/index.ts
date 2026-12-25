@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CORS, env, json, redactToken, serviceClient, withCors } from '../_shared/http.ts';
 import { answerText, callGemini } from '../_shared/gemini.ts';
-import { audioMime, fileNote, toBase64, understandNote, type Incoming } from '../_shared/inbox.ts';
+import { audioMime, fileNote, ownNote, toBase64, understandNote, type Incoming } from '../_shared/inbox.ts';
 import { inboxDb } from '../_shared/inboxDb.ts';
 import { incomingOf, noteFile, WAITING, type WaitingRow } from '../_shared/noteFiles.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
     return understand(parsed.data.again, incomingOf(opened as WaitingRow));
   }
   const { id } = parsed.data;
-  const blank = { messageId: null, fileId: null, mime: null, text: '', duration: null, size: null, at: saidAt(parsed.data.at, Date.now()), replyTo: null, forwarded: false };
+  const blank = ownNote(saidAt(parsed.data.at, Date.now()));
   let note: Incoming;
   if ('voice' in parsed.data) {
     const { path, duration, mime } = parsed.data.voice, heardAs = audioMime(mime);
