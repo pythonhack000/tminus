@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reasonLabel, requirementLines, tierOf, type TierInput } from './tier';
+import { reasonLabel, requirementLines, scaleOf, tierOf, type TierInput } from './tier';
 
 const NOW = new Date('2026-11-29T12:00:00Z');
 const days = (n: number) => new Date(NOW.getTime() + n * 24 * 3600 * 1000).toISOString();
@@ -67,5 +67,15 @@ describe('requirementLines', () => {
 
   it('says when nothing is verified', () => {
     expect(requirementLines({}, 'ru')).toEqual(['Требования ещё не проверены']);
+  });
+});
+
+describe('scaleOf', () => {
+  it.each([["L'Oréal Brandstorm 2027", "L'Oréal"], ['Breast Cancer Progression Prediction', 'Novartis / Kaggle'], ['Yandex Cup', 'Yandex']])('counts %s as large with no prize named', (title, org) => {
+    expect(scaleOf({ title, org, prize_usd: null, participants: null })).toBe(3);
+  });
+
+  it('leaves a school club small, whatever name it borrows', () => {
+    expect(scaleOf({ title: 'Huawei campus group night', org: null, prize_usd: 100, participants: 20 })).toBe(0);
   });
 });

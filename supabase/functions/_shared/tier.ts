@@ -24,7 +24,7 @@ const STACK = /machine learning|\bai\b|web|mobile|gaming|games|open ended|produc
 const FOCUS = /secur|cyber|\bctf\b|pentest|penetration|infosec|ethical hack|red team|blue team|\bsoc\b|appsec|trading|trader|\bquant|fintech/i;
 const FOCUS_POINTS = 2;
 /** Names worth a look whatever the prize. */
-const GRAND = /\b(google|deepmind|nasa|esa|cern|openai|anthropic|claude|nvidia|microsoft|imagine cup|aws|amazon|meta|apple|ibm|nfl|sans|ethglobal|solana|colosseum|xprize|hult prize|red bull|cloudflare|github|vercel|elevenlabs|stripe|y combinator|jane street|spacex|netflix|jetbrains|atlassian|hugging face|mistral|xai|eth zurich|epfl|unesco|world bank)\b/i;
+const GRAND = /\b(google|deepmind|nasa|esa|cern|openai|anthropic|claude|nvidia|microsoft|imagine cup|aws|amazon|meta|apple|ibm|nfl|sans|ethglobal|solana|colosseum|xprize|hult prize|red bull|cloudflare|github|vercel|elevenlabs|stripe|y combinator|jane street|spacex|netflix|jetbrains|atlassian|hugging face|mistral|xai|eth zurich|epfl|unesco|world bank|samsung|huawei|qualcomm|intel|sony|tesla|cisco|oracle|adobe|spotify|tiktok|bytedance|roblox|epic games|nebius|twilio|visa|mastercard|binance|yandex|sber|vk|l['’]or[eé]al|novartis)\b/i;
 /** A student club that carries the name of a big company is still a student club. */
 const CLUB = /\b(student builder group|gdg|club|chapter|campus group|build ?on)\b/i;
 export const isGrand = ({ title, org }: Pick<TierInput, 'title' | 'org'>): boolean => {
