@@ -37,6 +37,10 @@ describe('pickToday', () => {
     expect(picks.map((p) => p.rank)).toEqual([1, 2, 3]);
   });
 
+  it('does not take the host of a page for the company behind it', () => {
+    expect(pickToday([opp({ id: 'fest', title: '305 CodeFest 305Hackathons.vercel.app', prize_usd: null }), opp({ id: 'ship', title: 'Vercel Ship', prize_usd: null })], now).map((p) => p.opportunity_id)).toEqual(['ship']);
+  });
+
   it('deals one programme once, and never one he has decided on under another address', () => {
     const gsoc = (id: string, track_status = 'new') => opp({ id, kind: 'fellowship', title: 'Google Summer of Code 2027', org: 'Google', track_status });
     expect(pickToday([gsoc('timeline'), gsoc('faq')], now)).toHaveLength(1);

@@ -59,3 +59,10 @@ describe('swear words', () => {
     expect(new Set(Array.from({ length: 5 }, () => LINES.pipeline.tooEarly)).size).toBe(5);
   });
 });
+
+describe('the day in the morning', () => {
+  it('says what to do for an application, and only names the rest', () => {
+    const step = { ...TASK, kind: 'step', of: 'RC Trust', what: 'Demo video' };
+    expect(LILITH.move.day([step, TASK] as unknown as Parameters<typeof LILITH.move.day>[0], false).split('\n')[1]).toBe('• После шома: Сними демо (RC Trust); Тренировка');
+  });
+});
