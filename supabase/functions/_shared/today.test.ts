@@ -37,6 +37,12 @@ describe('pickToday', () => {
     expect(picks.map((p) => p.rank)).toEqual([1, 2, 3]);
   });
 
+  it('deals one programme once, and never one he has decided on under another address', () => {
+    const gsoc = (id: string, track_status = 'new') => opp({ id, kind: 'fellowship', title: 'Google Summer of Code 2027', org: 'Google', track_status });
+    expect(pickToday([gsoc('timeline'), gsoc('faq')], now)).toHaveLength(1);
+    expect(pickToday([gsoc('timeline', 'want'), gsoc('faq')], now)).toEqual([]);
+  });
+
   it('puts the huge ones first and leaves school clubs out, unless the name is big', () => {
     const items = [opp({ id: 'fair', prize_usd: 15000 }), opp({ id: 'club', prize_usd: 1000, participants: 14 }), opp({ id: 'huge', prize_usd: 400000, apply_deadline: inDays(80) }), opp({ id: 'named', prize_usd: null, org: 'SANS' })];
     expect(pickToday(items, now).map((p) => p.opportunity_id).sort()).toEqual(['fair', 'huge', 'named']);

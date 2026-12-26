@@ -169,7 +169,8 @@ export const LILITH = {
     /** The day in the morning: a line for every part of it. */
     day: (tasks: Task[], free: boolean): string => {
       const open = tasks.filter((t) => t.at === null && !t.skipped), places = [...new Set(open.map((t) => t.place))];
-      return [`На сегодня, всего ${LILITH.move.took(minutesLeft(open)) || 'ничего'}:`, ...places.map((p) => `• ${LILITH.move.place(p, free)}: ${open.filter((t) => t.place === p).map((t) => LILITH.move.row(t).name).join(', ')}`)].join('\n');
+      const named = (t: Task) => (t.kind === 'step' || t.kind === 'work' || t.kind === 'track' ? `${LILITH.move.row(t).sub} (${LILITH.move.row(t).name})` : LILITH.move.row(t).name);
+      return [`На сегодня, всего ${LILITH.move.took(minutesLeft(open)) || 'ничего'}:`, ...places.map((p) => `• ${LILITH.move.place(p, free)}: ${open.filter((t) => t.place === p).map(named).join('; ')}`)].join('\n');
     },
     /** What she writes when a part of the day begins. Around the dawn prayer she keeps her mouth clean. */
     begins: (place: Place, tasks: Task[], free: boolean, sunrise: string, dawn: string, set?: string | null): string => {

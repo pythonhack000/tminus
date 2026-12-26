@@ -4,6 +4,7 @@ import { readBoard, type Msg } from './moveBot.ts';
 import { undoKeys, type Told } from './inbox.ts';
 import { sendTelegram } from './telegram.ts';
 import type { Deed, Made } from './tell.ts';
+import { chosen, type Choice } from './together.ts';
 import { LINES, pickBy } from './voice.ts';
 
 const HOUR_MS = 3600_000;
@@ -65,35 +66,13 @@ type Recent = { kind: string; body: string; created_at: string; sorted_at: strin
 const NOTES_BACK_MS = 3 * 864e5;
 const NOTES_MAX = 15;
 const BODY_SHOWN = 220;
-const CHOSE_BACK_MS = 7 * 864e5, CHOSE_MAX = 8;
+const CHOSE_MAX = 8;
 
-
-type Chosen = { status: string; opportunities: { title: string; apply_deadline: string | null } | null };
-const DONE_WITH: [string, string[]][] = [
-  ['Взял', ['want', 'drafting', 'in_progress']], ['Подал', ['submitted']], ['Прошёл', ['accepted']], ['Отказали', ['rejected']], ['Выкинул', ['skip']],
-];
-const listed = (name: string, xs: string[]) => (xs.length ? [`- ${name}: ${xs.slice(0, CHOSE_MAX).join('; ')}${xs.length > CHOSE_MAX ? ` и ещё ${xs.length - CHOSE_MAX}` : ''}`] : []);
-
-/** What he chose in the app this week: opportunities, ideas, what the forge gave him. */
-async function choices(db: SupabaseClient, owner: string, now: number): Promise<string[]> {
-  const since = new Date(now - CHOSE_BACK_MS).toISOString();
-  const [tracks, ideas, studies] = await Promise.all([
-    db.from('tracks').select('status, opportunities(title, apply_deadline)').eq('user_id', owner).gte('updated_at', since).order('updated_at', { ascending: false }),
-    db.from('ideas').select('title, status').eq('user_id', owner).in('status', ['spark', 'dismissed', 'shelved']).gte('updated_at', since).order('updated_at', { ascending: false }),
-    db.from('idea_studies').select('answer, idea_id').eq('user_id', owner).not('answer', 'is', null).gte('done_at', since).order('done_at', { ascending: false }),
-  ]);
-  if (tracks.error) throw tracks.error;
-  if (ideas.error) throw ideas.error;
-  if (studies.error) throw studies.error;
-  const named = (s: string[]) => (tracks.data as unknown as Chosen[]).filter((t) => s.includes(t.status) && t.opportunities)
-    .map(({ opportunities: o }) => `${o!.title}${o!.apply_deadline ? ` (${dayAt(Date.parse(o!.apply_deadline))})` : ''}`);
-  return [
-    ...DONE_WITH.flatMap(([name, s]) => listed(name, named(s))),
-    ...listed('Идеи оставил', ideas.data.filter((i) => i.status === 'spark').map((i) => i.title)),
-    ...listed('Идеи выкинул', ideas.data.filter((i) => i.status !== 'spark').map((i) => i.title)),
-    ...listed('Кузня', studies.data.map(({ answer, idea_id }) => `${answer.mix?.title ?? 'ничего не выжило'} (${idea_id ? 'взял' : 'думает'}): ${answer.say}`)),
-  ];
-}
+/** What he chose this week, a line for every kind of choice. */
+const choices = (chose: Choice[]): string[] => [...new Set(chose.map((c) => c.did))].map((did) => {
+  const all = chose.filter((c) => c.did === did).map((c) => c.what);
+  return `- ${did}: ${all.slice(0, CHOSE_MAX).join('; ')}${all.length > CHOSE_MAX ? ` и ещё ${all.length - CHOSE_MAX}` : ''}`;
+});
 
 /** Written by him or taken from other sites, so it is fenced off. */
 const asData = (name: string, tag: string, lines: string[]) =>
@@ -102,7 +81,7 @@ const asData = (name: string, tag: string, lines: string[]) =>
 /** His goals, his day, what he chose and what he has told her lately, for a Claude session that starts on his Mac. */
 export async function brief(db: SupabaseClient, owner: string, now: number): Promise<string> {
   const [board, chose, notes] = await Promise.all([
-    readBoard(db, owner, now), choices(db, owner, now),
+    readBoard(db, owner, now), chosen(db, owner, now),
     db.from('inbox_notes').select('kind, body, created_at, sorted_at, ideas(title), note_deeds(kind, title, facts, undone_at)').eq('user_id', owner)
       .gte('created_at', new Date(now - NOTES_BACK_MS).toISOString()).order('created_at', { ascending: false }).limit(NOTES_MAX),
   ]);
@@ -122,6 +101,6 @@ export async function brief(db: SupabaseClient, owner: string, now: number): Pro
     ...board.goals.filter((g) => g.at === null).map((g) => `Цель: ${g.title}${g.by ? ` к ${g.by}` : ''}, сделано для неё ${g.done}.`),
     `Неделя: ${tally(board.scenes, board.plan, from, until).map((t) => `${LINES.move.spheres[t.id]} ${t.done}${t.of ? ` из ${t.of}` : ''}`).join(', ')}.`,
     'Сегодня:', ...day,
-    ...asData('Что он решил в приложении за неделю', 'choices', chose), ...asData('Записи за три дня', 'notes', told),
+    ...asData('Что он решил в приложении за неделю', 'choices', choices(chose)), ...asData('Записи за три дня', 'notes', told),
   ].join('\n');
 }

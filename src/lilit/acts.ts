@@ -140,7 +140,7 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
       const { count, error } = await supabase.from('milestones').select('id', { count: 'exact', head: true }).eq('track_id', trackId);
       if (error) throw new Error(error.message);
       if (!count) {
-        await unwrap(supabase.from('milestones').insert(plan.steps.map(([title], sort) => ({ user_id: owner, track_id: trackId, title, sort, source: 'manual' }))));
+        await unwrap(supabase.from('milestones').insert(plan.steps.map(([title], sort) => ({ user_id: owner, track_id: trackId, title, sort, source: 'rules' }))));
       }
     }),
     skip: (item: Opp) => decide(item, 'skip'),
@@ -167,7 +167,7 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
           const ids = await idsOf(was);
           for (const t of ticks) {
             const id = ids.stepIds[t.i];
-            if (id) await unwrap(supabase.from('milestones').update({ done_at: t.done ? stamp() : null }).eq('id', id));
+            if (id) await unwrap(supabase.from('milestones').update(t.done ? { done_at: stamp(), source: 'manual' } : { done_at: null }).eq('id', id));
           }
           if (move) await unwrap(supabase.rpc('life_track_move', { p_track: ids.trackId, p_to: move, p_why: lost?.why ?? null }));
         });

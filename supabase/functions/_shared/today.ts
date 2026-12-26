@@ -62,10 +62,14 @@ function likeness(o: Candidate, taken: Map<string, number>): number {
   return Math.min(shared, RANK.likenessCap);
 }
 
+/** The scout finds one programme at several addresses: that is one card, and none once he has decided on it. */
+export const nameOf = (o: Pick<Candidate, 'title' | 'org'>): string => `${o.title} ${o.org ?? ''}`.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const decidedNames = (items: Candidate[]) => new Set(items.filter((o) => o.track_status && o.track_status !== 'new').map(nameOf));
+
 /** Today's portion: up to three per pile, best first. A pile with nothing worth it stays empty. */
-export function pickToday(items: Candidate[], now: Date, taken: Map<string, number> = takenThemes(items)): DayPick[] {
+export function pickToday(items: Candidate[], now: Date, taken: Map<string, number> = takenThemes(items), decided: Set<string> = decidedNames(items)): DayPick[] {
   const scored = items
-    .filter((o) => canEnter(o, now))
+    .filter((o) => canEnter(o, now) && !decided.has(nameOf(o)))
     .map((o) => {
       // Worth without the time penalty: urgency is the deadline term's job, not a reason to drop a card.
       const tier = tierOf({ ...o, apply_deadline: null }, now);
@@ -82,6 +86,7 @@ export function pickToday(items: Candidate[], now: Date, taken: Map<string, numb
     scored
       .filter((s) => s.pile === pile)
       .sort((a, b) => b.score - a.score || (b.o.prize_usd ?? 0) - (a.o.prize_usd ?? 0) || byDeadline(a.o.apply_deadline) - byDeadline(b.o.apply_deadline) || a.o.id.localeCompare(b.o.id))
+      .filter((s, i, all) => all.findIndex((x) => nameOf(x.o) === nameOf(s.o)) === i)
       .slice(0, RANK.perPile)
       .map((s, i) => ({ opportunity_id: s.o.id, pile, rank: i + 1, score: s.score, why: s.why })),
   );
