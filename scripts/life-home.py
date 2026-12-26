@@ -6,7 +6,7 @@ then Claude judges them with the web at hand, and has no other tool.
 usage: life-home.py path/to/ear     (ear: prints the words of a sound file; one at a time, a second run leaves at once)
        life-home.py brief           (what he is at, for a new Claude session)
        life-home.py say < words     (what he told Claude in a terminal goes to his day, the answer is printed)
-       life-home.py news [session]  (what he decided in the app since this session last looked; a hook gives the session as JSON)
+       life-home.py news <session>  (what he decided in the app since this session last looked)
        life-home.py cards           (the cards of today he has not decided on)
        life-home.py want|skip "part of the title"   (a card you two decided on here)
 """
@@ -157,7 +157,7 @@ def main():
         print(post(action="say", text=sys.stdin.read())["text"])
         return
     if sys.argv[1] == "news":
-        news(sys.argv[2] if len(sys.argv) > 2 else json.load(sys.stdin)["session_id"])
+        news(sys.argv[2])
         return
     if sys.argv[1] == "cards":
         cards()
