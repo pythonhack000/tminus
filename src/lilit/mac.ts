@@ -5,10 +5,11 @@ type Port = { postMessage: (message: object) => void };
 /** What the one on the desk would have said or done there, if she were not in here. offer: a poke at her now means yes. */
 type Asked = { say?: string; offer?: boolean; acts?: string[]; about?: string };
 /** What the shell may ask of this page: news, something for the other screen, and the two things she can do for him by hand.
-    enter: she comes in from the desk, up through the glass at that place; false: there is no room for her here. leave: she is wanted outside. */
+    enter: she comes in from the desk, up through the glass at that place; false: there is no room for her here. leave: she is wanted outside. say: her words for the chat with the bot. */
 type Orders = {
   refresh: (all: boolean) => void; pull: (what: unknown) => void; did: (key: string) => void; idea: (text: string) => void;
   enter: (at: Point) => boolean; leave: (now: boolean) => void; inside: (asked: Asked) => void;
+  say: (said: { text: string; wish?: string }) => void;
 };
 type Point = [number, number];
 type Shell = { webkit?: { messageHandlers?: { ebatoria?: Port } }; ebatoria?: Partial<Orders> };
@@ -31,6 +32,10 @@ export const agreeMac = (): void => port()?.postMessage({ agreed: true });
 
 /** A question for the minds the shell can reach. */
 export const askMac = ({ id, to, text }: { id: string; to: string; text: string }): void => port()?.postMessage({ ask: { id, to, text } });
+
+/** What he wrote to her in the bot, and what he pressed there under her question. */
+export const wordMac = (text: string): void => port()?.postMessage({ word: text });
+export const verdictMac = (wish: string, yes: boolean): void => port()?.postMessage({ verdict: { wish, yes } });
 
 /** There are ideas waiting for Claude: the shell looks for them at once. */
 export const studyMac = (): void => port()?.postMessage({ study: true });

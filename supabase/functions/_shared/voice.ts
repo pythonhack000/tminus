@@ -573,6 +573,13 @@ export const LILITH = {
     again: (title: string): string => `Через час вернусь с «${title}». Не думай, что забуду.`,
   },
 
+  mac: {
+    away: 'Мак спит или без сети, {бля}. Открой крышку и напиши ещё раз.',
+    yes: 'Да',
+    no: 'Нет',
+    does: 'Делаю.',
+    leaves: 'Не трогаю.',
+  },
   bot: {
     byWord: (idea: string, word: string, text: string) => `В «${idea}», по слову «${word}»: ${text}`,
     bySense: (idea: string, text: string) => `Это про «${idea}», туда и легло: ${text}`,

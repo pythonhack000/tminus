@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Pull } from '../life/wire';
 
 const sent: Pull[] = [];
@@ -14,7 +14,7 @@ vi.mock('../life/wire', async (original) => ({
 }));
 
 const { hear, pullSchema } = await import('../life/wire');
-const { ask, isThinking, relay } = await import('./minds');
+const { ask, isThinking, relay, sayInBot } = await import('./minds');
 const talkOf = (about: string) => JSON.parse(localStorage.getItem('lilit.talks') ?? '{}')[about];
 const answer = (id: string, who: string, text: string, over = true): Pull => pullSchema.parse({ kind: 'answer', id, who, text, over, lost: false });
 
@@ -86,5 +86,33 @@ describe('the Mac', () => {
     eyes.forEach((seen) => seen());
     expect(sent).toEqual([answer(id, 'lilit', 'Начни с кассы')]);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('a word from the bot', () => {
+  const shell = window as unknown as { webkit?: object };
+  const posted: object[] = [];
+  beforeEach(() => {
+    posted.length = 0;
+    shell.webkit = { messageHandlers: { ebatoria: { postMessage: (what: object) => posted.push(what) } } };
+  });
+  afterEach(() => { delete shell.webkit; });
+
+  it('reaches her on the Mac, and so do his yes and no', () => {
+    hear({ kind: 'word', text: 'лили привет' });
+    hear({ kind: 'verdict', wish: 'req-1', yes: true });
+    expect(posted).toEqual([{ word: 'лили привет' }, { verdict: { wish: 'req-1', yes: true } }]);
+  });
+
+  it('is not heard by the phone', () => {
+    delete shell.webkit;
+    hear({ kind: 'word', text: 'лили привет' });
+    expect(posted).toEqual([]);
+  });
+
+  it('is answered through the server, which has the bot', async () => {
+    invoke.mockResolvedValue({ data: null, error: null });
+    await sayInBot({ text: 'Открыла.', wish: 'req-1' });
+    expect(invoke).toHaveBeenLastCalledWith('life-note', { body: { say: { text: 'Открыла.', wish: 'req-1' } } });
   });
 });

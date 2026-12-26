@@ -1,4 +1,5 @@
 import { incomingFrom, type Incoming, type TgMessage } from './inbox.ts';
+import { isForMac } from './mac.ts';
 import { tierOf, type Tier } from './tier.ts';
 
 const ID = /^[0-9a-zA-Z-]{1,40}$/;
@@ -11,6 +12,8 @@ const INDEX = /^\d{1,3}$/;
 const MOVE = /^mv:(did|nah|more):([a-z]{1,8}(?::[0-9a-z-]{1,40})?)?$/;
 /** un: takes back a thing she made of a note; hr: rings again in an hour. */
 const DEED = /^(un|hr):([0-9a-f-]{36})$/;
+/** ok, not: what she may or may not do on his Mac, by the name she gave the question. */
+const VERDICT = /^(ok|not):([\w-]{1,50})$/;
 export type MoveOp = 'did' | 'nah' | 'more';
 export const CATEGORIES = ['all', 'hack', 'job', 'intern', 'school', 'grant', 'credit'] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -39,6 +42,8 @@ export type Action =
   | { kind: 'callback'; op: (typeof OPS)[number]; id: string; index: number; callbackId: string; messageId: number }
   | { kind: 'outdated'; callbackId: string; messageId: number }
   | { kind: 'note'; incoming: Incoming }
+  | { kind: 'word'; text: string }
+  | { kind: 'verdict'; wish: string; yes: boolean; callbackId: string; messageId: number }
   | { kind: 'reaction'; messageId: number }
   | { kind: 'move'; op: MoveOp; key: string; callbackId: string; messageId: number }
   | { kind: 'undo'; id: string; callbackId: string; messageId: number }
@@ -61,6 +66,7 @@ export function parseUpdate(update: Update, ownerChatId: number): Action {
     const clip = round ?? video;
     if (clip) return { kind: 'clip', messageId: update.message.message_id, fileId: clip.file_id, media: round ? 'round' : 'video', caption: (caption ?? '').trim() };
     const incoming = incomingFrom(update.message);
+    if (incoming?.kind === 'text' && !incoming.forwarded && isForMac(incoming.text, update.message.reply_to_message?.text)) return { kind: 'word', text: incoming.text };
     if (incoming) return { kind: 'note', incoming };
     const word = (update.message.text ?? '').trim().split(/\s+/)[0].replace(/^\//, '').split('@')[0].toLowerCase();
     const name = (COMMANDS as readonly string[]).includes(word) ? (word as (typeof COMMANDS)[number]) : 'help';
@@ -76,6 +82,8 @@ export function parseUpdate(update: Update, ownerChatId: number): Action {
   if (cb?.message && cb.message.chat.id === ownerChatId) {
     const move = MOVE.exec(cb.data ?? '');
     if (move) return { kind: 'move', op: move[1] as MoveOp, key: move[2] ?? '', callbackId: cb.id, messageId: cb.message.message_id };
+    const verdict = VERDICT.exec(cb.data ?? '');
+    if (verdict) return { kind: 'verdict', wish: verdict[2], yes: verdict[1] === 'ok', callbackId: cb.id, messageId: cb.message.message_id };
     const deed = DEED.exec(cb.data ?? '');
     if (deed) return { kind: deed[1] === 'un' ? 'undo' : 'snooze', id: deed[2], callbackId: cb.id, messageId: cb.message.message_id };
     const [op, id = '', index = '0'] = (cb.data ?? '').split(':');

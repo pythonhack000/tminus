@@ -4,7 +4,9 @@ import { answerText, callGemini } from '../_shared/gemini.ts';
 import { audioMime, fileNote, ownNote, toBase64, understandNote, type Incoming } from '../_shared/inbox.ts';
 import { inboxDb } from '../_shared/inboxDb.ts';
 import { incomingOf, noteFile, WAITING, type WaitingRow } from '../_shared/noteFiles.ts';
+import { fromMac } from '../_shared/mac.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
+import { sendTelegram } from '../_shared/telegram.ts';
 import { askGemini, openAsk } from '../_shared/asks.ts';
 import { toldOf } from '../_shared/tellBot.ts';
 
@@ -13,6 +15,7 @@ declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void };
 const MAX_TEXT = 4000;
 const MAX_VOICE_S = 600;
 const MAX_ASKED = 3000;
+const MAX_SAID = 8000;
 const OLDEST_MS = 30 * 864e5;
 // The phone names a file "<owner id>/<random uuid>.<ext>", the only folder the buckets let it write to.
 const VOICE_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(webm|ogg|m4a|aac|mp3)$/;
@@ -25,6 +28,7 @@ const body = z.union([
   z.object({ hear: z.guid() }),
   z.object({ again: z.guid() }),
   z.object({ study: z.guid() }),
+  z.object({ say: z.object({ text: z.string().trim().min(1).max(MAX_SAID), wish: z.string().regex(/^[\w-]{1,50}$/).optional() }) }),
   z.object({ ask: z.string().trim().min(1).max(MAX_ASKED) }),
   z.object({ ...named, voice: z.object({ path: z.string().regex(VOICE_PATH), duration: z.number().int().min(1).max(MAX_VOICE_S), mime: z.string().max(60) }) }),
   z.object({ ...named, photo: z.object({ path: z.string().regex(PHOTO_PATH) }), text: text.optional() }),
@@ -59,6 +63,16 @@ Deno.serve(async (req) => {
     } catch (e) {
       console.error('life-note: no sound', redactToken(e instanceof Error ? e.message : JSON.stringify(e)));
       return withCors(json(fail('the sound did not open'), 502));
+    }
+  }
+  // She sits on his Mac and answers what he wrote to the bot.
+  if ('say' in parsed.data) {
+    try {
+      for (const { text: part, keyboard } of fromMac(parsed.data.say.text, parsed.data.say.wish)) await sendTelegram(part, keyboard);
+      return withCors(json(ok({ said: true })));
+    } catch (e) {
+      console.error('life-note: not said', redactToken(e instanceof Error ? e.message : JSON.stringify(e)));
+      return withCors(json(fail('not said'), 502));
     }
   }
   // His Mac sleeps, so Gemini answers what he asked, and the app reads the answer from the table.

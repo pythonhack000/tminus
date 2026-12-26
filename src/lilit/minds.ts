@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { MINDS, hear, onPull, onSides, pull, reaches, type Mind, type Pull } from '../life/wire';
 import { supabase } from '../lib/supabase';
-import { askMac, onMac } from './mac';
+import { askMac, onMac, verdictMac, wordMac } from './mac';
 
 /*
  * His questions and what was answered. The minds live on his Mac: the phone sends words there over the wire and gets words back.
@@ -82,8 +82,21 @@ export function relay(said: Pull): void {
   hear(said);
 }
 
+let before: Promise<void> = Promise.resolve();
+/** On the Mac: what she answers to a word from the bot goes back there through the server, which has the key of the bot. One after another, or a question could come before what she said first. */
+export function sayInBot(said: { text: string; wish?: string }): Promise<void> {
+  before = before.then(async () => {
+    const { error } = await supabase.functions.invoke('life-note', { body: { say: said } });
+    if (error) console.warn('the bot did not say it', error.message);
+  });
+  return before;
+}
+
 onPull((said) => {
   if (said.kind === 'answer') take(said);
-  if (said.kind === 'ask' && onMac()) askMac(said);
+  if (!onMac()) return;
+  if (said.kind === 'ask') askMac(said);
+  if (said.kind === 'word') wordMac(said.text);
+  if (said.kind === 'verdict') verdictMac(said.wish, said.yes);
 });
 onSides(() => { if (onMac() && reaches('phone')) spoken.forEach(pull); });

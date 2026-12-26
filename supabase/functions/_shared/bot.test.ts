@@ -18,6 +18,20 @@ describe('parseUpdate', () => {
     });
   });
 
+  it('sends to the Mac what he says to her, and leaves the words of others among the notes', () => {
+    const says = (more: object) => parseUpdate({ message: { message_id: 3, chat: { id: OWNER }, text: 'лили открой ютуб', ...more } }, OWNER);
+    expect(says({})).toEqual({ kind: 'word', text: 'лили открой ютуб' });
+    expect(says({ text: 'и закрой', reply_to_message: { message_id: 2, text: 'С мака: Открыла.' } })).toEqual({ kind: 'word', text: 'и закрой' });
+    expect(says({ forward_origin: { type: 'user', sender_user: { id: 999 } } })).toMatchObject({ kind: 'note' });
+    expect(parseUpdate({ message: { message_id: 3, chat: { id: 999 }, text: 'лили открой ютуб' } }, OWNER)).toEqual({ kind: 'ignore' });
+  });
+
+  it('reads his yes or no together with the name of the question', () => {
+    expect(parseUpdate(cb('ok:req-1'), OWNER)).toEqual({ kind: 'verdict', wish: 'req-1', yes: true, callbackId: 'cb1', messageId: 7 });
+    expect(parseUpdate(cb('not:req-1'), OWNER)).toMatchObject({ kind: 'verdict', yes: false });
+    expect(parseUpdate(cb('ok:req-1', 999), OWNER)).toEqual({ kind: 'ignore' });
+  });
+
   it('turns a reaction he puts on a message into a move, and ignores one taken back or from elsewhere', () => {
     const react = (chat: number, reactions: unknown[]) => ({ message_reaction: { chat: { id: chat }, message_id: 12, new_reaction: reactions } });
     expect(parseUpdate(react(OWNER, [{ type: 'emoji', emoji: '👍' }]), OWNER)).toEqual({ kind: 'reaction', messageId: 12 });

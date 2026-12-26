@@ -26,7 +26,7 @@ export type TgMessage = {
   chat: { id: number };
   /** Unix seconds when he sent it. */
   date?: number;
-  reply_to_message?: { message_id: number };
+  reply_to_message?: { message_id: number; text?: string };
   forward_origin?: { type: string; sender_user?: { id: number } };
   text?: string;
   caption?: string;

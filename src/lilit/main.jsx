@@ -22,7 +22,7 @@ import { ForgeNews } from './Study.jsx';
 import { keep, recall, rememberedAt } from './remember';
 import { answerMac, onMac, studyMac, tellMac } from './mac';
 import { onPull, pull, pullSchema, string } from '../life/wire';
-import { relay } from './minds';
+import { relay, sayInBot } from './minds';
 import { closeMove } from './close';
 import { dayPlan } from '../../supabase/functions/_shared/moves';
 import { Door } from './Door.jsx';
@@ -267,6 +267,7 @@ setInterval(() => { if (!document.hidden && Date.now() - touchedAt > IDLE_MS) fr
 answerMac({
   refresh: all => { if (all) freshen(); queries.invalidateQueries(all ? undefined : { queryKey: LIVE.board }); },
   pull: what => { const said = pullSchema.safeParse(what); if (said.success) relay(said.data); },
+  say: said => { void sayInBot(said); },
 });
 onPull(felt => { if (felt.kind === 'study') studyMac(); });
 // На другом экране что-то сделано: когда оно доедет до базы, показываем и тут.

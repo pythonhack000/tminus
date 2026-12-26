@@ -5,6 +5,7 @@ import { env, json, redactToken, safeEqualHeader, serviceClient } from '../_shar
 import { callGemini } from '../_shared/gemini.ts';
 import { fileByReaction, fileNote, moveByReply, understandNote } from '../_shared/inbox.ts';
 import { inboxDb } from '../_shared/inboxDb.ts';
+import { callMac } from '../_shared/mac.ts';
 import { clipScene, closeMove, moveMessage, readBoard, skipMove } from '../_shared/moveBot.ts';
 import { nextMove, season } from '../_shared/moves.ts';
 import { noteFile } from '../_shared/noteFiles.ts';
@@ -16,6 +17,8 @@ import { fail, ok } from '../_shared/opportunity.ts';
 
 const API = () => `https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}`;
 const MAX_AWAITING = 5;
+/** The wire takes no more in one question. */
+const WORD_MAX = 3000;
 /** The bot's face, kept beside the app: the letter it makes of its own body, moving. */
 const FACE = 'ebatoria.mp4';
 const PROFILE = {
@@ -131,6 +134,21 @@ Deno.serve(async (req) => {
   const db = serviceClient();
   const owner = env('OWNER_USER_ID');
   const now = new Date();
+
+  if (action.kind === 'word') {
+    await tg('sendChatAction', { chat_id: Number(env('TELEGRAM_CHAT_ID')), action: 'typing' });
+    const there = await callMac(db, owner, { kind: 'word', text: action.text.slice(0, WORD_MAX) });
+    if (!there) await send({ text: LINES.mac.away, keyboard: [] });
+    return json(ok({ handled: 'word', there }));
+  }
+
+  if (action.kind === 'verdict') {
+    const there = await callMac(db, owner, { kind: 'verdict', wish: action.wish, yes: action.yes });
+    await tg('answerCallbackQuery', { callback_query_id: action.callbackId, text: there ? (action.yes ? LINES.mac.does : LINES.mac.leaves) : LINES.mac.away });
+    // The question stays with its buttons until the Mac has heard the answer.
+    if (there) await tg('editMessageReplyMarkup', { chat_id: Number(env('TELEGRAM_CHAT_ID')), message_id: action.messageId });
+    return json(ok({ handled: 'verdict', there }));
+  }
 
   if (action.kind === 'reaction') {
     try {
