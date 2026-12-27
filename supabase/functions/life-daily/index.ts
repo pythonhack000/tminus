@@ -9,7 +9,7 @@ import { dayPlan, dueSlot, idleGoal, isFree, nextMove, sceneRow, season, type Sl
 import { fail, ok } from '../_shared/opportunity.ts';
 import { rewordSteps } from '../_shared/stepsRu.ts';
 import { intoApp, sendTelegram, sendVoice } from '../_shared/telegram.ts';
-import { nameOf, pickToday, takenThemes, type Candidate } from '../_shared/today.ts';
+import { pickToday, takenThemes, type Candidate } from '../_shared/today.ts';
 import { ring } from '../_shared/tellBot.ts';
 import { LINES } from '../_shared/voice.ts';
 import { parseWeekPlan, weekRequest, type AtlasRef, type WeekNote } from '../_shared/weekIdeas.ts';
@@ -36,14 +36,14 @@ async function morning(db: Db, owner: string, now: Date) {
   await rewordSteps(db, owner).catch((e) => console.error('life-daily: steps not reworded', redactToken(e instanceof Error ? e.message : String(e))));
   const [radar, decided] = await Promise.all([
     db.rpc('bot_radar', { p_user: owner, p_limit: RADAR_ALL }),
-    db.from('tracks').select('status, opportunities(title, org, themes)').eq('user_id', owner).neq('status', 'new'),
+    db.from('tracks').select('status, opportunities(title, org, kind, themes)').eq('user_id', owner).neq('status', 'new'),
   ]);
   if (radar.error) throw radar.error;
   if (decided.error) throw decided.error;
   const rows = (radar.data ?? []) as (Candidate & MorningRow)[];
-  const history = (decided.data as unknown as { status: string; opportunities: Pick<Candidate, 'title' | 'org' | 'themes'> }[])
+  const history = (decided.data as unknown as { status: string; opportunities: Pick<Candidate, 'title' | 'org' | 'kind' | 'themes'> }[])
     .map(({ status, opportunities }) => ({ ...opportunities, track_status: status }));
-  const picks = pickToday(rows.map((r) => ({ ...r, track_status: null })), now, takenThemes(history), new Set(history.map(nameOf)));
+  const picks = pickToday(rows.map((r) => ({ ...r, track_status: null })), now, takenThemes(history), history);
   const { data: stored, error } = await db.rpc('claim_today', {
     p_day: dushanbeDay(now), p_user: owner,
     p_picks: picks.map(({ opportunity_id, pile, rank }) => ({ opportunity_id, pile, rank })),

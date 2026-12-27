@@ -47,6 +47,13 @@ describe('pickToday', () => {
     expect(pickToday([gsoc('timeline', 'want'), gsoc('faq')], now)).toEqual([]);
   });
 
+  it('knows a hackathon he has when another site spells its name in its own way', () => {
+    const web = (id: string, title: string, org: string, track_status = 'new') => opp({ id, title, org, track_status });
+    const mine = web('devpost', 'Open Agentic Web Challenge', 'Cognizant', 'in_progress'), copy = web('listing', 'Open Agentic Web Challenge 2026-27', 'Cognizant and partners');
+    expect(pickToday([mine, copy], now)).toEqual([]);
+    expect(pickToday([{ ...mine, track_status: 'new' }, copy], now)).toHaveLength(1);
+  });
+
   it('puts the huge ones first and leaves school clubs out, unless the name is big', () => {
     const items = [opp({ id: 'fair', prize_usd: 15000 }), opp({ id: 'club', prize_usd: 1000, participants: 14 }), opp({ id: 'huge', prize_usd: 400000, apply_deadline: inDays(80) }), opp({ id: 'named', prize_usd: null, org: 'SANS' })];
     expect(pickToday(items, now).map((p) => p.opportunity_id).sort()).toEqual(['fair', 'huge', 'named']);

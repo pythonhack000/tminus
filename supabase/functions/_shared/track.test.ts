@@ -13,6 +13,17 @@ describe('sameThing', () => {
     expect(sameThing({ ...hack, kind: 'other', org: null }, { ...hack, org: null })).toBe(false);
   });
 
+  it('knows an event under every spelling of its name, and another year for another event', () => {
+    const same = (a: string, b: string) => sameThing({ ...hack, title: a }, { ...hack, title: b, org: 'Devpost' });
+    expect(same("HackTheFashion Global'26", 'HackTheFashion Global 26')).toBe(true);
+    expect(same('Open Agentic Web Challenge', 'Open Agentic Web Challenge 2026-27')).toBe(true);
+    expect(same('Reddit Game of the Day Hackathon', "Reddit's Game of the Day")).toBe(true);
+    expect(same('Codegeist 2026 (Atlassian Forge hackathon)', 'Codegeist 2026')).toBe(true);
+    expect(same('Kiroween 2026', 'Kiroween 2027')).toBe(false);
+    expect(same('Santa 2026 - The Elf Calculator', 'Santa 2026')).toBe(false);
+    expect(same('Hackathon 2026', 'Hackathon 2027')).toBe(false);
+  });
+
   it('takes the same job title at another company for another job', () => {
     expect(sameThing(job, { ...job, org: 'Arc (employer listing)' })).toBe(true);
     expect(sameThing(job, { ...job, org: 'Canonical' })).toBe(false);

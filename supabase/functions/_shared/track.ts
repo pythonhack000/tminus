@@ -21,13 +21,26 @@ export const ingestTrackBody = z.object({
   milestones: z.array(milestoneInput).max(50).default([]),
 });
 
-type Named = { title: string; org?: string | null; kind: string };
+export type Named = { title?: string | null; org?: string | null; kind: string };
 const plain = (s: string | null | undefined) => (s ?? '').trim().toLowerCase();
 const firstWord = (s: string | null | undefined) => plain(s).split(/[^\p{L}\p{N}]+/u)[0];
 
+const YEAR = /^(?:20)?[23]\d$/;
+const wordsOf = (title: Named['title']) => plain(title).replace(/\([^)]*\)/g, ' ').replace(/['’]s(?!\p{L})/gu, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const yearsOf = (title: Named['title']) => wordsOf(title).filter((w) => YEAR.test(w)).map((w) => w.slice(-2));
+const eventName = (title: Named['title']) => wordsOf(title).filter((w) => !YEAR.test(w) && w !== 'hackathon').join(' ');
+
+/** Listings spell one event as "Global'26", "Global 26" or "2026-27", with and without "Hackathon". Another year is another event. */
+function sameEvent(a: Named['title'], b: Named['title']): boolean {
+  const name = eventName(a), years = yearsOf(a), others = yearsOf(b);
+  return name !== '' && name === eventName(b) && (!years.length || !others.length || years.some((y) => others.includes(y)));
+}
+
 /** The same thing found at another address. Only a hackathon he has is known by its name alone; "Summer Internship" can be anyone's, so the rest need the same organiser. */
 export const sameThing = (his: Named, sent: Named): boolean =>
-  plain(his.title) === plain(sent.title) && (his.kind === 'hackathon' || (firstWord(his.org) !== '' && firstWord(his.org) === firstWord(sent.org)));
+  his.kind === 'hackathon'
+    ? plain(his.title) === plain(sent.title) || sameEvent(his.title, sent.title)
+    : plain(his.title) === plain(sent.title) && firstWord(his.org) !== '' && firstWord(his.org) === firstWord(sent.org);
 
 /** The one track a letter is about. Two that fit equally well mean it is unclear which, and then none is touched. */
 export function knownAs<T extends Named & { url: string }>(mine: T[], opp: Named, url: string): T | undefined {

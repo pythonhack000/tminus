@@ -15,14 +15,9 @@ Deno.serve(async (req) => {
 
   // Mail names a page of its own for something he already has: the letter then adds to that track and changes nothing it knows.
   const sent = normalizeUrl(opp.url);
-  const tracked = () => db.from('tracks').select('opportunities!inner(title, org, kind, url)').eq('user_id', owner).neq('status', 'skip');
-  const [named, addressed] = await Promise.all([
-    tracked().ilike('opportunities.title', opp.title.trim().replace(/[%_\\]/g, '\\$&')),
-    tracked().eq('opportunities.url', sent),
-  ]);
-  const mineError = named.error ?? addressed.error;
+  const { data: tracked, error: mineError } = await db.from('tracks').select('opportunities!inner(title, org, kind, url)').eq('user_id', owner).neq('status', 'skip');
   if (mineError) return json(fail(`track read failed: ${mineError.message}`), 500);
-  const mine = [...(addressed.data ?? []), ...(named.data ?? [])].map((t) => t.opportunities as unknown as { title: string; org: string | null; kind: string; url: string });
+  const mine = tracked.map((t) => t.opportunities as unknown as { title: string; org: string | null; kind: string; url: string });
   const known = knownAs(mine, opp, sent);
   const url = known?.url ?? sent;
 

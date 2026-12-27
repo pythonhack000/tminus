@@ -1,5 +1,6 @@
 import { categoryOf } from './bot.ts';
 import { isGrand, reasonLabel, scaleOf, tierOf, type TierInput } from './tier.ts';
+import { sameThing, type Named } from './track.ts';
 
 export const PILES = ['hack', 'job', 'intern', 'school', 'grant', 'credit'] as const;
 export type Pile = (typeof PILES)[number];
@@ -62,14 +63,13 @@ function likeness(o: Candidate, taken: Map<string, number>): number {
   return Math.min(shared, RANK.likenessCap);
 }
 
-/** The scout finds one programme at several addresses: that is one card, and none once he has decided on it. */
-export const nameOf = (o: Pick<Candidate, 'title' | 'org'>): string => `${o.title} ${o.org ?? ''}`.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-const decidedNames = (items: Candidate[]) => new Set(items.filter((o) => o.track_status && o.track_status !== 'new').map(nameOf));
+const decidedOn = (items: Candidate[]) => items.filter((o) => o.track_status && o.track_status !== 'new');
 
-/** Today's portion: up to three per pile, best first. A pile with nothing worth it stays empty. */
-export function pickToday(items: Candidate[], now: Date, taken: Map<string, number> = takenThemes(items), decided: Set<string> = decidedNames(items)): DayPick[] {
+/** Today's portion: up to three per pile, best first. A pile with nothing worth it stays empty.
+ * The scout finds one programme at several addresses: that is one card, and none once he has decided on it. */
+export function pickToday(items: Candidate[], now: Date, taken: Map<string, number> = takenThemes(items), decided: Named[] = decidedOn(items)): DayPick[] {
   const scored = items
-    .filter((o) => canEnter(o, now) && !decided.has(nameOf(o)))
+    .filter((o) => canEnter(o, now) && !decided.some((his) => sameThing(his, o)))
     .map((o) => {
       // Worth without the time penalty: urgency is the deadline term's job, not a reason to drop a card.
       const tier = tierOf({ ...o, apply_deadline: null }, now);
@@ -86,8 +86,7 @@ export function pickToday(items: Candidate[], now: Date, taken: Map<string, numb
     scored
       .filter((s) => s.pile === pile)
       .sort((a, b) => b.score - a.score || (b.o.prize_usd ?? 0) - (a.o.prize_usd ?? 0) || byDeadline(a.o.apply_deadline) - byDeadline(b.o.apply_deadline) || a.o.id.localeCompare(b.o.id))
-      .filter((s, i, all) => all.findIndex((x) => nameOf(x.o) === nameOf(s.o)) === i)
-      .slice(0, RANK.perPile)
+      .reduce<typeof scored>((kept, s) => (kept.length === RANK.perPile || kept.some((x) => sameThing(x.o, s.o)) ? kept : [...kept, s]), [])
       .map((s, i) => ({ opportunity_id: s.o.id, pile, rank: i + 1, score: s.score, why: s.why })),
   );
 }
