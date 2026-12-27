@@ -113,7 +113,12 @@ export const LILITH = {
   },
 
   move: {
-    pick: { hack: 'Выбери хакатон', intern: 'Выбери стажировку', job: 'Выбери работу', grant: 'Выбери школу или грант' } as Record<Send, string>,
+    kinds: { hack: 'хакатон', intern: 'стажировка', job: 'работа', grant: 'школа, грант' } as Record<Send, string>,
+    /** What to look for in the stack: «Стажировка, работа, школа или грант». */
+    anyOf: (cats: Send[] = []): string => {
+      const said = cats.map((c) => LILITH.move.kinds[c]).join(', ').replace(/, ([^,]+)$/, ' или $1');
+      return said.charAt(0).toUpperCase() + said.slice(1);
+    },
     // T-minus seeds its steps in English and as results; a move is an order.
     steps: {
       'Application sent': 'Отправь заявку', 'CV tailored': 'Подгони CV', 'Requirements checked': 'Проверь требования', 'Cover letter': 'Напиши письмо',
@@ -122,7 +127,7 @@ export const LILITH = {
     } as Record<string, string>,
     goal: (s: Season) => `${sayTjs(s.tjs)} к ${sayDay(s.by)}`,
     title: (m: Move): string => ({
-      step: sayStep(m), work: sayStep(m), track: 'Отправь, что собрал', pick: LILITH.move.pick[m.cat ?? 'hack'], body: 'Разомни тушу',
+      step: sayStep(m), work: sayStep(m), track: 'Отправь, что собрал', pick: 'Выбери, куда податься', body: 'Разомни тушу',
       film: m.promise ? 'Пообещай на камеру' : 'Сними кусок', post: `Выложи серию ${m.what}`, biz: 'Напиши клиенту', money: 'Посчитай бабки', idea: 'Наговори мысль', own: m.what ?? '',
     })[m.kind],
     mine: (of: string): string => `${of}. Это на мне. Набери в терминале hack и пиздуй к клиентам, вечером глянешь, что вышло.`,
@@ -130,7 +135,7 @@ export const LILITH = {
       step: isClaudes(m) ? LILITH.move.mine(m.of ?? '') : `${m.of}. Один шаг, остальное не трогай.`,
       work: isClaudes(m) ? LILITH.move.mine(m.of ?? '') : `${m.of}. Двадцать пять минут, а не всё сразу. Скажи Клоду «продолжай» и сиди рядом.`,
       track: `${m.of}. Шаги закрыты, а кнопку «отправить» так и не нажал, {ты}.`,
-      pick: 'Открой стопку, возьми одну, остальное выкинь. Пять минут, не диссертация.',
+      pick: `${m.cats?.length ? `${LILITH.move.anyOf(m.cats)}. ` : ''}Открой стопку, возьми одну, остальное выкинь. Пять минут, не диссертация.`,
       body: m.why === 'back' ? 'Сколько сможешь. Вернулся, и хорошо.' : 'Чем, решай сам. Фото кинь мне в чат, сама закрою.',
       post: 'Склей три куска и кинь туда, где тебя видят живые люди. Монтировать до утра не надо, {ты}.',
       film: m.promise ? `Двадцать секунд: кто ты и что у тебя будет ${LILITH.move.goal(s)}. Это первая серия. Кружок кидай мне в чат.` : `${m.what ? `Двадцать секунд на камеру: «${m.what}», как было и что бесило.` : 'Двадцать секунд на камеру: что сегодня делаешь и на хуя.'} Кружок кидай мне в чат.`,
@@ -148,7 +153,7 @@ export const LILITH = {
       // What stands in brackets after an official name says nothing he does not know.
       if (t.of && t.kind !== 'pick') return { name: t.of.replace(/\s+\([^()]*\)$/, ''), sub: isClaudes(t) ? `${step}, это на мне` : step };
       const names: Partial<Record<Task['kind'], [string, string]>> = {
-        pick: ['Подача', t.of ?? LILITH.move.pick[t.cat ?? 'hack']], biz: ['Бизнес', 'Одно сообщение живому клиенту'], body: ['Тренировка', t.say ?? ''],
+        pick: ['Подача', t.of ?? LILITH.move.anyOf(t.cats)], biz: ['Бизнес', 'Одно сообщение живому клиенту'], body: ['Тренировка', t.say ?? ''],
         film: ['Съёмка', 'Двадцать секунд на камеру'], money: ['Деньги', 'Что пришло и что ушло'], post: ['Блог', t.what ? `Выложи серию ${t.what}` : 'Серия вышла'],
       };
       const [name, sub] = names[t.kind] ?? ['', ''];
@@ -161,24 +166,24 @@ export const LILITH = {
       return `• ${name}${t.time ? ` в ${t.time}` : ''}${sub && (t.kind !== 'own' || t.say) ? `: ${sub}` : ''}${t.min ? `, ${t.min} мин` : ''}`;
     },
     /** The part of the day by its name. */
-    place: (place: Place, free: boolean): string => ({
-      fajr: 'После бомдода', dhuhr: 'После пешина', desk: free ? 'Днём' : 'После учёбы', asr: 'После асра', maghrib: 'После шома', isha: 'После хуфтана', bed: 'Перед сном',
+    place: (place: Place): string => ({
+      fajr: 'После фаджра', dhuhr: 'После зухра', desk: 'После учёбы', asr: 'После асра', maghrib: 'После магриба', isha: 'После иши', bed: 'Перед сном',
     })[place],
-    part: { fajr: 'после бомдода', dhuhr: 'после пешина', desk: 'после учёбы', asr: 'после асра', sport: 'под вечер', maghrib: 'после шома', eve: 'вечером', isha: 'после хуфтана', bed: 'перед сном' } as Record<Part, string>,
+    part: { fajr: 'после фаджра', dhuhr: 'после зухра', desk: 'после учёбы', asr: 'после асра', sport: 'под вечер', maghrib: 'после магриба', eve: 'вечером', isha: 'после иши', bed: 'перед сном' } as Record<Part, string>,
     took: (min: number): string => [Math.floor(min / 60) && `${Math.floor(min / 60)} ч`, min % 60 && `${min % 60} мин`].filter(Boolean).join(' '),
     /** The day in the morning: a line for every part of it. */
-    day: (tasks: Task[], free: boolean): string => {
+    day: (tasks: Task[]): string => {
       const open = tasks.filter((t) => t.at === null && !t.skipped), places = [...new Set(open.map((t) => t.place))];
       const named = (t: Task) => (t.kind === 'step' || t.kind === 'work' || t.kind === 'track' ? `${LILITH.move.row(t).sub} (${LILITH.move.row(t).name})` : LILITH.move.row(t).name);
-      return [`На сегодня, всего ${LILITH.move.took(minutesLeft(open)) || 'ничего'}:`, ...places.map((p) => `• ${LILITH.move.place(p, free)}: ${open.filter((t) => t.place === p).map(named).join('; ')}`)].join('\n');
+      return [`На сегодня, всего ${LILITH.move.took(minutesLeft(open)) || 'ничего'}:`, ...places.map((p) => `• ${LILITH.move.place(p)}: ${open.filter((t) => t.place === p).map(named).join('; ')}`)].join('\n');
     },
     /** What she writes when a part of the day begins. Around the dawn prayer she keeps her mouth clean. */
-    begins: (place: Place, tasks: Task[], free: boolean, sunrise: string, dawn: string, set?: string | null): string => {
+    begins: (place: Place, tasks: Task[], sunrise: string, dawn: string, set?: string | null): string => {
       const all = LILITH.move.took(minutesLeft(tasks)), rest = [...(set ? [`• Подход: ${set}`] : []), ...tasks.map(LILITH.move.line)];
-      if (place === 'fajr') return [`Бомдод до ${sunrise}. Помолился, и обратно не ложись:`, ...rest].join('\n');
-      if (!tasks.length) return `${LILITH.move.place(place, free)}: ${set ?? 'подход.'}`;
-      const head = `${LILITH.move.place(place, free)}${all ? `, на ${all}` : ''}. ${pickBy(`${place}${tasks.length}`, LILITH.move.starts)}`;
-      return [head, ...rest, ...(place === 'bed' ? ['', `Бомдод завтра в ${dawn}. Телефон положи так, чтобы до него надо было встать.`] : [])].join('\n');
+      if (place === 'fajr') return [`Фаджр до ${sunrise}. Помолился, и обратно не ложись:`, ...rest].join('\n');
+      if (!tasks.length) return `${LILITH.move.place(place)}: ${set ?? 'подход.'}`;
+      const head = `${LILITH.move.place(place)}${all ? `, на ${all}` : ''}. ${pickBy(`${place}${tasks.length}`, LILITH.move.starts)}`;
+      return [head, ...rest, ...(place === 'bed' ? ['', `Фаджр завтра в ${dawn}. Телефон положи так, чтобы до него надо было встать.`] : [])].join('\n');
     },
     starts: ['Поехали, {ты}.', 'Жопу поднял и пошёл.', 'Время пришло, {бля}.', 'Начни с первого, остальное само пойдёт.'],
     poke: (tasks: Task[]): string => [pickBy(tasks[0].key, LILITH.move.pokes), ...tasks.map(LILITH.move.line)].join('\n'),

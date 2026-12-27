@@ -1,11 +1,11 @@
 import { weekPlan, WEEK_PLAN, type WeekPlan } from './plan.ts';
 import { z } from 'zod';
 import { categoryOf } from './bot.ts';
-import { isFree, PARTS, PLACES, placeAt, placeOf, rhythmOf, type Part, type Place } from './rhythm.ts';
+import { PARTS, PLACES, placeAt, placeOf, rhythmOf, type Part, type Place } from './rhythm.ts';
 import { meantAt, owedAt, SPOTS } from './sets.ts';
 import { dayAt, DUSHANBE_TZ } from './time.ts';
 
-export { dayAt, isFree };
+export { dayAt };
 
 /**
  * The day as a list, and one move out of it at a time. The app and the bot read the same board (move_board in the database)
@@ -103,6 +103,8 @@ export type Move = {
   of: string | null;
   opp: string | null;
   cat: Send | null;
+  /** The kinds to look for in the stack. */
+  cats?: Send[];
   /** Hours to the deadline. */
   left: number | null;
   /** The first thing he films in a season: what he promises people by its end. */
@@ -251,12 +253,12 @@ function trackMoves(board: Board, now: number, w: Week): Scored[] {
     }).sort(best);
 }
 
-/** What to look for in the stack: a kind the week is short of and nothing of is taken yet. */
-function pickMoves(board: Board, now: number, w: Week): Scored[] {
-  const mine = openTracks(board, now);
-  return SENDS.filter((cat) => need(w, cat) && !mine.some((t) => t.cat === cat))
-    .map((cat): Scored => ({ score: lag(w, cat) + (cat === 'hack' || cat === 'job' ? PAYS : 0), move: { ...BASE, key: `pick:${cat}`, kind: 'pick', why: 'behind', cat } }))
-    .sort(best);
+/** One search in the stack for every kind the week is still short of, whatever he has already taken. */
+function pickMoves(w: Week): Scored[] {
+  const cats = SENDS.filter((cat) => need(w, cat));
+  if (!cats.length) return [];
+  const score = Math.max(...cats.map((cat) => lag(w, cat) + (cat === 'hack' || cat === 'job' ? PAYS : 0)));
+  return [{ score, move: { ...BASE, key: 'pick', kind: 'pick', why: 'behind', cats } }];
 }
 
 /** The first thing he says on camera is the promise of the season, so it does not wait for its day. */
@@ -273,6 +275,7 @@ export type Task = {
   say?: string | null;
   opp: string | null;
   cat: Send | null;
+  cats?: Send[];
   item: string | null;
   /** The hour he set for it. */
   time: string | null;
@@ -309,7 +312,7 @@ export function dayPlan(board: Board, now: number): Task[] {
   const w = weekOf(board, now), skipped = new Set(board.skips), rhythm = rhythmOf(w.today);
   type Bare = Omit<Task, 'place' | 'from' | 'min'> & { min?: number | null };
   const blank = { of: null, what: null, opp: null, cat: null, item: null, time: null, week: null, at: null, kept: false, skipped: false };
-  const open = (m: Move, more: Partial<Bare> = {}): Bare => ({ ...blank, key: m.key, kind: m.kind, of: m.of, what: m.what, say: m.say, opp: m.opp, cat: m.cat, min: m.min, skipped: skipped.has(m.key), ...more });
+  const open = (m: Move, more: Partial<Bare> = {}): Bare => ({ ...blank, key: m.key, kind: m.kind, of: m.of, what: m.what, say: m.say, opp: m.opp, cat: m.cat, cats: m.cats, min: m.min, skipped: skipped.has(m.key), ...more });
 
   const worked = w.done.filter(isWork).map((s): Bare => {
     const track = board.tracks.find((t) => s.title?.startsWith(`${t.title}: `)), cut = track ? track.title.length : (s.title ?? '').lastIndexOf(': ');
@@ -324,9 +327,8 @@ export function dayPlan(board: Board, now: number): Task[] {
   const took = board.tracks.filter((t) => t.took !== null && dayAt(t.took) === w.today)
     .map((t): Bare => ({ ...blank, key: `was:${t.id}`, kind: 'pick', of: t.title, opp: t.opp, cat: sendOf(t.kind), at: t.took }));
   const sends = SENDS.reduce((n, cat) => n + w.plan[cat], 0), out = w.ep.scenes.filter((s) => s.kind === 'sent').length;
-  const picks = pickMoves(board, now, w).map((c) => c.move);
-  const refused = picks.find((m) => skipped.has(m.key)), wanted = out < dueBy(sends, 'send', w.day) ? refused ?? picks[0] : undefined;
-  const people = sent.length + took.length ? [...sent, ...took] : wanted ? [open(wanted)] : [];
+  const picks = pickMoves(w).map((c) => c.move);
+  const people = sent.length + took.length ? [...sent, ...took] : out < dueBy(sends, 'send', w.day) ? picks.map((m) => open(m)) : [];
 
   const workout = meantAt(board.drills, 'body', w.today);
   const habit = (id: Habit): Bare[] => {
@@ -386,7 +388,7 @@ function allMoves(board: Board, now: number): Move[] {
   const idea: Scored[] = w.done.some((s) => s.kind === 'idea') ? [] : [{ score: 0.1, move: { ...BASE, key: 'idea', kind: 'idea', why: 'next' } }];
 
   const fits = FITS.find(([until]) => hour < until)?.[1] ?? [];
-  return [...trackMoves(board, now, w), ...pickMoves(board, now, w), ...habits, ...own, ...post, ...idea]
+  return [...trackMoves(board, now, w), ...pickMoves(w), ...habits, ...own, ...post, ...idea]
     .filter((c) => !skipped.has(c.move.key))
     .map((c) => ({ ...c, score: c.score + (fits.includes(c.move.kind) ? FIT : 0) })).sort(best).map((c) => c.move);
 }

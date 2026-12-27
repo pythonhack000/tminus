@@ -5,7 +5,7 @@ import { inboxDb } from '../_shared/inboxDb.ts';
 import { incomingOf, noteFile, WAITING, type WaitingRow } from '../_shared/noteFiles.ts';
 import { morningMessage, type MorningRow } from '../_shared/morning.ts';
 import { bookSlot, episodeMessage, freeSlot, leadOf, moveMessage, pastVoice, readBoard, slotMessage, slotsSent, type Msg, type Once } from '../_shared/moveBot.ts';
-import { dayPlan, dueSlot, idleGoal, isFree, nextMove, sceneRow, season, type Slot } from '../_shared/moves.ts';
+import { dayPlan, dueSlot, idleGoal, nextMove, sceneRow, season, type Slot } from '../_shared/moves.ts';
 import { fail, ok } from '../_shared/opportunity.ts';
 import { rewordSteps } from '../_shared/stepsRu.ts';
 import { intoApp, sendTelegram, sendVoice } from '../_shared/telegram.ts';
@@ -56,7 +56,7 @@ async function morning(db: Db, owner: string, now: Date) {
     return { picks: stored?.length ?? 0, move: null };
   }
   const first = moveMessage(move, season(board, at), leadOf(at), env('LIFE_APP_URL')), idle = idleGoal(board, at);
-  const key = await sayOnce(db, owner, at, 'morning', move.key, { text: [msg.text, LINES.move.day(dayPlan(board, at), isFree(dushanbeDay(now))), idle && LINES.move.idleGoal(idle.title, idle.late), first.text].filter(Boolean).join('\n\n'), keyboard: first.keyboard });
+  const key = await sayOnce(db, owner, at, 'morning', move.key, { text: [msg.text, LINES.move.day(dayPlan(board, at)), idle && LINES.move.idleGoal(idle.title, idle.late), first.text].filter(Boolean).join('\n\n'), keyboard: first.keyboard });
   return { picks: stored?.length ?? 0, move: key };
 }
 

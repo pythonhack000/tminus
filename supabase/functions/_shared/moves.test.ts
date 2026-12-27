@@ -15,8 +15,11 @@ describe('nextMove', () => {
     const b = board({ tracks: [track('a', 'hackathon', 30 * H), track('b', 'internship', 9 * D)] });
     expect(nextMove(b, THU)).toMatchObject({ key: 'step:s-a', why: 'deadline', of: 'T a', what: 'Demo video' });
   });
-  it('offers to pick when nothing of a kind is taken and the week is short of it', () => {
-    expect(nextMove(board(), THU)).toMatchObject({ kind: 'pick', cat: 'job' });
+  it('offers one search for every kind the week is short of, taken or not', () => {
+    expect(nextMove(board(), THU)).toMatchObject({ kind: 'pick', cat: null, cats: ['hack', 'intern', 'job', 'grant'] });
+    const plan = { hack: 3, intern: 0, job: 1, grant: 0, body: 0, film: 0, biz: 0, money: 0 };
+    const b = board({ plan, tracks: [track('a', 'hackathon', null, 'Wait for the review')], scenes: [scene('sent', THU - D, 'T z', 'job')] });
+    expect(nextMove(b, THU)).toMatchObject({ kind: 'pick', cats: ['hack'] });
   });
   it('turns to the body and the camera in the evening', () => {
     expect(['body', 'film']).toContain(nextMove(board(), at('2026-12-24', '18:30'))?.kind);
@@ -31,8 +34,8 @@ describe('nextMove', () => {
     expect(nextMove(board({ ...quiet, tracks: [track('a', 'hackathon', 5 * H)] }), THU)?.why).toBe('deadline');
   });
   it('drops what he waved away, and stops offering big things after three refusals', () => {
-    expect(nextMove(board({ skips: ['pick:job'] }), THU)?.key).not.toBe('pick:job');
-    expect(nextMove(board({ skips: ['pick:job', 'pick:intern', 'biz'] }), THU)?.kind).toBe('body');
+    expect(nextMove(board({ skips: ['pick'] }), THU)?.key).not.toBe('pick');
+    expect(nextMove(board({ skips: ['pick', 'money', 'biz'] }), THU)?.kind).toBe('body');
   });
   it('asks for a sitting over a step too big for one move, and never to wait', () => {
     expect(nextMove(board({ tracks: [track('a', 'hackathon', 30 * H, 'Working MVP')] }), THU)).toMatchObject({ kind: 'work', key: 'work:s-a' });
@@ -46,7 +49,7 @@ describe('nextMove', () => {
     expect(nextMove(board({ plan }), THU)).toBeNull();
   });
   it('gives the camera the last thing that really happened', () => {
-    const b = board({ scenes: [scene('step', THU - 3 * H, 'T a: CV')], skips: ['pick:job', 'pick:intern'] });
+    const b = board({ scenes: [scene('step', THU - 3 * H, 'T a: CV')], skips: ['pick'] });
     expect(nextMove(b, at('2026-12-24', '21:30'))).toMatchObject({ kind: 'film', what: 'T a: CV' });
   });
 });
@@ -117,8 +120,8 @@ describe('dayPlan', () => {
     expect(['Позвонить клиенту', 'Съёмка', 'Написать маме', 'Почитать про клиентов'].map(kindOf)).toEqual(['biz', 'film', 'own', 'own']);
   });
   it('leaves what he waved away out of the score and puts nothing in its place', () => {
-    const b = board({ skips: ['pick:job'] }), picks = dayPlan(b, THU).filter((t) => t.kind === 'pick');
-    expect(picks).toMatchObject([{ key: 'pick:job', skipped: true }]);
+    const b = board({ skips: ['pick'] }), picks = dayPlan(b, THU).filter((t) => t.kind === 'pick');
+    expect(picks).toMatchObject([{ key: 'pick', skipped: true }]);
     expect(dayScore(dayPlan(b, THU), 0).of).toBe(dayPlan(b, THU).length - 1 + 5);
   });
 });
@@ -192,7 +195,7 @@ describe('a week that is not only projects', () => {
       const now = monday + d * D + h * H, m = nextMove(b, now);
       if (!m) continue;
       kinds.add(m.kind);
-      if (m.kind === 'pick') b.scenes.push(scene('sent', now, `sent ${now}`, { hack: 'hackathon', intern: 'internship', job: 'job', grant: 'other' }[m.cat ?? 'job']));
+      if (m.kind === 'pick') b.scenes.push(scene('sent', now, `sent ${now}`, { hack: 'hackathon', intern: 'internship', job: 'job', grant: 'other' }[m.cats?.[0] ?? 'job']));
       else if (m.kind !== 'track') b.scenes.push(scene(m.kind, now, m.of && `${m.of}: ${m.what}`));
       if (m.kind === 'step') b.tracks = b.tracks.filter((t) => t.opp !== m.opp);
       if (m.kind === 'film') b.filmed = true;
@@ -200,7 +203,7 @@ describe('a week that is not only projects', () => {
     for (const k of ['work', 'body', 'film', 'biz', 'money', 'pick']) expect([...kinds]).toContain(k);
   });
   it('still offers new jobs while an old application only waits', () => {
-    expect(nextMove(board({ tracks: [track('a', 'job', null, 'Wait for the review')] }), THU)).toMatchObject({ kind: 'pick', cat: 'job' });
+    expect(nextMove(board({ tracks: [track('a', 'job', null, 'Wait for the review')] }), THU)).toMatchObject({ kind: 'pick' });
   });
 });
 
@@ -349,7 +352,7 @@ describe('firstAfterBreak', () => {
 
 describe('answers', () => {
   it('ties a clip to the camera move she asked for, once and not a day later', () => {
-    const calls = [{ key: 'pick:job', at: THU - 5 * H }, { key: 'body', at: THU - H }];
+    const calls = [{ key: 'pick', at: THU - 5 * H }, { key: 'body', at: THU - H }];
     expect(answers(calls, board(), THU)).toBe('body');
     expect(answers(calls, board({ scenes: [scene('body', THU - 1000)] }), THU)).toBeNull();
     expect(answers(calls, board(), THU + D)).toBeNull();

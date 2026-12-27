@@ -1,9 +1,9 @@
 import { dayAt } from '../../supabase/functions/_shared/moves.ts';
 import { prayerTimes } from '../../supabase/functions/_shared/prayer.ts';
-import { setMark } from '../../supabase/functions/_shared/sets.ts';
+import { PRAYER_NAMES, PRAYERS as IDS, setMark } from '../../supabase/functions/_shared/sets.ts';
 
-export const PRAYERS = [['fajr', 'Бомдод'], ['dhuhr', 'Пешин'], ['asr', 'Аср'], ['maghrib', 'Шом'], ['isha', 'Хуфтан']];
-// До чего длится каждый. Хуфтан держится до конца суток: отметки живут по дням.
+export const PRAYERS = IDS.map(id => [id, PRAYER_NAMES[id]]);
+// До чего длится каждый. Иша держится до конца суток: отметки живут по дням.
 const TILL = { fajr: 'sunrise', dhuhr: 'asr', asr: 'maghrib', maghrib: 'isha' };
 const DAY_MS = 864e5;
 
@@ -28,21 +28,11 @@ export function prayersOf(marks, now = Date.now()) {
   };
 }
 
-const NEAREST = 3;
-const DAWN = 'fajr';
-/**
- * День в три строки: сперва то, чему время сейчас, потом что повисло с ближайших часов, потом что впереди.
- * Те, что она прямо сейчас вычёркивает, лежат на своих местах. start: когда началась эта часть дня.
- * dawn: до асра несделанное утро стоит первым, сколько бы он ни проспал, но одну строку оставляет тому, что сейчас.
- */
-export function shortDay(tasks, held, start, dawn = false) {
-  const early = t => dawn && t.place === DAWN && t.from < start;
-  const far = t => (early(t) ? -1 : t.from <= start ? start - t.from : DAY_MS + t.from);
-  const near = [...tasks].sort((a, b) => far(a) - far(b)), open = near.filter(t => t.at === null && !t.skipped);
-  const morning = open.filter(early).slice(0, NEAREST - 1);
-  const rest = open.filter(t => !morning.includes(t)).sort((a, b) => early(a) - early(b));
-  const next = [...morning, ...rest.slice(0, NEAREST - morning.length)];
-  return near.filter(t => next.includes(t) || held.includes(t.id));
+const FOLDED = 3;
+/** Свёрнутый день: первые несделанные дела с самого утра. Те, что она прямо сейчас вычёркивает, лежат на своих местах. */
+export function shortDay(tasks, held) {
+  const next = tasks.filter(t => t.at === null && !t.skipped).slice(0, FOLDED);
+  return tasks.filter(t => next.includes(t) || held.includes(t.id));
 }
 
 /** Перед делами каждой части дня встаёт её имя. */

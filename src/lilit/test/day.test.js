@@ -49,24 +49,15 @@ test('after a prayer the set of that prayer waits, until it is done or the next 
 
 const thing = (id, from, at = null, skipped = false) => ({ id, from, place: `p${from}`, at, skipped });
 const DAY = [thing('wash', 1), thing('old', 1, 100), thing('essay', 5), thing('gym', 8), thing('waved', 8, null, true), thing('held', 8, 900), thing('book', 9)];
-const short = (held, start) => shortDay(DAY, held, start).map(x => x.id);
+const short = (held, tasks = DAY) => shortDay(tasks, held).map(x => x.id);
 
-test('a folded day starts from the part that goes on, then what hangs from the nearest hours, then what is ahead', () => {
-  assert.deepEqual(short([], 8), ['gym', 'essay', 'wash']);
-  assert.deepEqual(short([], 5), ['essay', 'wash', 'gym']);
-  assert.deepEqual(short([], 0), ['wash', 'essay', 'gym']);
-});
-
-test('a morning he slept through stands first until asr, and leaves a row to what goes on', () => {
-  const day = [thing('wash', 1), thing('train', 1), thing('call', 1), thing('essay', 5), thing('letter', 5)].map(t => ({ ...t, place: t.from === 1 ? 'fajr' : 'desk' }));
-  const ids = (dawn, tasks = day) => shortDay(tasks, [], 5, dawn).map(x => x.id);
-  assert.deepEqual(ids(true), ['wash', 'train', 'essay']);
-  assert.deepEqual(ids(false), ['essay', 'letter', 'wash']);
-  assert.deepEqual(ids(true, day.map(t => (t.place === 'fajr' ? { ...t, at: 100 } : t))), ['essay', 'letter']);
+test('a folded day starts from the first thing not done since dawn, whatever the hour', () => {
+  assert.deepEqual(short([]), ['wash', 'essay', 'gym']);
+  assert.deepEqual(short([], DAY.map(t => (t.id === 'wash' ? { ...t, at: 100 } : t))), ['essay', 'gym', 'book']);
 });
 
 test('what is being crossed out stays in its place', () => {
-  assert.deepEqual(short(['held'], 8), ['gym', 'held', 'essay', 'wash']);
+  assert.deepEqual(short(['held']), ['wash', 'essay', 'gym', 'held']);
 });
 
 test('every part of the day is named once, before its things', () => {

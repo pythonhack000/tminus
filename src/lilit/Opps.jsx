@@ -106,7 +106,7 @@ export function Opps({ st, set, act, aim }) {
   const now = useNow();
   const dragX = useMotionValue(0);
   const [seg, setSeg] = useState(aim?.seg ?? 'stack');
-  const [cat, setCat] = useState(aim?.cat ?? 'all');
+  const [cat, setCat] = useState('all');
   const [open, setOpen] = useState(null);
   const [trackId, setTrackId] = useState(null);
   const [cmd, order, done] = useCommand(seg === 'stack' && !open);
@@ -133,7 +133,7 @@ export function Opps({ st, set, act, aim }) {
   useEffect(() => {
     if (!aim) return;
     setSeg(aim.seg);
-    setCat(aim.cat ?? 'all');
+    setCat('all');
     setTrackId(aim.open ? aim.id : null);
   }, [aim]);
 

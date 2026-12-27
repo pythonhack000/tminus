@@ -22,7 +22,7 @@ describe('moveMessage', () => {
     expect(press('mv:drop:body')).toEqual({ kind: 'ignore' });
   });
   it('offers no «done» for what only the app can finish', () => {
-    expect(moveMessage(move({ key: 'pick:job', kind: 'pick', cat: 'job' }), SEASON, '', APP).keyboard[0]).toHaveLength(1);
+    expect(moveMessage(move({ key: 'pick', kind: 'pick', cats: ['job'] }), SEASON, '', APP).keyboard[0]).toHaveLength(1);
   });
   it('leaves no slot of a line unfilled', () => {
     const kinds = ['step', 'work', 'track', 'pick', 'body', 'film', 'biz', 'money', 'post', 'idea', 'own'] as const;
@@ -44,7 +44,7 @@ describe('slotMessage', () => {
   };
   it('lists the part with its minutes and a button for each thing', () => {
     const { text, keyboard, key } = slotMessage(board, 'maghrib', at('17:30'), APP);
-    expect(text).toMatch(/^После шома, на 1 ч\. /);
+    expect(text).toMatch(/^После магриба, на 1 ч\. /);
     expect(text).toContain('• Тренировка: футбол, дом или MMA, 60 мин');
     expect(text).toContain('Висит с дня: Умыться.');
     expect(keyboard.slice(0, 2).map((row) => row.map((b) => press(b.callback_data ?? '')))).toMatchObject([[{ key: 'pray:maghrib' }, { key: 'set:maghrib' }], [{ op: 'did', key: `own:${ID}` }, { key: 'own:w' }]]);
@@ -67,8 +67,8 @@ describe('slotMessage', () => {
   });
   it('is clean around the dawn prayer, and names the next one before sleep', () => {
     const dawn = slotMessage(board, 'fajr', at('06:30'), APP).text;
-    expect(dawn).toMatch(/^Бомдод до 0\d:\d\d\. Помолился, и обратно не ложись:\n• Умыться, 5 мин$/);
-    expect(slotMessage(board, 'bed', at('21:30'), APP).text).toMatch(/Бомдод завтра в 06:\d\d\./);
+    expect(dawn).toMatch(/^Фаджр до 0\d:\d\d\. Помолился, и обратно не ложись:\n• Умыться, 5 мин$/);
+    expect(slotMessage(board, 'bed', at('21:30'), APP).text).toMatch(/Фаджр завтра в 06:\d\d\./);
   });
 });
 

@@ -231,7 +231,7 @@ describe('any word changes anything', () => {
   it('marks the prayers that have come, and takes the rest for yesterday', () => {
     const at = (clock: string) => Date.parse(`2026-12-24T${clock}:00+05:00`);
     const pray = (which: string[], said: number, over = {}) => deed({ do: 'pray', which, on: true, day: null, ...over }, said);
-    expect(pray(['fajr', 'dhuhr', 'asr'], at('14:00'))).toEqual({ kind: 'pray', title: 'Бомдод, Пешин', facts: { which: ['fajr', 'dhuhr'], on: true, day: '2026-12-24' } });
+    expect(pray(['fajr', 'dhuhr', 'asr'], at('14:00'))).toEqual({ kind: 'pray', title: 'Фаджр, Зухр', facts: { which: ['fajr', 'dhuhr'], on: true, day: '2026-12-24' } });
     expect(pray(['isha'], at('02:00'))?.facts).toEqual({ which: ['isha'], on: true, day: '2026-12-23' });
     expect(pray(['asr+'], at('17:00'), { on: false })).toEqual({ kind: 'pray', title: 'Аср, подход', facts: { which: ['asr+'], on: false, day: '2026-12-24' } });
     expect(pray(['juma'], at('14:00'))).toBeUndefined();

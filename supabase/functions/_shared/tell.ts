@@ -4,7 +4,7 @@ import { dayAt, type Item } from './moves.ts';
 import { WEEK_PLAN, weekPlan, type WeekPlan } from './plan.ts';
 import { closed, colsOf, IDEA_STAGES, putAside, ROW_NAMES, SETTING_NAMES, settingKey, settingOf, type Cols, type Row } from './reach.ts';
 import { PARTS, rhythmOf, type Part } from './rhythm.ts';
-import { isPrayer, PRAYERS, setMark, SPOTS, type Prayer, type Spot } from './sets.ts';
+import { isPrayer, PRAYER_NAMES, PRAYERS, setMark, SPOTS, type Prayer, type Spot } from './sets.ts';
 
 /**
  * One note can hold a workout, a payment and an idea at once. Here is what a model is asked to make of it, and what
@@ -77,7 +77,6 @@ const isSum = (d: { amount?: number | null; currency?: string | null }): boolean
 export const PLAN_NAMES: Record<keyof WeekPlan, string> = {
   hack: 'Хакатоны', intern: 'Стажировки', job: 'Работа', grant: 'Школы и гранты', body: 'Тренировки', film: 'Съёмки', biz: 'Клиенты', money: 'Подсчёт денег',
 };
-export const PRAYER_NAMES: Record<Prayer, string> = { fajr: 'Бомдод', dhuhr: 'Пешин', asr: 'Аср', maghrib: 'Шом', isha: 'Хуфтан' };
 const MARKS = [...PRAYERS, ...PRAYERS.map(setMark)];
 const same = (a: string | null | undefined, b: string) => a?.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -101,7 +100,7 @@ export function tellPrompt(kind: Incoming['kind'], at: Date, a: Around): string 
 Верни строго JSON: {"text": "...", "project": "p:..." или null, "deeds": [...], "answer": "..." или null, "mac": "..." или null}
 
 Что бывает в deeds:
-{"do":"task","title":"Тренировка","day":"2026-12-25","time":"18:00","days":null,"part":null,"min":null} дело или напоминание. time ставь, только если назван час или он просит напомнить. Для повторов вместо day дай days: 0 понедельник, 6 воскресенье, «каждый день» это [0,1,2,3,4,5,6], «по будням» [0,1,2,3,4]. part это место в его дне, когда час не назван, а место названо: fajr после бомдода и вообще утром, dhuhr после пешина (зухр), desk после учёбы и днём, asr после асра, maghrib после шома (магриб), isha после хуфтана (иша), sport вечерняя тренировка, футбол и MMA, eve вечером, bed перед сном. min сколько минут, если сказал.
+{"do":"task","title":"Тренировка","day":"2026-12-25","time":"18:00","days":null,"part":null,"min":null} дело или напоминание. time ставь, только если назван час или он просит напомнить. Для повторов вместо day дай days: 0 понедельник, 6 воскресенье, «каждый день» это [0,1,2,3,4,5,6], «по будням» [0,1,2,3,4]. part это место в его дне, когда час не назван, а место названо: fajr после фаджра (бомдод) и вообще утром, dhuhr после зухра (пешин), desk после учёбы и днём, asr после асра, maghrib после магриба (шом), isha после иши (хуфтан), sport вечерняя тренировка, футбол и MMA, eve вечером, bed перед сном. min сколько минут, если сказал.
 {"do":"task","title":"Читать","day":null,"time":null,"days":[0,1,2,3,4,5,6],"part":"bed","min":20} «каждый день перед сном читаю двадцать минут»: сказал «каждый день», значит days обязателен.
 {"do":"goal","title":"IELTS 7.5","day":"2027-06-01"} чего он хочет добиться за недели или месяцы. day это срок, если назвал («к лету» это 1 июня), иначе null. Хочет ЗАРАБОТАТЬ или НАКОПИТЬ всего столько-то: добавь "amount":50000,"currency":"TJS". Сумма на одну покупку это обычная цель без amount.
 {"do":"plan","area":"job","n":3} сколько раз в неделю. area: hack хакатоны, intern стажировки, job заявки на работу, grant школы и гранты, body тренировки, film съёмки, biz сообщения клиентам, money подсчёт денег. Только когда назвал число раз, а дни не назвал.
@@ -110,7 +109,7 @@ export function tellPrompt(kind: Incoming['kind'], at: Date, a: Around): string 
 {"do":"done","ref":"d:..."} он говорит, что уже сделал дело из списка «Сегодня» (d:), шаг из списка «Подачи» (s:) или добился цели (g:). Обещанные деньги дошли или пост опубликован: тоже done с его r:.
 {"do":"change","ref":"r:...","title":null,"day":null,"amount":700,"currency":null,"qty":null,"price":null,"text":null} он поправляет что угодно из «Остального» (r:), шаг (s:, название или срок) или проект (p:). text это новый текст поста, новая суть проекта или его слова про спорт. price: сколько теперь стоит одна монета, грамм или акция.
 {"do":"stage","ref":"t:...","to":"won","usd":200} что стало с подачей (t:): submitted отправил, won выиграл или взяли (usd это приз в долларах, если назвал), lost отказали, skip забил, steps вернулся к работе над ней. Приз за подачу из списка это только stage с usd, без income. Проект (p:) тоже двигай так: spark искра, research проверяет спрос, building строит, launched запустил, shelved на полку.
-{"do":"pray","which":["asr"],"on":true,"day":null} он прочитал намаз: fajr бомдод, dhuhr пешин, asr аср, maghrib шом, isha хуфтан. С плюсом («asr+») это подход упражнений после него, если он не сказал, что именно делал. on: false, если отметку надо снять. day только за прошлый день.
+{"do":"pray","which":["asr"],"on":true,"day":null} он прочитал намаз: fajr фаджр или бомдод, dhuhr зухр или пешин, asr аср, maghrib магриб или шом, isha иша или хуфтан. С плюсом («asr+») это подход упражнений после него, если он не сказал, что именно делал. on: false, если отметку надо снять. day только за прошлый день.
 {"do":"set","what":"theme","to":"dark"} настройка: theme тема (auto, light, dark), voice твой голос в приложении (loud, quiet, mute), usd_rate, rub_rate, eur_rate курс в сомони, числом.
 {"do":"step","ref":"t:...","title":"Взять транскрипт","day":"2026-12-28"} новый шаг для подачи из списка. day это срок или null.
 {"do":"income","title":"Сайт для кафе","amount":500,"currency":"TJS","from":"swarm","day":null} деньги, которые уже пришли. from: swarm (его сайты и клиенты), prize, job, investment, other. currency: TJS, USD, RUB, EUR; без названия валюты это TJS.

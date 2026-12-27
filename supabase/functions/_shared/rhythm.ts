@@ -13,13 +13,13 @@ export type Place = (typeof PLACES)[number];
 export type Rhythm = Record<Part, number>;
 
 const MIN = 60_000;
-const DESK = { classes: '14:50', free: '10:00' };
+const CLASSES_END = '14:50';
 const BED = '21:30', AFTER_ISHA = 30 * MIN;
 /** Light left between asr and shom that is enough for football. With less of it the workout waits for the evening. */
 const LIGHT = 120 * MIN;
 const SATURDAY = 6;
 /** No classes. */
-export const isFree = (day: string): boolean => [0, SATURDAY].includes(new Date(`${day}T00:00:00Z`).getUTCDay());
+const isFree = (day: string): boolean => [0, SATURDAY].includes(new Date(`${day}T00:00:00Z`).getUTCDay());
 
 let last: { day: string; rhythm: Rhythm } | null = null;
 export function rhythmOf(day: string): Rhythm {
@@ -28,7 +28,7 @@ export function rhythmOf(day: string): Rhythm {
   const [fajr, dhuhr, asr, maghrib, isha] = [t.fajr, t.dhuhr, t.asr, t.maghrib, t.isha].map((x) => x.getTime());
   const light = maghrib - asr >= LIGHT;
   const rhythm = {
-    fajr, dhuhr, desk: clock(isFree(day) ? DESK.free : DESK.classes), asr, sport: light ? asr : maghrib,
+    fajr, dhuhr, desk: isFree(day) ? dhuhr : clock(CLASSES_END), asr, sport: light ? asr : maghrib,
     maghrib, eve: light ? maghrib : isha, isha, bed: Math.max(clock(BED), isha + AFTER_ISHA),
   };
   last = { day, rhythm };
@@ -38,7 +38,7 @@ export function rhythmOf(day: string): Rhythm {
 export const placeOf = (part: Part, rhythm: Rhythm): Place => PLACES.find((p) => rhythm[p] === rhythm[part])!;
 /** The part of the day this moment falls into. Before dawn it is still nobody's. */
 export const placeAt = (at: number, rhythm: Rhythm): Place | null =>
-  PLACES.reduce<Place | null>((was, p) => (rhythm[p] <= at && (!was || rhythm[p] >= rhythm[was]) ? p : was), null);
+  PLACES.reduce<Place | null>((was, p) => (rhythm[p] <= at && (!was || rhythm[p] > rhythm[was]) ? p : was), null);
 
 const hour = new Intl.DateTimeFormat('en-GB', { timeZone: DUSHANBE_TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 export const clockOf = (at: number): string => hour.format(at);

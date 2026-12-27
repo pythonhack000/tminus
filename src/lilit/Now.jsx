@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { useNow } from '../life/useNow';
 import { dayKey, hoursLeft, num, plural } from './data.js';
 import { prayersOf } from './day.js';
-import { dayPlan, dayScore, habitOf, isFree, nextMove, season, waitingAt } from '../../supabase/functions/_shared/moves';
+import { dayPlan, dayScore, habitOf, nextMove, season, waitingAt } from '../../supabase/functions/_shared/moves';
 import { placeAt, rhythmOf } from '../../supabase/functions/_shared/rhythm';
 import { isPrayer, meantAt, setMark } from '../../supabase/functions/_shared/sets';
 import { LINES } from '../life/voice';
@@ -231,7 +231,7 @@ export function Now({ st, set, act }) {
     setTimeout(() => say(rot('move.nah', WAVED), 2), SAYS_MS);
   };
   const placeOf = m => (m.kind === 'idea' ? { tab: 'ideas', seg: 'notes' }
-    : m.kind === 'pick' && !m.opp ? { tab: 'opps', seg: 'stack', cat: m.cat } : { tab: 'opps', seg: 'pipe', id: m.opp, open: true });
+    : m.kind === 'pick' && !m.opp ? { tab: 'opps', seg: 'stack' } : { tab: 'opps', seg: 'pipe', id: m.opp, open: true });
   const openTask = t => (t.kind === 'own' ? () => setAdding(st.board.items.find(i => i.id === t.item) ?? {}) : t.kind === 'pick' || t.opp ? open(placeOf(t)) : undefined);
   const deadlineOf = t => hoursLeft(st.tracks.find(x => x.id === t.opp)?.dl, now);
   const saveItem = item => {
@@ -277,7 +277,7 @@ export function Now({ st, set, act }) {
         <LilitLine />
         <Prayers today={today} now={now} meant={today.set && meantAt(st.board.drills, today.set, today.day)} onMark={mark} />
         <Trained drills={st.board.drills} today={today.day} onDrop={untrained} />
-        <Day tasks={tasks} score={score} start={start} dawn={now < rhythm.asr} free={isFree(today.day)} move={move} flying={flying} held={held} leftOf={deadlineOf} onTick={tick} onOpen={openTask} onAdd={() => setAdding({})} />
+        <Day tasks={tasks} score={score} start={start} move={move} flying={flying} held={held} leftOf={deadlineOf} onTick={tick} onOpen={openTask} onAdd={() => setAdding({})} />
         {burns.length > 0 && <h2 className="part">Сроки</h2>}
         {burns.map(h => {
           const [big, sub] = HOT[h.kind](h);

@@ -8,9 +8,10 @@ describe('rhythmOf', () => {
     expect([placeOf('sport', winter), placeOf('eve', winter)]).toEqual(['maghrib', 'isha']);
     expect([placeOf('sport', summer), placeOf('eve', summer)]).toEqual(['asr', 'maghrib']);
   });
-  it('opens the desk after classes, and from the morning on a free day', () => {
+  it('opens the desk after classes, and with dhuhr on a free day', () => {
+    const sunday = rhythmOf('2026-12-27');
     expect(clockOf(rhythmOf('2026-12-28').desk)).toBe('14:50');
-    expect(clockOf(rhythmOf('2026-12-27').desk)).toBe('10:00');
+    expect([placeOf('desk', sunday), placeAt(at('2026-12-27', '14:00'), sunday)]).toEqual(['dhuhr', 'dhuhr']);
   });
   it('never asks him to bed before he has prayed', () => {
     for (const day of ['2026-12-28', '2027-03-28', '2027-06-21']) expect(rhythmOf(day).bed).toBeGreaterThan(rhythmOf(day).isha);

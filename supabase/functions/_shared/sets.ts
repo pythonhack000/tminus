@@ -3,6 +3,7 @@ import type { Place } from './rhythm.ts';
 /** After each prayer he does a short set of exercises. Which ones is his own business: she only says it is time. */
 export const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
 export type Prayer = (typeof PRAYERS)[number];
+export const PRAYER_NAMES: Record<Prayer, string> = { fajr: 'Фаджр', dhuhr: 'Зухр', asr: 'Аср', maghrib: 'Магриб', isha: 'Иша' };
 
 export const isPrayer = (what: string): what is Prayer => (PRAYERS as readonly string[]).includes(what);
 export const setMark = (prayer: Prayer): string => `${prayer}+`;

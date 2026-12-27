@@ -1,6 +1,6 @@
 import type { Button, Keyboard } from './bot.ts';
 import type { serviceClient } from './http.ts';
-import { answers, boardRow, closes, dayAt, dayPlan, dayScore, episode, firstAfterBreak, habitOf, HABITS, isFree, nextMove, posted, season, waitingAt, type Board, type Habit, type Move, type SceneKind, type Season, type Slot, type Task } from './moves.ts';
+import { answers, boardRow, closes, dayAt, dayPlan, dayScore, episode, firstAfterBreak, habitOf, HABITS, nextMove, posted, season, waitingAt, type Board, type Habit, type Move, type SceneKind, type Season, type Slot, type Task } from './moves.ts';
 import { prayerTimes } from './prayer.ts';
 import { clockOf, rhythmOf, type Place } from './rhythm.ts';
 import { isPrayer, meantAt, owedAt, setMark, type Prayer } from './sets.ts';
@@ -65,7 +65,7 @@ export function slotMessage(board: Board, slot: Slot, now: number, appUrl: strin
   // Ten things at bedtime are a wall, not a push: a few are named, and before sleep none.
   const open = place === 'bed' ? [] : all.filter((t) => t.from < rhythmOf(day)[place] && t.at === null && !t.skipped), late = open.slice(0, LATE);
   const text = slot === place
-    ? LINES.move.begins(place, tasks, isFree(day), clockOf(prayerTimes(day).sunrise.getTime()), clockOf(prayerTimes(dayAt(now + DAY_MS)).fajr.getTime()), setAt(board, place, day))
+    ? LINES.move.begins(place, tasks, clockOf(prayerTimes(day).sunrise.getTime()), clockOf(prayerTimes(dayAt(now + DAY_MS)).fajr.getTime()), setAt(board, place, day))
     : LINES.move.poke(tasks);
   return {
     text: [text, late.length ? LINES.move.late(late, open.length - late.length) : ''].filter(Boolean).join('\n\n'),
