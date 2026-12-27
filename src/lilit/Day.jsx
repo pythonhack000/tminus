@@ -57,8 +57,8 @@ function Part({ id, name, at, now }) {
   );
 }
 
-/** День свёрнут до ближайших дел. Нажал, и он весь тут, по частям. start: когда началась та, что идёт сейчас. */
-export function Day({ tasks, score, start, free, move, flying, held, leftOf, onTick, onOpen, onAdd }) {
+/** День свёрнут до ближайших дел. Нажал, и он весь тут, по частям. start: когда началась та, что идёт сейчас. dawn: ещё не аср, и утро не отпущено. */
+export function Day({ tasks, score, start, dawn, free, move, flying, held, leftOf, onTick, onOpen, onAdd }) {
   const [all, setAll] = useState(false), box = useRef(null);
   const turn = () => {
     haptic('select');
@@ -66,7 +66,7 @@ export function Day({ tasks, score, start, free, move, flying, held, leftOf, onT
     flushSync(() => setAll(a => !a));
     wiped();
   };
-  const short = shortDay(tasks, held, start), hidden = tasks.length - short.length, left = LINES.move.took(minutesLeft(tasks));
+  const short = shortDay(tasks, held, start, dawn), hidden = tasks.length - short.length, left = LINES.move.took(minutesLeft(tasks));
   return (
     <section className="today">
       <div className="parthead"><h2 className="part">День</h2><span className="dayn"><Num value={score.done} wght={780} wdth={76} /> из {score.of}</span><button className="iconbtn plus" aria-label="Добавить своё дело" onClick={onAdd}><I.plus /></button></div>

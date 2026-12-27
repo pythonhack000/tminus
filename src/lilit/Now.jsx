@@ -277,7 +277,7 @@ export function Now({ st, set, act }) {
         <LilitLine />
         <Prayers today={today} now={now} meant={today.set && meantAt(st.board.drills, today.set, today.day)} onMark={mark} />
         <Trained drills={st.board.drills} today={today.day} onDrop={untrained} />
-        <Day tasks={tasks} score={score} start={start} free={isFree(today.day)} move={move} flying={flying} held={held} leftOf={deadlineOf} onTick={tick} onOpen={openTask} onAdd={() => setAdding({})} />
+        <Day tasks={tasks} score={score} start={start} dawn={now < rhythm.asr} free={isFree(today.day)} move={move} flying={flying} held={held} leftOf={deadlineOf} onTick={tick} onOpen={openTask} onAdd={() => setAdding({})} />
         {burns.length > 0 && <h2 className="part">Сроки</h2>}
         {burns.map(h => {
           const [big, sub] = HOT[h.kind](h);
