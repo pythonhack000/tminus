@@ -703,10 +703,15 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .reel button{display:grid;grid-template-rows:1fr auto;gap:8px;min-height:124px;padding:6px 5px 8px;border-radius:14px;color:var(--mute);font-size:12px}
 .reel .on{background:var(--surface);color:var(--text)}
 .reel .ahead{opacity:.45}
-.frames{display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;gap:3px}
-.frames i{display:grid;place-items:center;height:26px;border-radius:5px;background:var(--inv-bg);color:var(--inv-fg)}
-.frames i svg{width:16px;height:16px}
-.frames em{font-style:normal;text-align:center}
+.frames{display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch}
+.frames i,.deeds i{display:grid;place-items:center;height:26px;border-radius:5px;background:var(--inv-bg);color:var(--inv-fg)}
+.frames i{flex:none;overflow:hidden}
+.frames i span{display:grid}
+.frames svg,.deeds svg{width:16px;height:16px}
+.deeds{display:flex;flex-wrap:wrap;gap:10px 20px;margin:14px 0 0;padding:0;list-style:none;font-size:15px;line-height:1.4}
+.deeds li{display:grid;grid-template-columns:36px 1fr;gap:10px;max-width:100%}
+.deeds p{padding-top:2px;overflow-wrap:anywhere}
+.deeds p span+span::before{content:' / ';color:var(--faint)}
 .reelday{text-align:center}
 .suns{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
 .suns>div{display:grid;border-radius:14px;padding:3px 0;transition:box-shadow .5s,background-color .5s}

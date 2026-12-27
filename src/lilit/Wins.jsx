@@ -8,17 +8,17 @@ import { supabase } from '../lib/supabase';
 import { LINES } from '../life/voice';
 import { LIVE } from './acts';
 import { num, plural } from './data.js';
-import { FRAME, things } from './Day.jsx';
-import { Lived, Month, WEEKDAYS, Year } from './Months.jsx';
+import { things } from './Day.jsx';
+import { Lived, Month, Year } from './Months.jsx';
 import { bestDay, weights } from './months.js';
 import { stir } from './creature.js';
+import { Deeds, Week } from './Pile.jsx';
 import { Suns } from './Suns.jsx';
-import { GLIDE, I, SOFT, SPRING, Segmented, haptic } from './ui.jsx';
+import { GLIDE, I, SOFT, Segmented, haptic } from './ui.jsx';
 
 const SPANS = [{ v: 'week', l: 'Неделя' }, { v: 'month', l: 'Месяц' }, { v: 'year', l: 'Год' }];
 const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 const NAMES = { week: 'Неделя', month: 'Месяц', year: 'Год' };
-const SHOWN = 4; // столько кадров влезает в день, остальные числом
 const DAY_MS = 864e5;
 
 const utc = day => new Date(`${day}T00:00:00Z`);
@@ -60,28 +60,6 @@ function usePrayed(marks, today) {
     return [...rows.filter(r => r.day !== day), { day, whats: on ? [...own, what] : own }];
   });
   return { prayed, put };
-}
-
-function Week({ days, by, today, day, onDay }) {
-  return (
-    <div className="reel" role="group" aria-label="Дела по дням">
-      {days.map((d, i) => {
-        const all = by.get(d) ?? [];
-        return (
-          <button key={d} className={`${d === day ? 'on' : ''}${d > today ? ' ahead' : ''}`} aria-pressed={d === day} disabled={d > today} aria-label={`${WEEKDAYS[i]}: ${things(all.length)}`} onClick={() => onDay(d)}>
-            <span className="frames">
-              {all.length > SHOWN && <em>+{all.length - SHOWN}</em>}
-              {all.slice(-SHOWN).reverse().map(s => {
-                const Icon = FRAME[s.kind];
-                return <motion.i key={s.kind + s.at} layout initial={{ scale: 1.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={SPRING}><Icon /></motion.i>;
-              })}
-            </span>
-            <span className="reelday">{WEEKDAYS[i]}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 /** Строка недели: сколько из скольких, а по тапу поимённо, что сделано и когда. */
@@ -178,7 +156,7 @@ export function Wins({ board, today, marks, soon, onMark }) {
           </motion.div>
         </AnimatePresence>
       </div>
-      {day && <ul className="takes">{own.length ? own.map(s => <li key={s.kind + s.at}><b>{LINES.move.scene[s.kind]}</b>{s.title && ` ${s.title}`}</li>) : <li>{day === today ? 'Сегодня пока пусто.' : `${cap(dayMonth(day))}: пусто.`}</li>}</ul>}
+      {day && (own.length ? <Deeds key={day} scenes={own} /> : <p className="toend">{day === today ? 'Сегодня пока пусто.' : `${cap(dayMonth(day))}: пусто.`}</p>)}
       {span === 'week' ? <ul className="tallies">{rows.filter(t => t.id !== 'pray').map(t => <Tally key={t.id} t={t} scenes={inside.filter(s => countsFor(s, t.id))} open={told === t.id} onOpen={() => { haptic('select'); setTold(told === t.id ? null : t.id); }} />)}</ul>
         : <Lived groups={weights(inside, prayedIn(from, until))} only={only} onOnly={choose} />}
       {trophies.length > 0 && <ul className="takes trophies">{trophies.map(s => <li key={s.kind + s.at}><I.cup /><b>{s.title}</b><time>{dayMonth(s.day)}</time></li>)}</ul>}
