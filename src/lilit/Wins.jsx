@@ -120,7 +120,6 @@ export function Wins({ board, today, marks, soon, onMark }) {
   const inside = useMemo(() => scenes.filter(s => s.day >= from && s.day < until), [scenes, from, until]);
   const best = span === 'week' ? null : bestDay(inside);
   const day = picked ?? (span !== 'year' && from <= today && today < until ? today : null);
-  const own = day ? by.get(day) ?? [] : [];
   const trophies = span === 'week' ? [] : inside.filter(s => s.kind === 'won' || (s.kind === 'money' && s.title)).sort((a, b) => b.at - a.at);
   const first = scenes[0]?.day ?? STARTED;
   const move = to => { haptic('select'); setZoom({ step: 0, x: 0.5 }); setAnchor(to); setPicked(null); setOnly(null); };
@@ -135,7 +134,7 @@ export function Wins({ board, today, marks, soon, onMark }) {
   };
   const into = (day, el) => { haptic('select'); look('month', day, middleOf(el)); };
   const choose = id => { haptic('select'); setOnly(id); if (id) stir(ACTS[id]); };
-  const pick = d => { haptic('select'); setPicked(d); };
+  const pick = d => { haptic('select'); setPicked(was => (was === d ? null : d)); };
   const pray = (d, what, on) => { if (d !== today) put(d, what, on); onMark(d, what, on); };
 
   return (
@@ -156,7 +155,9 @@ export function Wins({ board, today, marks, soon, onMark }) {
           </motion.div>
         </AnimatePresence>
       </div>
-      {day && (own.length ? <Deeds key={day} scenes={own} /> : <p className="toend">{day === today ? 'Сегодня пока пусто.' : `${cap(dayMonth(day))}: пусто.`}</p>)}
+      <AnimatePresence initial={false}>
+        {picked && by.has(picked) && <motion.div key={picked} style={{ overflow: 'clip' }} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={SOFT}><Deeds scenes={by.get(picked)} /></motion.div>}
+      </AnimatePresence>
       {span === 'week' ? <ul className="tallies">{rows.filter(t => t.id !== 'pray').map(t => <Tally key={t.id} t={t} scenes={inside.filter(s => countsFor(s, t.id))} open={told === t.id} onOpen={() => { haptic('select'); setTold(told === t.id ? null : t.id); }} />)}</ul>
         : <Lived groups={weights(inside, prayedIn(from, until))} only={only} onOnly={choose} />}
       {trophies.length > 0 && <ul className="takes trophies">{trophies.map(s => <li key={s.kind + s.at}><I.cup /><b>{s.title}</b><time>{dayMonth(s.day)}</time></li>)}</ul>}

@@ -458,8 +458,8 @@ const FRIDAY = 4;
 /** The things of one part of the day that still wait. */
 export const waitingAt = (tasks: Task[], place: Place): Task[] => tasks.filter((t) => t.place === place && t.at === null && !t.skipped);
 
-/** The scene a finished move leaves behind, worded the way the database words a closed step. */
-export const sceneOf = (m: Move): string | null => (m.kind === 'step' || m.kind === 'work' ? `${m.of}: ${m.say ?? m.what}` : null);
+/** The scene a finished move leaves behind, worded the way the database words a closed step. His own thing keeps its name: a line of the day has it in `of`, a move in `what`. */
+export const sceneOf = (m: Move): string | null => (m.kind === 'step' || m.kind === 'work' ? `${m.of}: ${m.say ?? m.what}` : m.kind === 'own' ? m.of ?? m.what : null);
 
 /** Which part of the day to write about now, or null: too early, too late, already written, nothing left in it, or he silenced her. */
 export function dueSlot(board: Board, sent: ReadonlySet<string>, now: number): Slot | null {
