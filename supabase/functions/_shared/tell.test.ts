@@ -62,7 +62,7 @@ describe('tellPrompt', () => {
 
 describe('parseTold', () => {
   it('keeps her answer to a question, even when there is nothing to do', () => {
-    expect(parseTold({ text: null, deeds: [], answer: ' Два. Лентяй. ' }, around, NOW)).toEqual({ text: null, ideaId: null, deeds: [], answer: 'Два. Лентяй.' });
+    expect(parseTold({ text: null, deeds: [], answer: ' Два. Лентяй. ' }, around, NOW)).toEqual({ text: null, ideaId: null, deeds: [], answer: 'Два. Лентяй.', mac: null });
     expect(parseTold({ text: 'слова', deeds: [], answer: '' }, around, NOW)?.answer).toBeNull();
   });
 

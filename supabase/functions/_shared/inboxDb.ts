@@ -12,8 +12,8 @@ import type { IdeaWords } from './route.ts';
 const IDEAS_MAX = 40;
 const HABIT_KINDS = ['body', 'film', 'biz', 'money', 'post'];
 
-/** What the bot and the app do differently: where replies go, how a file is fetched, who transcribes. */
-export type InboxOutside = Pick<InboxDeps, 'reply' | 'fileBytes' | 'gemini'>;
+/** What the bot and the app do differently: where replies go, how a file is fetched, who transcribes, whether the Mac is called. */
+export type InboxOutside = Pick<InboxDeps, 'reply' | 'fileBytes' | 'gemini' | 'mac'>;
 
 type OpenStep = { id: string; title: string; ru: { t?: string } | null; track_id: string; due_at: string | null; minutes: number | null };
 /** Whose step it is and when: what Claude builds has no place in his day. */

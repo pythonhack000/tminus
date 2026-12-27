@@ -62,8 +62,14 @@ async function sendAwaiting(db: ReturnType<typeof serviceClient>, owner: string,
   for (const t of awaiting(await loadApps(db, owner), now).slice(0, MAX_AWAITING)) await send(awaitingMessage(t));
 }
 
+/** Hands his words to her on the Mac, who answers in this chat by herself. */
+async function tellMac(db: ReturnType<typeof serviceClient>, owner: string, words: string): Promise<boolean> {
+  await tg('sendChatAction', { chat_id: Number(env('TELEGRAM_CHAT_ID')), action: 'typing' });
+  return callMac(db, owner, { kind: 'word', text: words.slice(0, WORD_MAX) });
+}
+
 const inboxDeps = (db: ReturnType<typeof serviceClient>, owner: string) =>
-  inboxDb(db, owner, { reply: async (text, keyboard = []) => { await send({ text, keyboard }); }, fileBytes: noteFile(db), gemini: callGemini });
+  inboxDb(db, owner, { reply: async (text, keyboard = []) => { await send({ text, keyboard }); }, fileBytes: noteFile(db), gemini: callGemini, mac: (words) => tellMac(db, owner, words) });
 
 /** One-time setup, called with the cron key: point the bot at this function, publish its commands and put the app beside the message field. */
 async function setup(): Promise<Response> {
@@ -136,8 +142,7 @@ Deno.serve(async (req) => {
   const now = new Date();
 
   if (action.kind === 'word') {
-    await tg('sendChatAction', { chat_id: Number(env('TELEGRAM_CHAT_ID')), action: 'typing' });
-    const there = await callMac(db, owner, { kind: 'word', text: action.text.slice(0, WORD_MAX) });
+    const there = await tellMac(db, owner, action.text);
     if (!there) await send({ text: LINES.mac.away, keyboard: [] });
     return json(ok({ handled: 'word', there }));
   }

@@ -139,6 +139,52 @@ describe('understandNote', () => {
     expect(keys[0]).toEqual([[{ text: 'Убрать: Тренировка', callback_data: 'un:d0' }], [{ text: 'Убрать: Тренировка', callback_data: 'un:d1' }]]);
   });
 
+  describe('what he asks of his computer', () => {
+    const mac = (there: boolean, said: unknown) => {
+      const heard: string[] = [];
+      return { heard, ...fakeDeps({ gemini: async () => geminiSays(said), mac: async (words) => { heard.push(words); return there; } }) };
+    };
+    const open = { text: 'Открыть YouTube на компьютере', project: null, deeds: [], answer: null, mac: 'Открой ютуб на компе' };
+
+    it('goes to the Mac from a voice note, which answers by itself, and to no project', async () => {
+      const { deps, calls, heard } = mac(true, open);
+      await understandNote('n1', incomingFrom(voiceMsg) as Incoming, deps);
+      expect(heard).toEqual(['Открой ютуб на компе']);
+      expect(calls.updated[0]).toMatchObject({ body: 'Открыть YouTube на компьютере', transcribed: true });
+      expect([calls.replies, calls.routed, calls.priorAsked]).toEqual([[], [], []]);
+    });
+    it('is told off when the Mac sleeps', async () => {
+      const { deps, calls } = mac(false, open);
+      await understandNote('n1', incomingFrom({ ...textMsg, text: 'открой ютуб на компе' }) as Incoming, deps);
+      expect(calls.replies).toEqual([expect.stringContaining('Мак спит')]);
+    });
+    it('leaves the rest of the note to the bot', async () => {
+      const { deps, calls, heard } = mac(true, { ...open, deeds: [{ do: 'task', title: 'Врач', day: '2099-01-01' }] });
+      await understandNote('n1', incomingFrom(voiceMsg) as Incoming, deps);
+      expect(heard).toHaveLength(1);
+      expect(calls.sorted[0]).toMatchObject({ deeds: [{ title: 'Врач' }] });
+      expect(calls.replies).toHaveLength(1);
+    });
+    it('takes a spoken answer to her words there whole, with nothing made of it here', async () => {
+      const { deps, calls, heard } = mac(true, { text: 'Да, и напомни завтра', project: null, deeds: [{ do: 'task', title: 'Напомнить', day: '2099-01-01' }] });
+      await understandNote('n1', incomingFrom({ ...voiceMsg, reply_to_message: { message_id: 7, text: 'С мака: Напомнить?' } }) as Incoming, deps);
+      expect(heard).toEqual(['Да, и напомни завтра']);
+      expect(calls.sorted[0]).toMatchObject({ deeds: [] });
+    });
+    it('is never taken from the words of others', async () => {
+      for (const msg of [photoMsg, { ...voiceMsg, forward_origin: { type: 'channel' } }, { ...voiceMsg, voice: undefined, audio: voiceMsg.voice }]) {
+        const { deps, heard } = mac(true, open);
+        await understandNote('n1', incomingFrom(msg) as Incoming, deps);
+        expect(heard).toEqual([]);
+      }
+    });
+    it('opens nothing when the note is sorted later', async () => {
+      const { deps, heard } = mac(true, open);
+      await sortAgain([{ id: 'n1', inc: incomingFrom(voiceMsg) as Incoming, tries: 0 }], deps);
+      expect(heard).toEqual([]);
+    });
+  });
+
   it('puts the buttons of a long note in twos', () => {
     const many = Array.from({ length: 7 }, (_, i): Made => ({ id: `d${i}`, ref: `r${i}`, undone: i === 6, kind: 'task', title: i ? 'Хлеб' : 'Написать всем клиентам до обеда', facts: {} }));
     expect(undoKeys(many).map((row) => row.length)).toEqual([2, 2, 2]);

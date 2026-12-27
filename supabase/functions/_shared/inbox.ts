@@ -1,6 +1,7 @@
 import { answerJson } from './gemini.ts';
 import { redactToken } from './http.ts';
 import type { Keyboard } from './bot.ts';
+import { isForMac } from './mac.ts';
 import { dayAt } from './moves.ts';
 import { matchTitle, routeNote, stems, type IdeaWords, type Prior } from './route.ts';
 import { parseTold, tellPrompt, type Around, type Deed, type DeedKind, type Made, type Said } from './tell.ts';
@@ -52,6 +53,8 @@ export type Incoming = {
   replyTo: number | null;
   /** Somebody else's words, passed on. */
   forwarded: boolean;
+  /** What stood in the message this one answers. */
+  answers?: string;
 };
 
 export type NoteRow = {
@@ -102,13 +105,15 @@ export type InboxDeps = {
   reply(text: string, keyboard?: Keyboard): Promise<void>;
   fileBytes(fileId: string): Promise<{ bytes: Uint8Array; size: number }>;
   gemini(body: unknown, other?: boolean): Promise<unknown>;
+  /** Hands what he asks of his computer to her on the Mac, who answers by herself; false when it is not there. */
+  mac?(words: string): Promise<boolean>;
 };
 
 /** What a message carries, or null when it is a command or empty. */
 export function incomingFrom(msg: TgMessage): Incoming | null {
   const caption = (msg.caption ?? '').trim();
   const origin = msg.forward_origin; // his own message passed on, from Saved or another chat, is still his
-  const sent = { at: msg.date ? new Date(msg.date * 1000) : new Date(), replyTo: msg.reply_to_message?.message_id ?? null, forwarded: Boolean(origin) && origin?.sender_user?.id !== msg.chat.id };
+  const sent = { at: msg.date ? new Date(msg.date * 1000) : new Date(), replyTo: msg.reply_to_message?.message_id ?? null, answers: msg.reply_to_message?.text, forwarded: Boolean(origin) && origin?.sender_user?.id !== msg.chat.id };
   const sound = msg.voice ?? msg.audio;
   if (sound) {
     return {
@@ -223,7 +228,7 @@ export type Told = { text: string | null; filed: Filed | null; deeds: Made[]; wa
 async function folderOf(id: string, inc: Incoming, said: Said | null, words: string, ideas: IdeaWords[], deps: InboxDeps): Promise<Filed | null> {
   const meant = ideas.find((i) => i.id === said?.ideaId);
   if (meant) return { ideaId: meant.id, title: meant.title, by: 'sense', word: null };
-  if (said?.deeds.length) return null;
+  if (said?.deeds.length || said?.mac) return null;
   const route = routeNote(words, inc.at, ideas, await settledPrior(id, deps));
   const idea = ideas.find((i) => i.id === route?.ideaId);
   return idea && route ? { title: idea.title, ...route } : null;
@@ -240,7 +245,7 @@ function ofHisOwn(inc: Incoming, said: Said): Said {
 }
 
 /** What a voice note said. A model may leave the words out and still make things of it: such a note is heard, or listening again would make them twice. */
-const heardIn = (said: Said): string | null => said.text ?? (said.deeds.map((d) => d.title).join(', ') || said.answer);
+const heardIn = (said: Said): string | null => said.text ?? (said.deeds.map((d) => d.title).join(', ') || said.mac || said.answer);
 
 /** Step three, whoever has understood it: writes the words down, does what they ask for, files the note and says so. */
 export async function settleNote(id: string, inc: Incoming, understood: Said | null, by: Sorter, deps: InboxDeps): Promise<Told | null> {
@@ -266,6 +271,14 @@ export async function settleNote(id: string, inc: Incoming, understood: Said | n
   return { text: heard, filed, deeds, waiting: false, answer };
 }
 
+/** What of a note is for the Mac: all of it when he calls her or answers her there, else the part that asks for something on it. Never the words of others. */
+function forMac(inc: Incoming, said: Said): { words: string; rest: Said } | null {
+  if (inc.forwarded || inc.kind === 'photo') return null;
+  const all = inc.kind === 'text' ? inc.text : said.text;
+  if (all && isForMac(all, inc.answers)) return { words: all, rest: { ...said, mac: all, deeds: [], answer: null } };
+  return said.mac ? { words: said.mac, rest: said } : null;
+}
+
 /** Step two, in the background: a model reads the note; if none answers, the note waits. */
 export async function understandNote(id: string, inc: Incoming, deps: InboxDeps): Promise<Told | null> {
   if (inc.size !== null && inc.size > MAX_MEDIA_BYTES) {
@@ -274,10 +287,18 @@ export async function understandNote(id: string, inc: Incoming, deps: InboxDeps)
     return null;
   }
   const said = await hear(inc, await deps.around(), deps);
-  if (said !== 'down') return settleNote(id, inc, said, 'gemini', deps);
-  await deps.wait(id);
-  await deps.reply(LINES.tell.waiting);
-  return { text: inc.kind === 'text' ? inc.text : null, filed: null, deeds: [], waiting: true, answer: null };
+  if (said === 'down') {
+    await deps.wait(id);
+    await deps.reply(LINES.tell.waiting);
+    return { text: inc.kind === 'text' ? inc.text : null, filed: null, deeds: [], waiting: true, answer: null };
+  }
+  // Only here, while it is fresh: a note sorted an hour later must not open anything by itself.
+  const order = said && forMac(inc, said);
+  if (!order || !deps.mac) return settleNote(id, inc, said, 'gemini', deps);
+  if (!(await deps.mac(order.words))) await deps.reply(LINES.mac.away);
+  // She answers from the Mac herself, so the bot speaks only about what else there was.
+  const more = order.rest.deeds.length > 0 || order.rest.answer !== null;
+  return settleNote(id, inc, order.rest, 'gemini', more ? deps : { ...deps, reply: async () => {} });
 }
 
 /** Goes back to the notes nobody could sort when they came. Each has its own luck: one with a broken sound does not hold up the rest. */
