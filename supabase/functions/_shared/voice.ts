@@ -153,11 +153,17 @@ export const LILITH = {
       // What stands in brackets after an official name says nothing he does not know.
       if (t.of && t.kind !== 'pick') return { name: t.of.replace(/\s+\([^()]*\)$/, ''), sub: isClaudes(t) ? `${step}, это на мне` : step };
       const names: Partial<Record<Task['kind'], [string, string]>> = {
-        pick: ['Подача', t.of ?? LILITH.move.anyOf(t.cats)], biz: ['Бизнес', 'Одно сообщение живому клиенту'], body: ['Тренировка', t.say ?? ''],
+        pick: t.of ? ['Подача', t.of] : ['Новая подача', LILITH.move.anyOf(t.cats)], biz: ['Бизнес', 'Одно сообщение живому клиенту'], body: ['Тренировка', t.say ?? ''],
         film: ['Съёмка', 'Двадцать секунд на камеру'], money: ['Деньги', 'Что пришло и что ушло'], post: ['Блог', t.what ? `Выложи серию ${t.what}` : 'Серия вышла'],
       };
       const [name, sub] = names[t.kind] ?? ['', ''];
       return { name, sub };
+    },
+    /** The same line among the applications: what to do comes first, whose it is second. */
+    inside: (t: Task): { name: string; sub: string } => {
+      const { name, sub } = LILITH.move.row(t);
+      if (t.kind !== 'pick') return { name: sub, sub: name };
+      return t.of ? { name: t.of, sub: '' } : { name: 'Найди новую', sub };
     },
     spheres: { pray: 'Намаз', work: 'Проекты', send: 'Подачи', biz: 'Бизнес', body: 'Тренировки', film: 'Съёмки', money: 'Подсчёт денег', own: 'Свои дела' } as Record<Sphere, string>,
     /** One line of a message: what it is, its hour if he set one, and how long it takes. */

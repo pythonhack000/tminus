@@ -28,11 +28,21 @@ export function prayersOf(marks, now = Date.now()) {
   };
 }
 
+const SENT = ['step', 'work', 'track', 'pick'];
+/** Начатые заявки, поиск новой и то, что уже ушло: одно дело, строки внутри него. Одна строка стоит сама. */
+export function gather(tasks) {
+  const lines = tasks.filter(t => SENT.includes(t.kind)), [first] = lines;
+  if (lines.length < 2) return tasks;
+  const skipped = lines.every(t => t.skipped), left = lines.some(t => t.at === null && !t.skipped);
+  const sent = { id: 'send', place: first.place, from: first.from, lines, skipped, at: left || skipped ? null : Math.max(...lines.map(t => t.at ?? 0)) };
+  return tasks.flatMap(t => (t === first ? [sent] : lines.includes(t) ? [] : [t]));
+}
+
 const FOLDED = 3;
 /** Свёрнутый день: первые несделанные дела с самого утра. Те, что она прямо сейчас вычёркивает, лежат на своих местах. */
 export function shortDay(tasks, held) {
   const next = tasks.filter(t => t.at === null && !t.skipped).slice(0, FOLDED);
-  return tasks.filter(t => next.includes(t) || held.includes(t.id));
+  return tasks.filter(t => next.includes(t) || (t.lines ?? [t]).some(l => held.includes(l.id)));
 }
 
 /** Перед делами каждой части дня встаёт её имя. */

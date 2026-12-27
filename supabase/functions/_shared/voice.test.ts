@@ -11,7 +11,7 @@ const SEASON = { n: 2, total: 10, by: '2027-03-01', tjs: 20000, got: 0, week: 0,
 // Arguments for the lines that need more than a name or a number.
 const SAMPLE: Record<string, unknown[]> = {
   score: [{ submitted: 3, replied: 1, won: 0 }],
-  'move.title': [MOVE], 'move.how': [MOVE, SEASON], 'move.goal': [SEASON], 'move.season': [SEASON], 'move.left': [5], 'move.closed': ['body', { done: 1, of: 2 }], 'move.row': [TASK], 'move.day': [[TASK], false], 'move.line': [TASK], 'move.place': ['maghrib', false], 'move.took': [65], 'move.begins': ['maghrib', [TASK], false, '07:50', '06:22'], 'move.poke': [[TASK]], 'move.rest': [[TASK]], 'move.late': [[TASK], 2], 'move.episode': [EPISODE, SEASON], 'move.shots': [EPISODE, SEASON],
+  'move.title': [MOVE], 'move.how': [MOVE, SEASON], 'move.goal': [SEASON], 'move.season': [SEASON], 'move.left': [5], 'move.closed': ['body', { done: 1, of: 2 }], 'move.row': [TASK], 'move.inside': [TASK], 'move.day': [[TASK], false], 'move.line': [TASK], 'move.place': ['maghrib', false], 'move.took': [65], 'move.begins': ['maghrib', [TASK], false, '07:50', '06:22'], 'move.poke': [[TASK]], 'move.rest': [[TASK]], 'move.late': [[TASK], 2], 'move.episode': [EPISODE, SEASON], 'move.shots': [EPISODE, SEASON],
   'tell.day': ['2027-01-09', '2026-12-24'], 'tell.days': [[0, 2]], 'tell.sum': [500, 'TJS'], 'tell.fixed': [{ amount: 700 }], 'tell.missed': [['Сайт']], 'tell.where': [DEED, '2026-12-24'], 'tell.done': [[DEED], 'Лилит', '2026-12-24'],
   'report.head': ['2026-12-25'], 'report.next': ['Codegeist', '2026-12-28', 3],
   'bot.morning': [[{ pile: 'hack', n: 2 }, { pile: 'job', n: 0 }], 'Codegeist'],
@@ -64,5 +64,15 @@ describe('the day in the morning', () => {
   it('says what to do for an application, and only names the rest', () => {
     const step = { ...TASK, kind: 'step', of: 'RC Trust', what: 'Demo video' };
     expect(LILITH.move.day([step, TASK] as unknown as Parameters<typeof LILITH.move.day>[0]).split('\n')[1]).toBe('• После магриба: Сними демо (RC Trust); Тренировка');
+  });
+});
+
+describe('a line of an application', () => {
+  const inside = (t: object) => LILITH.move.inside({ ...TASK, ...t } as unknown as Parameters<typeof LILITH.move.inside>[0]);
+  it('starts with what to do, and a search is not taken for an application he has begun', () => {
+    expect(inside({ kind: 'step', of: 'RC Trust (Trustworthy)', what: 'Demo video' })).toEqual({ name: 'Сними демо', sub: 'RC Trust' });
+    expect(inside({ kind: 'pick', cats: ['intern', 'job'] })).toEqual({ name: 'Найди новую', sub: 'Стажировка или работа' });
+    expect(inside({ kind: 'pick', of: 'Albert', at: 5 })).toEqual({ name: 'Albert', sub: '' });
+    expect(LILITH.move.row({ ...TASK, kind: 'pick', cats: ['job'] } as unknown as Parameters<typeof LILITH.move.row>[0]).name).toBe('Новая подача');
   });
 });

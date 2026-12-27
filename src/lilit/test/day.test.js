@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byParts, prayersOf, shortDay } from '../day.js';
+import { byParts, gather, prayersOf, shortDay } from '../day.js';
 import { fmtTime } from '../data.js';
 
 const NOON = Date.parse('2026-12-24T14:00:00+05:00');
@@ -62,4 +62,35 @@ test('what is being crossed out stays in its place', () => {
 
 test('every part of the day is named once, before its things', () => {
   assert.deepEqual(byParts(DAY).map(x => x.id), ['part:p1', 'wash', 'old', 'part:p5', 'essay', 'part:p8', 'gym', 'waved', 'held', 'part:p9', 'book']);
+});
+
+const DESK = [
+  thing('wash', 1), { ...thing('letter', 5), kind: 'step' }, { ...thing('referee', 5, 700), kind: 'step' }, { ...thing('search', 5), kind: 'pick' },
+  { ...thing('client', 5), kind: 'biz' }, { ...thing('gym', 8), kind: 'own' },
+];
+
+test('applications he has begun and the search for a new one are one thing of the day', () => {
+  const day = gather(DESK), send = day.find(x => x.lines);
+  assert.deepEqual(day.map(x => x.id), ['wash', 'send', 'client', 'gym']);
+  assert.deepEqual(send.lines.map(x => x.id), ['letter', 'referee', 'search']);
+  assert.equal(send.at, null);
+  assert.equal(send.place, 'p5');
+});
+
+test('it is closed by its last line, and waved away only as a whole', () => {
+  const send = lines => gather(DESK.map(x => (x.kind === 'step' || x.kind === 'pick' ? { ...x, ...lines(x) } : x))).find(x => x.lines);
+  assert.equal(send(x => ({ at: x.at ?? 900 })).at, 900);
+  assert.equal(send(x => (x.at === null ? { skipped: true } : {})).at, 700);
+  assert.deepEqual([send(() => ({ at: null, skipped: true })).at, send(() => ({ at: null, skipped: true })).skipped], [null, true]);
+});
+
+test('one application alone stands as it is', () => {
+  const alone = DESK.filter(x => x.id !== 'referee' && x.id !== 'search');
+  assert.deepEqual(gather(alone), alone);
+});
+
+test('a folded day counts it once and keeps it while a line inside is being crossed out', () => {
+  assert.deepEqual(short([], gather(DESK)), ['wash', 'send', 'client']);
+  const over = gather(DESK.map(x => (x.kind === 'step' || x.kind === 'pick' ? { ...x, at: 900 } : x)));
+  assert.deepEqual(short(['search'], over), ['wash', 'send', 'client', 'gym']);
 });
