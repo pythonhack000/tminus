@@ -5,7 +5,7 @@ import { briefInput, normalizeUrl, opportunityInput, type OpportunityInput } fro
 import { AT_ONCE, scaleOf } from './tier.ts';
 import { pileOf, TRAVELS, type Placed } from './today.ts';
 
-/** Every third day Claude on his Mac looks for large contests, free things and paid trips, and tells the cards that say nothing yet. */
+/** Every third day Claude on his Mac looks for large contests, free things, paid trips and money for his own project, and tells the cards that say nothing yet. */
 
 const REST_MS = 3 * 86400_000, KEY = 'hunt:';
 const RETRY_MS = 12 * 3600_000, TRIED = 'hunting'; // a hunt that came back with nothing readable is not run again at once: it costs him his limit
@@ -21,7 +21,7 @@ export const huntPrompt = (day: string) => `Ты ищешь возможност
 
 В сообщении два списка. known: что уже есть, это не повторяй. bare: карточки без описания.
 
-Часть 1. Поищи в сети новое. Нужны три рода, и каждый ищи отдельными запросами.
+Часть 1. Поищи в сети новое. Нужны четыре рода, и каждый ищи отдельными запросами.
 
 Первый: соревнования и хакатоны с призами (kind "hackathon"). Деньги от $40 000 на всех, а у этих компаний и фондов любые, как и работа, поездка или имя, которое откроет двери: OpenAI, Anthropic, Google, DeepMind, Kaggle, Microsoft, Meta, Apple, Amazon, NVIDIA, Samsung, Huawei, IBM, Intel, Qualcomm, Cloudflare, GitHub, JetBrains, Stripe, ElevenLabs, Hugging Face, Mistral, Solana, NASA, ESA, CERN, Red Bull, Яндекс, VK, Сбер, Т-Банк, Hult Prize, XPRIZE.
 
@@ -29,7 +29,9 @@ export const huntPrompt = (day: string) => `Ты ищешь возможност
 
 Третий: поездки в другую страну, где дорогу и жильё платит организатор: форумы, конференции с travel grant, летние школы, обмены, волонтёрство, финалы конкурсов (kind "conference", "summer_school", "fellowship" или "other", funding "fully_funded", mode "onsite"). Ищи и там, куда зовут Центральную Азию и СНГ. Взнос за заявку, продажа мест или сайт без организатора это обман, такое не бери.
 
-Стажировки, менторства и работу не бери: их ищет другой поиск. Бери только то, что действует сейчас или откроется в ближайшие четыре месяца, и только со страницы, которую ты нашёл поиском. Срока или суммы не нашёл: null. Ничего не придумывай. Не больше ${NEW_AT_MOST} на все три рода, лучше три сильных, чем десять средних.
+Четвёртый: деньги и двери для своего дела и имени (kind "other"). Акселераторы и инкубаторы, куда берут одного основателя без выручки; конкурсы стартапов и гранты без доли; амбассадорские программы для студентов и разработчиков; олимпиады, конкурсы трейдеров и охота за уязвимостями с выплатами. Отдельными запросами по-русски ищи то, что проходит в самом Таджикистане: хакатоны, конкурсы и гранты министерств, банков, операторов связи, ООН и посольств, приз там любой. В summary и brief скажи, забирают ли долю в компании.
+
+Стажировки, менторства и работу не бери: их ищет другой поиск. Бери только то, что действует сейчас или откроется в ближайшие четыре месяца, и только со страницы, которую ты нашёл поиском. Срока или суммы не нашёл: null. Ничего не придумывай. Не больше ${NEW_AT_MOST} на все четыре рода, лучше три сильных, чем десять средних.
 
 Часть 2. Для каждой карточки из bare найди её страницу или разбор и напиши brief. Не нашёл, как поделены призы: оставь prizes пустым, а aim пиши только из того, что знаешь.
 
@@ -40,8 +42,8 @@ export const huntPrompt = (day: string) => `Ты ищешь возможност
 ${BRIEF}`;
 
 const answer = z.object({ new: z.array(z.unknown()).max(40).default([]), briefs: z.array(z.object({ id: z.guid(), brief: briefInput })).max(40).catch([]) });
-/** What this search answers for. Jobs, internships and schools he would pay his way to belong to the scout. */
-const isHunted = (o: Placed) => ['hackathon', 'credits'].includes(o.kind) || pileOf(o) === 'trip';
+/** What this search answers for. Jobs, internships, schools and conferences he would pay his way to belong to the scout. */
+const isHunted = (o: Placed) => ['hackathon', 'credits'].includes(o.kind) || pileOf(o) === 'trip' || (o.kind === 'other' && o.funding !== 'paid');
 const siteOf = (url: string) => { try { return new URL(normalizeUrl(url)).hostname.split('.').slice(-2).join('.'); } catch { return ''; } };
 
 /** links: what the search really gave. A page on a site the search never showed is made up, and one bad item does not sink the rest. */

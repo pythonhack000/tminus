@@ -26,6 +26,12 @@ describe('parseHunt', () => {
     expect(parseHunt({ new: [free, ...bad, trip()] }, links, [], NOW)!.finds.map((f) => f.title)).toEqual(['Free server', 'Paid trip']);
   });
 
+  it('takes money and doors for his own project, but not a conference he would pay his way to', () => {
+    const own = (over = {}) => find({ kind: 'other', title: 'Accelerator', org: 'Some fund', funding: 'free', mode: 'onsite', location_country: 'KZ', prize_usd: null, ...over });
+    const bad = [own({ title: 'Conference', kind: 'conference' }), own({ title: 'Course', kind: 'course' }), own({ title: 'With a fee', funding: 'paid' })];
+    expect(parseHunt({ new: [...bad, own(), own({ title: 'Dushanbe contest', location_country: 'TJ' })] }, links, [], NOW)!.finds.map((f) => f.title)).toEqual(['Accelerator', 'Dushanbe contest']);
+  });
+
   it('takes a brief only for a card it was asked about', () => {
     const other = '22222222-2222-4222-8222-222222222222';
     expect(parseHunt({ new: [], briefs: [{ id: ID, brief }, { id: other, brief }] }, [], [{ id: ID }], NOW)!.briefs).toEqual([{ id: ID, brief }]);

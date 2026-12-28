@@ -36,11 +36,19 @@ function sameEvent(a: Named['title'], b: Named['title']): boolean {
   return name !== '' && name === eventName(b) && (!years.length || !others.length || years.some((y) => others.includes(y)));
 }
 
+/** What stands in brackets is part of the name in one listing and a remark in the next. */
+const spellings = (title: Named['title']) => [title, plain(title).replace(/[()]/g, ' ')];
+const samePlace = (a: Named, b: Named) => firstWord(a.org) !== '' && firstWord(a.org) === firstWord(b.org);
+/** One company opens the same role in two cities and writes the city in brackets. */
+const OPENINGS = ['job', 'internship'];
+
 /** The same thing found at another address. Only a hackathon he has is known by its name alone; "Summer Internship" can be anyone's, so the rest need the same organiser. */
-export const sameThing = (his: Named, sent: Named): boolean =>
-  his.kind === 'hackathon'
-    ? plain(his.title) === plain(sent.title) || sameEvent(his.title, sent.title)
-    : plain(his.title) === plain(sent.title) && firstWord(his.org) !== '' && firstWord(his.org) === firstWord(sent.org);
+export function sameThing(his: Named, sent: Named): boolean {
+  const exact = plain(his.title) === plain(sent.title);
+  if (his.kind === 'hackathon') return exact || sameEvent(his.title, sent.title);
+  if (!samePlace(his, sent)) return false;
+  return exact || (!OPENINGS.includes(his.kind) && spellings(his.title).some((a) => spellings(sent.title).some((b) => sameEvent(a, b))));
+}
 
 /** The one track a letter is about. Two that fit equally well mean it is unclear which, and then none is touched. */
 export function knownAs<T extends Named & { url: string }>(mine: T[], opp: Named, url: string): T | undefined {

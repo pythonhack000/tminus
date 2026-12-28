@@ -25,6 +25,9 @@ Russian citizens (Yandex, T-Bank, Sber, ShAD, Sirius, VK, Avito, Kaspersky), pro
 under-represented regions, and international ones (Google, MLH Fellowship, GSoC, Outreachy, CERN, EPFL, ETH, Erasmus,
 DAAD, JetBrains and similar). Search separately for trips abroad where the organiser pays the way and the stay: youth
 forums, exchanges, volunteering and contest finals, above all those that invite Central Asia and the CIS. Search
+separately for money and doors for his own project (kind other): accelerators and incubators that take a solo founder
+with no revenue, startup contests, grants without equity, ambassador programs, olympiads; say when they take a share.
+Search in Russian for contests, hackathons and grants held in Tajikistan itself, whatever the prize. Search
 separately for what a developer or a student gets for free (kind credits): servers that are free for good, APIs with a
 free quota, compute, software on a student licence; take the numbers from the official page, and
 put "instant" last in themes when an account is enough and nobody reads an application. Read each official page, then POST to /ingest with {"items": [...]}: kind

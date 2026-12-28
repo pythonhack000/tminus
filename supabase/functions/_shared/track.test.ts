@@ -30,6 +30,18 @@ describe('sameThing', () => {
     expect(sameThing({ ...job, kind: 'internship' }, { ...job, kind: 'internship', org: 'Canonical' })).toBe(false);
   });
 
+  it('knows a programme its organiser writes in two ways, and never two openings of one company for one', () => {
+    const same = (a: string, b: string, kind = 'fellowship', org = 'Same Org') => sameThing({ title: a, org: 'Same Foundation', kind }, { title: b, org, kind });
+    expect(same('PyCon US 2027 (Travel Grants)', 'PyCon US 2027 travel grants')).toBe(true);
+    expect(same('Heidelberg Laureate Forum 2027', 'Heidelberg Laureate Forum 2027 (young researchers)')).toBe(true);
+    expect(same('Stipendium Hungaricum 2027/2028', 'Stipendium Hungaricum 2027/28')).toBe(true);
+    expect(same('Neuromatch Academy 2027: Deep Learning', 'Neuromatch Academy: Deep Learning 2027')).toBe(true);
+    expect(same('Summer School 2027', 'Summer School 2027', 'summer_school', 'Other University')).toBe(false);
+    expect(same('WorldQuant BRAIN', 'WorldQuant BRAIN International Quant Championship 2027', 'other')).toBe(false);
+    expect(same('PyCon US 2026', 'PyCon US 2027', 'conference')).toBe(false);
+    expect(same('Software Engineer Internship (London)', 'Software Engineer Internship (Hong Kong)', 'internship')).toBe(false);
+  });
+
   it('touches no track when two fit, unless the address says which', () => {
     const mine = [{ ...hack, url: 'https://a.example' }, { ...hack, url: 'https://b.example' }];
     expect(knownAs(mine, hack, 'https://c.example')).toBeUndefined();
