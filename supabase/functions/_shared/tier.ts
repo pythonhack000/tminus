@@ -39,6 +39,8 @@ export function scaleOf({ title, org, prize_usd, participants }: Pick<TierInput,
   return prize >= BIG || (participants ?? 0) >= CROWD ? 2 : prize >= FAIR ? 1 : 0;
 }
 
+/** The theme of a free thing that takes an account and no application. */
+export const AT_ONCE = 'instant';
 const PROGRAMS = new Set(['internship', 'fellowship', 'summer_school', 'conference', 'course', 'other']);
 const HOUR = 3600 * 1000;
 const SMALL_FIELD = 300;
@@ -85,7 +87,7 @@ export function tierOf(o: TierInput, now: Date): { tier: Tier; score: number; re
     else if (o.funding === 'partial') add(1, { code: 'part_funded' });
   }
   // Credits for companies carry big sums and an application; a free server is his the same evening.
-  if (o.kind === 'credits' && o.funding === 'free') add(4, { code: 'at_once' });
+  if (o.kind === 'credits' && o.themes?.includes(AT_ONCE)) add(4, { code: 'at_once' });
 
   const tier = TIER_AT.find(([, min]) => score >= min)?.[0] ?? 'C';
   return { tier, score, reasons };

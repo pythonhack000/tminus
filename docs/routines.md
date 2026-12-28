@@ -26,7 +26,8 @@ under-represented regions, and international ones (Google, MLH Fellowship, GSoC,
 DAAD, JetBrains and similar). Search separately for trips abroad where the organiser pays the way and the stay: youth
 forums, exchanges, volunteering and contest finals, above all those that invite Central Asia and the CIS. Search
 separately for what a developer or a student gets for free (kind credits): servers that are free for good, APIs with a
-free quota, compute, software on a student licence; take the numbers from the official page. Read each official page, then POST to /ingest with {"items": [...]}: kind
+free quota, compute, software on a student licence; take the numbers from the official page, and
+put "instant" last in themes when an account is enough and nobody reads an application. Read each official page, then POST to /ingest with {"items": [...]}: kind
 (internship|summer_school|fellowship|conference|course|job|credits|other), title, org, url, summary (one sentence),
 location_country, mode (online|onsite|hybrid), apply_deadline (ISO 8601 with offset, or null if the page has none),
 funding (fully_funded|partial|free|paid), cost_estimate_usd, source "scout", requirements {citizenships_allowed,

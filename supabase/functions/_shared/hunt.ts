@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { fileFinds } from './catalogue.ts';
 import { briefInput, normalizeUrl, opportunityInput, type OpportunityInput } from './opportunity.ts';
-import { scaleOf } from './tier.ts';
+import { AT_ONCE, scaleOf } from './tier.ts';
 import { pileOf, TRAVELS, type Placed } from './today.ts';
 
 /** Every third day Claude on his Mac looks for large contests, free things and paid trips, and tells the cards that say nothing yet. */
@@ -25,7 +25,7 @@ export const huntPrompt = (day: string) => `Ты ищешь возможност
 
 Первый: соревнования и хакатоны с призами (kind "hackathon"). Деньги от $40 000 на всех, а у этих компаний и фондов любые, как и работа, поездка или имя, которое откроет двери: OpenAI, Anthropic, Google, DeepMind, Kaggle, Microsoft, Meta, Apple, Amazon, NVIDIA, Samsung, Huawei, IBM, Intel, Qualcomm, Cloudflare, GitHub, JetBrains, Stripe, ElevenLabs, Hugging Face, Mistral, Solana, NASA, ESA, CERN, Red Bull, Яндекс, VK, Сбер, Т-Банк, Hult Prize, XPRIZE.
 
-Второй: всё, что дают бесплатно разработчику или студенту (kind "credits"). Серверы и базы, бесплатные навсегда, как Oracle Cloud Always Free; API моделей, речи, карт и данных с бесплатным лимитом; видеокарты и вычисления; хостинг и домены; программы и подписки по студенческому; кредиты и купоны облаков; железо и мерч за участие. Число и условия бери с официальной страницы, а не из подборок: лимиты режут, а программы закрывают. В about скажи, сколько дают, на какой срок и нужна ли карта. Пробный период короче трёх месяцев не бери.
+Второй: всё, что дают бесплатно разработчику или студенту (kind "credits"). Серверы и базы, бесплатные навсегда, как Oracle Cloud Always Free; API моделей, речи, карт и данных с бесплатным лимитом; видеокарты и вычисления; хостинг и домены; программы и подписки по студенческому; кредиты и купоны облаков; железо и мерч за участие. Число и условия бери с официальной страницы, а не из подборок: лимиты режут, а программы закрывают. В about скажи, сколько дают, на какой срок и нужна ли карта. Если хватает завести аккаунт, без заявки и отбора, последним словом в themes поставь "${AT_ONCE}". Пробный период короче трёх месяцев не бери.
 
 Третий: поездки в другую страну, где дорогу и жильё платит организатор: форумы, конференции с travel grant, летние школы, обмены, волонтёрство, финалы конкурсов (kind "conference", "summer_school", "fellowship" или "other", funding "fully_funded", mode "onsite"). Ищи и там, куда зовут Центральную Азию и СНГ. Взнос за заявку, продажа мест или сайт без организатора это обман, такое не бери.
 

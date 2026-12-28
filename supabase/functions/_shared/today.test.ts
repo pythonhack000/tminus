@@ -90,8 +90,8 @@ describe('pickToday', () => {
   });
 
   it('puts a free thing he can take at once before credits that are given to companies', () => {
-    const given = (over: Partial<Candidate> & { id: string }) => opp({ kind: 'credits', verdict: 'maybe', apply_deadline: null, prize_usd: null, funding: null, ...over });
-    const items = [given({ id: 'startups', org: 'Microsoft', prize_usd: 150000 }), given({ id: 'server', org: 'Oracle', funding: 'free' }), given({ id: 'gpu', org: 'Modal', funding: 'free' })];
+    const given = (over: Partial<Candidate> & { id: string }) => opp({ kind: 'credits', verdict: 'maybe', apply_deadline: null, prize_usd: null, ...over });
+    const items = [given({ id: 'startups', org: 'Microsoft', prize_usd: 150000 }), given({ id: 'server', org: 'Oracle', themes: ['instant'] }), given({ id: 'gpu', org: 'Modal', themes: ['instant'] })];
     expect(pickToday(items, now).map((p) => p.opportunity_id)).toEqual(['server', 'startups', 'gpu']);
   });
 
