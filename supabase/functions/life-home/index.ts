@@ -12,14 +12,14 @@ import { huntDue, takeHunt } from '../_shared/hunt.ts';
 import { dayAt } from '../_shared/moves.ts';
 import { LINES } from '../_shared/voice.ts';
 import { brief } from '../_shared/tellBot.ts';
-import { chosen, decide, deck } from '../_shared/together.ts';
+import { chosen, decide, deck, pool, rule } from '../_shared/together.ts';
 import { intoApp, sendTelegram } from '../_shared/telegram.ts';
 
 const TAKEN_AT_ONCE = 10;
 const ANSWER_MAX = 20_000, HUNT_MAX = 60_000;
 // Gemini has had its chance by then, unless it said at once that it could not.
 const LEFT_ALONE_MS = 10 * 60_000;
-const LINKS_MAX = 400, LINK_MAX = 2000, SAID_MAX = 4000;
+const LINKS_MAX = 400, LINK_MAX = 2000, SAID_MAX = 4000, WHY_MIN = 10, WHY_MAX = 300;
 
 const body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('waiting') }),
@@ -32,7 +32,9 @@ const body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('say'), text: z.string().trim().min(1).max(SAID_MAX) }),
   z.object({ action: z.literal('chosen') }),
   z.object({ action: z.literal('cards') }),
+  z.object({ action: z.literal('pool'), hackathons: z.boolean() }),
   z.object({ action: z.literal('decide'), id: z.guid(), how: z.enum(['want', 'skip']) }),
+  z.object({ action: z.literal('rule'), id: z.guid(), why: z.string().trim().min(WHY_MIN).max(WHY_MAX) }),
 ]);
 
 // For his Mac, with a key of its own that no cloud routine holds: Claude there sorts what Gemini could not, and a new session learns what he is at.
@@ -40,7 +42,7 @@ Deno.serve(async (req) => {
   const denied = checkKey(req, 'x-home-key', 'HOME_KEY');
   if (denied) return denied;
   const parsed = body.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return json(fail('action: waiting, file, settle, take, study, hunt, brief, say, chosen, cards or decide'), 400);
+  if (!parsed.success) return json(fail('action: waiting, file, settle, take, study, hunt, brief, say, chosen, cards, pool, decide or rule'), 400);
 
   const db = serviceClient(), owner = env('OWNER_USER_ID'), now = Date.now(), asked = parsed.data;
   const deps = inboxDb(db, owner, { reply: sendTelegram, fileBytes: noteFile(db), gemini: callGemini });
@@ -56,8 +58,9 @@ Deno.serve(async (req) => {
     // They pick together in a terminal, too: she sees his choice there, and what they choose there goes to his board.
     if (asked.action === 'chosen') return json(ok({ chose: await chosen(db, owner, now) }));
     if (asked.action === 'cards') return json(ok({ cards: await deck(db, owner, now) }));
-    if (asked.action === 'decide') {
-      const already = await decide(db, owner, asked.id, asked.how, now);
+    if (asked.action === 'pool') return json(ok({ pool: await pool(db, owner, asked.hackathons, now) }));
+    if (asked.action === 'decide' || asked.action === 'rule') {
+      const already = asked.action === 'decide' ? await decide(db, owner, asked.id, asked.how, now) : await rule(db, owner, asked.id, asked.why, now);
       return already ? json(fail(`he has decided on it: ${already}`), 409) : json(ok({}));
     }
 

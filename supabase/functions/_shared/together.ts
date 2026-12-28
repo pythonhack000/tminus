@@ -56,11 +56,56 @@ export async function deck(db: SupabaseClient, owner: string, now: number): Prom
     .sort((a, b) => PILES.indexOf(a.pile) - PILES.indexOf(b.pile));
 }
 
+type Listed = { id: string; title: string; kind: string; url: string | null; apply_deadline: string | null };
+type Verdict = { opportunity_id: string; verdict: string; reason: string };
+export type Pooled = { id: string; title: string; kind: string; url: string | null; till: string | null; verdict: string | null; why: string | null };
+const PAGE = 1000;
+
+async function allOf<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, error } = await page(rows.length, rows.length + PAGE - 1);
+    if (error) throw error;
+    const more = data as T[];
+    rows.push(...more);
+    if (more.length < PAGE) return rows;
+  }
+}
+
+/** Every open thing nobody has decided on, so that none is lost between the cards of the day. Hackathons go apart from the rest. */
+export async function pool(db: SupabaseClient, owner: string, hackathons: boolean, now: number): Promise<Pooled[]> {
+  const [open, tracks, verdicts] = await Promise.all([
+    allOf<Listed>((from, to) => db.from('opportunities').select('id, title, kind, url, apply_deadline').neq('status', 'closed')
+      .or(`apply_deadline.is.null,apply_deadline.gt.${new Date(now).toISOString()}`).order('id').range(from, to)),
+    allOf<{ opportunity_id: string }>((from, to) => db.from('tracks').select('opportunity_id').eq('user_id', owner).neq('status', 'new').order('id').range(from, to)),
+    allOf<Verdict>((from, to) => db.from('eligibility').select('opportunity_id, verdict, reason').eq('user_id', owner).order('opportunity_id').range(from, to)),
+  ]);
+  const decided = new Set(tracks.map((t) => t.opportunity_id)), said = new Map(verdicts.map((v) => [v.opportunity_id, v]));
+  const ends = (o: Listed) => (o.apply_deadline ? Date.parse(o.apply_deadline) : Infinity);
+  return open.filter((o) => (o.kind === 'hackathon') === hackathons && !decided.has(o.id) && said.get(o.id)?.verdict !== 'no')
+    .sort((a, b) => (ends(a) === ends(b) ? 0 : ends(a) - ends(b)))
+    .map((o) => ({ id: o.id, title: o.title, kind: o.kind, url: o.url, till: o.apply_deadline && dayAt(Date.parse(o.apply_deadline)), verdict: said.get(o.id)?.verdict ?? null, why: said.get(o.id)?.reason ?? null }));
+}
+
+const standing = async (db: SupabaseClient, owner: string, id: string): Promise<string | null> => {
+  const { data, error } = await db.from('tracks').select('status').eq('user_id', owner).eq('opportunity_id', id).maybeSingle();
+  if (error) throw error;
+  return data && data.status !== 'new' ? data.status : null;
+};
+
+/** Read on the official page that he cannot have it: the thing leaves the pool with the reason. What he has decided on himself stays his. */
+export async function rule(db: SupabaseClient, owner: string, id: string, why: string, now: number): Promise<string | null> {
+  const already = await standing(db, owner, id);
+  if (already) return already;
+  const { error } = await db.from('eligibility').upsert({ user_id: owner, opportunity_id: id, verdict: 'no', reason: why, source: 'llm', stale: false, checked_at: new Date(now).toISOString() }, { onConflict: 'user_id,opportunity_id' });
+  if (error) throw error;
+  return null;
+}
+
 /** A card swiped from his Mac. Answers the state the thing was already in when it is no longer a card, and changes nothing then. */
 export async function decide(db: SupabaseClient, owner: string, id: string, how: 'want' | 'skip', now: number): Promise<string | null> {
-  const prior = await db.from('tracks').select('status').eq('user_id', owner).eq('opportunity_id', id).maybeSingle();
-  if (prior.error) throw prior.error;
-  if (prior.data && prior.data.status !== 'new') return prior.data.status;
+  const already = await standing(db, owner, id);
+  if (already) return already;
   const put = await db.from('tracks').upsert({ user_id: owner, opportunity_id: id, status: how, updated_at: new Date(now).toISOString() }, { onConflict: 'user_id,opportunity_id' });
   if (put.error) throw put.error;
   if (how === 'want') {

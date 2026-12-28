@@ -8,7 +8,9 @@ usage: life-home.py path/to/ear     (ear: prints the words of a sound file; one 
        life-home.py say < words     (what he told Claude in a terminal goes to his day, the answer is printed)
        life-home.py news <session>  (what he decided in the app since this session last looked)
        life-home.py cards           (the cards of today he has not decided on)
-       life-home.py want|skip "part of the title"   (a card you two decided on here)
+       life-home.py pool [hack]     (every open thing nobody has decided on, nearest deadline first; hack: the hackathons)
+       life-home.py want|skip "part of the title or of the link"   (a card or a thing from the pool you two decided on here)
+       life-home.py no "part of the title" "why"    (the official page rules him out: it leaves the pool with the reason)
 """
 import base64
 import fcntl
@@ -148,12 +150,20 @@ def cards():
     print(fenced("Карточки дня", "cards", lines))
 
 
-def decide(how, part):
-    hits = [c for c in post(action="cards")["cards"] if part.lower() in c["title"].lower()]
-    if len(hits) != 1:
-        sys.exit(fenced(f"Под «{part}» подходит карточек: {len(hits)}", "cards", [c["title"] for c in hits]))
-    post(action="decide", id=hits[0]["id"], how=how)
-    print(fenced(how, "card", [hits[0]["title"]]))
+def pool(hackathons):
+    things = post(action="pool", hackathons=hackathons)["pool"]
+    print(fenced(f"Никто не решил: {len(things)}", "pool", [f"{o['till'] or 'без срока'} [{o['kind']}, {o['verdict'] or 'не проверено'}] {o['title']} | {o['why'] or ''} | {o['url'] or ''}" for o in things]))
+
+
+def decide(how, part, why=None):
+    things = [*post(action="pool", hackathons=False)["pool"], *post(action="pool", hackathons=True)["pool"]]
+    hits = [o for o in things if part.lower() in f"{o['title']} {o['url'] or ''}".lower()]
+    exact = [o for o in hits if part.lower() == o["title"].lower()]
+    if len(exact or hits) != 1:
+        sys.exit(fenced(f"Под «{part}» подходит: {len(hits)}", "cards", [f"{o['title']} | {o['url'] or ''}" for o in hits]))
+    thing = (exact or hits)[0]
+    post(action="rule", id=thing["id"], why=why) if how == "no" else post(action="decide", id=thing["id"], how=how)
+    print(fenced(how, "card", [thing["title"]]))
 
 
 def main():
@@ -169,8 +179,11 @@ def main():
     if sys.argv[1] == "cards":
         cards()
         return
-    if sys.argv[1] in ("want", "skip"):
-        decide(sys.argv[1], sys.argv[2])
+    if sys.argv[1] == "pool":
+        pool("hack" in sys.argv[2:])
+        return
+    if sys.argv[1] in ("want", "skip", "no"):
+        decide(*sys.argv[1:4])
         return
     turn = open(Path(tempfile.gettempdir(), "life-home.lock"), "w")
     try:

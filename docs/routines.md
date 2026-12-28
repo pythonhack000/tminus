@@ -327,3 +327,11 @@ A round video or a clip sent to the bot is a scene. A photo without a caption is
 A season is one sum of money by one day, taken from the goal in the settings (20 000 somoni by 1 March until he sets his own) and counted in episodes from 21 December 2026. Moves that bring money rank higher. The first film of the season is the promise. An episode he has not put out by Sunday night comes back as a move until Wednesday.
 
 Release order: `life-daily` and `telegram` first, migration 035 right after, then the site. The old `life-daily` answers an unknown `run` with the morning message, so with the cron in place it would send one every 15 minutes. The site reads `move_board` and does not open without the migration.
+
+## Two sessions, one list
+
+He runs two Claude sessions on two accounts: one does hackathons, the other applications. `life-home.py pool` prints
+every open thing nobody has decided on (the app shows only the cards of the day), `want` puts one on his board, `no`
+takes it out with the reason read on the official page. `scripts/relay.py` keeps them off each other's work: `take`,
+`left` and `done` go to `~/.claude-relay/log.jsonl`, and `wait`, run in the background, wakes a session when the other
+one wrote something or has been silent for an hour with work in hand.

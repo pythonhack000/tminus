@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { chosen, decide, deck } from './together';
+import { chosen, decide, deck, pool, rule } from './together';
 
 const NOW = Date.parse('2026-12-26T09:00:00+05:00');
 
@@ -8,8 +8,9 @@ function base(tables: Record<string, unknown[]>) {
   const wrote: unknown[] = [];
   const from = (table: string) => {
     const read: Record<string, unknown> = { error: null, data: tables[table] ?? [] };
-    for (const step of ['select', 'eq', 'neq', 'gt', 'gte', 'in', 'not', 'order']) read[step] = () => read;
-    return { ...read, select: () => read, upsert: async (row: { status: string }) => { wrote.push(row.status); return { error: null }; } };
+    for (const step of ['select', 'eq', 'neq', 'gt', 'gte', 'in', 'not', 'or', 'order']) read[step] = () => read;
+    read.range = async (from: number, to: number) => ({ error: null, data: (tables[table] ?? []).slice(from, to + 1) });
+    return { ...read, select: () => read, upsert: async (row: { status?: string; verdict?: string }) => { wrote.push(row.status ?? row.verdict); return { error: null }; } };
   };
   const one = (table: string) => {
     const t = from(table) as Record<string, unknown>, read = (t.select as () => Record<string, unknown>)();
@@ -51,5 +52,36 @@ describe('chosen', () => {
     expect(await keys({ tracks: [track('want')] })).toEqual(['Взял t']);
     expect(await keys({ tracks: [track('skip')] })).toEqual(['Выкинул t']);
     expect(await keys({ idea_studies: [{ id: 's', idea_id: null, answer: { say: 'x', mix: null } }] })).toEqual([null]);
+  });
+});
+
+describe('pool', () => {
+  const thing = (id: string, kind: string, till: string | null = null) => ({ id, title: `T ${id}`, kind, url: `https://x.org/${id}`, apply_deadline: till });
+  const tables = {
+    opportunities: [thing('later', 'fellowship', '2027-02-01T10:00:00Z'), thing('open', 'course'), thing('soon', 'internship', '2026-12-31T10:00:00Z'), thing('hack', 'hackathon'), thing('taken', 'course'), thing('no', 'course')],
+    tracks: [{ opportunity_id: 'taken' }],
+    eligibility: [{ opportunity_id: 'no', verdict: 'no', reason: 'EU only' }, { opportunity_id: 'soon', verdict: 'yes', reason: 'fits' }],
+  };
+
+  it('holds everything nobody has decided on, the nearest deadline first and the ones without a date last', async () => {
+    expect((await pool(base(tables).db, 'me', false, NOW)).map((o) => [o.id, o.verdict, o.till])).toEqual([['soon', 'yes', '2026-12-31'], ['later', null, '2027-02-01'], ['open', null, null]]);
+  });
+
+  it('keeps hackathons apart, they are the work of the other session', async () => {
+    expect((await pool(base(tables).db, 'me', true, NOW)).map((o) => o.id)).toEqual(['hack']);
+  });
+
+  it('reads past the first page of a long table', async () => {
+    const many = Array.from({ length: 1203 }, (_, i) => thing(`n${i}`, 'job'));
+    expect(await pool(base({ opportunities: many }).db, 'me', false, NOW)).toHaveLength(1203);
+  });
+});
+
+describe('rule', () => {
+  it('writes down why a thing is not for him, and leaves what he has taken alone', async () => {
+    const free = base({}), taken = base({ tracks: [{ status: 'want' }] });
+    expect(await rule(free.db, 'me', 'a', 'EU only', NOW)).toBeNull();
+    expect(await rule(taken.db, 'me', 'a', 'EU only', NOW)).toBe('want');
+    expect([free.wrote, taken.wrote]).toEqual([['no'], []]);
   });
 });
