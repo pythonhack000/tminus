@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue } from 'motion/react';
 import { CATS, EST, SAY, STEPS, bigLeft, fmtDl, hoursLeft, num } from './data.js';
-import { I, LilitLine, Overlay, Segmented, Sheet, haptic, useFly, useFold, useOpener, useSay } from './ui.jsx';
+import { I, LilitLine, Overlay, Segmented, Sheet, flip, haptic, useFly, useFold, useOpener, useSay } from './ui.jsx';
 import { opener, rot, swear } from './lines.js';
 import { Deck, useCommand } from './Deck.jsx';
 import { DIR, Verdict, useTaken } from './Verdict.jsx';
@@ -98,6 +98,7 @@ function Detail({ open, now, tracks, onClose, onDecide }) {
 const HOT_H = 48;
 const FOLDED_MS = 520; // подробности сложились в карту, теперь летит сама карта
 
+const PILES = ['all', ...CATS.map(c => c.id), 'later'];
 const intoView = el => el?.scrollIntoView({ block: 'nearest', inline: 'center' });
 
 export function Opps({ st, set, act, aim }) {
@@ -194,8 +195,13 @@ export function Opps({ st, set, act, aim }) {
   const emptyRaw = cat === 'later' ? 'Отложенных нет. Всё решаешь сразу, ну надо же.'
     : cat === 'job' ? SAY.job : pool.length ? 'В этой куче пусто. Глянь другие.' : SAY.clear;
   const emptyText = useMemo(() => swear(emptyRaw), [emptyRaw]);
+  const toPile = (id, bar) => {
+    if (id === cat) return;
+    haptic('select');
+    flip(bar, Math.sign(PILES.indexOf(id) - PILES.indexOf(cat)), () => setCat(id));
+  };
   const chip = (id, label, n) => (
-    <button key={id} data-chip={id} ref={cat === id ? intoView : null} className={`chip${cat === id ? ' on' : ''}`} onClick={() => { haptic('select'); setCat(id); }}>{label} <em>{n}</em></button>
+    <button key={id} data-chip={id} ref={cat === id ? intoView : null} className={`chip${cat === id ? ' on' : ''}`} onClick={e => toPile(id, e.currentTarget.parentElement)}>{label} <em>{n}</em></button>
   );
 
   return (

@@ -5,6 +5,7 @@ import { swear } from './lines.js';
 import { mouth, nudge, swallow, where } from './creature.js';
 import { WHOLE, foldOf, homeRect, justPressed, wholeOf } from './fold.js';
 import { enter, leave } from './turn.js';
+import { Roll } from './Roll.jsx';
 import './goo/tongue.js';
 
 // Всё едет мягко и без отскока: затухание не ниже 2√жёсткости.
@@ -178,15 +179,21 @@ export function Drop({ at, className }) {
   return <motion.i ref={box} aria-hidden="true" className={className} style={{ clipPath }} />;
 }
 
+/** Всё, что ниже bar, уезжает волной вбок, новое едет следом. dir: в какую сторону он шагнул. */
+export function flip(bar, dir, change) {
+  const view = bar.closest('.view'), below = bar.getBoundingClientRect().bottom;
+  leave(view, dir, below);
+  flushSync(change);
+  enter(view, dir, below);
+}
+
 /** turns: сменой листается весь экран под ней, той же волной, что и вкладки. */
 export function Segmented({ items, value, onChange, turns = false }) {
   const pick = (v, seg) => {
     haptic('select');
     if (!turns) { onChange(v); return; }
-    const place = x => items.findIndex(it => it.v === x), dir = Math.sign(place(v) - place(value)), view = seg.closest('.view'), below = seg.getBoundingClientRect().bottom;
-    leave(view, dir, below);
-    flushSync(() => onChange(v));
-    enter(view, dir, below);
+    const place = x => items.findIndex(it => it.v === x);
+    flip(seg, Math.sign(place(v) - place(value)), () => onChange(v));
   };
   return (
     <div className="seg" role="tablist">
@@ -265,13 +272,15 @@ export function LilitLine({ float = false }) {
       {line && (
         <motion.div key="line" className={`lilit${float ? ' float' : ''}`} {...(float ? FLOAT_MOTION : PUSH_MOTION)}
           transition={SPRING} onClick={() => setLine(null)}>
-          <motion.div key={line.id} className={`slab l${line.level}`} initial={{ x: -14, scaleY: 0.6 }} animate={{ x: 0, scaleY: 1 }} transition={SPRING}>
+          <motion.div className="slab" initial={{ x: -14, scaleY: 0.6 }} animate={{ x: 0, scaleY: 1 }} transition={SPRING}>
             <b>Л</b>
-            <span>
-              {spoken(line.text).map(({ word, at, rude }, i) => (
-                <Fragment key={i}>{i > 0 && ' '}<i className={rude ? 'rude' : undefined} style={{ animationDelay: `${at}s` }}>{word}</i></Fragment>
-              ))}
-            </span>
+            <Roll at={line.id}>
+              <span className={`l${line.level}`}>
+                {spoken(line.text).map(({ word, at, rude }, i) => (
+                  <Fragment key={i}>{i > 0 && ' '}<i className={rude ? 'rude' : undefined} style={{ animationDelay: `${at}s` }}>{word}</i></Fragment>
+                ))}
+              </span>
+            </Roll>
           </motion.div>
         </motion.div>
       )}

@@ -8,9 +8,10 @@ import { DayGrid, Level } from './Months.jsx';
 import { buildDays, postOf, postsOn } from './week.js';
 import { NEXT, STEP, hookOf } from './content.js';
 import { useScenes } from './Wins.jsx';
+import { Roll } from './Roll.jsx';
 import { LINES } from '../life/voice';
 import { things } from './Day.jsx';
-import { I, SOFT, Segmented, haptic } from './ui.jsx';
+import { I, SOFT, Segmented, flip, haptic } from './ui.jsx';
 import { unwrap } from '../lib/queries';
 import { supabase } from '../lib/supabase';
 import { spanOf } from '../../supabase/functions/_shared/moves';
@@ -45,10 +46,10 @@ function Inside({ day, today, st, onTell, onOpen, onNext, onNew }) {
   return (
     <>
       {posts.map(p => (
-        <div key={p.id} className={`event post${NEXT[p.st] ? '' : ' out'}`}>
+        <Roll key={p.id} at={p.st}><div className={`event post${NEXT[p.st] ? '' : ' out'}`}>
           <button className="grow" data-deed="silent" onClick={() => onOpen(p.id)}><b>{hookOf(p.t).hook || 'Первой фразы ещё нет'}</b>{p.kind}, {NEXT[p.st] ? p.st.toLowerCase() : 'вышел'}</button>
           {NEXT[p.st] && <button className="go" data-deed={NEXT[p.st] === 'Опубликовано' ? 'tick' : 'silent'} onClick={e => onNext(p, e.currentTarget)}>{STEP[p.st]}</button>}
-        </div>
+        </div></Roll>
       ))}
       {day.e.map(([who, what, from]) => {
         const post = postOf(st, who, from);
@@ -93,20 +94,23 @@ export function Diary({ st, now, ...on }) {
   const days = buildDays(st, span === 'week' ? st.week : rows, deeds);
   const shown = days.find(d => d.d === open);
   const { from, until } = spanOf('month', anchor);
-  const turn = to => { haptic('select'); setAnchor(to); setOpen(to.slice(0, 7) === today.slice(0, 7) ? today : null); };
+  const turn = (arrow, dir, to) => {
+    haptic('select');
+    flip(arrow.parentElement, dir, () => { setAnchor(to); setOpen(to.slice(0, 7) === today.slice(0, 7) ? today : null); });
+  };
   const leaf = (day, props) => <Leaf key={day.d} day={day} posts={postsOn(st, day.d, today).length} today={today} {...props}><Inside day={day} today={today} st={st} {...on} /></Leaf>;
   const inCell = d => { const n = days.find(x => x.d === d).e.length; return d > today ? n > 0 && <i className="level pat3" /> : <Level part={Math.min(n / FULL_DAY, 1)} />; };
   return (
     <section className="diary">
-      <Segmented items={SPANS} value={span} onChange={v => { setSpan(v); setAnchor(today); setOpen(today); }} />
+      <Segmented turns items={SPANS} value={span} onChange={v => { setSpan(v); setAnchor(today); setOpen(today); }} />
       {span === 'week'
         ? days.map(d => leaf(d, { open: open === d.d, onToggle: () => { haptic('select'); setOpen(o => (o === d.d ? null : d.d)); } }))
         : (
           <>
             <div className="spanrow">
-              <button className="iconbtn" aria-label="Раньше" onClick={() => turn(dayKey(msOfDay(from) - DAY_MS))}><I.back /></button>
+              <button className="iconbtn" aria-label="Раньше" onClick={e => turn(e.currentTarget, -1, dayKey(msOfDay(from) - DAY_MS))}><I.back /></button>
               <b>{monthName(from).replace(' г.', '')}</b>
-              <button className="iconbtn" aria-label="Позже" onClick={() => turn(until)}><I.back style={{ transform: 'scaleX(-1)' }} /></button>
+              <button className="iconbtn" aria-label="Позже" onClick={e => turn(e.currentTarget, 1, until)}><I.back style={{ transform: 'scaleX(-1)' }} /></button>
             </div>
             <DayGrid key={from} days={days.map(d => d.d)} today={today} day={open} label={d => things(days.find(x => x.d === d).e.length)} onDay={d => { haptic('select'); setOpen(d); }}
               cell={d => <>{inCell(d)}<b className={postsOn(st, d, today).length ? 'post' : ''}>{Number(d.slice(8))}</b></>} />

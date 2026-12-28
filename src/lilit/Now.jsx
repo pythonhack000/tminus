@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useNow } from '../life/useNow';
 import { dayKey, hoursLeft, num, plural } from './data.js';
 import { prayersOf } from './day.js';
@@ -11,13 +11,15 @@ import { LINES } from '../life/voice';
 import { opener, rot } from './lines.js';
 import { nowOf } from './now.js';
 import { closeMove } from './close';
-import { LilitLine, POUR, SOFT, SPRING, haptic, useOpener, useSay } from './ui.jsx';
+import { I, LilitLine, POUR, SOFT, SPRING, haptic, useOpener, useSay } from './ui.jsx';
+import { Roll } from './Roll.jsx';
+import { Struck } from './Struck.jsx';
 import { useGo } from './Links.jsx';
 import { mkTrack } from './Track.jsx';
 import { Prayers } from './Prayers.jsx';
 import { rememberTitle } from './Splash.jsx';
 import { useFit } from './fitText.js';
-import { arrive, eat, squeeze, strike, toss, unstrike, yank } from './toss.js';
+import { arrive, eat, strike, unstrike, yank } from './toss.js';
 import { Day, ItemSheet } from './Day.jsx';
 import { Trained } from './Trained.jsx';
 import { Goals } from './Goals.jsx';
@@ -26,7 +28,7 @@ import { tease } from './creature.js';
 import { closedPlay } from './told';
 
 const HOT_H = 48;
-const LIES_MS = 1800;
+const LIES_MS = 1800, BEAT_MS = 240; // черта легла, и секунду видно, что дело убито
 const people = n => `${num(n)} ${plural(n, 'участник', 'участника', 'участников')}`;
 const MOVED = ['Записала. Следующий ход выше.', 'Сделал и не сдох, {ты}. Дальше.', 'Вот так бы каждый день, {бля}.'];
 const WAVED = ['Ладно, вот другой.', 'Отмазался. Держи следующий, {ты}.'];
@@ -51,44 +53,34 @@ function Row({ children, ...props }) {
 
 const BUTTON = { pick: 'Открыть стопку', track: 'Открыть', idea: 'Записать' };
 const TITLE_LINES = 3;
+const GONE_ROW = { height: 0, opacity: 0, marginTop: 0 };
 
 const DESK = ['step', 'work', 'track'];
 /** Имя строки дня. Не меняется, когда дело сделано: иначе она бы пересобралась и черта началась бы заново. У одной заявки за день бывает два шага. */
 const rowId = t => (DESK.includes(t.kind) ? `desk:${t.of}:${t.say ?? t.what ?? ''}` : `${t.kind}:${t.item ?? t.of ?? t.cat ?? ''}`);
 
 /** Ходов больше нет: либо день закрыт, либо он от всего отмахнулся. */
-function Closed({ score, prayersLeft }) {
-  const full = score.done >= score.of;
-  if (score.done + prayersLeft === score.of && prayersLeft) return (
-    <section className="move">
-      <h2 className="movet">Остался намаз</h2>
-      <p className="moveh">Дела закрыты. Помолись, отметь ниже, и день твой.</p>
-    </section>
-  );
-  return (
-    <section className="move">
-      <h2 className="movet">{full ? 'День закрыт' : 'Всё отмёл'}</h2>
-      <p className="moveh">{full ? 'Завтра принесу новое. Иди живи.' : 'Список ниже ещё живой: ткни любое дело, и день не пропал.'}</p>
-    </section>
-  );
-}
+const closedWords = (score, prayersLeft) => {
+  if (prayersLeft && score.done + prayersLeft === score.of) return ['Остался намаз', 'Дела закрыты. Помолись, отметь ниже, и день твой.'];
+  return score.done >= score.of ? ['День закрыт', 'Завтра принесу новое. Иди живи.'] : ['Всё отмёл', 'Список ниже ещё живой: ткни любое дело, и день не пропал.'];
+};
 
 const STIRS = ['pointerdown', 'wheel', 'touchmove', 'keydown'];
-const SAYS_MS = 1200; // её строка сдвигает экран, поэтому ждёт, пока ход долетит
+const SAYS_MS = 1200, SAYS_AFTER_MS = 760; // её строка сдвигает экран, поэтому ждёт, пока ход долетит или карточка переедет
 const IDLE_MS = 9000; // столько он может смотреть на ход и ничего не трогать
 const BUSY_MS = 400; // она сама чем-то занята, спросить ещё раз
 const RESTS_MS = 2200; // к этому времени всё легло на места
+const rest = ms => new Promise(done => { setTimeout(done, ms); });
 
-/** Один ход. Выбрала Лилит, ему остаётся сделать или отмахнуться. */
-function MoveCard({ move, s, came, onIdle, onDid, onNah, onOpen }) {
+/** Слова хода. spat: рот, из которого вылетает этот. killed: дело сделано, она его вычёркивает. */
+function Words({ move, s, spat, killed, onIdle, onOpen }) {
   const text = useMemo(() => ({ title: LINES.move.title(move), how: LINES.move.how(move, s), left: move.left === null ? '' : LINES.move.left(move.left) }), [move.key, move.why, s.tjs, s.by]);
-  const opens = move.opp || BUTTON[move.kind];
   const title = useRef(null);
   useFit(title, TITLE_LINES, text.title);
-  // came: чем кончился прошлый ход. Первый на экране встаёт сам.
   useLayoutEffect(() => {
-    if (came.current) arrive(title.current, came.current.mouth);
+    if (spat.current) arrive(title.current, spat.current);
     else if (move.why === 'back') tease('back');
+    spat.current = null;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const id = setTimeout(() => rememberTitle(title.current), RESTS_MS);
@@ -109,14 +101,32 @@ function MoveCard({ move, s, came, onIdle, onDid, onNah, onOpen }) {
     return quit;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <motion.section className="move" initial={came.current || document.getElementById('splash') ? false : { opacity: 0, x: 28 }} animate={{ opacity: 1, x: 0 }} transition={SPRING}>
+    <>
       {move.why === 'back' && <p className="moveback">Два дня тебя не было. Долгов нет, начинаем с малого.</p>}
-      <h2 ref={title} className="movet" onClick={opens ? onOpen : undefined}>{text.title}</h2>
+      <h2 ref={title} className="movet" onClick={move.opp || BUTTON[move.kind] ? onOpen : undefined}><Struck on={killed}>{text.title}</Struck></h2>
       <p className="moveh">{text.left} {text.how}</p>
-      <div className="btnrow">
-        <button className="btn quiet" data-deed="silent" onClick={() => onNah(title.current)}>{LINES.move.nah}</button>
-        <button className="btn solid" data-deed={BUTTON[move.kind] ? undefined : 'silent'} onClick={BUTTON[move.kind] ? onOpen : e => onDid(title.current, e.currentTarget)}>{BUTTON[move.kind] ?? (move.kind === 'work' ? LINES.move.sat : move.kind === 'post' ? LINES.move.put : LINES.move.did)}</button>
-      </div>
+    </>
+  );
+}
+
+/** Один ход. Выбрала Лилит, ему остаётся сделать или отмахнуться. Сама карточка стоит, едут только слова. */
+function MoveCard({ move, s, spat, killed, closed, onIdle, onDid, onNah, onOpen }) {
+  const [still] = useState(() => !!document.getElementById('splash'));
+  const opens = BUTTON[move?.kind], word = opens ?? LINES.move[move?.kind === 'work' ? 'sat' : move?.kind === 'post' ? 'put' : 'did'];
+  return (
+    <motion.section className={`move${killed ? ' killed' : ''}`} initial={still ? false : { opacity: 0, x: 28 }} animate={{ opacity: 1, x: 0 }} transition={SPRING}>
+      <Roll at={move?.key ?? closed[0]} className="movebody">
+        {move ? <Words key={move.key} move={move} s={s} spat={spat} killed={killed} onIdle={onIdle} onOpen={onOpen} />
+          : <><h2 className="movet">{closed[0]}</h2><p className="moveh">{closed[1]}</p></>}
+      </Roll>
+      <AnimatePresence initial={false}>
+        {move && (
+          <motion.div key="row" className="btnrow" initial={GONE_ROW} animate={{ height: 'auto', opacity: 1, marginTop: 0 }} exit={GONE_ROW} transition={SPRING}>
+            <button className="btn quiet" data-deed="silent" disabled={killed} onClick={onNah}>{LINES.move.nah}</button>
+            <button className="btn solid" data-deed={opens ? undefined : 'silent'} aria-disabled={killed} onClick={opens ? onOpen : onDid}><Roll as="span" at={killed ? 'done' : word}>{killed ? <I.tick /> : word}</Roll></button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.section>
   );
 }
@@ -151,9 +161,10 @@ export function Now({ st, set, act }) {
   const place = h => open({ tab: h.tab, seg: h.seg, id: h.id, open: h.kind !== 'owed' });
 
   const last = score.done + 1 === score.of;
-  const came = useRef(null);
-  const [flying, setFlying] = useState(null);
+  const column = useRef(null), spat = useRef(null), leaving = useRef(new Map());
+  const [killing, setKilling] = useState(null); // ход, по которому сейчас идёт черта: карточка держит его, пока она не легла
   const [held, setHeld] = useState([]); // вычеркнутое лежит на глазах, пока она с ним не закончит
+  const shown = killing ?? move;
   // С чем открыта форма своего дела: пустая, дело из списка или новое под цель. null: закрыта.
   const [adding, setAdding] = useState(null);
   const mark = (what, on) => {
@@ -185,47 +196,43 @@ export function Now({ st, set, act }) {
     haptic(on ? 'success' : 'light');
     act.mark(day, what, on);
   };
-  const close = m => rowId(closeMove(set, act, m));
-  const rowOf = id => document.querySelector(`[data-task="${CSS.escape(id)}"]`);
-  const hold = m => { const id = close(m); setHeld(ids => [...ids, id]); return id; };
-  const crossed = (row, m, id) => strike(row?.querySelector('.struck')).then(() => {
-    setTimeout(() => setHeld(ids => ids.filter(x => x !== id)), LIES_MS);
-    haptic('success');
+  const titleOf = () => column.current?.querySelector('.movet');
+  const rowOf = id => document.querySelector(`[data-task="${CSS.escape(id)}"] .struck`);
+  const keepRow = id => { clearTimeout(leaving.current.get(id)); leaving.current.delete(id); setHeld(ids => (ids.includes(id) ? ids : [...ids, id])); };
+  const letRow = id => leaving.current.set(id, setTimeout(() => { leaving.current.delete(id); setHeld(ids => ids.filter(x => x !== id)); }, LIES_MS));
+  const praise = (m, id) => {
     const { place } = tasks.find(t => t.id === id) ?? {}, cleared = place && waitingAt(tasks, place).every(t => t.id === id);
     tease(last ? 'closed' : cleared ? 'right' : closedPlay(m));
     if (habitOf({ kind: m.kind, of: m.of ?? m.what }) === 'body' && !last) trained('body');
     else say(last ? rot('day.closed', CLOSED) : cleared ? rot('part.closed', PART) : rot('move.did', MOVED), 2);
-  });
-  const did = (heading, button) => {
-    if (flying) return;
-    haptic('light');
-    came.current = {};
-    const from = squeeze(heading, button);
-    let id;
-    flushSync(() => { id = hold(move); setFlying(id); });
-    const row = rowOf(id);
-    row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    toss(from, row?.querySelector('[data-slot]')).then(() => { setFlying(null); return crossed(row, move, id); });
   };
+  /** Дело закрыто сразу, а черта идёт по нему там, где он нажал, и заодно там, где оно видно ещё. */
+  const finish = async (m, onCard) => {
+    haptic('light');
+    const id = rowId(m), carded = move?.key === m.key;
+    flushSync(() => { keepRow(id); if (carded) setKilling(move); closeMove(set, act, m); });
+    const words = [carded && titleOf()?.querySelector('.struck'), rowOf(id)];
+    await strike(...(onCard ? words : words.reverse()));
+    haptic('success');
+    letRow(id);
+    if (carded) { await rest(BEAT_MS); setKilling(null); await rest(SAYS_AFTER_MS); }
+    praise(m, id);
+  };
+  const did = () => { if (!killing) void finish(move, true); };
   const tick = async (t, row) => {
-    if (flying) return;
+    if (killing?.key === t.key) return;
     if (t.kept) { haptic('error'); say(rot('move.kept', KEPT), 2); return; }
-    if (t.at !== null) {
-      haptic('light');
-      await unstrike(row.querySelector('.struck'));
-      set.board(b => ({ ...b, scenes: b.scenes.filter(s => s.at !== t.at) }));
-      act.undid(t.key, today.day);
-      return;
-    }
     haptic('light');
-    if (move?.key === t.key) came.current = {};
-    let id;
-    flushSync(() => { id = hold(t); });
-    crossed(row, t, id);
+    if (t.at === null) { void finish(t, false); return; }
+    keepRow(t.id);
+    await unstrike(row.querySelector('.struck'));
+    set.board(b => ({ ...b, scenes: b.scenes.filter(s => s.at !== t.at) }));
+    act.undid(t.key, today.day);
+    letRow(t.id);
   };
-  const nah = heading => {
+  const nah = () => {
     haptic('light');
-    came.current = { mouth: eat(heading) };
+    spat.current = eat(titleOf());
     set.board(b => ({ ...b, skips: [...b.skips, move.key] }));
     act.nah(today.day, move.key);
     setTimeout(() => say(rot('move.nah', WAVED), 2), SAYS_MS);
@@ -271,13 +278,12 @@ export function Now({ st, set, act }) {
 
   return (
     <div className="scroll now">
-      <div className="col">
-        {move ? <MoveCard key={move.key} move={move} s={run} came={came} onIdle={() => say(rot('move.idle', IDLE), 1)} onDid={did} onNah={nah} onOpen={open(placeOf(move))} />
-          : <Closed score={score} prayersLeft={today.prayers.length - today.read.length} />}
+      <div ref={column} className="col">
+        <MoveCard move={shown} s={run} spat={spat} killed={killing !== null} closed={closedWords(score, today.prayers.length - today.read.length)} onIdle={() => say(rot('move.idle', IDLE), 1)} onDid={did} onNah={nah} onOpen={shown && open(placeOf(shown))} />
         <LilitLine />
         <Prayers today={today} now={now} meant={today.set && meantAt(st.board.drills, today.set, today.day)} onMark={mark} />
         <Trained drills={st.board.drills} today={today.day} onDrop={untrained} />
-        <Day tasks={tasks} score={score} start={start} move={move} flying={flying} held={held} leftOf={deadlineOf} onTick={tick} onOpen={openTask} onAdd={() => setAdding({})} />
+        <Day tasks={tasks} score={score} start={start} move={move} held={held} leftOf={deadlineOf} onTick={tick} onOpen={openTask} onAdd={() => setAdding({})} />
         {burns.length > 0 && <h2 className="part">Сроки</h2>}
         {burns.map(h => {
           const [big, sub] = HOT[h.kind](h);

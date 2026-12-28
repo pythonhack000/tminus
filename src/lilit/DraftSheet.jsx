@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { SAY, TZ, dayKey, shortTitle as short } from './data.js';
-import { I, POUR, SOFT, Segmented, haptic, useSay } from './ui.jsx';
+import { I, SOFT, Segmented, haptic, useSay } from './ui.jsx';
 import { digest } from './route.js';
 import { rot } from './lines.js';
 import { Prompter } from './Prompter.jsx';
+import { Roll } from './Roll.jsx';
 
 const STAGES = ['Идея', 'Черновик', 'Готово', 'Опубликовано'];
 const TEXT_MAX = 4096, DAY_MS = 864e5;
@@ -12,7 +13,7 @@ const CAPTION_MAX = 1024;
 
 function Bubble({ text }) {
   return (
-    <motion.div {...POUR} transition={SOFT}>
+    <>
       <div className="chan">
         <div className="bubble"><p>{text || 'Пусто. Канал такое не простит.'}</p><span className="time">сейчас</span></div>
       </div>
@@ -21,7 +22,7 @@ function Bubble({ text }) {
         <span>{text.length} из {TEXT_MAX}</span>
         <span>{text.length > CAPTION_MAX ? `с картинкой не влезет, подпись до ${CAPTION_MAX}` : 'влезет и подписью к фото'}</span>
       </div>
-    </motion.div>
+    </>
   );
 }
 
@@ -77,9 +78,10 @@ export function DraftSheet({ draft, today, update, onStage, ideas, notes, links 
     <>
       <h2>{draft.kind}</h2>
       <div style={{ marginTop: 12 }}><Segmented value={view} onChange={setView} items={[{ v: 'text', l: 'Текст' }, { v: 'chan', l: 'В канале' }, { v: 'read', l: 'Суфлёр' }]} /></div>
-      {view === 'read' && <Prompter text={draft.t} />}
-      {view === 'chan' && <Bubble text={draft.t} />}
-      {view === 'text' && (
+      <Roll at={view}>
+        {view === 'read' && <Prompter text={draft.t} />}
+        {view === 'chan' && <Bubble text={draft.t} />}
+        {view === 'text' && (
           <>
             <textarea className="draft" style={{ minHeight: 190 }} value={draft.t} onChange={e => update(draft.id, { t: e.target.value })} placeholder="Пиши. Только не «всем привет», убью нахуй" />
             {pullable.length > 0 && (
@@ -89,7 +91,8 @@ export function DraftSheet({ draft, today, update, onStage, ideas, notes, links 
               </>
             )}
           </>
-      )}
+        )}
+      </Roll>
       {draft.st !== 'Опубликовано' && <When day={draft.day} today={today} onPick={day => update(draft.id, { day })} />}
       <Stage status={draft.st} onPick={st => onStage(draft, st)} />
       <div className="btnrow"><button className="btn solid" data-deed="copy" onClick={copy}><I.copy /> Скопировать</button></div>

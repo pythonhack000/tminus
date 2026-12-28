@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { RATE, SAY, STAGES, ago, bigLeft, dayKey, dueWord, fmtDate, fmtDl, hoursLeft, num, whenOf } from './data.js';
 import { rot } from './lines.js';
@@ -9,6 +10,9 @@ import { Ask } from './Ask.jsx';
 import { Days, inDays } from './Days.jsx';
 import { daysPlan } from './days.js';
 import { Phrase } from './Phrase.jsx';
+import { Roll } from './Roll.jsx';
+import { Struck } from './Struck.jsx';
+import { strike, unstrike } from './toss.js';
 import { amountOf, spaced } from './phrase.js';
 import { DRAFT, FRESH_MS, Stages, hoursWord, isFresh, isLive, logOf, missTally, prizeOf, stepHours, tickStep, trackFacts, workLeft, workName } from './Track.jsx';
 
@@ -97,20 +101,20 @@ function Result({ t, update, onReview }) {
   );
 }
 
-/** Одно дело, за которое браться сейчас. Сделал, и на его место встаёт следующее. */
-function NowStep({ t, i, isLast, now, onDone, send }) {
+/** Одно дело, за которое браться сейчас. Она его вычёркивает (killed), и на его место встаёт следующее. */
+function NowStep({ t, i, killed, isLast, now, onDone, send }) {
   const [text, , mark] = t.steps[i] ?? [], hours = stepHours(t)[i];
   const when = [hours != null && hoursWord(hours), mark?.due && dueWord(mark.due, now)].filter(Boolean).join(', ');
   return (
-    <section className="nowstep">
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.div key={i} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -60 }} transition={SOFT}>
-          <h3>{text ?? (t.steps.length ? 'Шаги закрыты. Отправляй.' : 'Шагов нет, осталось отправить')}</h3>
-          {mark?.note && <p>{mark.note}</p>}
-          {when && <p className={mark?.due < now ? 'late' : ''}>{when}</p>}
-        </motion.div>
-      </AnimatePresence>
-      {text && !isLast ? <button className="btn solid wide" data-deed="step" onClick={() => onDone(i)}>Сделал</button> : send}
+    <section className={`nowstep${killed ? ' killed' : ''}`}>
+      <Roll at={i}>
+        <h3>{text ? <Struck on={killed}>{text}</Struck> : t.steps.length ? 'Шаги закрыты. Отправляй.' : 'Шагов нет, осталось отправить'}</h3>
+        {mark?.note && <p>{mark.note}</p>}
+        {when && <p className={mark?.due < now ? 'late' : ''}>{when}</p>}
+      </Roll>
+      <Roll at={isLast ? 'send' : 'do'}>
+        {isLast ? send : <button className="btn solid wide" data-deed="silent" aria-disabled={killed} onClick={() => onDone(i, true)}><Roll as="span" at={killed}>{killed ? <I.tick /> : 'Сделал'}</Roll></button>}
+      </Roll>
     </section>
   );
 }
@@ -118,35 +122,41 @@ function NowStep({ t, i, isLast, now, onDone, send }) {
 function Step({ s, i, hours, isNow, now, onToggle }) {
   const [text, done, mark] = s;
   return (
-    <motion.button className={`check${done ? ' done' : ''}${isNow ? ' isnow' : ''}`} aria-pressed={done} onClick={() => onToggle(i)} animate={{ x: done ? -4 : 0 }} transition={SPRING}>
+    <button className={`check${done ? ' done' : ''}${isNow ? ' isnow' : ''}`} data-step={i} data-deed="silent" aria-pressed={done} onClick={() => onToggle(i)}>
       <span className="box">
-        <AnimatePresence>{done && <motion.span initial={false} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={SPRING}><I.tick /></motion.span>}</AnimatePresence>
+        <AnimatePresence initial={false}>{done && <motion.span exit={{ scale: 0 }} transition={SPRING}><I.tick /></motion.span>}</AnimatePresence>
       </span>
-      <span className="lbl">{text}{!done && !isNow && mark?.note && <small>{mark.note}</small>}</span>
+      <span className="lbl"><Struck on={done}>{text}</Struck>{!done && !isNow && mark?.note && <small>{mark.note}</small>}</span>
       {hours != null ? <span className="hrs">{hoursWord(hours)}</span>
         : !done && mark?.due && <span className={`hrs${mark.due < now ? ' late' : ''}`}>{dueWord(mark.due, now)}</span>}
-    </motion.button>
+    </button>
   );
 }
 
 export function TrackSheet({ track: t, tracks, own, works, links, onClose, update, onSubmitted, onWon, onReview }) {
   const say = useSay();
   const fly = useFly();
-  const slideRef = useRef(null);
+  const slideRef = useRef(null), title = useRef(null);
+  const [killing, setKilling] = useState(null); // шаг, по которому сейчас идёт черта
   if (!t) return null;
   const now = Date.now(), live = isLive(t, now), hours = stepHours(t), open = t.stage < 3;
   const misses = missTally(tracks.filter(x => x.id !== t.id));
   const log = isFresh(t, now) ? logOf(t).filter(e => now - e.at < FRESH_MS) : [];
   const nxt = t.steps.findIndex(s => !s[1]), done = t.steps.filter(s => s[1]).length;
   // Последний шаг это и есть отправка: вместо «Сделал» под ним сразу протяжка.
-  const isLast = t.steps.length - done <= 1;
+  const isLast = killing === null && t.steps.length - done <= 1;
   const plan = daysPlan({ hours: workLeft(t), dl: t.dl, marks: t.steps.filter(s => !s[1] && s[2]?.due).map(s => s[2].due) }, now);
 
-  const toggle = i => {
-    const willDo = !t.steps[i][1];
+  const toggle = async (i, onCard = false) => {
+    const willDo = !t.steps[i][1], shown = i === nxt && !isLast, sheet = title.current.parentElement, row = sheet.querySelector(`[data-step="${i}"] .struck`);
     haptic(willDo ? 'light' : 'select');
-    update(t.id, x => tickStep(x, i, willDo));
-    if (willDo && Math.random() < 0.5) say(rot('step', SAY.step), 1);
+    if (!willDo) await unstrike(row);
+    flushSync(() => { if (willDo && shown) setKilling(i); update(t.id, x => tickStep(x, i, willDo)); });
+    if (!willDo) return;
+    const words = [shown && sheet.querySelector('.nowstep .struck'), row];
+    await strike(...(onCard ? words : words.reverse()));
+    setKilling(null);
+    if (Math.random() < 0.5) say(rot('step', SAY.step), 1);
   };
   const submit = () => {
     fly(slideRef.current, '[data-seg=stats]', '+1 подача');
@@ -177,13 +187,13 @@ export function TrackSheet({ track: t, tracks, own, works, links, onClose, updat
 
   return (
     <>
-      <h2>{t.t}</h2>
+      <h2 ref={title}>{t.t}</h2>
       <div className="mute">{t.o}</div>
       <Stages stage={t.stage} names />
       {open && t.dl && (
         <div className="dl"><b>{hoursLeft(t.dl, now) > 0 ? bigLeft(hoursLeft(t.dl, now)) : 'Срок вышел'}</b><span>до {fmtDl(t.dl)}</span>{(plan.work > 0 || plan.cells.includes('due')) && <Days plan={plan} legend={!!t.cat} />}</div>
       )}
-      {open && <NowStep t={t} i={nxt} isLast={isLast} now={now} onDone={toggle} send={send} />}
+      {open && <NowStep t={t} i={killing ?? nxt} killed={killing !== null} isLast={isLast} now={now} onDone={toggle} send={send} />}
       {t.stage === 3 && <Outcome t={t} now={now} onWon={won} onLost={lost} />}
       {t.stage === 4 && t.result && <Result t={t} update={update} onReview={onReview} />}
       {log.length > 0 && (

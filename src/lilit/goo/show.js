@@ -219,7 +219,8 @@ export class Show {
     }
     if (!this.el.isConnected) return false;
     if (this.step === 'go') {
-      if (t < this.goAt || !['sit', 'crawl', 'shock'].includes(desk.stage) || desk.body.pieces.length) return true;
+      // Caught in the middle of one of its numbers, it breaks off: he is waiting.
+      if (t < this.goAt || !['sit', 'crawl', 'shock', 'trick'].includes(desk.stage) || desk.body.pieces.length) return true;
       this.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
       pocket.look();
       const id = pocket.id(this.el);

@@ -6,14 +6,14 @@ for (const part of ['kit', 'size', 'goo', 'ink', 'grasp', 'twin', 'bud', 'tendri
   await import(`../goo/${part}.js`);
 }
 const { Show } = await import('../goo/show.js');
-const { Being } = window.LilitBeing, { Desk } = window.LilitDesk, { SIZE } = window.LilitGoo;
+const { Being } = window.LilitBeing, { Desk } = window.LilitDesk, { SIZE } = window.LilitGoo, { N, lump } = window.LilitTricks.tools;
 
 const FRAME = 1 / 60;
 const OTHER = [1, 13, 120, 394, 80], CARD = [2, 13, 380, 394, 120];
 const rect = (left, top, width, height) => ({ left, top, width, height });
 
 /** Its life in the app without a page: the card turns up in the frame after the place has been opened. */
-function live(seconds, { torn = false, turnsUp = true } = {}) {
+function live(seconds, { torn = false, busy = false, turnsUp = true } = {}) {
   const body = new Being(), desk = new Desk(body), said = { opened: 0, openedAt: 0, squeezed: 0 }, voice = [0, 11, 0.12, 0];
   desk.feed({ s: [420, 715], top: 0, w: [OTHER], full: false, finger: true, b: 0, p: null, i: 9, k: 99 });
   const step = () => {
@@ -22,6 +22,11 @@ function live(seconds, { torn = false, turnsUp = true } = {}) {
   };
   for (let n = 0; n < 240; n += 1) step();
   if (torn) body.act('tear');
+  if (busy) {
+    const at = [...desk.x];
+    desk.tricks.start('endless', { life: 60, shape: t => lump(at, N, t) });
+    desk.turn('trick');
+  }
   const card = { isConnected: true, scrollIntoView() {}, animate() { said.squeezed += 1; } }, born = desk.t;
   const show = new Show(
     { desk, root: { getBoundingClientRect: () => rect(0, 0, 420, 715) }, id: () => CARD[0], look() {} },
@@ -48,6 +53,11 @@ test('in pieces it cannot pull at anything, and the place opens all the same', (
   const { opened, openedAt } = live(10, { torn: true });
   assert.equal(opened, 1);
   assert.ok(openedAt < 2.6, `it took ${openedAt} s to open`);
+});
+
+test('caught in the middle of a long number, it breaks off and squeezes the card', () => {
+  const { opened, squeezed, going } = live(10, { busy: true });
+  assert.deepEqual([opened, squeezed, going], [1, 1, false]);
 });
 
 test('a card that never turns up is not waited for', () => {

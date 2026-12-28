@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { GOAL, RATE, SAY, STREAMS, TZ, dayKey, fmtDate, num } from './data.js';
-import { Glyph, I, LilitLine, Mix, Num, POUR, SOFT, Segmented, Sheet, haptic, useFly, useOpener, useSay } from './ui.jsx';
+import { Glyph, I, LilitLine, Mix, Num, POUR, SOFT, Segmented, Sheet, flip, haptic, useFly, useOpener, useSay } from './ui.jsx';
+import { Roll } from './Roll.jsx';
 import { SwipeRow } from './controls.jsx';
 import { LinkChips } from './Links.jsx';
 import { flowOf, monthsOf } from './flow.js';
@@ -77,10 +78,14 @@ export function Money({ st, set, act, aim }) {
   const months = monthsOf(st.incomes, dayKey(Date.now()));
   const flow = flowOf(st.incomes, month, STREAMS, takenIn(st.holdings, month));
   const at = months.findIndex(m => m.id === month);
-  const turn = i => { haptic('select'); setMonth(months[i].id); setOnly(null); };
+  const turn = (arrow, dir) => {
+    haptic('select');
+    flip(arrow.parentElement, dir, () => { setMonth(months[at + dir].id); setOnly(null); });
+  };
   const pickSource = id => { haptic('select'); setOnly(o => (o === id ? null : id)); };
   const sum = flow.sources.find(s => s.id === only)?.v ?? flow.total;
-  const shown = cur === 'tjs' ? num(sum) : `$${num(sum / RATE)}`;
+  const inCur = tjs => (cur === 'tjs' ? num(tjs) : `$${num(tjs / RATE)}`);
+  const amount = (tjs, sign = '') => <Roll as="span" at={cur} className="amt">{sign}{inCur(tjs)}</Roll>;
   // The cushion fills from every month, the header counts only this one.
   const saved = st.incomes.reduce((a, i) => a + (i.tjs ?? 0), 0);
   const pct = Math.min(100, (saved / GOAL.tjs) * 100);
@@ -139,12 +144,12 @@ export function Money({ st, set, act, aim }) {
           <>
             <div className="total">
               {st.incomes.length > 0 && <div className="monthrow">
-                {months.length > 1 && <button className="iconbtn" aria-label="Раньше" disabled={!months[at - 1]} onClick={() => turn(at - 1)}><I.back /></button>}
+                {months.length > 1 && <button className="iconbtn" aria-label="Раньше" disabled={!months[at - 1]} onClick={e => turn(e.currentTarget, -1)}><I.back /></button>}
                 <b>{monthTitle(month)}</b>
-                {months.length > 1 && <button className="iconbtn" aria-label="Позже" disabled={!months[at + 1]} onClick={() => turn(at + 1)}><I.back style={{ transform: 'scaleX(-1)' }} /></button>}
+                {months.length > 1 && <button className="iconbtn" aria-label="Позже" disabled={!months[at + 1]} onClick={e => turn(e.currentTarget, 1)}><I.back style={{ transform: 'scaleX(-1)' }} /></button>}
                 <button className="cur" data-deed="silent" onClick={() => { haptic('select'); setCur(c => (c === 'tjs' ? 'usd' : 'tjs')); }}>{cur === 'tjs' ? 'сомони' : 'доллары'} <I.swap /></button>
               </div>}
-              <div data-total><Num value={shown} /></div>
+              <div data-total><Num value={inCur(sum)} /></div>
             </div>
             {flow.sources.length > 0 && <Mix key={month} parts={flow.sources.map(s => ({ k: s.id, v: s.v, icon: STREAM_ICON[s.id], pat: STREAM_PAT[s.id] ?? OTHER_PAT, dim: only && only !== s.id }))} onPick={pickSource} />}
             {flow.sources.map(s => (
@@ -152,15 +157,15 @@ export function Money({ st, set, act, aim }) {
                 <Glyph icon={STREAM_ICON[s.id]} />
                 <span className="grow">{s.id}</span>
                 {flow.sources.length > 1 && <span className="mute">{Math.round((s.v / flow.total) * 100)}%</span>}
-                <span className="amt">{num(s.v)}</span>
+                {amount(s.v)}
               </button>
             ))}
             {flow.unrated.map(i => <div key={i.id} className="line"><Glyph icon={STREAM_ICON[i.stream]} /><span className="grow">{i.stream}<span className="sub">без курса</span></span><span className="amt">{i.raw}</span></div>)}
             {flow.invested > 0 && (
-              <button className="line flow" onClick={() => { haptic('select'); setSeg('invest'); }}>
+              <button className="line flow" onClick={e => { haptic('select'); flip(e.currentTarget.parentElement.querySelector('.seg'), 1, () => setSeg('invest')); }}>
                 <Glyph icon="growth" />
-                <span className="grow">Вложил<span className="sub">на руках {num(flow.left)}</span></span>
-                <span className="amt">−{num(flow.invested)}</span>
+                <span className="grow">Вложил<span className="sub">на руках {inCur(flow.left)}</span></span>
+                {amount(flow.invested, '−')}
               </button>
             )}
             <button className="btn solid wide" onClick={() => setSheet({})}><I.plus /> Пришли деньги</button>

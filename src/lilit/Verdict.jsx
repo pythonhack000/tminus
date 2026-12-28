@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useMotionTemplate, useTransform } from 'motion/react';
 import { verdict } from './fit.js';
-import { Drop, I, POUR, SOFT } from './ui.jsx';
+import { BORN, Drop, I, POUR, SOFT, SPRING } from './ui.jsx';
 
 export const ARM = 110;
 const LEAN = { right: [260, 1000, 50, 112], left: [1000, 260, 112, 50], down: [300, 300, 60, 60] };
@@ -59,7 +59,9 @@ export function Choice({ words = WORDS, item, pick, why, dragX, onPick, undo, ta
             </motion.span>
           )}
         </AnimatePresence>
-        {undo && <button className="vundo" onClick={undo.fn} aria-label={`Вернуть ${undo.label}`}><I.undo /></button>}
+        <AnimatePresence initial={false}>
+          {undo && <motion.button key="undo" className="vundo" {...BORN} exit={BORN.initial} transition={SPRING} onClick={undo.fn} aria-label={`Вернуть ${undo.label}`}><I.undo /></motion.button>}
+        </AnimatePresence>
       </div>
     </div>
   );

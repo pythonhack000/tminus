@@ -1,12 +1,11 @@
-import { useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { fmtTime, plural } from './data.js';
 import { Phrase } from './Phrase.jsx';
 import { LINES } from '../life/voice';
 import { dayPlay } from './told';
 import { Struck } from './Struck.jsx';
-import { wipe } from './turn.js';
+import { keep } from './turn.js';
 import { byParts, gather, shortDay } from './day.js';
 import { minutesLeft } from '../../supabase/functions/_shared/moves';
 import { PARTS } from '../../supabase/functions/_shared/rhythm';
@@ -18,6 +17,7 @@ const WORKDAYS = [0, 1, 2, 3, 4];
 const HINTS = ['Компания', 'Учёба', 'Английский', 'Чтение'];
 const TITLE_MAX = 80;
 const HOURS = 48;
+const FOLDS_MS = 1100; // за столько строки складываются пружиной SOFT
 
 export const when = days => {
   if (days.length === 7) return 'каждый день';
@@ -30,16 +30,16 @@ const LAID = { initial: { opacity: 0, height: 0 }, animate: { opacity: 1, height
 const POURS = 0.06; // строки подач выходят одна за другой
 
 /** Одно дело дня. Кадр слева закрывает его, слова ведут туда, где его делают. nth: какая это строка среди подач. */
-function Task({ t, nth, left, now, away, onTick, onOpen }) {
+function Task({ t, nth, left, now, onTick, onOpen }) {
   const inside = nth !== undefined, { name, sub } = inside ? LINES.move.inside(t) : LINES.move.row(t), done = t.at !== null;
-  const ticks = t.kind !== 'pick' && t.kind !== 'track' && !(done && t.kind === 'step'), Icon = inside && ticks ? I.tick : FRAME[t.kind];
+  const ticks = t.kind !== 'pick' && t.kind !== 'track' && !(done && t.kind === 'step'), Icon = FRAME[t.kind];
   const press = ticks ? onTick : onOpen;
   const side = done ? t.week && `${t.week.done} из ${t.week.of}`
     : t.time ?? (left < HOURS ? `до сдачи ${Math.max(Math.floor(left), 1)} ч` : t.min ? LINES.move.took(t.min) : t.week && `${t.week.done} из ${t.week.of}`);
   return (
     <motion.li layout="position" {...LAID} transition={inside ? { ...SOFT, delay: nth * POURS } : SOFT} className={`task${inside ? ' inside' : ''}${done ? ' done' : ''}${t.skipped ? ' waved' : ''}${now ? ' now' : ''}`} data-task={t.id}>
       <button className="taskbox" aria-pressed={ticks ? done : undefined} aria-label={ticks ? `${name}: ${done ? 'вернуть' : 'сделал'}` : `${name}: открыть`} data-deed="silent" onClick={press}>
-        <i className={away ? 'away' : ''} data-slot={away || undefined}>{done && t.kind !== 'pick' ? <I.tick /> : <Icon />}</i>
+        <i>{done && t.kind !== 'pick' ? <I.tick /> : ticks && (inside || t.kind === 'own') ? null : <Icon />}</i>
       </button>
       <button className="taskname" data-deed="silent" onClick={onOpen ?? press}>
         <Struck on={done}>{name}</Struck>
@@ -76,22 +76,21 @@ function Part({ id, name, at, now }) {
 }
 
 /** День свёрнут до первых несделанных дел. Нажал, и он весь тут, по частям. start: когда началась та, что идёт сейчас. */
-export function Day({ tasks, score, start, move, flying, held, leftOf, onTick, onOpen, onAdd }) {
-  const [all, setAll] = useState(false), [sends, setSends] = useState(false), box = useRef(null);
-  const turn = () => {
+export function Day({ tasks, score, start, move, held, leftOf, onTick, onOpen, onAdd }) {
+  const [all, setAll] = useState(false), [sends, setSends] = useState(false);
+  const turn = e => {
     haptic('select');
-    const wiped = wipe(box.current);
-    flushSync(() => setAll(a => !a));
-    wiped();
+    if (all) keep(e.currentTarget, FOLDS_MS);
+    setAll(a => !a);
   };
   const day = gather(tasks), short = shortDay(day, held), hidden = day.length - short.length, left = LINES.move.took(minutesLeft(tasks));
-  const line = (t, nth) => <Task key={t.id} t={t} nth={nth} left={leftOf(t)} now={move?.key === t.key} away={flying === t.id} onTick={e => onTick(t, e.currentTarget.closest('.task'))} onOpen={onOpen(t)} />;
+  const line = (t, nth) => <Task key={t.id} t={t} nth={nth} left={leftOf(t)} now={move?.key === t.key} onTick={e => onTick(t, e.currentTarget.closest('.task'))} onOpen={onOpen(t)} />;
   return (
     <section className="today">
       <div className="parthead"><h2 className="part">День</h2><span className="dayn"><Num value={score.done} wght={780} wdth={76} /> из {score.of}</span><button className="iconbtn plus" aria-label="Добавить своё дело" onClick={onAdd}><I.plus /></button></div>
       <div className="dayline" aria-hidden="true">{Array.from({ length: score.of }, (_, i) => <i key={i} className={i < score.done ? 'on' : ''} />)}</div>
-      <div ref={box} className="daybox"><ul className="tasks">
-        <AnimatePresence key={all ? 'all' : 'short'} initial={false}>
+      <ul className="tasks">
+        <AnimatePresence initial={false}>
           {byParts(all ? day : short).flatMap(t => {
             if (t.head) return [<Part key={t.id} id={t.head} name={LINES.move.place(t.head)} at={t.from} now={t.from === start} />];
             if (!t.lines) return [line(t)];
@@ -99,7 +98,7 @@ export function Day({ tasks, score, start, move, flying, held, leftOf, onTick, o
             return [<Sends key={t.id} t={t} open={sends} now={!seen.length && t.lines.some(l => l.key === move?.key)} onTurn={() => { haptic('select'); setSends(o => !o); }} />, ...seen.map(line)];
           })}
         </AnimatePresence>
-      </ul></div>
+      </ul>
       {hidden > 0 && <button className="unfold" data-deed="silent" aria-expanded={all} onClick={turn}>{all ? 'Свернуть' : `Весь день, ещё ${hidden}${left ? `, на ${left}` : ''}`}<I.back style={{ rotate: all ? '90deg' : '-90deg' }} /></button>}
     </section>
   );

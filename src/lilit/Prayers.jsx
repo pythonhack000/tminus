@@ -3,7 +3,8 @@ import { AnimatePresence, animate, motion, useMotionTemplate, useMotionValue, us
 import { setMark } from '../../supabase/functions/_shared/sets.ts';
 import { fmtTime } from './data.js';
 import { skyOf } from './sky.js';
-import { GLIDE, I, POUR, SOFT, haptic } from './ui.jsx';
+import { GLIDE, I, SOFT, haptic } from './ui.jsx';
+import { Roll } from './Roll.jsx';
 
 const MIN = 6e4, HOUR_MIN = 60;
 const span = ms => {
@@ -52,16 +53,16 @@ export function Prayers({ today, now, meant, onMark }) {
   const toPx = y => TOP + ((1 - y) / (1 - sky.low)) * (TALL - TOP - BOTTOM);
   return (
     <section className={`pray${due ? ' due' : ''}`} aria-label="Намаз">
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.div key={due?.id ?? (set ? setMark(set) : 'rest')} className="praynow" {...POUR} transition={SOFT}>
+      <Roll at={due?.id ?? (set ? setMark(set) : 'rest')}>
+        <div className="praynow">
           <div className="grow">
             <b className="prayname">{big}</b>
             <span>{small}</span>
           </div>
           {due && <button className="btn solid" data-deed="tick" onClick={() => { haptic('success'); onMark(due.id, true); }}>Прочитал</button>}
           {!due && set && <button className="btn solid" data-deed="workout" onClick={() => { haptic('success'); onMark(setMark(set), true); }}>Сделал</button>}
-        </motion.div>
-      </AnimatePresence>
+        </div>
+      </Roll>
       <div className="sky">
         <Sun key={day} sky={sky} now={now} toPx={toPx} />
         <div className="prayers" role="group" aria-label="Пять намазов">

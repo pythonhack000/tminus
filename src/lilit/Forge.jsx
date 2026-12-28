@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Gone } from './Gone.jsx';
+import { Roll } from './Roll.jsx';
 import { StudyRow } from './Study.jsx';
 import { I, SOFT, SPRING, haptic } from './ui.jsx';
 import { offersOf, ownOf, twinsOf } from './forge.js';
@@ -32,17 +33,21 @@ export function Forge({ st, picked, onPicked, gone, onBack, onNew, onGive, onOwn
   const go = useRef(null);
   const [wish, setWish] = useState(''), [all, setAll] = useState(false);
   const own = ownOf(st), offers = offersOf(st), twins = twinsOf(own, offers, st.studies);
-  const near = own.filter((i, n) => n < SHOWN || picked.includes(i.id)), hidden = own.length - near.length + offers.length;
+  const near = own.filter((i, n) => n < SHOWN || (!all && picked.includes(i.id))), rest = own.filter(i => !near.includes(i)), hidden = rest.length + offers.length;
   const busy = st.studies.some(s => !s.ideas.length && !s.answer && !s.lost);
   const row = i => <Pick key={i.id} idea={i} on={picked.includes(i.id)} full={picked.length >= MOST} onTap={() => onPicked(xs => (xs.includes(i.id) ? xs.filter(x => x !== i.id) : [...xs, i.id]))} />;
   const studies = st.studies.filter(s => !s.made), study = s => <StudyRow key={s.id} study={s} st={st} onOpen={onOpen} onAgain={onAgain} />;
-  const give = () => { onGive(picked, wish.trim(), go.current); setWish(''); };
+  const give = () => {
+    if (!picked.length) { onNew(); return; }
+    onGive(picked, wish.trim(), go.current);
+    setWish('');
+  };
+  const order = picked.length > 1 ? `Сковать ${picked.length} в одну` : picked.length ? 'В кузню' : 'Выкуй новую';
   return (
     <>
       <div className="anvil">
-        {picked.length > 0 ? <button ref={go} className="btn solid forgego" data-deed="chew" onClick={give}>{picked.length > 1 ? `Сковать ${picked.length} в одну` : 'В кузню'}<I.hammer /></button>
-          : !busy && <button className="btn solid forgego" data-deed="chew" onClick={onNew}>Выкуй новую<I.hammer /></button>}
         <AnimatePresence initial={false}>
+          {(picked.length > 0 || !busy) && <motion.div key="go" {...OPENS}><button ref={go} className="btn solid forgego" data-deed="chew" onClick={give}><Roll as="span" at={order}>{order}</Roll><I.hammer /></button></motion.div>}
           {picked.length > 0 && <motion.div key="wish" {...OPENS}><input className="field" value={wish} maxLength={WISH_MAX} onChange={e => setWish(e.target.value)} placeholder="Что учесть: неделя времени, денег ноль" aria-label="Что учесть" /></motion.div>}
         </AnimatePresence>
       </div>
@@ -57,9 +62,16 @@ export function Forge({ st, picked, onPicked, gone, onBack, onNew, onGive, onOwn
           </motion.div>
         )}
       </AnimatePresence>
-      {(all ? own : near).map(row)}
-      {all && offers.length > 0 && <div className="sec">Найденные</div>}
-      {all && offers.map(row)}
+      {near.map(row)}
+      <AnimatePresence initial={false}>
+        {all && (
+          <motion.div key="rest" {...OPENS}>
+            {rest.map(row)}
+            {offers.length > 0 && <div className="sec">Найденные</div>}
+            {offers.map(row)}
+          </motion.div>
+        )}
+      </AnimatePresence>
       {hidden > 0 && !all && <button className="btn wide more" data-deed="silent" onClick={() => { haptic('select'); setAll(true); }}>Ещё {hidden}</button>}
       <AnimatePresence initial={false}>{studies.filter(s => s.answer).map(study)}</AnimatePresence>
     </>

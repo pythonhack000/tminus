@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Drop, I, haptic, useSay } from './ui.jsx';
+import { Drop, I, Num, haptic, useSay } from './ui.jsx';
 import { rot } from './lines.js';
 import { num } from './data.js';
 
@@ -69,7 +69,7 @@ function PerWeek({ label, value, onChange }) {
     <div className="line perweek">
       <span className="grow">{label}</span>
       <button className="vundo" aria-label={`${label}: меньше`} disabled={value === 0} onClick={step(-1)}><I.minus /></button>
-      <span className="num">{value}</span>
+      <Num value={value} wght={700} wdth={80} />
       <button className="vundo" aria-label={`${label}: больше`} disabled={value === PLAN_MAX} onClick={step(1)}><I.plus /></button>
     </div>
   );

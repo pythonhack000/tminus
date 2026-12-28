@@ -1,7 +1,7 @@
 import { carry, cross, swallow, tug, where } from './creature.js';
 
 const RISE = 90, ALONE_MS = 760, LOST_MS = 2400; // без сгустка кадр летит сам; если его бросили по дороге, он всё равно считается
-const EATEN_MS = 460, SQUEEZED_MS = 360, SPAT_MS = 680, SPAT_AFTER_MS = 520, NEXT_AFTER_MS = 700;
+const EATEN_MS = 460, SPAT_MS = 680, SPAT_AFTER_MS = 640; // выплёвывает, когда карточка уже переехала: в пути она режет всё, что за краем
 const TABS_H = 104;
 const BUMP_MS = 520; // вкладка вздрагивает, когда в неё прилетело
 const PULL = 22, LEAN = 3.5, GRIP = 10, SLIPS_MS = 760;
@@ -31,17 +31,14 @@ export function eat(title) {
   if (!mouth || still()) return null;
   swallow();
   shrink(title, mouth, EATEN_MS);
+  title.dataset.eaten = '';
   return mouth;
 }
 
-/** Следующий ход: вылетает из неё, а после сделанного просто раздвигается на своём месте. */
+/** Следующий ход вылетает у неё изо рта. */
 export function arrive(title, mouth) {
-  if (still()) return;
-  for (const a of title.getAnimations()) a.cancel(); // иначе меряем заголовок посреди его же полёта
-  // Раздвигается масштабом, а не осью ширины: от оси строки ломаются заново и экран под ними скачет.
-  if (!mouth) title.style.transformOrigin = '0 50%';
-  title.animate([{ transform: mouth ? toward(title, mouth) : 'scaleX(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }],
-    { duration: SPAT_MS, delay: mouth ? SPAT_AFTER_MS : NEXT_AFTER_MS, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+  title.animate([{ transform: toward(title, mouth), opacity: 0 }, { transform: 'none', opacity: 1 }],
+    { duration: SPAT_MS, delay: SPAT_AFTER_MS, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
 }
 
 /** Он залип: она хватает заголовок и дёргает на себя, пока не соскользнёт. false: ей не до того. */
@@ -66,13 +63,6 @@ export function yank(title, slipped) {
   });
 }
 
-/** «Сделал»: ход сжимается в кнопку. Вернёт, откуда полетит его кадр. */
-export function squeeze(title, button) {
-  const at = middle(button);
-  if (!still()) shrink(title, at, SQUEEZED_MS);
-  return at;
-}
-
 /** Точка на тексте: доля 0 у первой буквы, 1 за последней, через все его строки. */
 function along(text) {
   const rows = [...text.getClientRects()], whole = rows.reduce((a, r) => a + r.width, 0);
@@ -83,19 +73,20 @@ function along(text) {
   };
 }
 
-/** Она вычёркивает дело: рука ложится на первую букву и тащит черту до последней. Сбудется, когда дотащила. */
-export function strike(text) {
+/** Она вычёркивает дело: рука ложится на первую букву и тащит черту до последней. twin: то же дело в другом месте экрана, черта там идёт вместе с этой. Сбудется, когда дотащила. */
+export function strike(text, twin) {
   if (still() || !text) return Promise.resolve();
-  const put = part => text.style.setProperty('--cut', part);
+  const both = [text, twin].filter(Boolean), put = part => both.forEach(el => el.style.setProperty('--cut', part));
+  const draw = (from, how) => Promise.all(both.map(el => el.animate([{ '--cut': from }, { '--cut': 1 }], how).finished));
   put(0);
   return new Promise(landed => {
     // Бросила на полпути, чтоб взяться за следующую: черта доезжает сама, а не прыгает в конец.
-    const lost = setTimeout(() => text.animate([{ '--cut': getComputedStyle(text).getPropertyValue('--cut') }, { '--cut': 1 }], { duration: CATCH_UP_MS, easing: 'ease-in-out' }).finished.then(landed, landed), LOST_MS);
+    const lost = setTimeout(() => draw(getComputedStyle(text).getPropertyValue('--cut'), { duration: CATCH_UP_MS, easing: 'ease-in-out' }).then(landed, landed), LOST_MS);
     const done = () => { clearTimeout(lost); landed(); };
     if (cross({ at: along(text.firstChild), put, landed: done })) return;
-    text.animate([{ '--cut': 0 }, { '--cut': 1 }], { duration: ALONE_STROKE_MS, easing: 'cubic-bezier(.4,0,.2,1)' }).finished.then(done, done);
+    draw(0, { duration: ALONE_STROKE_MS, easing: 'cubic-bezier(.4,0,.2,1)' }).then(done, done);
   }).finally(() => {
-    text.style.removeProperty('--cut');
+    for (const el of both) el.style.removeProperty('--cut');
     text.animate(JOLT, { duration: JOLT_MS, easing: 'ease-out' });
   });
 }
@@ -106,27 +97,6 @@ export function unstrike(text) {
   const back = text.animate([{ '--cut': 1 }, { '--cut': 0 }], { duration: UNDONE_MS, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
   // Держит слова чистыми, пока экран не перерисуется. Вернётся дело вычеркнутым, и черта будет на месте.
   return back.finished.then(() => { requestAnimationFrame(() => requestAnimationFrame(() => back.cancel())); }, () => {});
-}
-
-/** Она хватает кадр и швыряет его в сегодняшний день. Сбудется, когда кадр лёг. */
-export function toss(from, slot) {
-  if (still() || !slot) return Promise.resolve();
-  const [x, y] = middle(slot), to = [x, Math.min(y, innerHeight - TABS_H)];
-  const frame = slot.cloneNode(true);
-  const { width: w, height: h } = slot.getBoundingClientRect();
-  frame.className = 'tossed';
-  frame.removeAttribute('style');
-  Object.assign(frame.style, { width: `${w}px`, height: `${h}px` });
-  slot.closest('.app').append(frame);
-  const put = ([px, py]) => { frame.style.transform = `translate(${px - w / 2}px,${py - h / 2}px)`; };
-  put(from);
-  return new Promise(landed => {
-    const lost = setTimeout(landed, LOST_MS);
-    const done = () => { clearTimeout(lost); landed(); };
-    if (carry({ from, to, put, landed: done })) return;
-    const up = [(from[0] + to[0]) / 2, Math.min(from[1], to[1]) - RISE];
-    frame.animate([from, up, to].map(([px, py]) => ({ transform: `translate(${px - w / 2}px,${py - h / 2}px)` })), { duration: ALONE_MS, easing: 'cubic-bezier(.3,0,.4,1)', fill: 'forwards' }).finished.then(done, done);
-  }).finally(() => frame.remove());
 }
 
 /** Она швыряет дело в его вкладку, и вкладка от этого вздрагивает. */

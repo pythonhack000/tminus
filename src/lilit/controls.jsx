@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { animate, motion, useMotionTemplate, useMotionValue, useTransform } from 'motion/react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { animate, motion, useIsPresent, useMotionTemplate, useMotionValue, useTransform } from 'motion/react';
 import { GLIDE, I, SPRING, haptic } from './ui.jsx';
 
 const KNOB = 48;
@@ -49,6 +49,9 @@ export function SwipeRow({ children, onDelete, label = 'Удалить' }) {
   const shown = useTransform(x, [DELETE_AT, -24, 0], [1, 0.35, 0]);
   const wdth = useTransform(x, [DELETE_AT, -24], [100, 50]);
   const fvs = useMotionTemplate`'wght' 800, 'wdth' ${wdth}`;
+  const present = useIsPresent();
+  // База не дала удалить, и строка вернулась в список: пусть въедет обратно, а не висит пустой.
+  useEffect(() => { if (present) animate(x, 0, SPRING); }, [present, x]);
   return (
     <motion.div className="swiperow" layout initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
       exit={{ height: 0, opacity: 0, transition: { duration: 0.36 } }}>

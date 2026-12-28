@@ -22,7 +22,7 @@ export function Splash({ loaded = 0, children }) {
 
 /** Как заголовок лёг на экран: строки, место и начертание. Так его и рисует заставка. */
 export function poseOf(el) {
-  const text = el.firstChild, range = document.createRange(), lines = [];
+  const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode(), range = document.createRange(), lines = [];
   let top = null;
   for (const word of text.data.matchAll(/\S+/g)) {
     range.setStart(text, word.index);

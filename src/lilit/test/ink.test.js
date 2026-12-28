@@ -19,3 +19,11 @@ test('the stroke starts before the word and runs past it', () => {
   const [first] = inkOf([{ x: 20, y: 10, w: 200 }], 'x'), xs = first.d.match(/[ML](-?[\d.]+)/g).map(s => Number(s.slice(1)));
   assert.ok(xs[0] < 20 && xs.at(-1) > 220);
 });
+
+test('on big letters the hairs lie further apart, as with a thicker brush', () => {
+  const apart = big => {
+    const [top, , low] = inkOf([{ x: 0, y: 0, w: 300 }], 'x', big).map(i => i.d.match(/-?[\d.]+/g).map(Number)[1]);
+    return low - top;
+  };
+  assert.ok(apart(2) > apart(1));
+});

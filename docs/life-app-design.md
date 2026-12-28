@@ -62,6 +62,11 @@ One signature moment: the stamp lands on the page (scale 1.7 to 1, 180 ms, ease-
 off (220 ms). Routine changes 120 ms. Haptic `impactOccurred('light')` on the decision, `notificationOccurred
 ('success')` on a stamp that records a real event. All of it off under `prefers-reduced-motion`.
 
+A card that shows the next thing stays where it is and only its words change (`Roll.jsx`: old ones go
+up, new ones follow, the height grows with them). A finished thing is struck through by her strand, in
+the place where he tapped. Tabs, piles and months change in one side wave (`flip` in `ui.jsx`). A card
+put off dives into the word under the deck. Springs have no bounce, a move takes 0.3 to 0.7 s.
+
 ## Slop most at risk here
 
 1. Stats banner on top of the stack. Keep the score to one line.

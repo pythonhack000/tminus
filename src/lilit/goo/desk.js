@@ -788,7 +788,7 @@ window.LilitDesk = (() => {
         this.hands.drum(pick([3, 5, 6]));
         this.drumAt = t + any(10, 22);
       }
-      if (!free(body)) return;
+      if (!free(body) || this.rush) return; // on its way to show him something it starts nothing of its own
       if (t > this.trickAt && !this.typing) {
         this.trickAt = t + 1;
         if ((Math.random() < DIP * this.deep && this.dip()) || (perch.low && Math.random() < TIGHTLY && this.tries(['wedge']))) return;

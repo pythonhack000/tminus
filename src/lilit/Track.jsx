@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { EST, STAGES, STEPS, ago, dueWord, fmtDl, hoursLeft, left, num, whenOf } from './data.js';
 import { rot, swear } from './lines.js';
 import { I, Num, SOFT, SPRING } from './ui.jsx';
 import { Thumb } from './Poster.jsx';
+import { Roll } from './Roll.jsx';
 
 const DAY_MS = 864e5;
 const RIBBON_MIN = 10;
@@ -97,9 +98,7 @@ function TrackCard({ t, now, onOpen, onTick }) {
           </div>
         </div>
         <div className="tnow">
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span key={nextStep(t)} className="tline" initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -12, opacity: 0 }} transition={SPRING}>{nextStep(t)}</motion.span>
-          </AnimatePresence>
+          <Roll as="span" at={nextStep(t)}><span className="tline">{nextStep(t)}</span></Roll>
           {due && <span className={`tago${due < now ? ' late' : ''}`}>{dueWord(due, now)}</span>}
         </div>
         {t.steps.length > 0 && (

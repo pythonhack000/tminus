@@ -9,6 +9,7 @@ const ARM_DOWN = 96;
 const FLICK_V = 600, FLICK_MIN = 40;
 const AT_REST = { fontVariationSettings: "'wght' 820, 'wdth' 66" };
 const BEHIND = 11; // на столько каждая задняя карта торчит из-под передней
+const PIVOT = 0.9, WORD_BELOW = 51; // точка, к которой карта сжимается (transform-origin в styles.css); от её края до середины слова под стопкой
 const KEYS = { ArrowRight: 'right', ArrowLeft: 'left', ArrowDown: 'down' };
 
 /** Решение, которое пришло не пальцем: словом под стопкой или стрелкой на клавиатуре. */
@@ -31,7 +32,7 @@ export function useCommand(on) {
 function TopCard({ item, face, ways, x, cmd, onDecide, onOpen, reveal }) {
   const [scope, animateEl] = useAnimate();
   const fly = useFly();
-  const y = useMotionValue(0);
+  const y = useMotionValue(BEHIND);
   const rotate = useTransform(x, [-240, 0, 240], [-8, 0, 8]);
   const wght = useTransform(x, [-170, 0, 170], [200, 820, 1000]);
   const wdth = useTransform(x, [-170, 0, 170], [28, 66, 100]);
@@ -59,7 +60,7 @@ function TopCard({ item, face, ways, x, cmd, onDecide, onOpen, reveal }) {
     busy.current = true;
     tease(dir === 'down' ? 'later' : dir);
     const el = scope.current, { to, say } = ways[dir];
-    setInv(true);
+    if (dir !== 'down') setInv(true); // вниз она ныряет в слово под стопкой своим лицом, белеть ей незачем
     animate(reveal, 1, { duration: 0.34 });
     if (dir === 'right') {
       haptic('medium');
@@ -74,11 +75,10 @@ function TopCard({ item, face, ways, x, cmd, onDecide, onOpen, reveal }) {
     } else if (dir === 'down') {
       haptic('light');
       animate(x, 0, SOFT);
-      await animateEl('.face', { opacity: 0 }, { duration: 0.16 });
       fly(el, to, say);
-      const drop = { duration: 0.44, ease: GLIDE };
-      animate(y, Math.max(34, y.get() + 60), drop);
-      await animateEl(el, { scale: 0.82, opacity: 0 }, drop);
+      const sink = { duration: 0.56, ease: GLIDE };
+      animate(y, el.offsetHeight * (1 - PIVOT) + WORD_BELOW, sink);
+      await animateEl(el, { scale: 0.08, opacity: [1, 1, 0] }, { ...sink, opacity: { ...sink, times: [0, 0.7, 1] } });
     } else {
       haptic('light');
       await animateEl('.face', { opacity: 0 }, { duration: 0.16 });
@@ -90,7 +90,7 @@ function TopCard({ item, face, ways, x, cmd, onDecide, onOpen, reveal }) {
     onDecide(item, dir);
   };
 
-  useEffect(() => { x.set(0); reveal.set(0); }, [x, reveal]);
+  useEffect(() => { x.set(0); reveal.set(0); animate(y, 0, SOFT); }, [x, y, reveal]);
   useEffect(() => { if (cmd) go(cmd.dir); }, [cmd]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

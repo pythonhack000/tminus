@@ -6,15 +6,15 @@ const HAIRS = [{ y: 0, end: 1 }, { y: -1.5, end: 0.94 }, { y: 1.7, end: 0.8 }]; 
 const seedOf = text => [...text].reduce((a, c) => (a * 31 + c.codePointAt(0)) >>> 0, 7);
 const dice = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32 - 0.5; };
 
-/** Волоски по строкам: d для svg и доля черты, на которой строка начинается и кончается. */
-export function inkOf(rows, text) {
+/** Волоски по строкам: d для svg и доля черты, на которой строка начинается и кончается. big: во сколько раз слова крупнее строки списка. */
+export function inkOf(rows, text, big = 1) {
   const roll = dice(seedOf(text)), whole = rows.reduce((a, r) => a + r.w, 0);
   let gone = 0;
   return rows.flatMap(({ x, y, w }) => {
     const from = gone / whole, to = (gone += w) / whole;
     return HAIRS.map((hair, i) => {
-      const x0 = x - LEAD + i * 2, long = (w + LEAD + TAIL) * hair.end, n = Math.max(2, Math.round(long / STEP));
-      const at = Array.from({ length: n + 1 }, (_, k) => [x0 + (long * k) / n, y + hair.y + roll() * 2 * WAVE - Math.min(long * RISE, HIGHEST) * (k / n - 0.5)]);
+      const x0 = x - LEAD + i * 2 * big, long = (w + LEAD + TAIL) * hair.end, n = Math.max(2, Math.round(long / (STEP * big)));
+      const at = Array.from({ length: n + 1 }, (_, k) => [x0 + (long * k) / n, y + (hair.y + roll() * 2 * WAVE) * big - Math.min(long * RISE, HIGHEST) * (k / n - 0.5)]);
       const d = at.slice(1).map(([px, py], k) => {
         const [qx, qy] = at[k];
         return `Q${qx.toFixed(1)} ${qy.toFixed(1)} ${((qx + px) / 2).toFixed(1)} ${((qy + py) / 2).toFixed(1)}`;
