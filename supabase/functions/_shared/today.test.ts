@@ -89,6 +89,12 @@ describe('pickToday', () => {
     expect(pickToday([trip], now)).toMatchObject([{ opportunity_id: 't', pile: 'trip' }]);
   });
 
+  it('puts a hackathon that flies him in among the first trips even when its page names no deadline', () => {
+    const trip = (over: Partial<Candidate> & { id: string }) => opp({ kind: 'fellowship', verdict: 'maybe', prize_usd: null, funding: 'fully_funded', mode: 'onsite', location_country: 'US', ...over });
+    const items = [trip({ id: 'a' }), trip({ id: 'b' }), trip({ id: 'c' }), trip({ id: 'stanford', kind: 'hackathon', org: 'Stanford University', apply_deadline: null, prize_usd: 1000000 })];
+    expect(pickToday(items, now).map((p) => p.opportunity_id)).toContain('stanford');
+  });
+
   it('puts a free thing he can take at once before credits that are given to companies', () => {
     const given = (over: Partial<Candidate> & { id: string }) => opp({ kind: 'credits', verdict: 'maybe', apply_deadline: null, prize_usd: null, ...over });
     const items = [given({ id: 'startups', org: 'Microsoft', prize_usd: 150000 }), given({ id: 'server', org: 'Oracle', themes: ['instant'] }), given({ id: 'gpu', org: 'Modal', themes: ['instant'] })];
