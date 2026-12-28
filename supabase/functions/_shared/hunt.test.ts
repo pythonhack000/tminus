@@ -26,6 +26,11 @@ describe('parseHunt', () => {
     expect(parseHunt({ new: [free, ...bad, trip()] }, links, [], NOW)!.finds.map((f) => f.title)).toEqual(['Free server', 'Paid trip']);
   });
 
+  it('takes a small hackathon only when it flies him in', () => {
+    const small = find({ title: 'Campus hack', org: 'Some school', prize_usd: 500, mode: 'onsite', location_country: 'ES' });
+    expect(parseHunt({ new: [small, { ...small, title: 'Campus hack, flights paid', funding: 'fully_funded' }] }, links, [], NOW)!.finds.map((f) => f.title)).toEqual(['Campus hack, flights paid']);
+  });
+
   it('takes money and doors for his own project, but not a conference he would pay his way to', () => {
     const own = (over = {}) => find({ kind: 'other', title: 'Accelerator', org: 'Some fund', funding: 'free', mode: 'onsite', location_country: 'KZ', prize_usd: null, ...over });
     const bad = [own({ title: 'Conference', kind: 'conference' }), own({ title: 'Course', kind: 'course' }), own({ title: 'With a fee', funding: 'paid' })];
@@ -46,6 +51,15 @@ describe('parseHunt', () => {
     const row = (title: string, over = {}) => ({ id: ID, title, url: 'https://x.dev', summary: null, prize_usd: null, org: null, participants: null, brief: null, kind: 'hackathon', funding: null, mode: null, location_country: null, ...over });
     const rows = [row('Hack'), row('Server', { kind: 'credits' }), row('Trip', { kind: 'conference', funding: 'fully_funded', mode: 'onsite', location_country: 'DE' }), row('Webinar', { kind: 'conference' })];
     expect(huntedOf(rows).map((o) => o.title)).toEqual(['Server', 'Trip', 'Hack']);
+  });
+
+  it('goes round the whole world in four hunts, two parts of it at a time', () => {
+    const hunts = ['2026-12-28', '2026-12-31', '2027-01-03', '2027-01-06'].map(huntPrompt);
+    for (const place of ['Германия', 'Япония', 'Сингапур', 'ОАЭ', 'Канада', 'Бразилия', 'Казахстан']) {
+      const asked = hunts.filter((h) => h.includes(place)).length;
+      expect(asked, place).toBeGreaterThan(0);
+      expect(asked, place).toBeLessThan(4);
+    }
   });
 
   it('asks with the date in it', () => expect(huntPrompt('2026-12-25')).toContain('Сегодня 2026-12-25'));

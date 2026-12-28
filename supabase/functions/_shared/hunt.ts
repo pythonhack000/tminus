@@ -17,13 +17,25 @@ export type HuntTask = { prompt: string; matter: string };
 
 const BRIEF = `brief: {"about": до 300 знаков, что это и что надо сделать, "prizes": до 6 коротких строк, только сами призы ("1 место: $12 000"), без пояснений; не знаешь их, оставь список пустым, "aim": до 90 знаков, на какой приз ему реально целиться и что для этого нужно, "win_usd": сколько долларов даёт этот приз, число или null, если дают не деньги}`;
 
+/** One search cannot go round the world: each looks closely at two parts of it. */
+const WORLD = [
+  'Европа: Германия, Франция, Италия, Испания, Польша, Чехия, Венгрия, Скандинавия, Швейцария',
+  'Восточная Азия: Япония, Корея, Китай, Тайвань, Гонконг',
+  'Южная и Юго-Восточная Азия: Сингапур, Малайзия, Индонезия, Таиланд, Вьетнам, Индия',
+  'Залив, Ближний Восток и Турция: ОАЭ, Саудовская Аравия, Катар, Турция, Египет',
+  'Северная Америка: США и Канада',
+  'Латинская Америка, Африка, Австралия и Новая Зеландия: Бразилия, Мексика, Чили, ЮАР, Кения, Руанда',
+  'Центральная Азия и Кавказ: Казахстан, Узбекистан, Киргизия, Азербайджан, Грузия, Армения',
+];
+const placesOf = (day: string) => [0, 1].map((i) => WORLD[(Math.floor(Date.parse(day) / REST_MS) * 2 + i) % WORLD.length]).join('. ');
+
 export const huntPrompt = (day: string) => `Ты ищешь возможности для одного человека. Сегодня ${day}. Он гражданин Таджикистана и России, живёт в Душанбе, 19 лет, студент второго курса (информатика), пишет сайты, мобильные приложения, ботов и ИИ-продукты, работает один или с командой из трёх человек. За участие не платит никогда.
 
 В сообщении два списка. known: что уже есть, это не повторяй. bare: карточки без описания.
 
-Часть 1. Поищи в сети новое. Нужны четыре рода, и каждый ищи отдельными запросами.
+Часть 1. Поищи в сети новое. Нужны четыре рода, и каждый ищи отдельными запросами. Ищи по всему миру, а в этот раз отдельно и на местных языках обойди: ${placesOf(day)}.
 
-Первый: соревнования и хакатоны с призами (kind "hackathon"). Деньги от $40 000 на всех, а у этих компаний и фондов любые, как и работа, поездка или имя, которое откроет двери: OpenAI, Anthropic, Google, DeepMind, Kaggle, Microsoft, Meta, Apple, Amazon, NVIDIA, Samsung, Huawei, IBM, Intel, Qualcomm, Cloudflare, GitHub, JetBrains, Stripe, ElevenLabs, Hugging Face, Mistral, Solana, NASA, ESA, CERN, Red Bull, Яндекс, VK, Сбер, Т-Банк, Hult Prize, XPRIZE.
+Первый: соревнования и хакатоны с призами (kind "hackathon"). Деньги от $40 000 на всех, а у этих компаний и фондов любые, как и работа, поездка или имя, которое откроет двери: OpenAI, Anthropic, Google, DeepMind, Kaggle, Microsoft, Meta, Apple, Amazon, NVIDIA, Samsung, Huawei, IBM, Intel, Qualcomm, Cloudflare, GitHub, JetBrains, Stripe, ElevenLabs, Hugging Face, Mistral, Solana, NASA, ESA, CERN, Red Bull, Яндекс, VK, Сбер, Т-Банк, Hult Prize, XPRIZE. Отдельно ищи очные хакатоны и конкурсы, куда участников со всего мира привозят за счёт организатора, как TreeHacks в Стэнфорде: им ставь funding "fully_funded" и mode "onsite", а приз там любой.
 
 Второй: всё, что дают бесплатно разработчику или студенту (kind "credits"). Серверы и базы, бесплатные навсегда, как Oracle Cloud Always Free; API моделей, речи, карт и данных с бесплатным лимитом; видеокарты и вычисления; хостинг и домены; программы и подписки по студенческому; кредиты и купоны облаков; железо и мерч за участие. Число и условия бери с официальной страницы, а не из подборок: лимиты режут, а программы закрывают. В about скажи, сколько дают, на какой срок и нужна ли карта. Если хватает завести аккаунт, без заявки и отбора, последним словом в themes поставь "${AT_ONCE}". Пробный период короче трёх месяцев не бери.
 
@@ -54,7 +66,7 @@ export function parseHunt(raw: unknown, links: string[], bare: readonly { id: st
   const finds = read.data.new.flatMap((item) => {
     const one = opportunityInput.safeParse(item);
     if (!one.success || !isHunted(one.data) || !seen.has(siteOf(one.data.url)) || one.data.verdict === 'no') return [];
-    if (one.data.kind === 'hackathon' && scaleOf({ title: one.data.title, org: one.data.org ?? null, prize_usd: one.data.prize_usd ?? null, participants: null }) < SCALE) return [];
+    if (pileOf(one.data) === 'hack' && scaleOf({ title: one.data.title, org: one.data.org ?? null, prize_usd: one.data.prize_usd ?? null, participants: null }) < SCALE) return [];
     if (one.data.apply_deadline && Date.parse(one.data.apply_deadline) < now) return [];
     return [{ ...one.data, source: 'hunt' }];
   }).slice(0, NEW_AT_MOST);
@@ -66,7 +78,7 @@ type Row = Bare & Placed & { org: string | null; participants: number | null; br
 export const huntedOf = (rows: Row[]): Row[] => rows.filter(isHunted).sort((a, b) => Number(a.kind === 'hackathon') - Number(b.kind === 'hackathon'));
 async function openOnes(db: SupabaseClient, owner: string, now: number): Promise<Row[]> {
   const { data, error } = await db.from('opportunities').select('id, title, url, summary, prize_usd, kind, org, participants, brief, funding, mode, location_country, eligibility(verdict)')
-    .in('kind', ['hackathon', 'credits', ...TRAVELS]).neq('status', 'closed').eq('eligibility.user_id', owner)
+    .in('kind', ['credits', ...TRAVELS]).neq('status', 'closed').eq('eligibility.user_id', owner)
     .or(`apply_deadline.is.null,apply_deadline.gt.${new Date(now).toISOString()}`).order('prize_usd', { ascending: false, nullsFirst: false }).limit(400);
   if (error) throw error;
   return huntedOf((data as unknown as (Row & { eligibility: { verdict: string }[] })[]).filter((o) => o.eligibility[0]?.verdict !== 'no'));

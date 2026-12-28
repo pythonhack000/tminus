@@ -82,7 +82,7 @@ describe('pickToday', () => {
   it('puts what takes him abroad for free into a pile of its own', () => {
     const paid = { kind: 'conference', funding: 'fully_funded', mode: 'onsite', location_country: 'DE' };
     expect(pileOf(paid)).toBe('trip');
-    expect(['summer_school', 'fellowship', 'course', 'other'].map((kind) => pileOf({ ...paid, kind }))).toEqual(['trip', 'trip', 'trip', 'trip']);
+    expect(['hackathon', 'summer_school', 'fellowship', 'course', 'other'].map((kind) => pileOf({ ...paid, kind }))).toEqual(['trip', 'trip', 'trip', 'trip', 'trip']);
     expect(pileOf({ ...paid, kind: 'internship' })).toBe('intern');
     expect([{ funding: 'partial' }, { mode: 'online' }, { mode: null }, { location_country: 'TJ' }].map((o) => pileOf({ ...paid, ...o }))).toEqual(['grant', 'grant', 'grant', 'grant']);
     const trip = opp({ id: 't', prize_usd: null, ...paid });

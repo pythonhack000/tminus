@@ -7,7 +7,7 @@ export type Pile = (typeof PILES)[number];
 
 const HOME = 'TJ';
 /** Kinds that count as a trip when somebody else pays the whole way. An internship abroad stays with the internships. */
-export const TRAVELS = ['conference', 'summer_school', 'fellowship', 'course', 'other'] as const;
+export const TRAVELS = ['hackathon', 'conference', 'summer_school', 'fellowship', 'course', 'other'] as const;
 export type Placed = { kind: string; funding?: string | null; mode?: string | null; location_country?: string | null };
 export function pileOf({ kind, funding, mode, location_country }: Placed): Pile {
   const away = (mode === 'onsite' || mode === 'hybrid') && location_country !== HOME;

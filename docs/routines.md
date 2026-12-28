@@ -27,11 +27,15 @@ DAAD, JetBrains and similar). Search separately for trips abroad where the organ
 forums, exchanges, volunteering and contest finals, above all those that invite Central Asia and the CIS. Search
 separately for money and doors for his own project (kind other): accelerators and incubators that take a solo founder
 with no revenue, startup contests, grants without equity, ambassador programs, olympiads; say when they take a share.
-Search in Russian for contests, hackathons and grants held in Tajikistan itself, whatever the prize. Search
+Search in Russian for contests, hackathons and grants held in Tajikistan itself, whatever the prize. Search for
+in-person hackathons that fly students in from any country (TreeHacks at Stanford does): kind hackathon, mode onsite,
+funding fully_funded. All of this is worldwide: every run also look closely, in the local languages, at two parts of the
+world the last runs left out (Europe; Japan, Korea, China, Taiwan, Hong Kong; South and Southeast Asia; the Gulf, the
+Middle East and Turkey; the USA and Canada; Latin America, Africa and Oceania; Central Asia and the Caucasus). Search
 separately for what a developer or a student gets for free (kind credits): servers that are free for good, APIs with a
 free quota, compute, software on a student licence; take the numbers from the official page, and
 put "instant" last in themes when an account is enough and nobody reads an application. Read each official page, then POST to /ingest with {"items": [...]}: kind
-(internship|summer_school|fellowship|conference|course|job|credits|other), title, org, url, summary (one sentence),
+(hackathon|internship|summer_school|fellowship|conference|course|job|credits|other), title, org, url, summary (one sentence),
 location_country, mode (online|onsite|hybrid), apply_deadline (ISO 8601 with offset, or null if the page has none),
 funding (fully_funded|partial|free|paid), cost_estimate_usd, source "scout", requirements {citizenships_allowed,
 citizenships_excluded (ISO alpha-2), students_only, min_year, max_year (graduation years), english_cert_required,
