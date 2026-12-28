@@ -960,6 +960,11 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
   .sheet{margin-inline:auto;width:min(560px,100%)}
   .detailbody{padding-inline:max(20px,calc(50% - 320px))}
 }
+/* Мышью ряд вбок не прокрутить: на широком экране все кучки видно сразу. */
+@media (min-width:760px){
+  .scroll:not(.now)>.chips{flex-wrap:wrap;gap:6px;max-width:none}
+  .chips .chip{padding:0 11px;font-size:13px}
+}
 @media (min-width:1040px){
   .app{--rail:224px;--gutter:56px}
   .tabs{padding-inline:16px}
