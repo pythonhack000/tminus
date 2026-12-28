@@ -4,7 +4,7 @@ import { readBoard, type Msg } from './moveBot.ts';
 import { sceneRow } from './moves.ts';
 import { LOOK_MS, parsePortrait, portraitMatter, portraitPrompt, type Portrait } from './portrait.ts';
 import { portraitMessage } from './portraitBot.ts';
-import { forgeBrief, NAME, parseStudy, studyMatter, studyPrompt, type Answer, type Solver, type Studied, type Target, type Voiced } from './study.ts';
+import { forgeBrief, NAME, parseStudy, postTarget, studyMatter, studyPrompt, type Answer, type Solver, type Studied, type Target, type Voiced } from './study.ts';
 import { intoApp } from './telegram.ts';
 import { LINES } from './voice.ts';
 
@@ -30,7 +30,6 @@ const BUILT = ['building', 'launched'];
 const REFORGE_MS = 7 * 86400_000;
 
 type Taken = { kind: string; title: string; org: string | null; summary: string | null; funding: string | null; prize_usd: number | null; apply_deadline: string | null; themes: string[] | null; brief: { about?: string; prizes?: string[] } | null; url: string | null };
-const HOOK = 140;
 
 /** The application or the post on the anvil. The other models get only what is public in it. */
 async function targetOf(db: SupabaseClient, owner: string, { track_id, post_id }: Ask, made: { title: string; pitch: string }[]): Promise<Target | undefined> {
@@ -39,15 +38,15 @@ async function targetOf(db: SupabaseClient, owner: string, { track_id, post_id }
   if (won.error) throw won.error;
   const own = { won: (won.data as unknown as { award: string | null; opportunities: { title: string } }[]).map((t) => ({ what: t.opportunities.title, award: t.award })), made };
   if (post_id) {
-    const { data, error } = await db.from('post_drafts').select('kind, body').eq('user_id', owner).eq('id', post_id).single();
+    const { data, error } = await db.from('post_drafts').select('kind, body, ideas(title)').eq('user_id', owner).eq('id', post_id).single();
     if (error) throw error;
-    const hook = data.body.trim().split('\n')[0].slice(0, HOOK);
-    return { goal: 'post', name: hook, open: { kind: data.kind, about: hook }, own: { ...own, text: data.body } };
+    const { ideas: idea, ...post } = data as unknown as { kind: string; body: string; ideas: { title: string } | null };
+    return postTarget(post, idea?.title ?? null, own);
   }
   const { data, error } = await db.from('tracks').select('opportunities(kind, title, org, summary, funding, prize_usd, apply_deadline, themes, brief, url)').eq('user_id', owner).eq('id', track_id).single();
   if (error) throw error;
-  const { brief, ...open } = (data as unknown as { opportunities: Taken }).opportunities;
-  return { goal: open.kind === 'hackathon' ? 'hack' : 'apply', name: open.title, open: { ...open, about: brief?.about, prizes: brief?.prizes }, own };
+  const { brief, ...page } = (data as unknown as { opportunities: Taken }).opportunities, open = { ...page, about: brief?.about, prizes: brief?.prizes };
+  return { goal: page.kind === 'hackathon' ? 'hack' : 'apply', name: page.title, what: open, open, own };
 }
 
 async function studyOf(db: SupabaseClient, owner: string, row: Ask): Promise<Question> {

@@ -37,15 +37,22 @@ export const NAME: Record<Solver, string> = { claude: 'Клод', gemini: 'Gemin
 export type Studied = { id: string; title: string; pitch: string; state: string | null; next_step: string | null; fit: string | null };
 
 export type Goal = 'hack' | 'apply' | 'post';
-/** What lies on the anvil when it is not an idea. open: the part anybody may read, it goes to the other models. */
-export type Target = { goal: Goal; name: string; open: Record<string, unknown>; own: Record<string, unknown> };
+/** What lies on the anvil when it is not an idea. open: the part anybody may read, it goes to the other models; without one Claude works alone. */
+export type Target = { goal: Goal; name: string; what: Record<string, unknown>; open?: Record<string, unknown>; own: Record<string, unknown> };
+
+const HOOK = 140;
+/** A post is not out yet, so not a word of it leaves: the others hear only the title of the idea it belongs to. */
+export function postTarget(post: { kind: string; body: string }, idea: string | null, own: Record<string, unknown>): Target {
+  const name = post.body.trim().split('\n')[0].slice(0, HOOK);
+  return { goal: 'post', name, what: { kind: post.kind, text: post.body }, ...(idea ? { open: { kind: post.kind, about: idea } } : {}), own };
+}
 
 const safe = (what: unknown) => JSON.stringify(what).replaceAll('<', '\\u003c');
 
 /** The ideas themselves. Some were found on the web by the scout, so they are sent apart from the rules and cannot close their own tag. */
 export function studyMatter(ideas: Studied[], wish: string, known: string[] = [], target?: Target): string {
   const rows = ideas.map((i) => ({ id: short(i.id), title: i.title, pitch: i.pitch, state: i.state, next: i.next_step, why: i.fit }));
-  const on = target ? `<target>${safe(target.open)}</target>\n<him>${safe(target.own)}</him>\n` : '';
+  const on = target ? `<target>${safe(target.what)}</target>\n<him>${safe(target.own)}</him>\n` : '';
   return `${on}<ideas>${safe(rows)}</ideas>\n<known>${safe(known)}</known>\n<wish>${safe(wish)}</wish>`;
 }
 
@@ -82,7 +89,8 @@ const GOALS: Record<Goal, { task: string; look: string; mix: string; fields: { t
 };
 
 /** What the other models are asked. Only titles and pitches leave for other companies: his notes, wishes and plans stay with Claude. */
-export function forgeBrief(ideas: Studied[], known: string[], target?: Target): string {
+export function forgeBrief(ideas: Studied[], known: string[], target?: Target): string | undefined {
+  if (target && !target.open) return undefined;
   const task = target ? `Дано: ${safe(target.open)}\n${GOALS[target.goal].brief}` : ideas.length
     ? `Идеи: ${safe(ideas.map(({ title, pitch }) => ({ title, pitch })))}
 1. Про каждую: из-за чего она умрёт через полгода. Одна причина, конкретная, из жизни её клиента. Если точно знаешь, кто такое уже сделал, назови.

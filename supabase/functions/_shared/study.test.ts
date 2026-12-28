@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forgeBrief, parseStudy, studyMatter, studyPrompt, type Studied, type Target } from './study.ts';
+import { forgeBrief, parseStudy, postTarget, studyMatter, studyPrompt, type Studied, type Target } from './study.ts';
 
 const idea = (id: string, title: string): Studied => ({ id, title, pitch: '', state: null, next_step: null, fit: null });
 const WASH = idea('aaaaaaaa-0000-4000-8000-000000000001', 'Абонементы для мойки'), CAKE = idea('bbbbbbbb-0000-4000-8000-000000000002', 'Заказ тортов');
@@ -21,11 +21,19 @@ describe('studyPrompt', () => {
 });
 
 describe('an application on the anvil', () => {
-  const target: Target = { goal: 'apply', name: 'Летняя школа', open: { title: 'Летняя школа' }, own: { won: [{ what: 'Водный хакатон', award: '1 место' }] } };
+  const target: Target = { goal: 'apply', name: 'Летняя школа', what: { title: 'Летняя школа' }, open: { title: 'Летняя школа' }, own: { won: [{ what: 'Водный хакатон', award: '1 место' }] } };
   it('tells the other models what is public and keeps his record for Claude', () => {
     expect(forgeBrief([], [], target)).toMatch(/Летняя школа[\s\S]*каждый второй/);
     expect(forgeBrief([], [], target)).not.toContain('Водный хакатон');
     expect(studyMatter([], '', [], target)).toMatch(/<target>.*Летняя школа.*<\/target>\n<him>.*Водный хакатон/);
+  });
+  it('lets no word of an unpublished post out: the others hear the idea, and without one nothing', () => {
+    const post = { kind: 'post', body: 'Клиент не заплатил\n\nИ вот как его зовут' };
+    const brief = forgeBrief([], [], postTarget(post, 'Блог о стройке', {}));
+    expect(brief).toContain('Блог о стройке');
+    expect(brief).not.toMatch(/не заплатил|как его зовут/);
+    expect(forgeBrief([], [], postTarget(post, null, {}))).toBeUndefined();
+    expect(studyMatter([], '', [], postTarget(post, null, {}))).toContain('как его зовут');
   });
   it('asks for an angle and not for a text, and for an idea when it is a hackathon', () => {
     expect(studyPrompt(0, true, 'apply')).toMatch(/готовых фраз для анкеты не пиши[\s\S]*угол до шести слов/);
