@@ -8,6 +8,7 @@ export type Row = { key: string; icon: string; name: string; where: string; to: 
 
 const ICON: Record<Made['kind'], string> = { task: 'now', done: 'check', step: 'deck', goal: 'flag', plan: 'now', change: 'swap', drop: 'x', income: 'money', invest: 'growth', idea: 'ideas', post: 'content', drill: 'body', pray: 'check', stage: 'deck', set: 'swap' };
 
+const SENT = ['submitted', 'won', 'lost'];
 const PLAYS: Record<Made['kind'], string> = { task: 'strike', done: 'strike', step: 'step', goal: 'step', plan: 'save', change: 'save', drop: 'drop', income: 'income', invest: 'invest', idea: 'spark', post: 'draft', drill: 'workout', pray: 'strike', stage: 'step', set: 'save' };
 const SPORT = /тренир|качал|(^|\s)зал|пробеж|бег(ать|ом)?($|\s)|отжим|заряд|турник|футбол|спорт/i;
 /** What she does about a thing for the day, by the names in goo/deeds.js; null when it is nothing special. */
@@ -23,7 +24,7 @@ const playOf = ({ kind, title, facts }: Made): string => {
 };
 
 function placeOf(d: Made, oppOf: (trackId: string) => string | undefined): Place {
-  if (d.kind === 'step' || d.kind === 'stage') return { tab: 'opps', seg: 'pipe', id: oppOf(d.facts.track ?? ''), open: true };
+  if (d.kind === 'step' || d.kind === 'stage') return { tab: 'opps', seg: SENT.includes(String(d.facts.to)) ? 'stats' : 'pipe', id: oppOf(d.facts.track ?? ''), open: true };
   if (d.kind === 'goal' && d.facts.amount) return { tab: 'money', seg: 'income' };
   const what = d.facts.row ? d.facts.what : d.kind;
   if (what === 'income' || what === 'invest') return { tab: 'money', seg: what };

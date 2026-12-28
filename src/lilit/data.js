@@ -66,14 +66,11 @@ export const bigLeft = h => {
 
 export const dushanbeHour = () => +fmt({ hour: 'numeric', hourCycle: 'h23' }).format(new Date());
 
-export const CATS = [
+export const HEAPS = [
   { id: 'hack', name: 'Хакатоны' },
+  { id: 'chance', name: 'Возможности' },
   { id: 'job', name: 'Работа' },
-  { id: 'intern', name: 'Стажировки' },
-  { id: 'school', name: 'Школы' },
-  { id: 'trip', name: 'Поездки' },
-  { id: 'grant', name: 'Гранты' },
-  { id: 'credit', name: 'Халява' },
+  { id: 'free', name: 'Халява' },
 ];
 
 const FORM = ['Проверить требования', 'Эссе', 'Рекомендации', 'Документы и перевод', 'Отправить'];

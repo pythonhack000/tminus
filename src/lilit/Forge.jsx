@@ -4,7 +4,7 @@ import { Gone } from './Gone.jsx';
 import { Roll } from './Roll.jsx';
 import { StudyRow } from './Study.jsx';
 import { I, SOFT, SPRING, haptic } from './ui.jsx';
-import { offersOf, ownOf, twinsOf } from './forge.js';
+import { ideaStudies, offersOf, ownOf, twinsOf } from './forge.js';
 import { eat } from './toss.js';
 
 const MOST = 5, SHOWN = 3;
@@ -34,9 +34,9 @@ export function Forge({ st, picked, onPicked, gone, onBack, onNew, onGive, onOwn
   const [wish, setWish] = useState(''), [all, setAll] = useState(false);
   const own = ownOf(st), offers = offersOf(st), twins = twinsOf(own, offers, st.studies);
   const near = own.filter((i, n) => n < SHOWN || (!all && picked.includes(i.id))), rest = own.filter(i => !near.includes(i)), hidden = rest.length + offers.length;
-  const busy = st.studies.some(s => !s.ideas.length && !s.answer && !s.lost);
+  const given = ideaStudies(st.studies), busy = given.some(s => !s.ideas.length && !s.answer && !s.lost);
   const row = i => <Pick key={i.id} idea={i} on={picked.includes(i.id)} full={picked.length >= MOST} onTap={() => onPicked(xs => (xs.includes(i.id) ? xs.filter(x => x !== i.id) : [...xs, i.id]))} />;
-  const studies = st.studies.filter(s => !s.made), study = s => <StudyRow key={s.id} study={s} st={st} onOpen={onOpen} onAgain={onAgain} />;
+  const studies = given.filter(s => !s.made), study = s => <StudyRow key={s.id} study={s} st={st} onOpen={onOpen} onAgain={onAgain} />;
   const give = () => {
     if (!picked.length) { onNew(); return; }
     onGive(picked, wish.trim(), go.current);

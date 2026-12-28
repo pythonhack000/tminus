@@ -117,7 +117,7 @@ function useServer(now: Date) {
   const studies = useQuery({
     queryKey: LIVE.studies,
     queryFn: async () => z.array(studyRow).parse(await unwrap(supabase.from('idea_studies')
-      .select('id, idea_ids, wish, tries, created_at, answer, solver, done_at, idea_id, taken_at').order('created_at', { ascending: false }).limit(STUDIES_SHOWN))),
+      .select('id, idea_ids, wish, tries, created_at, answer, solver, done_at, idea_id, taken_at, track_id, post_id').order('created_at', { ascending: false }).limit(STUDIES_SHOWN))),
     refetchInterval: (q) => whileAsked(q.state.data, now.getTime()),
   });
   // What the queries fill, by the name of the tab. The board is not here: without it there is nothing to show.

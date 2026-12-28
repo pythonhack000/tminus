@@ -12,7 +12,7 @@ import { Forge } from './Forge.jsx';
 import { OwnIdea } from './OwnIdea.jsx';
 import { StudySheet } from './Study.jsx';
 import { Finds } from './Finds.jsx';
-import { namesOf, offersOf, ownOf } from './forge.js';
+import { ideaStudies, namesOf, offersOf, ownOf } from './forge.js';
 import { kinOf } from './kin.js';
 import { Links } from './Links.jsx';
 import { tracksOf } from './links.js';
@@ -360,7 +360,7 @@ export function Ideas({ st, set, act, aim }) {
     <>
       <div className={`scroll${seg === 'stack' ? ' fits' : ''}`}>
         <LilitLine />
-        <Segmented turns value={seg} onChange={setSeg} items={[{ v: 'stack', l: 'Стопка', n: offersOf(st).length }, { v: 'forge', l: 'Кузня', n: st.studies.filter(s => !s.made).length }, { v: 'atlas', l: 'Атлас', n: st.ideas.length }, { v: 'notes', l: 'Записи', n: st.notes.length }]} />
+        <Segmented turns value={seg} onChange={setSeg} items={[{ v: 'stack', l: 'Стопка', n: offersOf(st).length }, { v: 'forge', l: 'Кузня', n: ideaStudies(st.studies).filter(s => !s.made).length }, { v: 'atlas', l: 'Атлас', n: st.ideas.length }, { v: 'notes', l: 'Записи', n: st.notes.length }]} />
         {(seg === 'atlas' || seg === 'notes') && (
           <div className="searchrow">
             <label className="search"><I.search /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Найти, что ты там нёс" /></label>

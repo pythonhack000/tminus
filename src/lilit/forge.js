@@ -34,3 +34,8 @@ export function tallyOf({ voices, dead }) {
   const yes = voices.filter(v => v.yes).length, no = voices.length - yes;
   return [yes && `за ${yes}`, no && `против ${no}`, dead.length && `умерло ${dead.length}`].filter(Boolean).join(', ');
 }
+
+/** Что куют из мыслей. Кованое для заявки или поста лежит при них. */
+export const ideaStudies = studies => studies.filter(s => !s.about);
+/** Последнее, что ковали для этой заявки или поста. */
+export const studyAbout = (studies, about) => studies.find(s => s.about && (about.track ? s.about.track === about.track : s.about.post === about.post));

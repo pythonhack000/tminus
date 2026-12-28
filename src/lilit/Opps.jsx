@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue } from 'motion/react';
-import { CATS, EST, SAY, STEPS, bigLeft, fmtDl, hoursLeft, num } from './data.js';
+import { EST, HEAPS, SAY, STEPS, bigLeft, fmtDl, hoursLeft, num } from './data.js';
 import { I, LilitLine, Overlay, Segmented, Sheet, flip, haptic, useFly, useFold, useOpener, useSay } from './ui.jsx';
 import { opener, rot, swear } from './lines.js';
 import { Deck, useCommand } from './Deck.jsx';
 import { DIR, Verdict, useTaken } from './Verdict.jsx';
 import { Poster } from './Poster.jsx';
-import { Pipeline, Stats, hoursWord, isLive, missTally, mkTrack, tickStep } from './Track.jsx';
+import { Answers } from './Answers.jsx';
+import { useAnvil } from './Anvil.jsx';
+import { isSent } from './answers.js';
+import { studyAbout } from './forge.js';
+import { Pipeline, hoursWord, isLive, missTally, mkTrack, tickStep } from './Track.jsx';
 import { TrackSheet } from './TrackSheet.jsx';
 import { Days } from './Days.jsx';
 import { daysPlan } from './days.js';
@@ -98,7 +102,9 @@ function Detail({ open, now, tracks, onClose, onDecide }) {
 const HOT_H = 48;
 const FOLDED_MS = 520; // подробности сложились в карту, теперь летит сама карта
 
-const PILES = ['all', ...CATS.map(c => c.id), 'later'];
+const PILES = ['all', ...HEAPS.map(h => h.id), 'later'];
+const ANVIL = { hack: 'Выковать идею', chance: 'Выковать угол', job: 'Выковать угол', free: 'Выковать угол' };
+const onTop = (mix, text) => `${mix.title}\n${mix.pitch}\nНачать с этого: ${mix.first}\n\n${text}`;
 const intoView = el => el?.scrollIntoView({ block: 'nearest', inline: 'center' });
 
 export function Opps({ st, set, act, aim }) {
@@ -117,10 +123,12 @@ export function Opps({ st, set, act, aim }) {
   const fresh = st.opps.filter(o => !st.decided.includes(o.id));
   const pool = fresh.filter(o => !snoozed(o.id));
   const laterPool = fresh.filter(o => snoozed(o.id));
-  const pile = cat === 'later' ? laterPool : cat === 'all' ? pool : pool.filter(o => o.cat === cat);
+  const heap = cat === 'later' && seg !== 'stack' ? 'all' : cat;
+  const among = xs => (heap === 'all' ? xs : xs.filter(x => x.heap === heap));
+  const held = st.tracks.filter(t => !isSent(t)), sent = st.tracks.filter(isSent), here = { stack: pool, pipe: held, stats: sent }[seg];
+  const pile = heap === 'later' ? laterPool : among(pool);
   // Карточку, к которой его привела Лилит, видно только сверху стопки.
   const items = aim ? [...pile.filter(o => o.id === aim.id), ...pile.filter(o => o.id !== aim.id)] : pile;
-  const count = id => pool.filter(o => o.cat === id).length;
   const lastH = st.history[st.history.length - 1];
 
   useOpener('opps', st.greeted, set.greeted, () => {
@@ -190,18 +198,23 @@ export function Opps({ st, set, act, aim }) {
     if (Math.random() < 0.4) say(rot('step', SAY.step), 1);
   };
   const track = st.tracks.find(t => t.id === trackId);
+  const anvil = useAnvil({ st, set, act }, track?.trackId && { track: track.trackId });
+  const forged = t => {
+    const mix = t.trackId && studyAbout(st.studies, { track: t.trackId })?.answer?.mix;
+    return mix && !t.draft.includes(mix.title) ? mix.title : null;
+  };
   const undoName = lastH && st.opps.find(o => o.id === lastH.id)?.t;
 
   const emptyRaw = cat === 'later' ? 'Отложенных нет. Всё решаешь сразу, ну надо же.'
     : cat === 'job' ? SAY.job : pool.length ? 'В этой куче пусто. Глянь другие.' : SAY.clear;
   const emptyText = useMemo(() => swear(emptyRaw), [emptyRaw]);
   const toPile = (id, bar) => {
-    if (id === cat) return;
+    if (id === heap) return;
     haptic('select');
-    flip(bar, Math.sign(PILES.indexOf(id) - PILES.indexOf(cat)), () => setCat(id));
+    flip(bar, Math.sign(PILES.indexOf(id) - PILES.indexOf(heap)), () => setCat(id));
   };
   const chip = (id, label, n) => (
-    <button key={id} data-chip={id} ref={cat === id ? intoView : null} className={`chip${cat === id ? ' on' : ''}`} onClick={e => toPile(id, e.currentTarget.parentElement)}>{label} <em>{n}</em></button>
+    <button key={id} data-chip={id} ref={heap === id ? intoView : null} className={`chip${heap === id ? ' on' : ''}`} onClick={e => toPile(id, e.currentTarget.parentElement)}>{label} <em>{n}</em></button>
   );
 
   return (
@@ -209,21 +222,21 @@ export function Opps({ st, set, act, aim }) {
       <div className={`scroll${seg === 'stack' ? ' fits' : ''}`}>
         <LilitLine />
         <Segmented turns value={seg} onChange={setSeg}
-          items={[{ v: 'stack', l: 'Стопка', n: pool.length }, { v: 'pipe', l: 'Подача', n: st.tracks.length }, { v: 'stats', l: 'Итоги' }]} />
+          items={[{ v: 'stack', l: 'Стопка', n: pool.length }, { v: 'pipe', l: 'Подача', n: held.length }, { v: 'stats', l: 'Ответы', n: sent.length }]} />
+        <div className="chips">
+          {chip('all', 'Все', here.length)}
+          {HEAPS.map(h => chip(h.id, h.name, here.filter(x => x.heap === h.id).length))}
+          {seg === 'stack' && chip('later', 'Потом', laterPool.length)}
+        </div>
         {seg === 'stack' && (
           <>
-            <div className="chips">
-              {chip('all', 'Все', pool.length)}
-              {CATS.map(c => chip(c.id, c.name, count(c.id)))}
-              {chip('later', 'Потом', laterPool.length)}
-            </div>
             <Deck items={items} face={face} ways={WAYS} x={dragX} cmd={cmd} onDecide={decide} onOpen={openDetail} emptyText={emptyText} />
             <Verdict item={items[0]} now={now} dragX={dragX} onPick={order}
               undo={lastH ? { fn: undo, label: undoName } : null} taken={taken} />
           </>
         )}
-        {seg === 'pipe' && <Pipeline tracks={st.tracks} now={now} onOpen={setTrackId} onTick={tick} />}
-        {seg === 'stats' && <Stats stats={st.stats} prizesUsd={st.prizesUsd} taken={st.history.filter(h => h.dir === 'right').length} tracks={st.tracks} />}
+        {seg === 'pipe' && <Pipeline tracks={among(held)} forged={forged} now={now} onOpen={setTrackId} onTick={tick} />}
+        {seg === 'stats' && <Answers key={heap} tracks={among(sent)} all={heap === 'all'} stats={st.stats} now={now} covered={!!track} onOpen={setTrackId} />}
       </div>
       <Overlay>
         <AnimatePresence>
@@ -231,7 +244,7 @@ export function Opps({ st, set, act, aim }) {
         </AnimatePresence>
       </Overlay>
       <Sheet open={!!track} onClose={() => setTrackId(null)} label="Подача" tall>
-        <TrackSheet key={trackId} track={track} tracks={st.tracks} own={st.ideas.some(i => i.track === trackId)} works={looseWorks(st, trackId)}
+        <TrackSheet key={trackId} track={track} tracks={st.tracks} own={st.ideas.some(i => i.track === trackId)} works={looseWorks(st, trackId)} anvil={{ ...anvil, name: ANVIL[track?.heap], compose: onTop }}
           links={track && <Links st={st} kind="track" id={trackId} />} onClose={() => setTrackId(null)} update={update}
           onSubmitted={() => set.stats(s => ({ ...s, submitted: s.submitted + 1 }))}
           onReview={(t, el) => {

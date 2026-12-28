@@ -7,6 +7,7 @@ import { NEXT } from './content.js';
 import { Desk } from './Desk.jsx';
 import { Diary, dayLong, dayName } from './Diary.jsx';
 import { DraftSheet } from './DraftSheet.jsx';
+import { useAnvil } from './Anvil.jsx';
 import { Links } from './Links.jsx';
 import { Phrase } from './Phrase.jsx';
 import { Reel } from './Reel.jsx';
@@ -47,6 +48,7 @@ export function Content({ st, set, act, aim }) {
   const [blank, setBlank] = useState(null); // день нового поста, пустая строка: без дня
   useEffect(() => { if (aim?.open) setDraftId(aim.id); }, [aim]);
   const soon = st.week.at(-1)?.d;
+  const anvil = useAnvil({ st, set, act }, draftId && { post: draftId });
 
   const update = (id, patch) => {
     set.drafts(ds => ds.map(d => (d.id === id ? { ...d, ...patch } : d)));
@@ -106,7 +108,7 @@ export function Content({ st, set, act, aim }) {
         <h2>{blank ? `На ${dayLong(blank)}` : 'Новый'}</h2><Phrase parts={BLANK} start={{ kind: 'Пост' }} save="Начать" deed="spark" onSave={start} />
       </Sheet>
       <Sheet open={!!draftId} onClose={() => setDraftId(null)} label="Черновик" tall>
-        <DraftSheet draft={st.drafts.find(d => d.id === draftId)} today={today} update={update} onStage={stage} ideas={st.ideas} notes={st.notes} links={draftId && <Links st={st} kind="draft" id={draftId} />} />
+        <DraftSheet draft={st.drafts.find(d => d.id === draftId)} today={today} update={update} onStage={stage} anvil={anvil} ideas={st.ideas} notes={st.notes} links={draftId && <Links st={st} kind="draft" id={draftId} />} />
       </Sheet>
     </>
   );

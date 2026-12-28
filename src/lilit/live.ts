@@ -2,7 +2,7 @@ import { WEEK_PLAN, weekPlan, type WeekPlan } from '../../supabase/functions/_sh
 import { studied, type Answer, type Solver } from '../../supabase/functions/_shared/study';
 import { LINES, sayStep } from '../../supabase/functions/_shared/voice';
 import { z } from 'zod';
-import { pileOf } from '../../supabase/functions/_shared/today';
+import { heapOf, pileOf, type Heap } from '../../supabase/functions/_shared/today';
 import { safeHref } from '../lib/ideaModel';
 import type { Brief } from '../../supabase/functions/_shared/opportunity';
 import type { Milestone, MyOpportunity, OppKind, TrackStatus } from '../lib/types';
@@ -36,7 +36,7 @@ const KIND: Record<OppKind, string> = {
 };
 
 export type Opp = {
-  id: string; trackId: string | null; cat: Cat; kind: string; t: string; o: string; usd: number | null;
+  id: string; trackId: string | null; cat: Cat; heap: Heap; kind: string; t: string; o: string; usd: number | null;
   lead: string; sub: string; facts: TodayCard['facts']; dl: string | null; u: string; s: string; odds: [value: string, of: string][]; cover: string | null; brief: Brief | null;
 };
 
@@ -56,7 +56,7 @@ export function toOpp(card: TodayCard, o: MyOpportunity, rate: number): Opp {
   // Once it is known which prize he is after, that sum counts, and the pot divided by the crowd says nothing.
   const win = o.brief?.win_usd ?? 0, odds = oddsOf(card.why);
   return {
-    id: card.id, trackId: o.track_id, cat: card.pile, kind: KIND[card.kind], t: card.title, o: card.org ?? '',
+    id: card.id, trackId: o.track_id, cat: card.pile, heap: heapOf(o), kind: KIND[card.kind], t: card.title, o: card.org ?? '',
     usd, lead: usd ? `$${num(usd)}` : card.headline ?? KIND[card.kind],
     sub: usd ? [win ? card.org : `≈ ${num(usd * rate)} сомони`, format].filter(Boolean).join(', ') : card.org ?? '',
     facts,
@@ -78,7 +78,7 @@ export type Work = { name: string; url?: string; summary?: string };
 /** `cat` is there only when the steps are the app's own, `kind` always. `folder` is where the project lives on the Mac. */
 /** `now`, `nowAt` and `log` are the AI's own progress reports, newest first; hand ticks are not in them. */
 export type Track = {
-  id: string; trackId: string; t: string; o: string; u: string; dl: string | null; cat?: Cat; kind: Cat; stage: number;
+  id: string; trackId: string; t: string; o: string; u: string; dl: string | null; cat?: Cat; kind: Cat; heap: Heap; stage: number;
   steps: Step[]; stepIds: string[]; draft: string; next?: string; result?: Result; submittedAt?: number; resultsAt?: number;
   now?: string; nowAt?: number; log: LogLine[]; works: Work[]; via?: string; folder?: string; cover?: string;
 };
@@ -137,7 +137,7 @@ export function toTrack(o: MyOpportunity, row: PipeRow, milestones: Milestone[],
     .sort((a, b) => b.at - a.at).slice(0, LOG_LINES);
   return {
     id: o.id, trackId: o.track_id, t: o.title, o: o.org ?? '', u: safeHref(o.url) ?? '', dl: o.apply_deadline,
-    ...(ours ? { cat } : {}), kind: cat, works: row.projects, ...(o.cover ? { cover: o.cover } : {}),
+    ...(ours ? { cat } : {}), kind: cat, heap: heapOf(o), works: row.projects, ...(o.cover ? { cover: o.cover } : {}),
     ...(row.applied_via ? { via: row.applied_via } : {}), ...(folder ? { folder } : {}),
     stage, steps: own.map(stepOf), stepIds: own.map((m) => m.id),
     draft: row.draft ?? '', next: nextOf(stage, result), result,
@@ -347,14 +347,18 @@ export function toFind(i: IdeaRow): Find {
 export const studyRow = z.object({
   id: z.string(), idea_ids: z.array(z.string()), wish: z.string(), tries: z.number(), created_at: z.string(),
   answer: studied.nullable().catch(null), solver: z.enum(['claude', 'gemini']).nullable(), done_at: z.string().nullable(), idea_id: z.string().nullable(), taken_at: z.string().nullable(),
+  track_id: z.string().nullable(), post_id: z.string().nullable(),
 });
 /** What he gave to the forge, no ideas for a new one. taken: the Mac is on it. lost: nobody could answer, and nobody tries any more. made: the idea he took out of it. */
-export type Study = { id: string; ideas: string[]; wish: string; at: number; taken: boolean; lost: boolean; doneAt?: number; by?: Solver; answer?: Answer; made?: string };
+export type Study = { id: string; ideas: string[]; wish: string; at: number; taken: boolean; lost: boolean; doneAt?: number; by?: Solver; answer?: Answer; made?: string; about?: About };
+/** What lies on the anvil when it is not an idea: a track of his or a post, by its id on the server. */
+export type About = { track: string } | { post: string };
 const ASK_TRIES = 6;
 export const toStudy = (s: z.infer<typeof studyRow>): Study => ({
   id: s.id, ideas: s.idea_ids, wish: s.wish, at: Date.parse(s.created_at), taken: s.taken_at !== null, lost: !s.done_at && s.tries >= ASK_TRIES,
   ...(s.answer && s.done_at ? { answer: s.answer, doneAt: Date.parse(s.done_at), by: s.solver ?? 'claude' } : {}),
   ...(s.idea_id ? { made: s.idea_id } : {}),
+  ...(s.track_id ? { about: { track: s.track_id } } : s.post_id ? { about: { post: s.post_id } } : {}),
 });
 
 export const STREAM = { swarm: 'Swarm', prize: 'Призы', job: 'Работа', investment: 'Вложения', other: 'Прочее' } as const;

@@ -512,17 +512,23 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .ach .prog{height:4px;border-radius:2px;background:var(--surface2);overflow:hidden;margin-top:8px}
 .ach .prog i{display:block;height:100%;background:var(--text);transform-origin:left}
 .ach{perspective:700px}
-.ribbon{display:flex;gap:4px;height:38px;margin-top:12px}
-.ribbon i{flex:1;border-radius:6px;border:1.5px dashed var(--faint);transform-origin:bottom}
-.ribbon i.s{border:1.5px solid var(--text)}
-.ribbon i.w{border-color:transparent;background:var(--inv-bg)}
-.funnel{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;border-radius:22px;overflow:hidden}
-.funnel div{display:grid;gap:2px;padding:14px 12px 12px;background:var(--surface)}
-.funnel .num{font-size:34px;color:inherit}
-.funnel div{color:var(--text)}
-.funnel span{font-size:12px;color:var(--mute)}
-.funnel .last{background:var(--inv-bg);color:var(--inv-fg)}
-.funnel .last span{color:inherit;opacity:.7}
+.tally{display:flex;justify-content:space-between;margin:2px 0 20px}
+.tally button{display:grid;gap:3px;text-align:left;font-size:13px;color:var(--mute);transition:color .5s}
+.tally .num{font-size:42px;color:inherit}
+.tally button[aria-pressed=true]{color:var(--text)}
+.wall{--fs:max(15px,calc(28px - var(--n)*.16px));font-family:'Roboto Flex',Onest,sans-serif;font-size:var(--fs);line-height:1.14;letter-spacing:-.015em;overflow-wrap:anywhere}
+.wall>span{cursor:pointer;color:var(--text);transition:opacity .6s cubic-bezier(.4,0,.2,1)}
+.wall .won{display:block;font-size:calc(var(--fs)*1.8);line-height:.94;letter-spacing:-.03em}
+.wall>span>b:last-child{margin-right:.45em}
+.wall .quiet{color:var(--mute)}
+.wall sup{margin:0 .5em 0 5px;font-family:Onest,sans-serif;font-size:12px;letter-spacing:0;vertical-align:baseline;color:var(--mute)}
+.wall .won sup{font-size:14px;color:var(--text)}
+.wall .lost{font-size:calc(var(--fs)*.78)}
+.wall .lost .struck{display:inline-block;max-width:100%;margin-right:.25em;font-variation-settings:'wght' 420,'wdth' 70}
+.wall .dim{opacity:.13}
+.anvilbox{margin:12px 0}
+.anvilbox .study{border-bottom:0}
+.ach small{display:block;margin-top:4px}
 .miss{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
 .miss i{height:8px;border-radius:4px;background:var(--surface2);overflow:hidden}
 .miss b{display:block;height:100%;background:var(--text);transform-origin:left;border-radius:4px}

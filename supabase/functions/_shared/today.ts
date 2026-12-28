@@ -14,6 +14,15 @@ export function pileOf({ kind, funding, mode, location_country }: Placed): Pile 
   return away && funding === 'fully_funded' && TRAVELS.some((k) => k === kind) ? 'trip' : categoryOf(kind);
 }
 
+/** What he sorts everything into himself. The piles inside keep their own steps and their share of the day. */
+export const HEAPS = ['hack', 'chance', 'job', 'free'] as const;
+export type Heap = (typeof HEAPS)[number];
+export function heapOf(o: Placed): Heap {
+  if (o.kind === 'hackathon') return 'hack';
+  const pile = pileOf(o);
+  return pile === 'job' ? 'job' : pile === 'credit' ? 'free' : 'chance';
+}
+
 /** A hackathon he can walk to is worth his evening whatever the prize: both he has won were in Dushanbe. */
 const LOCAL_SCALE = 2;
 const isLocalHack = (o: Placed) => o.kind === 'hackathon' && o.location_country === HOME && o.mode !== 'online';

@@ -1,7 +1,7 @@
 // Every line the life app and its bot say to him. Lilith's voice: his secretary, rude, uncensored, and
 // every jab built from his own numbers. A cleaner voice for other people is another object of the same
 // type passed in place of LILITH; nothing else in the code holds user-facing text.
-import type { Pile } from './today.ts';
+import type { Heap, Pile } from './today.ts';
 import { isClaudes, minutesLeft, type Episode, type Move, type SceneKind, type Season, type Send, type Sphere, type Task } from './moves.ts';
 import type { Part, Place } from './rhythm.ts';
 import type { Cols, RowKind } from './reach.ts';
@@ -90,6 +90,7 @@ export const sayStep = (m: Pick<Move, 'say' | 'what'>): string => m.say ?? LILIT
 
 export const LILITH = {
   piles: {
+    heaps: { hack: 'Хакатоны', chance: 'Возможности', job: 'Работа', free: 'Халява' } as Record<Heap, string>,
     names: { hack: 'Хакатоны', job: 'Работа', intern: 'Стажировки', school: 'Школы и курсы', trip: 'Поездки', grant: 'Гранты', credit: 'Халява' } as Record<Pile, string>,
     empty: {
       hack: 'Хакатонов, куда тебя реально пустят, сегодня нет. Не реви, завтра подвезут.',
@@ -461,8 +462,8 @@ export const LILITH = {
   ideas: {
     inboxEmpty: 'Инбокс пустой. Наговори в бота, что опять придумал в три часа ночи.',
     atlasEmpty: 'В атласе пусто. Идей нет или ты их просто не записываешь?',
-    studied: (say: string, who: string, title: string | null, dead: number) =>
-      `${title ? `Выковали: «${title}».` : `${who} посмотрел твои идеи.`} ${say}${dead ? ` По дороге сдохло ${dead} ${plural(dead, 'идея', 'идеи', 'идей')}, туда им и дорога.` : ''}`,
+    studied: (say: string, who: string, title: string | null, dead: number, about?: string) =>
+      `${about ? `Кузня, «${about}». ` : ''}${title ? `Выковали: «${title}».` : `${who} посмотрел твои идеи.`} ${say}${dead ? ` По дороге сдохло ${dead} ${plural(dead, 'идея', 'идеи', 'идей')}, туда им и дорога.` : ''}`,
     night: (n: number) =>
       `${n} ${plural(n, 'голосовое', 'голосовых', 'голосовых')} после полуночи за неделю. Сон у тебя, видимо, опция.`,
     repeat: (t: string, n: number) => `${n}-й раз про «${t}». Либо делай, либо отпусти, заебал.`,
@@ -603,8 +604,8 @@ export const LILITH = {
     noActive: 'Ни одной записи по идеям ещё нет, кидать некуда. Сначала наговори хоть что-то по делу.',
     tooBig: 'Файл жирный для расшифровки, сохранила как есть. Лежит в «Идеях».',
     notUnderstood: 'Послушала и ничего не разобрала, {бля}. Файл цел, лежит в «Идеях». Скажи ещё раз, только ртом, а не жопой.',
-    morning: (counts: { pile: Pile; n: number }[], burning: string | null) => {
-      const parts = counts.filter((c) => c.n > 0).map((c) => `${LILITH.piles.names[c.pile].toLowerCase()} ${c.n}`);
+    morning: (counts: { heap: Heap; n: number }[], burning: string | null) => {
+      const parts = counts.filter((c) => c.n > 0).map((c) => `${LILITH.piles.heaps[c.heap].toLowerCase()} ${c.n}`);
       if (!parts.length) return 'Сегодня свайпать нечего. Отдыхай, пока можно.';
       return `Утро. Сегодня: ${parts.join(', ')}.` + (burning ? ` И «${burning}» горит, не проспи, как в прошлый раз.` : '');
     },

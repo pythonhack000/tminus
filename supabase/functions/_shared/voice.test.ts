@@ -14,7 +14,7 @@ const SAMPLE: Record<string, unknown[]> = {
   'move.title': [MOVE], 'move.how': [MOVE, SEASON], 'move.goal': [SEASON], 'move.season': [SEASON], 'move.left': [5], 'move.closed': ['body', { done: 1, of: 2 }], 'move.row': [TASK], 'move.inside': [TASK], 'move.day': [[TASK], false], 'move.line': [TASK], 'move.place': ['maghrib', false], 'move.took': [65], 'move.begins': ['maghrib', [TASK], false, '07:50', '06:22'], 'move.poke': [[TASK]], 'move.rest': [[TASK]], 'move.late': [[TASK], 2], 'move.episode': [EPISODE, SEASON], 'move.shots': [EPISODE, SEASON],
   'tell.day': ['2027-01-09', '2026-12-24'], 'tell.days': [[0, 2]], 'tell.sum': [500, 'TJS'], 'tell.fixed': [{ amount: 700 }], 'tell.missed': [['Сайт']], 'tell.where': [DEED, '2026-12-24'], 'tell.done': [[DEED], 'Лилит', '2026-12-24'],
   'report.head': ['2026-12-25'], 'report.next': ['Codegeist', '2026-12-28', 3],
-  'bot.morning': [[{ pile: 'hack', n: 2 }, { pile: 'job', n: 0 }], 'Codegeist'],
+  'bot.morning': [[{ heap: 'hack', n: 2 }, { heap: 'job', n: 0 }], 'Codegeist'],
 };
 
 /** Every text LINES can produce, with its slots filled the way the bot sends it. */

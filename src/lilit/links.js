@@ -1,4 +1,5 @@
 import { STAGES, num } from './data.js';
+import { isSent } from './answers.js';
 
 const lower1 = s => s.charAt(0).toLowerCase() + s.slice(1);
 const headline = t => t.trim().split(/[.!?\n]/)[0].trim();
@@ -7,7 +8,7 @@ const headline = t => t.trim().split(/[.!?\n]/)[0].trim();
 const link = {
   track: t => ({
     icon: 'deck', t: t.t, sub: t.result ? `заявка, ${t.result.won ? t.result.award ?? 'взяли' : 'мимо'}` : `заявка, ${lower1(STAGES[t.stage])}`,
-    to: { tab: 'opps', seg: 'pipe', id: t.id, open: true },
+    to: { tab: 'opps', seg: isSent(t) ? 'stats' : 'pipe', id: t.id, open: true },
   }),
   idea: i => ({ icon: 'ideas', t: i.t, sub: `${i.project ? 'проект' : 'идея'}, ${i.st}`, to: { tab: 'ideas', seg: 'atlas', id: i.id, open: true } }),
   owed: p => ({ icon: 'cup', t: `$${num(p.usd)}`, sub: 'должны', to: { tab: 'money', seg: 'income', id: p.id } }),

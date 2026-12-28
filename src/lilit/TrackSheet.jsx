@@ -14,7 +14,9 @@ import { Roll } from './Roll.jsx';
 import { Struck } from './Struck.jsx';
 import { strike, unstrike } from './toss.js';
 import { amountOf, spaced } from './phrase.js';
-import { DRAFT, FRESH_MS, Stages, hoursWord, isFresh, isLive, logOf, missTally, prizeOf, stepHours, tickStep, trackFacts, workLeft, workName } from './Track.jsx';
+import { DRAFT, FRESH_MS, Stages, hoursWord, isFresh, isLive, logOf, missTally, stepHours, tickStep, trackFacts, workLeft } from './Track.jsx';
+import { prizeOf, workName } from './answers.js';
+import { Anvil } from './Anvil.jsx';
 
 const WHY = ['Слабая идея', 'Сырое демо', 'Плохое видео', 'Текст не дотянул', 'Соперники сильнее', 'Хуй знает'];
 const WHY_JOB = ['Мало опыта', 'Резюме не зацепило', 'Страна или виза', 'Взяли другого', 'Молча', 'Хуй знает'];
@@ -30,11 +32,11 @@ function Reasons({ kind, onPick }) {
 }
 
 function Draft({ t, misses, update }) {
-  const [open, setOpen] = useState(!!t.draft);
+  const [asked, setAsked] = useState(false), open = asked || !!t.draft;
   const write = v => update(t.id, x => ({ ...x, draft: v, stage: v.length > DRAFT_MIN ? Math.max(x.stage, 2) : x.stage }));
   if (!open) {
     return t.stage < 3 && (
-      <button className="btn wide" onClick={() => { haptic('select'); setOpen(true); update(t.id, x => ({ ...x, draft: DRAFT[x.kind] })); }}>
+      <button className="btn wide" onClick={() => { haptic('select'); setAsked(true); update(t.id, x => ({ ...x, draft: DRAFT[x.kind] })); }}>
         <I.text /> Начать черновик
       </button>
     );
@@ -133,7 +135,7 @@ function Step({ s, i, hours, isNow, now, onToggle }) {
   );
 }
 
-export function TrackSheet({ track: t, tracks, own, works, links, onClose, update, onSubmitted, onWon, onReview }) {
+export function TrackSheet({ track: t, tracks, own, works, links, anvil, onClose, update, onSubmitted, onWon, onReview }) {
   const say = useSay();
   const fly = useFly();
   const slideRef = useRef(null), title = useRef(null);
@@ -194,6 +196,7 @@ export function TrackSheet({ track: t, tracks, own, works, links, onClose, updat
         <div className="dl"><b>{hoursLeft(t.dl, now) > 0 ? bigLeft(hoursLeft(t.dl, now)) : 'Срок вышел'}</b><span>до {fmtDl(t.dl)}</span>{(plan.work > 0 || plan.cells.includes('due')) && <Days plan={plan} legend={!!t.cat} />}</div>
       )}
       {open && <NowStep t={t} i={killing ?? nxt} killed={killing !== null} isLast={isLast} now={now} onDone={toggle} send={send} />}
+      {open && <Anvil {...anvil} text={t.draft} onPut={text => update(t.id, x => ({ ...x, draft: text, stage: Math.max(x.stage, 1) }))} />}
       {t.stage === 3 && <Outcome t={t} now={now} onWon={won} onLost={lost} />}
       {t.stage === 4 && t.result && <Result t={t} update={update} onReview={onReview} />}
       {log.length > 0 && (

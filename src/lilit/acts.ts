@@ -8,6 +8,7 @@ import { pull, reaches } from '../life/wire';
 import { onMac, studyMac } from './mac';
 import type { Said } from './outbox';
 import {
+  type About,
   dayOf, msOfDay, kindOfHolding, kindOfStream, postKindOf, postStatusOf, statusOfWord,
   type Draft, type Find, type Holding, type Idea, type Opp, type Play, type ServerKey, type SettingsRow, type Track,
 } from './live';
@@ -26,7 +27,7 @@ export const LIVE = {
 };
 /** What each kind of write changes on the server, to be read again once it lands. */
 const REFRESH = {
-  track: [KEYS.opps, KEYS.milestones, LIVE.pipe, ['life', 'score'], LIVE.events, LIVE.money, LIVE.board, LIVE.history, ['life', 'today']],
+  track: [KEYS.opps, KEYS.milestones, LIVE.pipe, ['life', 'score'], LIVE.events, LIVE.money, LIVE.board, LIVE.history, LIVE.studies, ['life', 'today']],
   snooze: [['life', 'snoozes']],
   note: [['life', 'notes'], LIVE.ideas, LIVE.board],
   idea: [LIVE.ideas, LIVE.events],
@@ -274,9 +275,11 @@ export function makeActs(w: Writer, st: () => Snapshot, rate: () => number, befo
     addIdea: ({ id, t, pitch }: { id: string; t: string; pitch: string }) => w.run(['ideas'], REFRESH.idea, async () =>
       unwrap(supabase.from('ideas').insert({ id, user_id: await ownerId(), title: t.slice(0, TITLE_MAX), pitch, status: 'spark' }))),
     /** Claude on the Mac studies them. If the Mac sleeps, Gemini does, and the answer is waited for outside of the queue of writes. */
-    study: (id: string, ideas: string[], wish: string) => w.run(['studies'], REFRESH.study, async () => {
-      await unwrap(supabase.from('idea_studies').insert({ id, idea_ids: ideas, wish }));
-      // A new idea is forged only where the web and the other minds are: on the Mac, now or when it wakes.
+    study: (id: string, ideas: string[], wish: string, about?: About) => w.run(['studies'], REFRESH.study, async () => {
+      await unwrap(supabase.from('idea_studies').insert({
+        id, idea_ids: ideas, wish, ...(about && 'track' in about ? { track_id: about.track } : about ? { post_id: about.post } : {}),
+      }));
+      // A new idea, an application and a post are forged only where the web and the other minds are: on the Mac, now or when it wakes.
       if (ideas.length || onMac() || reaches('mac')) wake(id, REFRESH.study);
     }),
     /** Gone for good only once the undo is gone. */

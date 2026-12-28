@@ -4,12 +4,14 @@ import { SAY, TZ, dayKey, shortTitle as short } from './data.js';
 import { I, SOFT, Segmented, haptic, useSay } from './ui.jsx';
 import { digest } from './route.js';
 import { rot } from './lines.js';
+import { Anvil } from './Anvil.jsx';
 import { Prompter } from './Prompter.jsx';
 import { Roll } from './Roll.jsx';
 
 const STAGES = ['Идея', 'Черновик', 'Готово', 'Опубликовано'];
 const TEXT_MAX = 4096, DAY_MS = 864e5;
 const CAPTION_MAX = 1024;
+const opening = (mix, text) => `${mix.title}\n\n${text.trim()}\n\nПоказать: ${mix.pitch}`;
 
 function Bubble({ text }) {
   return (
@@ -54,7 +56,7 @@ function When({ day, today, onPick }) {
   );
 }
 
-export function DraftSheet({ draft, today, update, onStage, ideas, notes, links }) {
+export function DraftSheet({ draft, today, update, onStage, ideas, notes, links, anvil }) {
   const say = useSay();
   const [view, setView] = useState('text');
   if (!draft) return null;
@@ -93,6 +95,7 @@ export function DraftSheet({ draft, today, update, onStage, ideas, notes, links 
           </>
         )}
       </Roll>
+      {draft.st !== 'Опубликовано' && <Anvil {...anvil} name="Выковать начало" text={draft.t} compose={opening} onPut={t => update(draft.id, { t })} />}
       {draft.st !== 'Опубликовано' && <When day={draft.day} today={today} onPick={day => update(draft.id, { day })} />}
       <Stage status={draft.st} onPick={st => onStage(draft, st)} />
       <div className="btnrow"><button className="btn solid" data-deed="copy" onClick={copy}><I.copy /> Скопировать</button></div>

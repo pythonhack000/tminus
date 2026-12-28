@@ -1,5 +1,5 @@
 begin;
-select plan(15);
+select plan(21);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'a1@test.local'),
@@ -32,6 +32,24 @@ select throws_ok($$select take_study('00000000-0000-0000-0000-00000000b001')$$, 
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select is(take_study('00000000-0000-0000-0000-00000000b001'), take_study('00000000-0000-0000-0000-00000000b001'), 'taken twice it is one idea');
 select results_eq($$select title, status::text, next_step from ideas where user_id = '00000000-0000-0000-0000-0000000000a1'$$, $$values ('Торты по абонементу', 'spark', 'Спроси троих')$$, 'and it is a spark with a first step');
+
+reset role;
+insert into opportunities (id, kind, title, url) values
+  ('00000000-0000-0000-0000-0000000000c1', 'hackathon', 'Hack', 'https://example.org/forge-c1'), ('00000000-0000-0000-0000-0000000000c2', 'internship', 'Lab', 'https://example.org/forge-c2');
+insert into tracks (id, user_id, opportunity_id, status) values
+  ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000c1', 'want'),
+  ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000c2', 'want');
+select results_eq($$select track_id from idea_studies where track_id is not null$$, $$values ('00000000-0000-0000-0000-0000000000d1'::uuid)$$, 'a hackathon he takes goes to the forge, an internship waits for his word');
+update tracks set status = 'drafting' where id = '00000000-0000-0000-0000-0000000000d1';
+update tracks set status = 'want' where id = '00000000-0000-0000-0000-0000000000d1';
+select is((select count(*)::int from idea_studies where track_id = '00000000-0000-0000-0000-0000000000d1'), 1, 'once');
+update tracks set status = 'new' where id = '00000000-0000-0000-0000-0000000000d1';
+select is((select count(*)::int from idea_studies where track_id is not null), 0, 'and taken back it is let go');
+set local role authenticated;
+select lives_ok($$insert into idea_studies (idea_ids, track_id) values ('{}', '00000000-0000-0000-0000-0000000000d2')$$, 'he sends his own application');
+select throws_ok($$insert into idea_studies (idea_ids, track_id) values (array[gen_random_uuid()], '00000000-0000-0000-0000-0000000000d2')$$, '23514', null, 'one thing at a time');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+select throws_ok($$insert into idea_studies (idea_ids, track_id) values ('{}', '00000000-0000-0000-0000-0000000000d2')$$, '42501', null, 'and nobody sends it for him');
 
 select * from finish();
 rollback;

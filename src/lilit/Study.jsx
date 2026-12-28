@@ -53,13 +53,13 @@ function Mixed({ names }) {
 const waits = (study, mac) => (study.taken ? 'Клод, Codex и DeepSeek лупят по ней' : mac ? 'Мак разжигает горн' : study.ideas.length ? 'Мак спит, поэтому думает Gemini' : 'Начну, как проснётся Мак');
 
 /** Заготовка строкой: ждёт, готова или сдохла. */
-export function StudyRow({ study, st, onOpen, onAgain }) {
+export function StudyRow({ study, st, title = 'Новая идея', onOpen, onAgain }) {
   const mac = useMinds();
   const names = namesOf(study, st), { answer } = study;
   if (!answer) {
     return (
       <motion.div layout className={`study${study.lost ? '' : ' wait'}`} {...POUR} transition={SOFT}>
-        {names.length ? <Mixed names={names} /> : <span className="mixed">Новая идея</span>}
+        {names.length ? <Mixed names={names} /> : <span className="mixed">{title}</span>}
         {study.lost
           ? <div className="row2"><span className="mute">Никто не осилил.</span><button className="btn sm" data-deed="chew" onClick={() => onAgain(study)}>Ещё раз</button></div>
           : <span className="mute">{waits(study, mac)}</span>}
@@ -81,18 +81,18 @@ const DIED = { average: 'придумают все', taken: 'уже есть', w
 const VOICE = { claude: 'Клод', codex: 'Codex', deepseek: 'DeepSeek', grok: 'Grok' };
 const Facts = ({ rows }) => <dl className="facts wide">{rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 
-export function StudySheet({ study, st, onTake, onDrop, onOpenIdea }) {
+export function StudySheet({ study, st, taken, onTake, onDrop, onOpenIdea }) {
   const take = useRef(null);
   if (!study?.answer) return null;
   const { say, ideas, mix, voices, dead, seen } = study.answer, names = new Map(study.ideas.map((id, i) => [id, namesOf(study, st)[i]]));
   return (
     <>
       {names.size > 0 && <Mixed names={[...names.values()]} />}
-      <h2 className="bladet">{mix?.title ?? NOTHING}</h2>
+      {!study.about && <h2 className="bladet">{mix?.title ?? NOTHING}</h2>}
       {mix && <p>{mix.pitch}</p>}
-      <div className="lilit verdictline"><div className="slab l2"><b>{WHO[study.by][0]}</b><span>{say}</span></div></div>
+      {!study.about && <div className="lilit verdictline"><div className="slab l2"><b>{WHO[study.by][0]}</b><span>{say}</span></div></div>}
       {mix?.marks && <Marks marks={mix.marks} />}
-      {mix && <Facts rows={[['Кому', mix.who], ['Платит', mix.pays], ['Чем бьёт', mix.edge], ['Сдохнет', mix.risk?.why], ['Спасёт', mix.risk?.fix], ['Начни', mix.first]]} />}
+      {mix && <Facts rows={[['Кому', mix.who], [study.about ? 'Даст' : 'Платит', mix.pays], ['Чем бьёт', mix.edge], ['Сдохнет', mix.risk?.why], ['Спасёт', mix.risk?.fix], ['Начни', mix.first]]} />}
       {voices.length > 0 && <h3 className="part">Кто что сказал</h3>}
       {voices.map(v => <div key={v.by} className={`voice${v.yes ? '' : ' no'}`}><b>{v.yes ? 'за' : 'против'}</b><p>{v.said}<span>{VOICE[v.by]}</span></p></div>)}
       {ideas.length > 1 && <h3 className="part">По одной</h3>}
@@ -112,7 +112,7 @@ export function StudySheet({ study, st, onTake, onDrop, onOpenIdea }) {
         <button className="btn" data-deed="drop" onClick={() => onDrop(study)}>Выкинуть</button>
         {study.made
           ? <button className="btn solid" onClick={() => onOpenIdea(study.made)}>Открыть идею</button>
-          : mix && <button ref={take} className="btn solid" data-deed="silent" onClick={() => onTake(study, take.current)}>Беру</button>}
+          : mix && !taken && <button ref={take} className="btn solid" data-deed="silent" onClick={() => onTake(study, take.current)}>Беру</button>}
       </div>
     </>
   );

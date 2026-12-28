@@ -36,17 +36,18 @@ world the last runs left out (Europe; Japan, Korea, China, Taiwan, Hong Kong; So
 Middle East and Turkey; the USA and Canada; Latin America, Africa and Oceania; Central Asia and the Caucasus). Search
 separately for what a developer or a student gets for free (kind credits): servers that are free for good, APIs with a
 free quota, compute, software on a student licence; take the numbers from the official page, and
-put "instant" last in themes when an account is enough and nobody reads an application. Citizens of
-Tajikistan must post a bond of up to $20,000 for a US B1/B2 visa: anything held in person in the USA gets verdict
-"no" unless the organiser sponsors a J-1 visa or pays the bond. Read each official page, then POST to /ingest with {"items": [...]}: kind
+put "instant" last in themes when an account is enough and nobody reads an application. He applies even where he may
+not be able to go: being accepted counts for him, and whether to travel is decided after that. So a flight, a visa or
+a visa bond is never a reason for "no": give verdict "maybe" and put the sum he would have to find in the reason
+(citizens of Tajikistan post up to $20,000 for a US B1/B2 visa, not for a J-1). Read each official page, then POST to /ingest with {"items": [...]}: kind
 (hackathon|internship|summer_school|fellowship|conference|course|job|credits|other), title, org, url, summary (one sentence),
 location_country, mode (online|onsite|hybrid), apply_deadline (ISO 8601 with offset, or null if the page has none),
 funding (fully_funded|partial|free|paid), cost_estimate_usd, source "scout", requirements {citizenships_allowed,
 citizenships_excluded (ISO alpha-2), students_only, min_year, max_year (graduation years), english_cert_required,
 age_min, age_max}. When the rules are prose, add verdict (yes|maybe|no) and a one-line reason for this owner. Never
-say yes unless the page confirms it. Skip anything closed. Skip anything he would have to pay for: a fee, tuition,
-a ticket or a deposit; do not post it at all.
-Conferences count only when fully funded: flights, visa and hotel paid by the organiser or by a travel grant he can
+say yes unless the page confirms it. Skip anything closed. Skip anything that charges for the application or sells
+seats to whoever pays; do not post it at all.
+Conferences count only when somebody selects him, as a speaker or a fellow, or when fully funded: flights, visa and hotel paid by the organiser or by a travel grant he can
 get (ICANN Fellowship, RIPE Fellowship, ISOC Youth Ambassadors, IGF, IETF, Heidelberg Laureate Forum, PyCon and
 EuroPython financial aid, university and foundation conferences with travel grants). An event sold as "fully
 funded" that asks an application or registration fee, appears only on scholarship aggregators, or is run by a

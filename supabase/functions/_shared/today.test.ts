@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canEnter, deadlineScore, pickToday, pileOf, type Candidate } from './today';
+import { canEnter, deadlineScore, pickToday, heapOf, pileOf, type Candidate } from './today';
 
 const now = new Date('2026-12-22T04:00:00Z');
 const inDays = (d: number) => new Date(now.getTime() + d * 24 * 3600 * 1000).toISOString();
@@ -87,6 +87,12 @@ describe('pickToday', () => {
     expect([{ funding: 'partial' }, { mode: 'online' }, { mode: null }, { location_country: 'TJ' }].map((o) => pileOf({ ...paid, ...o }))).toEqual(['grant', 'grant', 'grant', 'grant']);
     const trip = opp({ id: 't', prize_usd: null, ...paid });
     expect(pickToday([trip], now)).toMatchObject([{ opportunity_id: 't', pile: 'trip' }]);
+  });
+
+  it('sorts all of it into four heaps, and a hackathon stays one when the organiser flies him in', () => {
+    const paid = { funding: 'fully_funded', mode: 'onsite', location_country: 'US' };
+    const heap = (kind: string) => heapOf({ ...paid, kind });
+    expect(['hackathon', 'fellowship', 'internship', 'summer_school', 'job', 'credits'].map(heap)).toEqual(['hack', 'chance', 'chance', 'chance', 'job', 'free']);
   });
 
   it('puts a hackathon that flies him in among the first trips even when its page names no deadline', () => {

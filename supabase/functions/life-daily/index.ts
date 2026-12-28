@@ -144,7 +144,7 @@ async function weekPortrait(db: Db, owner: string, now: Date) {
 
 /** A new idea a week from the forge, unless he has been at it himself. The Mac takes it when it is awake. */
 async function weekForge(db: Db, owner: string, now: Date) {
-  const lately = await db.from('idea_studies').select('id').eq('user_id', owner).gte('created_at', new Date(now.getTime() - REST_MS).toISOString()).limit(1);
+  const lately = await db.from('idea_studies').select('id').eq('user_id', owner).is('track_id', null).is('post_id', null).gte('created_at', new Date(now.getTime() - REST_MS).toISOString()).limit(1);
   if (lately.error) throw lately.error;
   if (lately.data.length) return false;
   const { error } = await db.from('idea_studies').insert({ user_id: owner, idea_ids: [] });
