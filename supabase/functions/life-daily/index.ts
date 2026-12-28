@@ -20,7 +20,7 @@ import { habits, LOOK_MS } from '../_shared/portrait.ts';
 type Db = ReturnType<typeof serviceClient>;
 
 const KEPT_IDEAS = ['spark', 'research', 'building', 'launched'];
-const RADAR_ALL = 500;
+const RADAR_ALL = 1000;
 const WEEK_MS = 7 * 86400_000;
 const SORT_AT_ONCE = 5;
 const ASKS_AT_ONCE = 1; // it is slow, and the next run is ten minutes away

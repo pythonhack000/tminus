@@ -15,7 +15,7 @@ export type TierInput = {
   funding: string | null;
 };
 
-type ReasonCode = 'prize' | 'per_head' | 'small_field' | 'crowded' | 'grand' | 'eligible' | 'rush' | 'short' | 'stack' | 'focus' | 'funded' | 'part_funded';
+type ReasonCode = 'prize' | 'per_head' | 'small_field' | 'crowded' | 'grand' | 'eligible' | 'rush' | 'short' | 'stack' | 'focus' | 'funded' | 'part_funded' | 'at_once';
 export type Reason = { code: ReasonCode; value?: number | string };
 
 const TIER_AT: [Tier, number][] = [['S', 6], ['A', 4], ['B', 2]];
@@ -84,6 +84,8 @@ export function tierOf(o: TierInput, now: Date): { tier: Tier; score: number; re
     if (o.funding === 'fully_funded') add(4, { code: 'funded' });
     else if (o.funding === 'partial') add(1, { code: 'part_funded' });
   }
+  // Credits for companies carry big sums and an application; a free server is his the same evening.
+  if (o.kind === 'credits' && o.funding === 'free') add(4, { code: 'at_once' });
 
   const tier = TIER_AT.find(([, min]) => score >= min)?.[0] ?? 'C';
   return { tier, score, reasons };
@@ -104,6 +106,7 @@ const LABELS: Record<ReasonCode, Record<Lang, (v: Reason['value']) => string>> =
   focus: { ru: () => 'кибер или трейдинг, твой приоритет', en: () => 'security or trading, a priority' },
   funded: { ru: () => 'всё оплачено', en: () => 'fully funded' },
   part_funded: { ru: () => 'частично оплачено', en: () => 'partly funded' },
+  at_once: { ru: () => 'бесплатно и сразу', en: () => 'free, no application' },
 };
 
 export function reasonLabel(r: Reason, lang: Lang): string {

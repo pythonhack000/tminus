@@ -89,6 +89,12 @@ describe('pickToday', () => {
     expect(pickToday([trip], now)).toMatchObject([{ opportunity_id: 't', pile: 'trip' }]);
   });
 
+  it('puts a free thing he can take at once before credits that are given to companies', () => {
+    const given = (over: Partial<Candidate> & { id: string }) => opp({ kind: 'credits', verdict: 'maybe', apply_deadline: null, prize_usd: null, funding: null, ...over });
+    const items = [given({ id: 'startups', org: 'Microsoft', prize_usd: 150000 }), given({ id: 'server', org: 'Oracle', funding: 'free' }), given({ id: 'gpu', org: 'Modal', funding: 'free' })];
+    expect(pickToday(items, now).map((p) => p.opportunity_id)).toEqual(['server', 'startups', 'gpu']);
+  });
+
   it('lifts what looks like what he took before', () => {
     const items = [
       opp({ id: 'taken', themes: ['Security'], track_status: 'submitted' }),
