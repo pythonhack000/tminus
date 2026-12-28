@@ -31,6 +31,11 @@ describe('parseHunt', () => {
     expect(parseHunt({ new: [small, { ...small, title: 'Campus hack, flights paid', funding: 'fully_funded' }] }, links, [], NOW)!.finds.map((f) => f.title)).toEqual(['Campus hack, flights paid']);
   });
 
+  it('takes a hackathon in his own city whatever the prize', () => {
+    const local = find({ title: 'Dushanbe hack', org: 'A ministry', prize_usd: null, mode: 'onsite', location_country: 'TJ' });
+    expect(parseHunt({ new: [local, { ...local, title: 'Online one', mode: 'online' }] }, links, [], NOW)!.finds.map((f) => f.title)).toEqual(['Dushanbe hack']);
+  });
+
   it('takes money and doors for his own project, but not a conference he would pay his way to', () => {
     const own = (over = {}) => find({ kind: 'other', title: 'Accelerator', org: 'Some fund', funding: 'free', mode: 'onsite', location_country: 'KZ', prize_usd: null, ...over });
     const bad = [own({ title: 'Conference', kind: 'conference' }), own({ title: 'Course', kind: 'course' }), own({ title: 'With a fee', funding: 'paid' })];

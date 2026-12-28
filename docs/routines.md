@@ -27,7 +27,9 @@ DAAD, JetBrains and similar). Search separately for trips abroad where the organ
 forums, exchanges, volunteering and contest finals, above all those that invite Central Asia and the CIS. Search
 separately for money and doors for his own project (kind other): accelerators and incubators that take a solo founder
 with no revenue, startup contests, grants without equity, ambassador programs, olympiads; say when they take a share.
-Search in Russian for contests, hackathons and grants held in Tajikistan itself, whatever the prize. Search for
+Search in Russian for contests, hackathons and grants held in Tajikistan itself, whatever the prize, and read the
+public pages of the channels that write about them: t.me/s/dii_tj, t.me/s/ITparkdushanbe, t.me/s/ilmhona,
+t.me/s/accelerate_tj, t.me/s/usembassydushanbe. Search for
 in-person hackathons that fly students in from any country (TreeHacks at Stanford does): kind hackathon, mode onsite,
 funding fully_funded. All of this is worldwide: every run also look closely, in the local languages, at two parts of the
 world the last runs left out (Europe; Japan, Korea, China, Taiwan, Hong Kong; South and Southeast Asia; the Gulf, the

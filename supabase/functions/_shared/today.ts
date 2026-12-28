@@ -14,6 +14,11 @@ export function pileOf({ kind, funding, mode, location_country }: Placed): Pile 
   return away && funding === 'fully_funded' && TRAVELS.some((k) => k === kind) ? 'trip' : categoryOf(kind);
 }
 
+/** A hackathon he can walk to is worth his evening whatever the prize: both he has won were in Dushanbe. */
+const LOCAL_SCALE = 2;
+const isLocalHack = (o: Placed) => o.kind === 'hackathon' && o.location_country === HOME && o.mode !== 'online';
+export const hackScale = (o: Placed & Parameters<typeof scaleOf>[0]): number => (isLocalHack(o) ? Math.max(LOCAL_SCALE, scaleOf(o)) : scaleOf(o));
+
 /** The whole ranking in one place. Change these and nothing else. */
 export const RANK = {
   perPile: 3,
@@ -85,12 +90,12 @@ export function pickToday(items: Candidate[], now: Date, taken: Map<string, numb
       // Worth without the time penalty: urgency is the deadline term's job, not a reason to drop a card.
       const tier = tierOf({ ...o, apply_deadline: null }, now);
       const like = likeness(o, taken);
-      const { weights } = RANK, pile = pileOf(o), scale = pile === 'hack' ? scaleOf(o) : Number(isGrand(o));
+      const { weights } = RANK, pile = pileOf(o), scale = pile === 'hack' ? hackScale(o) : Number(isGrand(o));
       const score = weights.scale * scale + weights.deadline * deadlineScore(o.apply_deadline, now) + weights.value * tier.score + weights.likeness * like;
       const why = tier.reasons.filter((r) => r.code !== 'crowded').map((r) => reasonLabel(r, 'ru'));
       return { o, pile, score, value: tier.score, small: pile === 'hack' && scale === 0, why: like ? [...why, 'похоже на то, что ты брал'] : why };
     })
-    .filter((s) => s.value >= RANK.minValue && !s.small);
+    .filter((s) => isLocalHack(s.o) || (s.value >= RANK.minValue && !s.small));
 
   const byDeadline = (d: string | null) => (d ? Date.parse(d) : Number.POSITIVE_INFINITY);
   return PILES.flatMap((pile) =>

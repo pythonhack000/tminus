@@ -2,15 +2,16 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { fileFinds } from './catalogue.ts';
 import { briefInput, normalizeUrl, opportunityInput, type OpportunityInput } from './opportunity.ts';
-import { AT_ONCE, scaleOf } from './tier.ts';
-import { pileOf, TRAVELS, type Placed } from './today.ts';
+import { localPosts } from './channels.ts';
+import { AT_ONCE } from './tier.ts';
+import { hackScale, pileOf, TRAVELS, type Placed } from './today.ts';
 
 /** Every third day Claude on his Mac looks for large contests, free things, paid trips and money for his own project, and tells the cards that say nothing yet. */
 
 const REST_MS = 3 * 86400_000, KEY = 'hunt:';
 const RETRY_MS = 12 * 3600_000, TRIED = 'hunting'; // a hunt that came back with nothing readable is not run again at once: it costs him his limit
 const BARE_AT_ONCE = 10, KNOWN_SHOWN = 150, NEW_AT_MOST = 20;
-const SCALE = 2; // a smaller hackathon is not shown to him at all
+const SCALE = 2; // a smaller hackathon is not shown to him at all, unless it is held in his own city
 
 export type Bare = { id: string; title: string; url: string; summary: string | null; prize_usd: number | null };
 export type HuntTask = { prompt: string; matter: string };
@@ -31,7 +32,7 @@ const placesOf = (day: string) => [0, 1].map((i) => WORLD[(Math.floor(Date.parse
 
 export const huntPrompt = (day: string) => `Ты ищешь возможности для одного человека. Сегодня ${day}. Он гражданин Таджикистана и России, живёт в Душанбе, 19 лет, студент второго курса (информатика), пишет сайты, мобильные приложения, ботов и ИИ-продукты, работает один или с командой из трёх человек. За участие не платит никогда.
 
-В сообщении два списка. known: что уже есть, это не повторяй. bare: карточки без описания.
+В сообщении три списка. known: что уже есть, это не повторяй. bare: карточки без описания. local: свежие посты каналов Душанбе.
 
 Часть 1. Поищи в сети новое. Нужны четыре рода, и каждый ищи отдельными запросами. Ищи по всему миру, а в этот раз отдельно и на местных языках обойди: ${placesOf(day)}.
 
@@ -41,7 +42,7 @@ export const huntPrompt = (day: string) => `Ты ищешь возможност
 
 Третий: поездки в другую страну, где дорогу и жильё платит организатор: форумы, конференции с travel grant, летние школы, обмены, волонтёрство, финалы конкурсов (kind "conference", "summer_school", "fellowship" или "other", funding "fully_funded", mode "onsite"). Ищи и там, куда зовут Центральную Азию и СНГ. Взнос за заявку, продажа мест или сайт без организатора это обман, такое не бери.
 
-Четвёртый: деньги и двери для своего дела и имени (kind "other"). Акселераторы и инкубаторы, куда берут одного основателя без выручки; конкурсы стартапов и гранты без доли; амбассадорские программы для студентов и разработчиков; олимпиады, конкурсы трейдеров и охота за уязвимостями с выплатами. Отдельными запросами по-русски ищи то, что проходит в самом Таджикистане: хакатоны, конкурсы и гранты министерств, банков, операторов связи, ООН и посольств, приз там любой. В summary и brief скажи, забирают ли долю в компании.
+Четвёртый: деньги и двери для своего дела и имени (kind "other"). Акселераторы и инкубаторы, куда берут одного основателя без выручки; конкурсы стартапов и гранты без доли; амбассадорские программы для студентов и разработчиков; олимпиады, конкурсы трейдеров и охота за уязвимостями с выплатами. Отдельными запросами по-русски ищи то, что проходит в самом Таджикистане: хакатоны, конкурсы и гранты министерств, банков, операторов связи, ООН и посольств, приз там любой. Начни с local: если пост зовёт участвовать и срок не прошёл, найди поиском страницу организатора и бери её. Очный хакатон в Душанбе это kind "hackathon", mode "onsite", location_country "TJ". В summary и brief скажи, забирают ли долю в компании.
 
 Стажировки, менторства и работу не бери: их ищет другой поиск. Бери только то, что действует сейчас или откроется в ближайшие четыре месяца, и только со страницы, которую ты нашёл поиском. Срока или суммы не нашёл: null. Ничего не придумывай. Не больше ${NEW_AT_MOST} на все четыре рода, лучше три сильных, чем десять средних.
 
@@ -66,7 +67,7 @@ export function parseHunt(raw: unknown, links: string[], bare: readonly { id: st
   const finds = read.data.new.flatMap((item) => {
     const one = opportunityInput.safeParse(item);
     if (!one.success || !isHunted(one.data) || !seen.has(siteOf(one.data.url)) || one.data.verdict === 'no') return [];
-    if (pileOf(one.data) === 'hack' && scaleOf({ title: one.data.title, org: one.data.org ?? null, prize_usd: one.data.prize_usd ?? null, participants: null }) < SCALE) return [];
+    if (pileOf(one.data) === 'hack' && hackScale({ ...one.data, prize_usd: one.data.prize_usd ?? null, participants: null }) < SCALE) return [];
     if (one.data.apply_deadline && Date.parse(one.data.apply_deadline) < now) return [];
     return [{ ...one.data, source: 'hunt' }];
   }).slice(0, NEW_AT_MOST);
@@ -83,7 +84,7 @@ async function openOnes(db: SupabaseClient, owner: string, now: number): Promise
   if (error) throw error;
   return huntedOf((data as unknown as (Row & { eligibility: { verdict: string }[] })[]).filter((o) => o.eligibility[0]?.verdict !== 'no'));
 }
-const bareOf = (rows: Row[]) => rows.filter((o) => !o.brief && (o.kind !== 'hackathon' || scaleOf(o) >= SCALE)).slice(0, BARE_AT_ONCE);
+const bareOf = (rows: Row[]) => rows.filter((o) => !o.brief && (o.kind !== 'hackathon' || hackScale(o) >= SCALE)).slice(0, BARE_AT_ONCE);
 
 const mark = async (db: SupabaseClient, owner: string, reminder_key: string, now: number) => {
   const { error } = await db.from('reminders_sent').upsert({ user_id: owner, reminder_key, sent_at: new Date(now).toISOString() }, { onConflict: 'user_id,reminder_key' });
@@ -95,10 +96,10 @@ export async function huntDue(db: SupabaseClient, owner: string, day: string, no
   const last = await db.from('reminders_sent').select('sent_at, reminder_key').eq('user_id', owner).or(`reminder_key.like.${KEY}*,reminder_key.eq.${TRIED}`).gte('sent_at', new Date(now - REST_MS).toISOString());
   if (last.error) throw last.error;
   if (last.data.some((m) => m.reminder_key !== TRIED || Date.parse(m.sent_at) > now - RETRY_MS)) return null;
-  const rows = await openOnes(db, owner, now);
+  const [rows, local] = await Promise.all([openOnes(db, owner, now), localPosts(now)]);
   await mark(db, owner, TRIED, now);
   const bare = bareOf(rows).map(({ id, title, url, summary, prize_usd }) => ({ id, title, url, summary, prize_usd }));
-  return { prompt: huntPrompt(day), matter: JSON.stringify({ known: rows.slice(0, KNOWN_SHOWN).map((o) => o.title), bare }).replaceAll('<', '\\u003c') };
+  return { prompt: huntPrompt(day), matter: JSON.stringify({ known: rows.slice(0, KNOWN_SHOWN).map((o) => o.title), bare, local }).replaceAll('<', '\\u003c') };
 }
 
 /** Files what came back. The hunt counts as done only when the answer could be read. Null when it could not. */

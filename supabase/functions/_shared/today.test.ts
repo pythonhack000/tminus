@@ -117,3 +117,12 @@ describe('pickToday', () => {
     expect(pickToday(items, now).map((p) => p.opportunity_id)).toEqual(['waiting']);
   });
 });
+
+describe('a hackathon in his own city', () => {
+  it('is shown with a small prize, while the same one online is not', () => {
+    const small = { prize_usd: 1500, themes: ['AI'] };
+    const picks = pickToday([opp({ id: 'here', ...small, mode: 'onsite', location_country: 'TJ' }), opp({ id: 'online', ...small, mode: 'online' })], now);
+    expect(picks.map((p) => p.opportunity_id)).toEqual(['here']);
+    expect(pickToday([opp({ id: 'unread', prize_usd: null, verdict: 'maybe', location_country: 'TJ' })], now)).toHaveLength(1);
+  });
+});
