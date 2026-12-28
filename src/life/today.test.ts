@@ -34,7 +34,7 @@ describe('buildToday', () => {
   const today = buildToday('2026-11-29', picks, items, score, NOW);
 
   it('always has the six piles, an empty one with its own line', () => {
-    expect(today.piles.map((p) => p.pile)).toEqual(['hack', 'job', 'intern', 'school', 'grant', 'credit']);
+    expect(today.piles.map((p) => p.pile)).toEqual(['hack', 'job', 'intern', 'school', 'trip', 'grant', 'credit']);
     expect(today.piles[3]).toMatchObject({ cards: [], left: 0, line: LINES.piles.empty.school });
   });
 

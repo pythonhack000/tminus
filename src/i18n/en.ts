@@ -182,6 +182,7 @@ export const en = {
   kindFellowship: 'Fellowship',
   kindConference: 'Conference',
   kindCourse: 'Course',
+  kindCredits: 'Free stuff',
   kindOther: 'Opportunity',
   kindProduct: 'Product',
 

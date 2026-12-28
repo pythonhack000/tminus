@@ -2,7 +2,7 @@ import { WEEK_PLAN, weekPlan, type WeekPlan } from '../../supabase/functions/_sh
 import { studied, type Answer, type Solver } from '../../supabase/functions/_shared/study';
 import { LINES, sayStep } from '../../supabase/functions/_shared/voice';
 import { z } from 'zod';
-import { categoryOf } from '../lib/category';
+import { pileOf } from '../../supabase/functions/_shared/today';
 import { safeHref } from '../lib/ideaModel';
 import type { Brief } from '../../supabase/functions/_shared/opportunity';
 import type { Milestone, MyOpportunity, OppKind, TrackStatus } from '../lib/types';
@@ -29,11 +29,10 @@ export const SERVER_KEYS = [
 ] as const;
 export type ServerKey = (typeof SERVER_KEYS)[number];
 
-export type Cat = 'hack' | 'job' | 'intern' | 'grant' | 'credit';
-const CAT_OF_PILE: Record<TodayCard['pile'], Cat> = { hack: 'hack', job: 'job', intern: 'intern', school: 'grant', grant: 'grant', credit: 'credit' };
+export type Cat = TodayCard['pile'];
 const KIND: Record<OppKind, string> = {
   hackathon: 'Хакатон', job: 'Работа', internship: 'Стажировка', summer_school: 'Школа', fellowship: 'Фелловшип',
-  conference: 'Конференция', course: 'Курс', other: 'Возможность', product: 'Продукт',
+  conference: 'Конференция', course: 'Курс', credits: 'Халява', other: 'Возможность', product: 'Продукт',
 };
 
 export type Opp = {
@@ -57,7 +56,7 @@ export function toOpp(card: TodayCard, o: MyOpportunity, rate: number): Opp {
   // Once it is known which prize he is after, that sum counts, and the pot divided by the crowd says nothing.
   const win = o.brief?.win_usd ?? 0, odds = oddsOf(card.why);
   return {
-    id: card.id, trackId: o.track_id, cat: CAT_OF_PILE[card.pile], kind: KIND[card.kind], t: card.title, o: card.org ?? '',
+    id: card.id, trackId: o.track_id, cat: card.pile, kind: KIND[card.kind], t: card.title, o: card.org ?? '',
     usd, lead: usd ? `$${num(usd)}` : card.headline ?? KIND[card.kind],
     sub: usd ? [win ? card.org : `≈ ${num(usd * rate)} сомони`, format].filter(Boolean).join(', ') : card.org ?? '',
     facts,
@@ -127,7 +126,7 @@ export function toTrack(o: MyOpportunity, row: PipeRow, milestones: Milestone[],
   const stage = STAGE[o.track_status];
   if (stage === undefined || !o.track_id) return null;
   const written = milestones.filter((m) => m.track_id === o.track_id).sort((a, b) => a.sort - b.sort);
-  const cat = CAT_OF_PILE[categoryOf(o.kind)];
+  const cat = pileOf(o);
   const template = templates[cat];
   const ours = written.length === template.length && written.every((m, i) => m.title === template[i]);
   const own = ours ? written : [...written].sort(byDue);

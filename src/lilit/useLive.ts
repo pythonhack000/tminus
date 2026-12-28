@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { z } from 'zod';
 import { boardRow, weekPlan } from '../../supabase/functions/_shared/moves';
-import { categoryOf } from '../lib/category';
+import { pileOf } from '../../supabase/functions/_shared/today';
 import { KEYS, unwrap, useMilestones, useMyOpportunities } from '../lib/queries';
 import { supabase } from '../lib/supabase';
 import { useNotes, useSnoozes, useToday } from '../life/queries';
@@ -158,7 +158,7 @@ function useMapped(cfg: Config, now: Date) {
     // Cards he put off are out of today's portion; they still belong to the stack under "later".
     const asleep = s.opps.filter((o) => (s.snoozes!.get(o.id) ?? '') > day && !picked.has(o.id) && (!o.track_status || o.track_status === 'new'));
     const live = cards.flatMap((c) => (byId.has(c.id) ? [toOpp(c, byId.get(c.id)!, rate)] : []));
-    return [...live, ...asleep.map((o) => toOpp(toCard(o, categoryOf(o.kind), now), o, rate))];
+    return [...live, ...asleep.map((o) => toOpp(toCard(o, pileOf(o), now), o, rate))];
   }, [s.opps, s.today, s.snoozes, day, rate, now]);
 
   const decided = useMemo(() => s.today?.piles.flatMap((p) => p.cards.filter((c) => c.decision !== 'new').map((c) => c.id)), [s.today]);

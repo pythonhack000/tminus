@@ -39,7 +39,7 @@ export function scaleOf({ title, org, prize_usd, participants }: Pick<TierInput,
   return prize >= BIG || (participants ?? 0) >= CROWD ? 2 : prize >= FAIR ? 1 : 0;
 }
 
-const PROGRAMS = new Set(['internship', 'fellowship', 'summer_school', 'conference', 'course']);
+const PROGRAMS = new Set(['internship', 'fellowship', 'summer_school', 'conference', 'course', 'other']);
 const HOUR = 3600 * 1000;
 const SMALL_FIELD = 300;
 const CROWDED = 5000;

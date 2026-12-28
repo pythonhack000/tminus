@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canEnter, deadlineScore, pickToday, type Candidate } from './today';
+import { canEnter, deadlineScore, pickToday, pileOf, type Candidate } from './today';
 
 const now = new Date('2026-12-22T04:00:00Z');
 const inDays = (d: number) => new Date(now.getTime() + d * 24 * 3600 * 1000).toISOString();
@@ -77,6 +77,16 @@ describe('pickToday', () => {
       opp({ id: 'g', kind: 'fellowship', prize_usd: null, funding: 'fully_funded' }),
     ];
     expect(Object.fromEntries(pickToday(items, now).map((p) => [p.opportunity_id, p.pile]))).toEqual({ i: 'intern', s: 'school', g: 'grant' });
+  });
+
+  it('puts what takes him abroad for free into a pile of its own', () => {
+    const paid = { kind: 'conference', funding: 'fully_funded', mode: 'onsite', location_country: 'DE' };
+    expect(pileOf(paid)).toBe('trip');
+    expect(['summer_school', 'fellowship', 'course', 'other'].map((kind) => pileOf({ ...paid, kind }))).toEqual(['trip', 'trip', 'trip', 'trip']);
+    expect(pileOf({ ...paid, kind: 'internship' })).toBe('intern');
+    expect([{ funding: 'partial' }, { mode: 'online' }, { mode: null }, { location_country: 'TJ' }].map((o) => pileOf({ ...paid, ...o }))).toEqual(['grant', 'grant', 'grant', 'grant']);
+    const trip = opp({ id: 't', prize_usd: null, ...paid });
+    expect(pickToday([trip], now)).toMatchObject([{ opportunity_id: 't', pile: 'trip' }]);
   });
 
   it('lifts what looks like what he took before', () => {

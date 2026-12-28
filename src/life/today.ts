@@ -38,7 +38,9 @@ const c = LINES.card;
 
 const usd = (n: number) => `$${Math.round(n).toLocaleString('ru-RU')}`;
 const mode = (o: MyOpportunity) => (o.mode ? c[o.mode] : null);
-const where = (o: MyOpportunity) => [mode(o), o.location_country].filter(Boolean).join(', ') || null;
+const COUNTRIES = new Intl.DisplayNames('ru', { type: 'region' });
+const country = (o: MyOpportunity) => (/^[A-Z]{2}$/.test(o.location_country ?? '') ? COUNTRIES.of(o.location_country!) : o.location_country) ?? null;
+const where = (o: MyOpportunity) => [mode(o), country(o)].filter(Boolean).join(', ') || null;
 const funding = (o: MyOpportunity) =>
   o.funding === 'fully_funded' ? c.fullyFunded : o.funding === 'partial' ? c.partFunded : o.funding === 'free' ? c.free : null;
 const span = (o: MyOpportunity) => {
@@ -58,11 +60,13 @@ export function cardFace(o: MyOpportunity, pile: Pile): { headline: string | nul
     : pile === 'job' ? [[c.company, o.org], [c.stack, themes(o)], [c.needs, needs(o)]]
     : pile === 'intern' ? [[c.where, where(o)], [c.when, span(o)], [c.needs, needs(o)]]
     : pile === 'credit' ? [[c.themes, themes(o)], [c.needs, needs(o)]]
+    : pile === 'trip' ? [[c.where, where(o)], [c.when, span(o)], [c.needs, needs(o)]]
     : pile === 'school' ? [[c.when, span(o)], [c.where, where(o)], [c.needs, needs(o)]]
     : [[c.who, needs(o)], [c.where, where(o)], [c.when, span(o)]];
   const headline =
     pile === 'hack' ? (o.prize_usd ? usd(o.prize_usd) : c.noPrize)
     : pile === 'credit' && o.prize_usd ? `${c.upTo} ${usd(o.prize_usd)}`
+    : pile === 'trip' ? (country(o) ?? c.fullyFunded)
     : pile === 'job' ? (o.mode === 'online' ? c.remote : where(o))
     : funding(o) ?? (o.prize_usd ? usd(o.prize_usd) : null);
   return { headline, facts: rows.filter((r): r is [string, string] => Boolean(r[1])).map(([label, value]) => ({ label, value })) };

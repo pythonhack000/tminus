@@ -33,7 +33,7 @@ const idea = (over: Partial<IdeaRow> = {}) => ({
   pitch: '', fit: null, adaptation: null, source_url: null, ru: {},
   project: null, state: null, blocker: null, live_url: null, touched_at: null, ...over,
 });
-const TEMPLATES = { hack: ['Правила', 'Отправить'], job: ['Резюме'], intern: ['Письмо'], grant: ['Эссе'], credit: ['Проект'] };
+const TEMPLATES = { hack: ['Правила', 'Отправить'], job: ['Резюме'], intern: ['Письмо'], school: ['Эссе'], trip: ['Виза'], grant: ['Эссе'], credit: ['Проект'] };
 
 describe('toOpp', () => {
   it('leads a hackathon with its prize in dollars and somoni under it', () => {
@@ -50,10 +50,10 @@ describe('toOpp', () => {
     expect(toOpp(crowd, opp({ brief: { ...brief, win_usd: null } }), RATE).odds[0]).toEqual(['$220', 'на брата']);
   });
 
-  it('files a school under grants and leads with its main fact', () => {
+  it('files a school under schools and leads with its main fact', () => {
     const school = toOpp(card({ pile: 'school', kind: 'summer_school', headline: 'Всё оплачено', facts: [{ label: 'Когда', value: 'лето' }] }),
       opp({ kind: 'summer_school', prize_usd: null }), RATE);
-    expect(school).toMatchObject({ cat: 'grant', kind: 'Школа', usd: null, lead: 'Всё оплачено', sub: 'Atlassian', facts: [{ label: 'Когда', value: 'лето' }] });
+    expect(school).toMatchObject({ cat: 'school', kind: 'Школа', usd: null, lead: 'Всё оплачено', sub: 'Atlassian', facts: [{ label: 'Когда', value: 'лето' }] });
   });
 
   it('keeps a missing deadline missing', () => {

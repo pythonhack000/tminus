@@ -1,4 +1,4 @@
-import { huntPrompt, parseHunt } from './hunt';
+import { huntPrompt, huntedOf, parseHunt } from './hunt';
 import { ingestBody } from './opportunity';
 
 const NOW = Date.parse('2026-12-25T12:00:00+05:00');
@@ -19,6 +19,13 @@ describe('parseHunt', () => {
     expect(parseHunt({ new: [...bad, find()] }, links, [], NOW)!.finds.map((f) => f.title)).toEqual(['Agents Cup']);
   });
 
+  it('takes a free thing and a trip that is paid for, not one he would pay for himself', () => {
+    const trip = (over = {}) => find({ kind: 'conference', title: 'Paid trip', funding: 'fully_funded', mode: 'onsite', location_country: 'DE', prize_usd: null, ...over });
+    const free = find({ kind: 'credits', title: 'Free server', prize_usd: null, apply_deadline: null });
+    const bad = [trip({ title: 'Half paid', funding: 'partial' }), trip({ title: 'Webinar', mode: 'online' }), trip({ title: 'Work', kind: 'internship' })];
+    expect(parseHunt({ new: [free, ...bad, trip()] }, links, [], NOW)!.finds.map((f) => f.title)).toEqual(['Free server', 'Paid trip']);
+  });
+
   it('takes a brief only for a card it was asked about', () => {
     const other = '22222222-2222-4222-8222-222222222222';
     expect(parseHunt({ new: [], briefs: [{ id: ID, brief }, { id: other, brief }] }, [], [{ id: ID }], NOW)!.briefs).toEqual([{ id: ID, brief }]);
@@ -27,6 +34,12 @@ describe('parseHunt', () => {
   it('says so when the answer is not what was asked for', () => {
     expect(parseHunt(null, links, [], NOW)).toBeNull();
     expect(parseHunt('no idea', links, [], NOW)).toBeNull();
+  });
+
+  it('tells it what is known already, free things and trips before the crowd of hackathons', () => {
+    const row = (title: string, over = {}) => ({ id: ID, title, url: 'https://x.dev', summary: null, prize_usd: null, org: null, participants: null, brief: null, kind: 'hackathon', funding: null, mode: null, location_country: null, ...over });
+    const rows = [row('Hack'), row('Server', { kind: 'credits' }), row('Trip', { kind: 'conference', funding: 'fully_funded', mode: 'onsite', location_country: 'DE' }), row('Webinar', { kind: 'conference' })];
+    expect(huntedOf(rows).map((o) => o.title)).toEqual(['Server', 'Trip', 'Hack']);
   });
 
   it('asks with the date in it', () => expect(huntPrompt('2026-12-25')).toContain('Сегодня 2026-12-25'));

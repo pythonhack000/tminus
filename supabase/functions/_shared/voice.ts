@@ -90,14 +90,15 @@ export const sayStep = (m: Pick<Move, 'say' | 'what'>): string => m.say ?? LILIT
 
 export const LILITH = {
   piles: {
-    names: { hack: 'Хакатоны', job: 'Работа', intern: 'Стажировки', school: 'Школы и курсы', grant: 'Гранты', credit: 'Кредиты' } as Record<Pile, string>,
+    names: { hack: 'Хакатоны', job: 'Работа', intern: 'Стажировки', school: 'Школы и курсы', trip: 'Поездки', grant: 'Гранты', credit: 'Халява' } as Record<Pile, string>,
     empty: {
       hack: 'Хакатонов, куда тебя реально пустят, сегодня нет. Не реви, завтра подвезут.',
       job: 'Годной работы нет. Фронтенд-хуйню я выкинула сама, не благодари.',
       intern: 'Стажировок нет. Все хотят опыт, никто не хочет его давать, классика, {бля}.',
       school: 'Школ и курсов нет. Учись пока на своих ошибках, их у тебя дохуя.',
+      trip: 'Поездок за чужой счёт сегодня нет. Сиди дома, {ты}, копи на билет.',
       grant: 'Грантов нет. Деньги сегодня раздают кому-то другому, пидорасы.',
-      credit: 'Халявных кредитов сегодня нет. Плати за токены сам, {бля}.',
+      credit: 'Халявы сегодня нет. Плати за серверы и токены сам, {бля}.',
     } as Record<Pile, string>,
     done: ['Эту добил. Дальше.', 'Стопка пустая. Не верю, но ладно.', 'Разобрал. Можешь гордиться секунды три.'],
     route: { plan: 'в план', queue: 'в очередь заявок' },
@@ -113,8 +114,8 @@ export const LILITH = {
   },
 
   move: {
-    kinds: { hack: 'хакатон', intern: 'стажировка', job: 'работа', grant: 'школа, грант' } as Record<Send, string>,
-    /** What to look for in the stack: «Стажировка, работа, школа или грант». */
+    kinds: { hack: 'хакатон', intern: 'стажировка', job: 'работа', grant: 'школа, поездка, грант, халява' } as Record<Send, string>,
+    /** What to look for in the stack: «Стажировка, работа, школа, поездка, грант или халява». */
     anyOf: (cats: Send[] = []): string => {
       const said = cats.map((c) => LILITH.move.kinds[c]).join(', ').replace(/, ([^,]+)$/, ' или $1');
       return said.charAt(0).toUpperCase() + said.slice(1);

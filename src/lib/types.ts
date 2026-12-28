@@ -1,5 +1,5 @@
 import type { Brief } from '../../supabase/functions/_shared/opportunity';
-export type OppKind = 'hackathon' | 'job' | 'internship' | 'summer_school' | 'fellowship' | 'conference' | 'course' | 'other' | 'product';
+export type OppKind = 'hackathon' | 'job' | 'internship' | 'summer_school' | 'fellowship' | 'conference' | 'course' | 'credits' | 'other' | 'product';
 export type TrackStatus = 'new' | 'want' | 'skip' | 'drafting' | 'ready' | 'submitted' | 'in_progress' | 'accepted' | 'rejected' | 'done' | 'dropped';
 export type Verdict = 'yes' | 'maybe' | 'no';
 

@@ -179,6 +179,7 @@ export const ru: Dict = {
   kindFellowship: 'Стипендия',
   kindConference: 'Конференция',
   kindCourse: 'Курс',
+  kindCredits: 'Халява',
   kindOther: 'Возможность',
   kindProduct: 'Продукт',
 

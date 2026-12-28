@@ -2,8 +2,17 @@ import { categoryOf } from './bot.ts';
 import { isGrand, reasonLabel, scaleOf, tierOf, type TierInput } from './tier.ts';
 import { sameThing, type Named } from './track.ts';
 
-export const PILES = ['hack', 'job', 'intern', 'school', 'grant', 'credit'] as const;
+export const PILES = ['hack', 'job', 'intern', 'school', 'trip', 'grant', 'credit'] as const;
 export type Pile = (typeof PILES)[number];
+
+const HOME = 'TJ';
+/** Kinds that count as a trip when somebody else pays the whole way. An internship abroad stays with the internships. */
+export const TRAVELS = ['conference', 'summer_school', 'fellowship', 'course', 'other'] as const;
+export type Placed = { kind: string; funding?: string | null; mode?: string | null; location_country?: string | null };
+export function pileOf({ kind, funding, mode, location_country }: Placed): Pile {
+  const away = (mode === 'onsite' || mode === 'hybrid') && location_country !== HOME;
+  return away && funding === 'fully_funded' && TRAVELS.some((k) => k === kind) ? 'trip' : categoryOf(kind);
+}
 
 /** The whole ranking in one place. Change these and nothing else. */
 export const RANK = {
@@ -18,6 +27,8 @@ export type Candidate = TierInput & {
   id: string;
   track_status: string | null;
   status?: string | null;
+  mode?: string | null;
+  location_country?: string | null;
 };
 
 export type DayPick = { opportunity_id: string; pile: Pile; rank: number; score: number; why: string[] };
@@ -74,7 +85,7 @@ export function pickToday(items: Candidate[], now: Date, taken: Map<string, numb
       // Worth without the time penalty: urgency is the deadline term's job, not a reason to drop a card.
       const tier = tierOf({ ...o, apply_deadline: null }, now);
       const like = likeness(o, taken);
-      const { weights } = RANK, pile = categoryOf(o.kind) as Pile, scale = pile === 'hack' ? scaleOf(o) : Number(isGrand(o));
+      const { weights } = RANK, pile = pileOf(o), scale = pile === 'hack' ? scaleOf(o) : Number(isGrand(o));
       const score = weights.scale * scale + weights.deadline * deadlineScore(o.apply_deadline, now) + weights.value * tier.score + weights.likeness * like;
       const why = tier.reasons.filter((r) => r.code !== 'crowded').map((r) => reasonLabel(r, 'ru'));
       return { o, pile, score, value: tier.score, small: pile === 'hack' && scale === 0, why: like ? [...why, 'похоже на то, что ты брал'] : why };
