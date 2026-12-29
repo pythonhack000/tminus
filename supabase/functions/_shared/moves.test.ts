@@ -319,6 +319,13 @@ describe('a day in parts', () => {
     expect(minutesLeft(own)).toBe(125);
     expect(minutesLeft(own.map((t) => (t.of === 'Тренировка' ? { ...t, at: 1 } : t)))).toBe(65);
   });
+  it('does not carry a missed one-off over when the same thing is on his weekly list', () => {
+    const once = (title: string, on: string): Board['items'][number] => ({ ...item(title, 'sport'), id: `once-${title}`, days: null, on });
+    const lines = (extra: Board['items'][number], day: string) => dayPlan(b({ items: [...items, extra] }), at(day)).filter((t) => t.of === extra.title).map((t) => t.item);
+    expect(lines(once('тренировка', '2026-12-27'), MON)).toEqual([]);
+    expect(lines(once('тренировка', MON), MON)).toEqual(['once-тренировка']);
+    expect(lines(once('Сходить в деканат', '2026-12-27'), MON)).toEqual(['once-Сходить в деканат']);
+  });
   it('takes a clip of the workout from the chat for his own workout', () => {
     const clip = scene('body', at(MON, '18:00'), null, 'file');
     expect(dayPlan(b({ scenes: [clip] }), at(MON, '19:00')).find((t) => t.of === 'Тренировка')).toMatchObject({ at: clip.at, kept: true });

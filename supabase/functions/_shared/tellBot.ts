@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { dayAt, dayPlan, season, tally, spanOf } from './moves.ts';
 import { readBoard, type Msg } from './moveBot.ts';
 import { undoKeys, type Told } from './inbox.ts';
+import { PRAYERS } from './sets.ts';
 import { sendTelegram } from './telegram.ts';
 import type { Deed, Made } from './tell.ts';
 import { chosen, type Choice } from './together.ts';
@@ -80,13 +81,15 @@ const asData = (name: string, tag: string, lines: string[]) =>
 
 /** His goals, his day, what he chose and what he has told her lately, for a Claude session that starts on his Mac. */
 export async function brief(db: SupabaseClient, owner: string, now: number): Promise<string> {
-  const [board, chose, notes] = await Promise.all([
+  const today = dayAt(now), { from, until } = spanOf('week', today);
+  const [board, chose, prayed, notes] = await Promise.all([
     readBoard(db, owner, now), chosen(db, owner, now),
+    db.from('day_marks').select('what', { count: 'exact', head: true }).eq('user_id', owner).in('what', PRAYERS).gte('day', from).lt('day', until),
     db.from('inbox_notes').select('kind, body, created_at, sorted_at, ideas(title), note_deeds(kind, title, facts, undone_at)').eq('user_id', owner)
       .gte('created_at', new Date(now - NOTES_BACK_MS).toISOString()).order('created_at', { ascending: false }).limit(NOTES_MAX),
   ]);
+  if (prayed.error) throw prayed.error;
   if (notes.error) throw notes.error;
-  const today = dayAt(now), { from, until } = spanOf('week', today);
   const day = dayPlan(board, now).map((t) => {
     const { name, sub } = LINES.move.row(t);
     return `- [${t.at === null ? ' ' : 'x'}] ${name}${t.time ? ` ${t.time}` : ''}${sub ? `: ${sub}` : ''}`;
@@ -99,7 +102,7 @@ export async function brief(db: SupabaseClient, owner: string, now: number): Pro
   return [
     `Цель: ${LINES.move.goal(season(board, now))}.`,
     ...board.goals.filter((g) => g.at === null).map((g) => `Цель: ${g.title}${g.by ? ` к ${g.by}` : ''}, сделано для неё ${g.done}.`),
-    `Неделя: ${tally(board.scenes, board.plan, from, until).map((t) => `${LINES.move.spheres[t.id]} ${t.done}${t.of ? ` из ${t.of}` : ''}`).join(', ')}.`,
+    `Неделя: ${tally(board.scenes, board.plan, from, until, prayed.count ?? 0).map((t) => `${LINES.move.spheres[t.id]} ${t.done}${t.of ? ` из ${t.of}` : ''}`).join(', ')}.`,
     'Сегодня:', ...day,
     ...asData('Что он решил в приложении за неделю', 'choices', choices(chose)), ...asData('Записи за три дня', 'notes', told),
   ].join('\n');

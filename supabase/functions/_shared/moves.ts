@@ -337,7 +337,9 @@ export function dayPlan(board: Board, now: number): Task[] {
     const due = need(w, id) > 0 && (behind < dueBy(w.plan[id], id, w.day) || owesPromise(board, id));
     return due ? [{ ...blank, key: id, kind: id, week, say: id === 'body' ? workout : null, skipped: skipped.has(id) }] : [];
   };
-  const mine = board.items.filter((i) => (i.days ? i.days.includes(w.day) : i.on !== null && i.on <= w.today))
+  // A missed one-off waits for him, unless his week brings the same thing round by itself: then it would stand there twice.
+  const weekly = new Set(board.items.filter((i) => i.days).map((i) => i.title.toLowerCase()));
+  const mine = board.items.filter((i) => (i.days ? i.days.includes(w.day) : i.on === w.today || (i.on !== null && i.on < w.today && !weekly.has(i.title.toLowerCase()))))
     .sort((a, b) => (a.time ?? NO_HOUR).localeCompare(b.time ?? NO_HOUR));
   const own = mine.map((i): Bare => {
     // A clip or a photo in the chat closes his own workout too, though it knows nothing of the list.
