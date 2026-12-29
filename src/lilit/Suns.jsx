@@ -22,9 +22,9 @@ export function Suns({ days, prayed, today, soon, onMark }) {
         return (
           <div key={day} className={`${done.length === FULL ? 'whole' : ''}${day > today ? ' ahead' : ''}`}>
             {PRAYERS.map(([id, name]) => {
-              const on = done.includes(id);
+              const on = done.includes(id), early = !on && day === today && soon.includes(id);
               return (
-                <button key={id} data-deed="silent" className={on ? 'on' : day === today && soon.includes(id) ? 'soon' : ''} disabled={day > today} aria-pressed={on} aria-label={`${WEEKDAYS[i]}, ${name}`} onClick={() => onMark(day, id, !on)}>
+                <button key={id} data-deed="silent" className={on ? 'on' : early ? 'soon' : ''} disabled={day > today || early} aria-pressed={on} aria-label={`${WEEKDAYS[i]}, ${name}`} onClick={() => onMark(day, id, !on)}>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path className="edge" d="M3 20h18" /><path d={DISCS[id]} /><motion.path className="lit" d={DISCS[id]} initial={false} animate={{ scale: on ? 1 : 0 }} transition={SPRING} /></svg>
                 </button>
               );

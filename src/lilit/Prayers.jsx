@@ -67,7 +67,7 @@ export function Prayers({ today, now, meant, onMark }) {
         <Sun key={day} sky={sky} now={now} toPx={toPx} />
         <div className="prayers" role="group" aria-label="Пять намазов">
           {prayers.map(p => (
-            <button key={p.id} className={`${p.state}${p.moved ? ' moved' : ''}`} style={{ paddingTop: TALL }} aria-pressed={p.done} aria-label={`${p.name}, ${fmtTime(p.at)}: ${SAID[p.state]}${p.moved ? ', подход сделан' : ''}`} onClick={() => onMark(p.id, !p.done)}>
+            <button key={p.id} className={`${p.state}${p.moved ? ' moved' : ''}`} style={{ paddingTop: TALL }} disabled={p.state === 'ahead'} aria-pressed={p.done} aria-label={`${p.name}, ${fmtTime(p.at)}: ${SAID[p.state]}${p.moved ? ', подход сделан' : ''}`} onClick={() => onMark(p.id, !p.done)}>
               <i style={{ top: toPx(sky.at(p.at).y) }}><AnimatePresence initial={false}>{p.done && <motion.span initial={false} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={SOFT}><I.tick /></motion.span>}</AnimatePresence></i>
               <b>{p.name}</b>{fmtTime(p.at)}
             </button>

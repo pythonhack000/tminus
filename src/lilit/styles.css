@@ -600,6 +600,7 @@ textarea.draft{width:100%;min-height:150px;border-radius:18px;border:1px solid v
 .prayers button b{display:block;font-size:14px;font-weight:600}
 .prayers button>i{position:absolute;left:50%;width:14px;height:14px;border-radius:50%;translate:-50% -50%;background:var(--faint);box-shadow:0 0 0 4px var(--surface);transition:width .4s cubic-bezier(.3,0,.1,1),height .4s cubic-bezier(.3,0,.1,1),background-color .4s,box-shadow .5s,scale .3s}
 .prayers button:active>i{scale:.86}
+:is(.prayers,.suns) button:disabled{pointer-events:none}
 .prayers button.done,.prayers button.now{color:var(--text)}
 .prayers button.done>i{width:28px;height:28px;background:var(--text)}
 .prayers button.moved>i{box-shadow:0 0 0 3px var(--surface),0 0 0 5.5px var(--text)}
